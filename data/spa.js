@@ -280,10 +280,14 @@ function generateGrid(pageName,data,json,echo){
   //}
   //out+="</tr></thead>"
 
-
-  for(var j=0;j<json.length;j++){
-    out+="<div class=grid_item>"
-    for(i=0;i<data.length;i++){
+  function genItemList(data,json){
+    var out="";
+    for(var i=0;i<data.length;i++){
+        if(
+          (!data[i].name||typeof(json[data[i].name])=="undefined") &&
+          data[i].type!="ctrl"
+        )continue;
+        
         if(data[i].class && data[i].class.length>1){
           out+="<div class="+data[i].class+">";
         }else{
@@ -292,12 +296,32 @@ function generateGrid(pageName,data,json,echo){
         if(data[i].title && data[i].title.length>0){
           out+="<span class=title>"+data[i].title+"</span>"
         }
-        out+="<span class='type_"+data[i].type+"'>";
-        out+=genControl(data[i],json[j]);
-        out+="</span>";
+        if(data[i].type && data[i].type.length>0){
+          if(data[i].type=="ctrl" && !(json.type && json.type.length>0)){
+            if(json.data){
+              out+="<span class='type_group'>";
+              for(var j=0;j<json.data.length;j++){
+                out+=genItemList(data,json.data[j]);
+              }
+              out+="</span>";
+            }
+          }else{
+            out+="<span class='type_"+data[i].type+"'>";
+            out+=genControl(data[i],json);
+            out+="</span>";
+          }
+        }
         out+="</div>"
     }
-    out+="</div>"
+    if(json.data){
+      return "<div class='grid_item grid_item-line'>"+out+"</div>";
+    }else{
+      return "<div class=grid_item>"+out+"</div>"; 
+    }
+  }
+  
+  for(var j=0;j<json.length;j++){
+    out+=genItemList(data,json[j])
   }
   out='<div class=grid_wrap>'+out+'</div>'
   if(echo){

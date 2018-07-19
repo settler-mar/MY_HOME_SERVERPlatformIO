@@ -724,6 +724,15 @@ form>*{
     box-shadow: 1px 1px 10px #999;
 }
 
+.grid_item-line{
+  width:100%;
+  height: auto;
+}
+.grid_item-line .item_title{
+  font-size:16px
+}
+.grid_item.grid_item-line .type_group{width: 100%;display: flex;flex-wrap: wrap;justify-content: space-between;align-content: space-between;font-size: 12px;padding-bottom: 8px;margin-top: 10px;}
+
 .grid_item .item_control{
   flex-grow: 2;
   display: flex;
@@ -738,7 +747,9 @@ form>*{
   display:none
 }
 .grid_item  .item_control span{
+  width: 80%;
+}
+.grid_item  .item_control label{
   font-size:16px;
   font-weight: 600;
-  width: 80%;
 }
