@@ -158,7 +158,7 @@ void AnalogModel::val(JsonVariant root){
   JsonArray& array = root;
   JsonObject& data = array.createNestedObject();
   data["title"]=name;
-  data["url"]="/#"+url;
+  data["href"]="/#"+url;
   data["code"]=url;
   data["type"]="in.analog";
   data["val"]=level;

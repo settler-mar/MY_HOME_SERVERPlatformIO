@@ -256,9 +256,9 @@ void oneWireModel::config_http_main(){
       //Serial.print("CRC is not valid!\n");
     }else{
       String t=String(PrintBytes(addr, 8));
-      to_debug(3,t);
-      //JsonObject& itemJson = outArray.createNestedObject();
-      //dsItem(addr,itemJson);
+      //to_debug(3,t);
+      JsonObject& itemJson = outArray.createNestedObject();
+      dsItem(addr,itemJson);
     }
   }
   String out;
@@ -374,11 +374,16 @@ void oneWireModel::val(JsonVariant root,OWModule* ow){
   if(!ow)return;
   
   DynamicJsonBuffer jsonBuffer;
-  JsonObject& base = jsonBuffer.createObject();
+  
+  JsonArray& array = root;
+  JsonObject& data = array.createNestedObject();
+  dsItem(ow->getAddr(),data);
 
-  dsItem(ow->getAddr(),base);
-
-  ow->val(root,base);
+  data["title"]=data["type"].as<String>()+" ("+data["code_sm"].as<String>()+")";
+  data.remove("code");
+  data.remove("type");
+  data.remove("code_sm");
+  ow->val(data);
   val(root,ow->next());
 }
 

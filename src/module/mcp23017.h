@@ -375,12 +375,14 @@ void MCP23017Model::menuItem(JsonVariant root){
 
 void MCP23017Model::val(JsonVariant root){
   JsonArray& array = root;
+  JsonObject& data = array.createNestedObject();
+  data["href"]="/#"+url;
+  data["title"]=name;
+  JsonArray& array2=data.createNestedArray("data");
 
   word val=1;
   for (int j=0;j<16;j++){
-    JsonObject& data = array.createNestedObject();
-    data["title"]=name+" ("+String(j)+")";
-    data["url"]="/#"+url;
+    JsonObject& data = array2.createNestedObject();
     data["code"]=url+"."+String(j);
     if(val & role){
       data["type"]="in.didgi";

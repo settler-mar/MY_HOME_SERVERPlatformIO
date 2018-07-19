@@ -36,7 +36,7 @@ class ds2408 : public OWModule {
 			virtual void configParams(JsonVariant,byte is_local = 255);
 			virtual void saveParams(File);
 			virtual void loop();
-			virtual void val(JsonVariant,JsonVariant);
+			virtual void val(JsonVariant/*,JsonVariant*/);
 			virtual void addrIn(String ,String ,String ,byte );
 			virtual void mqttIn(String,String,byte,String);
 		private:
@@ -328,16 +328,18 @@ void ds2408::addrIn(String addr,String val,String addr08,byte j){
 	updateOutPin(j,val,0);
 }
 
-void ds2408::val(JsonVariant root,JsonVariant base_){
-	JsonArray& array = root;
+void ds2408::val(JsonVariant root/*,JsonVariant base_*/){
+    JsonObject& data = root;
 
-	JsonObject& base=base_;
+	/*JsonArray& array = root;
+
+	JsonObject& base=base_;*/
 
 	if(a0==0x12){ //для однопортового ds2406
-		JsonObject& data = array.createNestedObject();
+		//JsonObject& data = array.createNestedObject();
 
-		data["title"]=base["type"].as<String>()+" ("+base["code"].as<String>()+")";
-		data["url"]=base["href"];
+		//data["title"]=base["type"].as<String>()+" ("+base["code"].as<String>()+")";
+		//data["url"]=base["href"];
 		data["code"]=local_name;
 
 		if(role){
@@ -352,7 +354,8 @@ void ds2408::val(JsonVariant root,JsonVariant base_){
 		return;
 	}
 
-	word val=1;
+    JsonArray& array=data.createNestedArray("data");
+	byte val=1;
 	int j=0;
 
 	if(a0==0x85){
@@ -361,7 +364,7 @@ void ds2408::val(JsonVariant root,JsonVariant base_){
 	byte val_ = (last_satate | last_out);
 	for (;j<8;){
 		JsonObject& data = array.createNestedObject();
-		data["title"]=base["type"].as<String>()+" ("+base["code_sm"].as<String>()+")"+" ["+String(j)+"]";
+		//data["title"]=base["type"].as<String>()+" ("+base["code_sm"].as<String>()+")"+" ["+String(j)+"]";
 		//data["url"]=base["href"];
 		data["code"]=local_name+"."+String(j);
 		if(val & role){
@@ -385,5 +388,5 @@ void ds2408::val(JsonVariant root,JsonVariant base_){
 		}else{
 			j++;
 		}
-	}
+	}/**/
 }

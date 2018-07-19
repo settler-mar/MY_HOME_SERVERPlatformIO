@@ -195,10 +195,12 @@ void Bmp180Model::menuItem(JsonVariant root){
 
 void Bmp180Model::val(JsonVariant root){
   JsonArray& array = root;
+  JsonObject& data = array.createNestedObject();
+  data["href"]="/#"+url;
+  data["title"]=name;
+  JsonArray& array2=data.createNestedArray("data");
   {
-    JsonObject& data = array.createNestedObject();
-    data["title"]=name+" temp";
-    data["url"]="/#"+url;
+    JsonObject& data = array2.createNestedObject();
     data["code"]=url+".temp";
     data["type"]="in.analog";
     data["val"]=temp;  
@@ -207,9 +209,7 @@ void Bmp180Model::val(JsonVariant root){
     #endif
   }
   {
-    JsonObject& data = array.createNestedObject();
-    data["title"]=name+" pre";
-    data["url"]="/#"+url;
+    JsonObject& data = array2.createNestedObject();
     data["code"]=url+".pre";
     data["type"]="in.analog";
     data["val"]=pre;  

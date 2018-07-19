@@ -39,7 +39,7 @@ class ds2450 : public OWModule {
       virtual void configParams(JsonVariant,byte is_local = 255);
       virtual void saveParams(File);
       virtual void loop();
-      virtual void val(JsonVariant,JsonVariant);
+      virtual void val(JsonVariant/*,JsonVariant*/);
     private:
       void getAnalog();
       void convertAnalog();
@@ -136,17 +136,13 @@ void ds2450::loop(){
   }
 }
 
-void ds2450::val(JsonVariant root,JsonVariant base_){
-  JsonArray& array = root;
-  JsonObject& base=base_;
+void ds2450::val(JsonVariant root){
+  JsonObject& data = root;
+  JsonArray& array=data.createNestedArray("data");
 
   for(byte i=0;i<4;i++){
     JsonObject& data = array.createNestedObject();
-
-    data["title"]=base["type"].as<String>()+" ("+base["code_sm"].as<String>()+") ["+String(i)+"]";
-    data["url"]=base["href"];
     data["code"]=local_name+"."+String(i);
-
     data["type"]="in.analog";
     data["val"]=value[i];
     #ifdef MQTT_CLIENT

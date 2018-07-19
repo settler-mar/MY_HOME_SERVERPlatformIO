@@ -219,10 +219,13 @@ void DHTModel::menuItem(JsonVariant root){
 
 void DHTModel::val(JsonVariant root){
   JsonArray& array = root;
+  JsonObject& data = array.createNestedObject();
+  data["href"]="/#"+url;
+  data["title"]=name;
+  JsonArray& array2=data.createNestedArray("data");
+  
   {
-    JsonObject& data = array.createNestedObject();
-    data["title"]=name+" temp";
-    data["url"]="/#"+url;
+    JsonObject& data = array2.createNestedObject();
     data["code"]=url+".temp";
     data["type"]="in.analog";
     data["val"]=temp;  
@@ -231,9 +234,7 @@ void DHTModel::val(JsonVariant root){
     #endif
   }
   {
-    JsonObject& data = array.createNestedObject();
-    data["title"]=name+" hum";
-    data["url"]="/#"+url;
+    JsonObject& data = array2.createNestedObject();
     data["code"]=url+".hum";
     data["type"]="in.analog";
     data["val"]=hum;  

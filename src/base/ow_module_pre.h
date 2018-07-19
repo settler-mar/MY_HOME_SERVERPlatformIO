@@ -15,7 +15,7 @@ class OWModule
 
     //Функции для чипов
     inline virtual void setParamsServer(){}; //получить данные для чипа с POST запроса
-    inline virtual void val(JsonVariant,JsonVariant){}; //получить данные для чипа с POST запроса
+    inline virtual void val(JsonVariant/*,JsonVariant*/){}; //получить данные для чипа с POST запроса
     inline virtual void configParams(JsonVariant c,byte is_local=255){};//параметры чипа для формы
     inline virtual void saveParams(File){}; //сохранить текущие параметры чипа в фаил
     inline virtual void loop(){}; //Оснонвой цикл программы

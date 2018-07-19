@@ -6,7 +6,7 @@
       {
         "type":"href",
         "title":"📝",
-        "name":"url",
+        "name":"href",
         "description":"title",
         "class":"item_title"
       },

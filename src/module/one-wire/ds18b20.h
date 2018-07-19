@@ -27,7 +27,7 @@ class ds18b20 : public OWModule {
       virtual void configParams(JsonVariant,byte is_local = 255);
       virtual void saveParams(File);
       virtual void loop();
-      virtual void val(JsonVariant,JsonVariant);
+      virtual void val(JsonVariant);
     private:
       void getTemp();
       float celsius;
@@ -143,14 +143,9 @@ void ds18b20::loop(){
   
 }
 
-void ds18b20::val(JsonVariant root,JsonVariant base_){
-  JsonArray& array = root;
-  JsonObject& data = array.createNestedObject();
+void ds18b20::val(JsonVariant root){
+  JsonObject& data = root;
 
-  JsonObject& base=base_;
-
-  data["title"]=base["type"].as<String>()+" ("+base["code_sm"].as<String>()+")";
-  data["url"]=base["href"];
   data["code"]=local_name;
 
   data["type"]="in.analog";
