@@ -182,51 +182,45 @@ void oneWireModel::dsItem(byte* addr,JsonVariant item_){
       String code=PrintBytes(addr, 8);
       String href;
       itemJson["code"]=code;
+      itemJson["code_sm"]=PrintBytes(addr, 6,8);;
       switch (addr[0]) {
         case 0x01:
           itemJson["href"]=false;
-          //itemJson["file"]=false;
           itemJson["type"]="DS1990";
           break;
         case 0x10:
           href="#ds1820:code=";
-          href+=code;
-          itemJson["href"]=href+ow_id;
-          //itemJson["file"]="ds1820";
+          href+=code+ow_id;
+          itemJson["href"]=href;
           itemJson["type"]="DS18S20";
           break;
         case 0x12:
           href="#ds2406:code=";
-          href+=code;
-          itemJson["href"]=href+ow_id;
-          //itemJson["file"]="ds2406";
+          href+=code+ow_id;
+          itemJson["href"]=href;
           itemJson["type"]="DS2406";
           break;
         case 0x28:
           href="#ds1820:code=";
-          href+=code;
-          //itemJson["file"]="ds1820";
-          itemJson["href"]=href+ow_id;
+          href+=code+ow_id;
+          itemJson["href"]=href;
           itemJson["type"]="DS18B20";
           break;
         case 0x22:
           href="#ds1820:code=";
-          href+=code;
-          //itemJson["file"]="ds1820";
-          itemJson["href"]=href+ow_id;
+          href+=code+ow_id;
+          itemJson["href"]=href;
           itemJson["type"]="DS1822";
           break;
         case 0x29:
           href="#ds2408:code=";
           href+=code+ow_id;
-          //itemJson["file"]="ds2408";
           itemJson["href"]=href;
           itemJson["type"]="DS2408";
           break;
         case 0x85:
           href="#ds2413:code=";
           href+=code+ow_id;
-          //itemJson["file"]="ds2413";
           itemJson["href"]=href;
           itemJson["type"]="DS2413";
           break;
@@ -234,19 +228,16 @@ void oneWireModel::dsItem(byte* addr,JsonVariant item_){
           href="#ds2438:code=";
           href+=code+ow_id;
           itemJson["href"]=href;
-          //itemJson["file"]="ds2438";
           itemJson["type"]="DS2438";
           break;       
        case 0x20:
           href="#ds2450:code=";
-          href+=code;
-          itemJson["href"]=href+ow_id;
-          //itemJson["file"]="ds2450";
+          href+=code+ow_id;
+          itemJson["href"]=href;
           itemJson["type"]="DS2450";
           break;     
         default:
           itemJson["href"]=false;
-          //itemJson["file"]=false;
           itemJson["type"]="DS****";
       }
 }

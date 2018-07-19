@@ -23,8 +23,8 @@
           "128":""
         },
         "state":{
-          "on":"In",
-          "off":"Out"
+            "on":"ON",
+            "off":"OFF"
         },
         "width":"40px",
         "name":"val",
@@ -91,6 +91,27 @@
       "width":"40px",
       "name":"start"
     },
+
+    {
+        "type":"checkbox",
+        "title":"mode",
+        "value":{
+          "1":"",
+          "2":"",
+          "4":"",
+          "8":"",
+          "16":"",
+          "32":"",
+          "64":"",
+          "128":""
+        },
+        "state":{
+          "off":"Triger",
+          "on":"Pulse"
+        },
+        "width":"40px",
+        "name":"mode"
+      },
     {
         "type":"hidden",
         "name":"code"

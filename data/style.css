@@ -712,9 +712,9 @@ form>*{
 
 .grid_item{
     display: flex;
-    width: 110px;
+    width: 115px;
     height: 110px;
-    margin: 5px;
+    margin: 5px 1px;
     flex-direction: column;
     border-top: 1px solid #fffff6;
     border-bottom: 1px solid #e0e0e0;

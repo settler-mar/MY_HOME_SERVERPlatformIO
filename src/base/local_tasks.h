@@ -33,7 +33,7 @@ void webSocketEvent(uint8_t num, WStype_t type, uint8_t * payload, size_t length
             break;
         case WStype_TEXT:
             String str_p = uint_8_toString(payload);
-            to_debug( 1, "webSocket", String(num)+"get Text:"+ str_p);
+            to_debug( 1, "webSocket", String(num)+") get Text:"+ str_p);
 
             byte j = str_p.lastIndexOf("#");
 

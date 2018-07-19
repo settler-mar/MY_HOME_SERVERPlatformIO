@@ -54,14 +54,18 @@ String stringIP(IPAddress addr) {
   return out;
 }
 
-String PrintBytes(uint8_t* addr, uint8_t count) {
+String PrintBytes(uint8_t* addr, uint8_t i,uint8_t count) {
   String out;
-  for (uint8_t i = 0; i < count; i++) {
+  for (; i < count; i++) {
     out += String(addr[i] >> 4, HEX);
     out += String(addr[i] & 0x0f, HEX);
     if (i < count - 1)out += '-';
   }
   return out;
+}
+
+String PrintBytes(uint8_t* addr, uint8_t count) {
+  return PrintBytes(addr, 0, count);
 }
 
 void string_to_addr(String txt,byte * addr){

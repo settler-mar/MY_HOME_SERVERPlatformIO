@@ -149,7 +149,7 @@ void ds18b20::val(JsonVariant root,JsonVariant base_){
 
   JsonObject& base=base_;
 
-  data["title"]=base["type"].as<String>()+" ("+base["code"].as<String>()+")";
+  data["title"]=base["type"].as<String>()+" ("+base["code_sm"].as<String>()+")";
   data["url"]=base["href"];
   data["code"]=local_name;
 

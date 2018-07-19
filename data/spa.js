@@ -385,6 +385,13 @@ function genControl(data_,json){
     if(type[0]=="in"){
       data.enabled=false
     }
+    if(type[1]=="analog"){
+      if(type[0]=="in"){
+        data.type="text";
+      }
+      data.title="";
+      data.name="val";
+    }
     
     if(type[1]=="didgi"){
       data.type="checkbox";
@@ -403,8 +410,12 @@ function genControl(data_,json){
   
   if(data.update)data.update_name=data.update;
   if(data.type=="text"){
-    if(data.update_name){
-      var dop_attr="update="+json[data.update_name]+" onchange=ws_test(this)"
+    if(data.update_name && !data.update){
+      data.update=json[data.update_name]
+    }
+    
+    if(data.update){
+      var dop_attr="update="+data.update+" onchange=ws_test(this)"
       out+="<span "+dop_attr+">";
       out+=json[data.name];
       out+="</span>";

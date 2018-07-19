@@ -31,6 +31,15 @@
     },
     {
       "type":"radio",
+      "title":"Mode",
+      "value":{
+        "1":"Input",
+        "2":"Output"
+      },
+      "name":"mode"
+    },
+    {
+      "type":"radio",
       "title":"Invert",
       "value":{
         "0":"Off",
