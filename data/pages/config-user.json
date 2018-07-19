@@ -1,0 +1,18 @@
+{
+  "type":"form",
+  "title":"Configuration - user",
+  "url":"/config",
+  "sub-menu":"/nav_config.json",
+  "data":[
+    {
+      "type":"input",
+      "title":"Имя администратора устройства",
+      "name":"www_login"
+    },
+    {
+      "type":"input",
+      "title":"Пароль администратора устройства",
+      "name":"www_password"
+    }
+  ]
+}

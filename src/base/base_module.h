@@ -1,0 +1,80 @@
+class BaseModule   // название класса
+{
+  public:
+    virtual void loop();
+    virtual void menuItem(JsonVariant root);
+    virtual bool config_http(String url);
+    virtual void val(JsonVariant root);
+    virtual void mqttIn(String,String,byte,String);
+    virtual void addrIn(String,String,String,byte);
+
+    BaseModule* next() { return _next; }
+    void next(BaseModule* r) { _next = r; }
+    
+  private:
+    BaseModule* _next = nullptr;
+};
+
+bool BaseModule::config_http(String url){
+  return false;
+}
+void BaseModule::mqttIn(String mqtt,String mqtt08,byte index,String val){
+    return;
+}
+void BaseModule::addrIn(String addr,String val,String addr08,byte j){
+    return;
+}
+void BaseModule::val(JsonVariant root){
+  return ;
+}
+
+void addModel(BaseModule* model){
+    if (!_lastModel) {
+      _firstModel = model;
+      _lastModel = model;
+    }
+    else {
+      _lastModel->next(model);
+      _lastModel = model;
+    }
+}
+
+void loopModel(BaseModule* model){
+    if(!model)return;
+    model->loop();
+    loopModel(model->next());
+}
+
+void navModel(BaseModule* model,JsonVariant root){
+    if(!model)return;
+    model->menuItem(root);
+    navModel(model->next(),root);
+}
+
+bool httpModel(BaseModule* model,String url){
+    if(!model)return false;
+
+    if(model->config_http(url))return true;
+    httpModel(model->next(),url);
+}
+
+void valModel(BaseModule* model,JsonVariant root){
+    if(!model)return;
+
+    model->val(root);
+    valModel(model->next(),root);
+}
+
+void MQTTInModel(BaseModule* model,String mqtt,String mqtt08,byte index,String val_s){
+    if(!model)return;
+
+    model->mqttIn(mqtt,mqtt08,index,val_s);
+    MQTTInModel(model->next(),mqtt,mqtt08,index,val_s);
+}
+
+void ModelSetLocal(BaseModule* model,String addr,String val_s,String addr08,byte j){
+    if(!model)return;
+
+    model->addrIn(addr,val_s,addr08,j);
+    ModelSetLocal(model->next(),addr,val_s,addr08,j);
+}

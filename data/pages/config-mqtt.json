@@ -1,0 +1,23 @@
+{
+  "type":"form",
+  "title":"Configuration - mqtt",
+  "url":"/config",
+  "sub-menu":"/nav_config.json",
+  "data":[
+    {
+      "type":"input",
+      "title":"MQTT server",
+      "name":"mqtt_server"
+    },
+    {
+      "type":"input",
+      "title":"MQTT user(если без авторизации то не заполнять)",
+      "name":"mqtt_user"
+    },
+    {
+      "type":"input",
+      "title":"MQTT pass(если без авторизации то не заполнять)",
+      "name":"mqtt_pass"
+    }
+  ]
+}

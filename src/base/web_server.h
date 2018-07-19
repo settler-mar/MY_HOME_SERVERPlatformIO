@@ -1,0 +1,341 @@
+#ifndef WEB_SERVER
+#define WEB_SERVER
+
+#include <ESP8266WebServer.h>
+ESP8266WebServer server(80);
+
+File fsUploadFile;
+
+
+boolean isStatic(String filename) {
+  if (filename.endsWith(".css")) return  true;
+  else if (filename.endsWith(".js")) return  true;
+  else if (filename.endsWith(".png")) return true;
+  else if (filename.endsWith(".gif")) return true;
+  else if (filename.endsWith(".jpg")) return true;
+  else if (filename.endsWith(".jpeg")) return true;
+  else if (filename.endsWith(".ico")) return true;
+  else if (filename.endsWith(".html")) return  true;
+  return false;
+}
+
+String getContentType(String filename) {
+  if (server.hasArg("download")) return "application/octet-stream";
+  else if (filename.endsWith(".htm")) return "text/html";
+  else if (filename.endsWith(".html")) return "text/html";
+  else if (filename.endsWith(".css")) return "text/css";
+  else if (filename.endsWith(".js")) return "application/javascript";
+  else if (filename.endsWith(".png")) return "image/png";
+  else if (filename.endsWith(".gif")) return "image/gif";
+  else if (filename.endsWith(".jpg")) return "image/jpeg";
+  else if (filename.endsWith(".ico")) return "image/x-icon";
+  else if (filename.endsWith(".xml")) return "text/xml";
+  else if (filename.endsWith(".pdf")) return "application/x-pdf";
+  else if (filename.endsWith(".zip")) return "application/x-zip";
+  else if (filename.endsWith(".gz")) return "application/x-gzip";
+  return "text/plain";
+}
+
+bool handleFileRead(String path) {
+  Serial.println("handleFileRead: " + path);
+  if (path.endsWith("/")) path += "index.htm";
+  String contentType = getContentType(path);
+  String pathWithGz = path + ".gz";
+  if (SPIFFS.exists(pathWithGz) || SPIFFS.exists(path)) {
+    if (SPIFFS.exists(pathWithGz))
+      path += ".gz";
+    File file = SPIFFS.open(path, "r");
+    size_t sent = server.streamFile(file, contentType);
+    file.close();
+    return true;
+  }
+  return false;
+}
+
+void handleNotFound() {
+  if(handleFileRead(server.uri())) return;
+  
+  String message = "File Not Found\n\n";
+  message += "URI: ";
+  message += server.uri();
+  message += "\nMethod: ";
+  message += ( server.method() == HTTP_GET ) ? "GET" : "POST";
+  message += "\nArguments: ";
+  message += server.args();
+  message += "\n";
+
+  for ( uint8_t i = 0; i < server.args(); i++ ) {
+    message += " " + server.argName ( i ) + ": " + server.arg ( i ) + "\n";
+  }
+  message +="=================";
+
+  server.send ( 404, "text/plain", message );
+}
+
+void handleFileUpload(){
+  #ifdef ESP_auth_def
+    if(!is_authentified()) return;
+  #endif
+  
+  if(server.uri() != "/edit") return;
+  HTTPUpload& upload = server.upload();
+  if(upload.status == UPLOAD_FILE_START){
+    String filename = upload.filename;
+    if(!filename.startsWith("/")) filename = "/"+filename;
+    Serial.print("handleFileUpload Name: ");
+    Serial.println(filename);
+    fsUploadFile = SPIFFS.open(filename, "w");
+    filename = String();
+  } else if(upload.status == UPLOAD_FILE_WRITE){
+    //DBG_OUTPUT_PORT.print("handleFileUpload Data: "); DBG_OUTPUT_PORT.println(upload.currentSize);
+    if(fsUploadFile)
+      fsUploadFile.write(upload.buf, upload.currentSize);
+  } else if(upload.status == UPLOAD_FILE_END){
+    if(fsUploadFile)
+      fsUploadFile.close();
+    Serial.print("handleFileUpload Size: ");
+    Serial.println(upload.totalSize);
+    Serial.print("handleFileUpload to: ");
+    Serial.println(upload.filename);
+  }
+}
+
+void handleFileDelete(){
+  if(server.args() == 0) return server.send(500, "text/plain", "BAD ARGS");
+  String path = server.arg(0);
+  Serial.println("handleFileDelete: " + path);
+  if(path == "/")
+    return server.send(500, "text/plain", "BAD PATH");
+  if(!SPIFFS.exists(path))
+    return server.send(404, "text/plain", "FileNotFound");
+  SPIFFS.remove(path);
+  server.send(200, "text/plain", "");
+  path = String();
+}
+
+void handleFileCreate(){
+  if(server.args() == 0)
+    return server.send(500, "text/plain", "BAD ARGS");
+  String path = server.arg(0);
+  Serial.println("handleFileCreate: " + path);
+  if(path == "/")
+    return server.send(500, "text/plain", "BAD PATH");
+  if(SPIFFS.exists(path))
+    return server.send(500, "text/plain", "FILE EXISTS");
+  File file = SPIFFS.open(path, "w");
+  if(file)
+    file.close();
+  else
+    return server.send(500, "text/plain", "CREATE FAILED");
+  server.send(200, "text/plain", "");
+  path = String();
+}
+
+void handleFileList() {
+  if(!server.hasArg("dir")) {server.send(500, "text/plain", "BAD ARGS"); return;}
+  
+  String path = server.arg("dir");
+  Serial.println("handleFileList: " + path);
+  Dir dir = SPIFFS.openDir(path);
+  path = String();
+
+  String output = "[";
+  while(dir.next()){
+    File entry = dir.openFile("r");
+    if (output != "[") output += ',';
+    bool isDir = false;
+    isDir=(entry.size()==0);
+    
+    output += "{\"type\":\"";
+    output += (isDir)?"dir":"file";
+    output += "\",\"size\":\"";
+    output += formatBytes(entry.size());
+    output += "\",\"name\":\"";
+    output += String(entry.name()).substring(1);
+    output += "\"}";
+    entry.close();
+  }
+  
+  output += "]";
+  server.send(200, "text/json", output);
+}
+
+void main_values(){
+  DynamicJsonBuffer jsonBuffer;
+  JsonArray& root = jsonBuffer.createArray();
+
+  valModel(_firstModel,root);
+
+  String out;
+  root.printTo(out);
+  server.send ( 200, "text/html", out );
+}
+
+#ifdef WEB_REBOOT
+  void softRestart(){
+    server.send ( 200, "text/html", "reset...." );
+    //ESP.reset();
+    ESP.restart();
+  }
+#endif
+
+void HTTP_route(){
+  String uri = server.uri();
+  int method = server.method();
+
+  if(isStatic(uri)){
+    handleNotFound ();
+    return;
+  }
+  //to_debug(2,(String)method,uri);
+  #ifdef ESP_auth_def
+    if (!is_authentified()){
+      loginRoute();
+      return;
+    }
+  #endif
+
+  if(uri == "/config") main_config();
+  if(uri == "/values")return main_values ();
+  if(uri == "/wifi.json")return handle_wifi_scan();
+  /*if(uri == "/info")return main_info ();
+  if(uri == "/firmware_config")return firmware_config ();
+  if(uri == "/networks")return listNetworks ();*/
+
+  #ifdef WEB_REBOOT
+    if(uri == "/restart")return softRestart();
+  #endif
+
+  if(httpModel(_firstModel,uri))return;
+
+  #ifdef FILE_EDIT
+    //list directory
+    if(uri == "/list" && method==HTTP_GET)return handleFileList();
+    //load editor
+    if(uri == "/edit" && method==HTTP_GET){
+      if(!handleFileRead("/edit.htm")) server.send(404, "text/plain", "FileNotFound");
+      return;
+    };
+    //create file
+    if(uri == "/edit" && method==HTTP_PUT)return handleFileCreate();
+    //delete file
+    if(uri == "/edit" && method==HTTP_DELETE) return handleFileDelete();
+    //first callback is called after the request has ended with all parsed arguments
+    //second callback handles file uploads at that location
+    /*if(uri == "/edit" && method==HTTP_POST){ 
+      handleFileUpload();
+      server.send(200, "text/plain", ""); 
+      return;
+    }*/
+  #endif
+
+  handleNotFound ();
+}
+
+void indexPage(){
+  to_debug(2,"HTTP","index");
+  handleFileRead("/index.html");
+}
+
+void nav_menu_config(){
+  DynamicJsonBuffer jsonBuffer;
+  JsonArray& root = jsonBuffer.createArray();
+
+  {
+    JsonObject& data = root.createNestedObject();
+    data["title"]="Base";
+    data["url"]="/#config";
+  }
+  {
+    JsonObject& data = root.createNestedObject();
+    data["title"]="WI-FI";
+    data["url"]="/#config-wifi";
+  }
+  #ifdef MQTT_CLIENT
+    {
+      JsonObject& data = root.createNestedObject();
+      data["title"]="Mqtt";
+      data["url"]="/#config-mqtt";
+    }
+  #endif
+
+  #ifdef ESP_auth_def
+    {
+      JsonObject& data = root.createNestedObject();
+      data["title"]="User";
+      data["url"]="/#config-user";
+    }
+  #endif
+
+  File configFile = SPIFFS.open("/nav_config.json", "w");
+  if (!configFile) {
+    to_debug(3,"Failed to open config file for writing");
+    return;
+  }
+
+  root.printTo(configFile);
+  to_debug(3,"Create new menu (nav_config.json)");
+}
+
+void nav_menu(){
+  DynamicJsonBuffer jsonBuffer;
+  JsonArray& root = jsonBuffer.createArray();
+  {
+    JsonObject& data = root.createNestedObject();
+    data["title"]="Status";
+    data["url"]="/";
+  }
+
+  {
+    JsonObject& data = root.createNestedObject();
+    data["title"]="Configuration";
+    data["url"]="/config";
+  }
+
+  navModel(_firstModel,root);
+
+  #ifdef FILE_EDIT
+  {
+    JsonObject& data = root.createNestedObject();
+    data["title"]="File manager";
+    data["url"]="/edit";
+  }
+  #endif
+
+  #ifdef WEB_REBOOT
+  {
+    JsonObject& data = root.createNestedObject();
+    data["title"]="restart";
+    data["url"]="/restart";
+  }
+  #endif
+
+  File configFile = SPIFFS.open("/nav.json", "w");
+  if (!configFile) {
+    to_debug(3,"Failed to open config file for writing");
+    return;
+  }
+
+  root.printTo(configFile);
+  to_debug(3,"Create new menu (nav.json)");
+}
+
+void server_init(){
+  nav_menu();
+  nav_menu_config();
+  
+  to_debug(3,"WEB SERVER on port 80");
+  server.on ( "/", indexPage );
+
+  #ifdef FILE_EDIT
+    //first callback is called after the request has ended with all parsed arguments
+    //second callback handles file uploads at that location
+    server.on("/edit", HTTP_POST, [](){ server.send(200, "text/plain", ""); }, handleFileUpload);
+  #endif
+  
+  server.onNotFound ( HTTP_route );
+  server.begin();
+}
+
+
+#endif

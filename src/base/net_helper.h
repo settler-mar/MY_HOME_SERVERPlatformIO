@@ -1,0 +1,129 @@
+#ifndef NET_HELPER
+#define NET_HELPER
+
+String printEncryptionType(int thisType) {
+  // read the encryption type and print out the name:
+  switch (thisType) {
+    case ENC_TYPE_WEP:
+      return("WEP");
+    case ENC_TYPE_TKIP:
+      return("WPA");
+    case ENC_TYPE_CCMP:
+      return ("WPA2");
+    case ENC_TYPE_NONE:
+      return ("None");
+    case ENC_TYPE_AUTO:
+      return("Auto");
+  }
+}
+
+String GetMacAddress()
+{
+  uint8_t mac[6];
+    //char macStr[18] = {0};
+  WiFi.macAddress(mac);
+  String result;
+  for (int i = 0; i < 6; ++i) {
+    result += String(mac[i], HEX);
+    if (i < 5) result += ':';
+  }
+
+  return  result;
+}
+
+// ---------------- сканирование сети на доступные точки доступа
+void handle_wifi_scan() {
+  int n = WiFi.scanNetworks();
+  DynamicJsonBuffer jsonBuffer;
+  JsonObject& json = jsonBuffer.createObject();
+  JsonArray& networks = json.createNestedArray("networks");
+  for (int i = 0; i < n; i++) {
+    JsonObject& data = networks.createNestedObject();
+    String enc=printEncryptionType(WiFi.encryptionType(i));
+    data["ssid"] = WiFi.SSID(i);
+    data["pass"] = (WiFi.encryptionType(i) == ENC_TYPE_NONE) ? "" : "*";
+    data["dbm"] = WiFi.RSSI(i);
+    data["channel"] = WiFi.channel(i);
+    data["BSSIDstr"] = WiFi.BSSIDstr(i);
+    data["enc"] = enc;
+  }
+  String root;
+  json.printTo(root);
+  server.send(200, "application/json", root);
+}
+
+boolean WiFi_STA_begin(String& ssid, String& pass){
+  WiFi.mode(WIFI_STA);
+  // Wait for connection
+  to_debug(1);
+  WiFi.begin ( StringToChar(ssid), StringToChar(pass));
+
+  to_debug( 2,"Connected to ",ssid);
+  to_debug( 1,"Password",pass);
+
+  to_debug(2,"Connected WIFI");
+  int cnt = WIFI_MAX_TRY;
+  while (cnt!=0 && WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    cnt--;
+    to_debug_process(2);
+  }
+  if(cnt==0){
+    to_debug(2,"ERROR");
+    to_debug(3,"Connection error to WIFI");
+    return false;
+  }
+  
+  to_debug(2,"OK");
+  config.mac=GetMacAddress();
+  
+  config.my_ip = IpAddress2String(WiFi.localIP());
+  to_debug( 3,"IP address:",config.my_ip);
+  to_debug( 2,"MAC address:",config.mac);
+  return true;
+}
+
+bool downloadFile(String url,String save_to){
+  //Serial.println("[HTTP] Start download " + url + " >> " + save_to);
+  bool out;
+  out=false;
+      HTTPClient http;
+
+      // configure traged server and url
+      //http.begin("https://192.168.1.12/test.html", "7a 9c f4 db 40 d3 62 5a 6e 21 bc 5c cc 66 c8 3e a1 45 59 38"); //HTTPS
+      //http.begin("http://192.168.1.12/test.html"); //HTTP
+      http.begin(url);
+
+      // start connection and send HTTP header
+      int httpCode = http.GET();
+
+      // httpCode will be negative on error
+      if(httpCode > 0) {
+          // HTTP header has been send and Server response header has been handled
+          //Serial.printf("[HTTP] GET... code: %d\n", httpCode);
+
+          // file found at server
+          if(httpCode == HTTP_CODE_OK) {
+              //String payload = http.getString();
+              //Serial.println(payload);
+              //Serial.println("[HTTP] load - ok");
+              File f = SPIFFS.open("/"+save_to, "w");
+              if (!f) {
+                //Serial.println("[HTTP] Failed to open file for writing");
+              }else{
+                //Serial.println("[HTTP] Save - ok");
+                //f.print(payload);
+                http.writeToStream(&f);
+                f.close();
+                out=true;
+              }
+          }
+      } else {
+          //Serial.printf("[HTTP] GET... failed, error: %s\n", http.errorToString(httpCode).c_str());
+      }
+      http.end();
+      return out;
+}
+
+
+#endif

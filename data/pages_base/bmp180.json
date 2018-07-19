@@ -1,0 +1,42 @@
+{
+  "type":"form",
+  "title":"BMP180",
+  "url":"/bmp180",
+  "data":[
+    {
+      "type":"text",
+      "title":"Value temp",
+      "name":"val_temp"
+    },  
+    {
+      "type":"text",
+      "title":"Value pre",
+      "name":"val_pre"
+    },  
+    {
+      "type":"text",
+      "title":"Local adress temp",
+      "name":"local_name_temp"
+    },
+    {
+      "type":"text",
+      "title":"Local adress pre",
+      "name":"local_name_pre"
+    },
+    {
+      "type":"input",
+      "title":"MQTT for tem",
+      "name":"mqtt_temp"
+    },{
+      "type":"input",
+      "title":"MQTT fot Pressure",
+      "name":"mqtt_pre"
+    },{
+
+      "type":"input",
+      "title":"Интервал обновления (в секундах. Минимум 3.)",
+      "name":"intrval"
+    }
+  ]
+}
+

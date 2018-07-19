@@ -1,0 +1,65 @@
+{
+  "type":"form",
+  "title":"WS FX",
+  "url":"ws2812fx",
+  "data":[
+    {
+      "name":"mqtt_in",
+      "title":"MQTT вход",
+      "type":"input"
+    },
+    {
+      "name":"mqtt_out",
+      "title":"MQTT выход",
+      "type":"input"
+    },
+    {
+      "name":"led_z",
+      "title":"Количество сегментов",
+      "type":"input"
+    },
+    {
+      "name":"led_d",
+      "title":"Смещение 1-го",
+      "type":"input"
+    },
+    {
+      "name":"micro_step_d",
+      "title":"Время микрошага",
+      "type":"input"
+    },
+    {
+      "name":"step_d",
+      "title":"Микрошагов в шаге",
+      "type":"input"
+    },
+    {
+      "name":"br",
+      "title":"Яркость",
+      "type":"input"
+    },
+    {
+      "name":"effect",
+      "title":"Эффект",
+      "type":"input"
+    },
+
+    {
+      "name":"color",
+      "title":"Цвет 0-255",
+      "type":"input"
+    },
+    {
+      "name":"dir",
+      "title":"Направление",
+      "type":"checkbox",
+      "value":{
+        "1":""
+      },
+      "state":{
+        "on":"<",
+        "off":">"
+      }
+    }
+  ]
+}

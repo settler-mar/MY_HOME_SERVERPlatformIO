@@ -1,0 +1,78 @@
+
+#ifndef HELPERS_H
+#define HELPERS_H
+
+#ifndef COUNT
+  #define COUNT(a) (sizeof(a)/sizeof(*a))
+#endif
+
+// Check the Values is between 0-255
+boolean checkRange(String Value)
+{
+   if (Value.toInt() < 0 || Value.toInt() > 255)
+   {
+     return false;
+   }
+   else
+   {
+     return true;
+   }
+}
+
+//format bytes
+String formatBytes(size_t bytes){
+  if (bytes < 1024){
+    return String(bytes)+"B";
+  } else if(bytes < (1024 * 1024)){
+    return String(bytes/1024.0)+"KB";
+  } else if(bytes < (1024 * 1024 * 1024)){
+    return String(bytes/1024.0/1024.0)+"MB";
+  } else {
+    return String(bytes/1024.0/1024.0/1024.0)+"GB";
+  }
+}
+
+void removeItemByName(JsonVariant root,String name){
+  JsonArray& array = root;
+  int arraySize =  array.size();
+  for (int i = 0; i< arraySize; i++){
+    String name_=array[i]["name"];
+    if(name_==name){
+      array.remove(i);
+      return ;
+    }
+  }
+  return ;
+}
+
+String stringIP(IPAddress addr) {
+  String out;
+  for (uint8_t i = 0; i < 4; i++) {
+    out += String(addr[i]);
+    if (i < 3)out += '.';
+  }
+  return out;
+}
+
+String PrintBytes(uint8_t* addr, uint8_t count) {
+  String out;
+  for (uint8_t i = 0; i < count; i++) {
+    out += String(addr[i] >> 4, HEX);
+    out += String(addr[i] & 0x0f, HEX);
+    if (i < count - 1)out += '-';
+  }
+  return out;
+}
+
+void string_to_addr(String txt,byte * addr){
+  //byte addr[8];
+  byte a,b;
+  for (int i = 0; i < 8; i++){
+    a=h2int(txt[i*3]);
+    b=h2int(txt[i*3+1]);
+    a=(a<<4);
+    addr[i]=a+b;
+  }
+  return;
+}
+#endif

@@ -1,0 +1,43 @@
+#define wifi_ota
+#define wifi_update
+#define WEB_REBOOT
+
+#define FILE_EDIT //+
+
+//#define DEBUG_ENABLE
+#define UN_drebizg 2 //+
+#define T_PERIOD 10 //+период кратности для опроса датчиков (раз в секунду)
+#define UART_SPEAD 115200 //+
+#define pulse_perion 10 //+
+
+//#define PRESSURE_TYPE 2 //единица имерения давления 1-Pa 2-mm.rt.st
+
+//#define ESP_auth_def
+#define MQTT_CLIENT //+
+
+/*
+#define ANALOG  { A0 }
+#define ANALOG_NAME {"А1"}
+
+#define BME_280 { 0 }
+#define BME_280_NAME {"BME_280"}
+
+#define BMP_180 { 0 }
+#define BMP_180_NAME {"BMP_180"}*/
+
+
+/*#define DHT_PIN { D2 }
+#define DHT_TYPE {DHT11} 
+#define DHT_NAME {"DHT11"}*/
+
+//  DHT_TYPE:
+//  DHT11     // DHT 11 
+//  DHT22     // DHT 22 (AM2302)
+//  DHT21     // DHT 21 (AM2301)
+
+
+#define ONE_WIRE_PORT { D3 }
+//#define ONE_WIRE_NAME {"ONE WIRE"}
+
+#define MCP23017 {0}
+//#define MCP23017_NAME {"MCP23017*"}

@@ -1,0 +1,18 @@
+{
+  "type":"form",
+  "title":"Configuration - wifi",
+  "url":"/config",
+  "sub-menu":"/nav_config.json",
+  "data":[
+    {
+      "type":"input",
+      "title":"SSID",
+      "name":"ssid"
+    },
+    {
+      "type":"input",
+      "title":"WIFI password",
+      "name":"password"
+    }
+  ]
+}

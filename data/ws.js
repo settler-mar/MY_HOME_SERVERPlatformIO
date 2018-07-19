@@ -1,0 +1,33 @@
+var ws=new WebSocket('ws://'+location.hostname+':81');
+ws.onopen = function () {
+  console.log('WebSocket Connect');
+};
+ws.onerror = function (error) {
+  console.log('WebSocket Error ', error);
+};
+ws.onmessage = function (e) {
+  console.log('Server: ', e.data);
+  var t=e.data.split('#');
+  val=parseFloat(t[1]);
+  if(isNaN(val)){
+    val=t[1];  
+  }
+  t=t[0];
+  var els=document.querySelectorAll('[update="'+t+'"]');
+  for(var i=0;i<els.length;i++){
+    el=els[i];
+    if(el.tagName=="SPAN"){
+      el.innerText=val;
+    }
+    if(el.tagName=="INPUT"){
+      if(el.type=="checkbox" || el.type=="radio"){
+        el.checked=(val!=0);
+      }else{
+        el.value=val;
+      }
+    }
+  }
+};
+ws.onclose = function () {
+  console.log('WebSocket connection closed');
+};
