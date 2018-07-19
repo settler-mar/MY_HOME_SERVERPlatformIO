@@ -84,7 +84,7 @@ void oneWireModel::addOW(byte* addr,JsonVariant config_){
 
             break;
         case 0x20://ds2450
-
+            addOW_device(new ds2450(ds,addr,config_));
         break;
     }
 }
@@ -178,68 +178,69 @@ ds(pin_)
 }
 
 void oneWireModel::dsItem(byte* addr,JsonVariant item_){
-    JsonObject& itemJson = item_;
-      String code=PrintBytes(addr, 8);
-      String href;
-      itemJson["code"]=code;
-      itemJson["code_sm"]=PrintBytes(addr, 6,8);;
-      switch (addr[0]) {
-        case 0x01:
-          itemJson["href"]=false;
-          itemJson["type"]="DS1990";
-          break;
-        case 0x10:
-          href="#ds1820:code=";
-          href+=code+ow_id;
-          itemJson["href"]=href;
-          itemJson["type"]="DS18S20";
-          break;
-        case 0x12:
-          href="#ds2406:code=";
-          href+=code+ow_id;
-          itemJson["href"]=href;
-          itemJson["type"]="DS2406";
-          break;
-        case 0x28:
-          href="#ds1820:code=";
-          href+=code+ow_id;
-          itemJson["href"]=href;
-          itemJson["type"]="DS18B20";
-          break;
-        case 0x22:
-          href="#ds1820:code=";
-          href+=code+ow_id;
-          itemJson["href"]=href;
-          itemJson["type"]="DS1822";
-          break;
-        case 0x29:
-          href="#ds2408:code=";
-          href+=code+ow_id;
-          itemJson["href"]=href;
-          itemJson["type"]="DS2408";
-          break;
-        case 0x85:
-          href="#ds2413:code=";
-          href+=code+ow_id;
-          itemJson["href"]=href;
-          itemJson["type"]="DS2413";
-          break;
-        case 0x26:
-          href="#ds2438:code=";
-          href+=code+ow_id;
-          itemJson["href"]=href;
-          itemJson["type"]="DS2438";
-          break;       
-       case 0x20:
-          href="#ds2450:code=";
-          href+=code+ow_id;
-          itemJson["href"]=href;
-          itemJson["type"]="DS2450";
-          break;     
-        default:
-          itemJson["href"]=false;
-          itemJson["type"]="DS****";
-      }
+  JsonObject& itemJson = item_;
+  String code=PrintBytes(addr, 8);
+  String href;
+  itemJson["code"]=code;
+  itemJson["code_sm"]=PrintBytes(addr, 6,8);;
+  switch (addr[0]) {
+  case 0x01:
+    itemJson["href"]=false;
+    itemJson["type"]="DS1990";
+    return;
+  case 0x10:
+    href="#ds1820:code=";
+    href+=code+ow_id;
+    itemJson["href"]=href;
+    itemJson["type"]="DS18S20";
+    return;
+  case 0x12:
+    href="#ds2406:code=";
+    href+=code+ow_id;
+    itemJson["href"]=href;
+    itemJson["type"]="DS2406";
+    return;
+  case 0x28:
+    href="#ds1820:code=";
+    href+=code+ow_id;
+    itemJson["href"]=href;
+    itemJson["type"]="DS18B20";
+    return;
+  case 0x22:
+    href="#ds1820:code=";
+    href+=code+ow_id;
+    itemJson["href"]=href;
+    itemJson["type"]="DS1822";
+    return;
+  case 0x29:
+    href="#ds2408:code=";
+    href+=code+ow_id;
+    itemJson["href"]=href;
+    itemJson["type"]="DS2408";
+    return;
+  case 0x85:
+    href="#ds2413:code=";
+    href+=code+ow_id;
+    itemJson["href"]=href;
+    itemJson["type"]="DS2413";
+    return;
+  case 0x26:
+    href="#ds2438:code=";
+    href+=code+ow_id;
+    itemJson["href"]=href;
+    itemJson["type"]="DS2438";
+    return;       
+  case 0x20:
+    href="#ds2450:code=";
+    href+=code+ow_id;
+    itemJson["href"]=href;
+    itemJson["type"]="DS2450";
+    return;     
+  default:
+    itemJson["href"]=false;
+    itemJson["type"]="DS****";
+  }
+  return;
 }
 
 void oneWireModel::config_http_main(){
@@ -252,10 +253,12 @@ void oneWireModel::config_http_main(){
   ds.reset_search();
   while (ds.search(addr)) {
     if (OneWire::crc8(addr, 7) != addr[7]) {
-      Serial.print("CRC is not valid!\n");
+      //Serial.print("CRC is not valid!\n");
     }else{
-      JsonObject& itemJson = outArray.createNestedObject();
-      dsItem(addr,itemJson);
+      String t=String(PrintBytes(addr, 8));
+      to_debug(3,t);
+      //JsonObject& itemJson = outArray.createNestedObject();
+      //dsItem(addr,itemJson);
     }
   }
   String out;

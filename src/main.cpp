@@ -74,6 +74,7 @@ void handle_wifi_scan();
 
   #include "module/one-wire/ds18b20.h"
   #include "module/one-wire/ds2408.h"
+  #include "module/one-wire/ds2450.h"
   
   #include "module/one-wire.h"
   #include "base/ow_module.h"

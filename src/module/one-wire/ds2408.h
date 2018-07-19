@@ -260,7 +260,7 @@ void ds2408::loop(){
 }
 
 void ds2408::setPortVal(byte val){
-	to_debug(3,String(val));
+	//to_debug(3,String(val));
 	selectThis();
 	if(a0==0x12){
 		ds_write(0xf5);
@@ -311,7 +311,8 @@ void ds2408::updateOutPin(byte j,String val_s,byte inv){
 		val=last_out^invert_;
 		val=val&(~role);
 
-		val=val| (role ^ start);
+		val=val | (role ^ start);
+		setPortVal(val);
 	}
 }
 

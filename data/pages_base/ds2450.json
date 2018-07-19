@@ -20,6 +20,14 @@
     },{
       "type":"hidden",
       "name":"code"
-    }
+    },
+    {
+      "type":"hidden",
+      "name":"id"
+    },
+    {
+      "type":"hidden",
+      "name":"pin"
+    },
   ]
 }

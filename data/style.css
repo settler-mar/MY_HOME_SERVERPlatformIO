@@ -734,3 +734,11 @@ form>*{
 .grid_item .item_control *{
   margin:auto;
 }
+.grid_item  .radio span:after{
+  display:none
+}
+.grid_item  .item_control span{
+  font-size:16px;
+  font-weight: 600;
+  width: 80%;
+}
