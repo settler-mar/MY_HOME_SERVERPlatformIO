@@ -12,16 +12,19 @@
     {
       "type":"input",
       "title":"MQTT adress temp",
-      "name":"mqtt_t"
+      "name":"mqtt_t",
+      "default":"/room1/temp"
     },
     {
       "type":"input",
       "title":"MQTT adress analog",
-      "name":"mqtt_v"
+      "name":"mqtt_v",
+      "default":"/room1/analog"
     },{
       "type":"input",
       "title":"Интервал обновления (в секундах. Минимум 3.)",
-      "name":"intrval"
+      "name":"intrval",
+      "default":5
     },
     {
       "type":"hidden",

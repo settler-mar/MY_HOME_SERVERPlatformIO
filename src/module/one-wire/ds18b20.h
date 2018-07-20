@@ -126,8 +126,7 @@ void ds18b20::getTemp(){
   }
   
   celsius = (float)raw / 16.0;
-
-  
+ 
   return;
 }
 

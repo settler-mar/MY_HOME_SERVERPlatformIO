@@ -14,6 +14,7 @@ class oneWireModel : public BaseModule {
     void addrIn(OWModule*,String,String,String,byte);
     void mqttIn(OWModule*,String,String,byte,String);
 
+    bool deviceTest(byte*);
     void configJson(String,String);
     void configJson(String);
     void init();
@@ -64,7 +65,27 @@ void oneWireModel::addOW_device(OWModule* model){
     }
 }
 
+bool oneWireModel::deviceTest(byte* addr_){
+  byte addr[8];
+  ds.reset_search();
+  delay(100);
+  bool f = false;
+
+  while (ds.search(addr)) {
+    bool f_t = true;
+    for(byte i=0;i<7;i++){
+      if(addr[i]!=addr_[i])f_t=false;
+    }
+    delay(100);
+    f= f||f_t;
+  }
+  ds.reset_search();
+  return f;
+}
+
 void oneWireModel::addOW(byte* addr,JsonVariant config_){
+    if(!deviceTest(addr))return;
+
     switch (addr[0]) {
         case 0x01://"DS1990";
 

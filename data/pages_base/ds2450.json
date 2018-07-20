@@ -8,15 +8,17 @@
       "title":"",
       "name":"code",
       "prefix":"Code: "
-    },
+    }, 
     {
       "type":"input",
       "title":"MQTT adress",
-      "name":"mqtt"
+      "name":"mqtt",
+      "default":"/room1/temp"
     },{
       "type":"input",
       "title":"Интервал обновления (в секундах. Минимум 3.)",
-      "name":"intrval"
+      "name":"intrval",
+      "default":5
     },{
       "type":"hidden",
       "name":"code"
@@ -28,6 +30,6 @@
     {
       "type":"hidden",
       "name":"pin"
-    },
+    }
   ]
 }

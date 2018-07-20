@@ -740,7 +740,7 @@ form>*{
   align-content: center;
 }
 
-.grid_item .item_control *{
+.grid_item .item_control>*{
   margin:auto;
 }
 .grid_item  .radio span:after{
