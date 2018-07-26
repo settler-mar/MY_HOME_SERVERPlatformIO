@@ -63,10 +63,10 @@ void Bme280Model::configJson(){
 }
 
 void Bme280Model::init(){
-  url="bme280-"+String(addr);
+  url="bme280-"+PrintBytes(addr);
 
   if (!bme.begin(addr)) {
-    to_debug(3,"Could not find a valid BME280("+String(addr)+") sensor, check wiring! ");
+    to_debug(3,"Could not find a valid BME280("+PrintBytes(addr)+") sensor, check wiring! ");
     active = false;
   }
 
@@ -106,7 +106,7 @@ void Bme280Model::init(){
   }
 
 
-  to_debug(2,"BME280("+String(addr)+") init",String(name));
+  to_debug(2,"BME280("+PrintBytes(addr)+") init",String(name));
 }
 
 Bme280Model::Bme280Model(String name_){
@@ -129,9 +129,9 @@ bool Bme280Model::config_http(String url_){
 
   if (server.hasArg("intrval")){
     #ifdef MQTT_CLIENT
-      mqtt = server.arg("mqtt_temp");
-      mqtt = server.arg("mqtt_pre");
-      mqtt = server.arg("mqtt_hum");
+      mqtt_temp = server.arg("mqtt_temp");
+      mqtt_pre = server.arg("mqtt_pre");
+      mqtt_hum = server.arg("mqtt_hum");
     #endif
     intrval = StringToInt(server.arg("intrval"));
     if(intrval<3)intrval=3;
@@ -215,7 +215,8 @@ void Bme280Model::val(JsonVariant root){
     JsonObject& data = array2.createNestedObject();
     data["code"]=url+".temp";
     data["type"]="in.analog";
-    data["val"]=temp;  
+    data["val"]=temp;   
+    data["units"]="*C";
     #ifdef MQTT_CLIENT
       data["mqtt"]=mqtt_temp;
     #endif
@@ -224,7 +225,8 @@ void Bme280Model::val(JsonVariant root){
     JsonObject& data = array2.createNestedObject();
     data["code"]=url+".pre";
     data["type"]="in.analog";
-    data["val"]=pre;  
+    data["val"]=pre;
+    data["units"]=PRESSURE_TXT; 
     #ifdef MQTT_CLIENT
       data["mqtt"]=mqtt_pre;
     #endif
@@ -234,6 +236,7 @@ void Bme280Model::val(JsonVariant root){
     data["code"]=url+".hum";
     data["type"]="in.analog";
     data["val"]=hum;  
+    data["units"]="%";
     #ifdef MQTT_CLIENT
       data["mqtt"]=mqtt_hum;
     #endif
@@ -256,7 +259,7 @@ void Bme280Model_init(){
         }
       #else
         if(BME_ADDR[i]==0){
-          addModel(new Bme280Model();
+          addModel(new Bme280Model());
         }else{
           addModel(new Bme280Model(BME_ADDR[i]));
         }

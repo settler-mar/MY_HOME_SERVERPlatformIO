@@ -64,10 +64,10 @@ void Bmp180Model::configJson(){
 }
 
 void Bmp180Model::init(){
-  url="bmp180-"+String(addr);
+  url="bmp180-"+PrintBytes(addr);
 
   if (!bme.begin(addr)) {
-    to_debug(3,"Could not find a valid BMP180("+String(addr)+") sensor, check wiring! ");
+    to_debug(3,"Could not find a valid BMP180("+PrintBytes(addr)+") sensor, check wiring! ");
     active = false;
   }
 
@@ -105,7 +105,7 @@ void Bmp180Model::init(){
   }
 
 
-  to_debug(2,"BMP180("+String(addr)+") init",String(name));
+  to_debug(2,"BMP180("+PrintBytes(addr)+") init",String(name));
 }
 
 Bmp180Model::Bmp180Model(String name_){
@@ -128,8 +128,8 @@ bool Bmp180Model::config_http(String url_){
 
   if (server.hasArg("intrval")){
     #ifdef MQTT_CLIENT
-      mqtt = server.arg("mqtt_temp");
-      mqtt = server.arg("mqtt_pre");
+      mqtt_temp = server.arg("mqtt_temp");
+      mqtt_pre = server.arg("mqtt_pre");
     #endif
     intrval = StringToInt(server.arg("intrval"));
     if(intrval<3)intrval=3;
@@ -185,6 +185,8 @@ void Bmp180Model::loop(){
         mqtt_pub(mqtt_pre,String(pre));
     #endif
   }
+  local_pub(url+".temp",temp);
+  local_pub(url+".pre",pre);
 }
 
 void Bmp180Model::menuItem(JsonVariant root){
@@ -236,7 +238,7 @@ void Bmp180Model_init()  {
         }
       #else
         if(BME_ADDR[i]==0){
-          addModel(new Bmp180Model();
+          addModel(new Bmp180Model());
         }else{
           addModel(new Bmp180Model(BME_ADDR[i]));
         }

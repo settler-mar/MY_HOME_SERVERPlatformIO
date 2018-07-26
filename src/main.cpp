@@ -92,12 +92,21 @@ void handle_wifi_scan();
   #include "module/ads1115.h"
 #endif
 
+#ifdef BH1750_ADDR
+  #include <BH1750.h>
+  #include "module/bh1750.h"
+#endif
+
 void initModel(){
 
   #ifdef ANALOG
     AnalogModel_init();
   #endif
 
+  #ifdef BH1750_ADDR
+    BH1750Model_init();
+  #endif 
+  
   #ifdef BME_280
     Bme280Model_init();
   #endif

@@ -41,6 +41,9 @@ void ADS1115Model::configJson(){
   JSON["title"]=name;
   JSON["url"]="/"+url;
 
+  removeItemByName(JSON["data"],"code");
+  removeItemByName(JSON["data"],"id");
+  removeItemByName(JSON["data"],"pin");
   #ifndef MQTT_CLIENT
     removeItemByName(JSON["data"],"mqtt");
   #endif
@@ -57,7 +60,7 @@ void ADS1115Model::configJson(){
 ADS1115Model::ADS1115Model(uint8_t p,String name_){
   name=name_;
   addr=p;
-  url="ads-1115_"+String(addr);
+  url="ads1115-"+PrintBytes(addr);
 
   intrval=3;
   #ifdef MQTT_CLIENT
@@ -179,6 +182,7 @@ void ADS1115Model::val(JsonVariant root){
     data["val"]=level[i];
     data["min"]=0;
     data["max"]=5.1;
+    data["units"]="V";
     #ifdef MQTT_CLIENT
       data["mqtt"]=mqtt+"/"+String(i);
     #endif

@@ -1,0 +1,29 @@
+{
+    "type":"form",
+    "title":"BMP180",
+    "url":"/bmp180",
+    "data":[
+      {
+        "type":"text",
+        "title":"Value",
+        "name":"val"
+      },
+      {
+        "type":"text",
+        "title":"Local adress",
+        "name":"local_name"
+      },
+      {
+        "type":"input",
+        "title":"MQTT",
+        "name":"mqtt"
+      },{
+  
+        "type":"input",
+        "title":"Интервал обновления (в секундах. Минимум 3.)",
+        "name":"intrval"
+      }
+    ]
+  }
+  
+  

@@ -146,9 +146,11 @@ void ds18b20::val(JsonVariant root){
   JsonObject& data = root;
 
   data["code"]=local_name;
-
   data["type"]="in.analog";
   data["val"]=celsius;
+  data["units"]="*C";
+  data["min"]="-85";
+  data["max"]="125";
   #ifdef MQTT_CLIENT
     data["mqtt"]=mqtt;
   #endif

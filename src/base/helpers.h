@@ -39,7 +39,6 @@ void removeItemByName(JsonVariant root,String name){
     String name_=array[i]["name"];
     if(name_==name){
       array.remove(i);
-      return ;
     }
   }
   return ;

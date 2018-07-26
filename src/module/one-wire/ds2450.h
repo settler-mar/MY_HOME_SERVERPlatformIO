@@ -147,6 +147,7 @@ void ds2450::val(JsonVariant root){
     data["val"]=value[i];
     data["min"]=0;
     data["max"]=5.1;
+    data["units"]="V";
     #ifdef MQTT_CLIENT
         data["mqtt"]=mqtt+"."+String(i);
     #endif

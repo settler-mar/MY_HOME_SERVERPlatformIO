@@ -47,6 +47,8 @@ void main_config();
   #define PRESSURE_TYPE 2
 #endif
 
+const String PRESSURE_TXT=(PRESSURE_TYPE==2?"mm.rt.st.":"Pa");
+
 #ifndef PIN_WIRE_SDA
   #define PIN_WIRE_SDA (4)
   #define PIN_WIRE_SCL (5)

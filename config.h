@@ -42,5 +42,9 @@
 #define MCP23017 {0}
 //#define MCP23017_NAME {"MCP23017*"}
 
-#define ADS1115_ADDR {0}
+
+//#define ADS1115_ADDR {0}
 //#define ADS1115_NAME {"ADS1115*"}
+
+#define BH1750_ADDR {0}
+#define BH1750_NAME {"BH1750*"}
