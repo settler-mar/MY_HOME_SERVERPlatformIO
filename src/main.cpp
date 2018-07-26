@@ -86,133 +86,42 @@ void handle_wifi_scan();
   #include "module/mcp23017.h"
 #endif 
 
+#ifdef ADS1115_ADDR
+  //#include "ADS1115.h"
+  #include "Adafruit_ADS1015.h"
+  #include "module/ads1115.h"
+#endif
+
 void initModel(){
 
   #ifdef ANALOG
-  {
-    //#error "SERVO_DEACTIVATION_DELAY is deprecated. Use SERVO_DELAY instead."
-    constexpr uint8_t ANALOG_PINS[] = ANALOG;
-    #ifdef ANALOG_NAME
-      const String ANALOG_NAME_[] = ANALOG_NAME;
-    #endif
-
-    int cnt=COUNT(ANALOG_PINS);
-    for(int i=0;i<cnt;i++){
-      #ifdef ANALOG_NAME
-        addModel(new AnalogModel(ANALOG_PINS[i],ANALOG_NAME_[i]));
-      #else
-        addModel(new AnalogModel(ANALOG_PINS[i]));
-      #endif
-    }
-  }
+    AnalogModel_init();
   #endif
 
   #ifdef BME_280
-  {
-    constexpr uint8_t BME_ADDR[] = BME_280;
-    #ifdef BME_280_NAME
-      const String BME_280_NAME_[] = BME_280_NAME;
-    #endif
-
-    int cnt=COUNT(BME_ADDR);
-    for(int i=0;i<cnt;i++){
-      #ifdef BME_280_NAME
-        if(BME_ADDR[i]==0){
-          addModel(new Bme280Model(BME_280_NAME_[i]));
-        }else{
-          addModel(new Bme280Model(BME_ADDR[i],BME_280_NAME_[i]));
-        }
-      #else
-        if(BME_ADDR[i]==0){
-          addModel(new Bme280Model();
-        }else{
-          addModel(new Bme280Model(BME_ADDR[i]));
-        }
-      #endif
-    }
-  }
+    Bme280Model_init();
   #endif
 
   #ifdef BMP_180
-  {
-    constexpr uint8_t BME_ADDR[] = BMP_180;
-    #ifdef BMP_180_NAME
-      const String BMP_180_NAME_[] = BMP_180_NAME;
-    #endif
-
-    int cnt=COUNT(BME_ADDR);
-    for(int i=0;i<cnt;i++){
-      #ifdef BMP_180_NAME
-        if(BME_ADDR[i]==0){
-          addModel(new Bmp180Model(BMP_180_NAME_[i]));
-        }else{
-          addModel(new Bmp180Model(BME_ADDR[i],BMP_180_NAME_[i]));
-        }
-      #else
-        if(BME_ADDR[i]==0){
-          addModel(new Bmp180Model();
-        }else{
-          addModel(new Bmp180Model(BME_ADDR[i]));
-        }
-      #endif
-    }
-  }
+    Bmp180Model_init();
   #endif
 
   #ifdef DHT_PIN
-  {
-    constexpr uint8_t DHT_PIN_[] = DHT_PIN;
-    constexpr uint8_t DHT_TYPE_[] = DHT_TYPE;
-    #ifdef DHT_NAME
-      const String DHT_NAME_[] = DHT_NAME;
-    #endif
-
-    int cnt=COUNT(DHT_PIN_);
-    for(int i=0;i<cnt;i++){
-      #ifdef ANALOG_NAME
-        addModel(new DHTModel(DHT_PIN_[i],DHT_TYPE_[i],DHT_NAME_[i]));
-      #else
-        addModel(new DHTModel(DHT_PIN_[i],DHT_TYPE_[i]));
-      #endif
-    }
-  }
+    DHTModel_init();
   #endif
   
   #ifdef ONE_WIRE_PORT
-  {
-    constexpr uint8_t OW_PINS[] = ONE_WIRE_PORT;
-    #ifdef ONE_WIRE_NAME
-      const String NAME_[] = ONE_WIRE_NAME;
-    #endif
-
-    int cnt=COUNT(OW_PINS);
-    for(int i=0;i<cnt;i++){
-      #ifdef ONE_WIRE_NAME
-        addModel(new oneWireModel(OW_PINS[i],NAME_[i]));
-      #else
-        addModel(new oneWireModel(OW_PINS[i]));
-      #endif
-    }
-  }
+    oneWireModel_init();
   #endif
 
   #ifdef MCP23017
-  {
-    constexpr uint8_t ADDR[] = MCP23017;
-    #ifdef MCP23017_NAME
-      const String NAME_[] = MCP23017_NAME;
-    #endif
-
-    int cnt=COUNT(ADDR);
-    for(int i=0;i<cnt;i++){
-      #ifdef MCP23017_NAME
-        addModel(new MCP23017Model(ADDR[i],NAME_[i]));
-      #else
-        addModel(new MCP23017Model(ADDR[i]));
-      #endif
-    }
-  }
+    MCP23017Model_init();
   #endif 
+
+  #ifdef ADS1115_ADDR
+    ADS1115_init();
+  #endif 
+
     //addModel(new TestModel("1"));
   /*addModel(new TestModel("2"));
   addModel(new TestModel("3"));*/

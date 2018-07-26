@@ -101,21 +101,22 @@ void DHTModel::init(){
       to_debug(3,"Failed to open dht config file for reding");
       return;
     }
-
-    String line = configFile.readStringUntil('\n');
-    JsonObject& root = jsonBuffer.parseObject(line);
-    if (!root.success()) {
-    to_debug(3,"dht read cofig","parseObject() failed");
-    }else{
-      #ifdef MQTT_CLIENT
-        mqtt_temp = root["mqtt_temp"].as<String>();
-        mqtt_hum = root["mqtt_hum"].as<String>();
-      #endif
-      intrval=StringToInt(root["intrval"].as<String>());
-      if(intrval<3)intrval=3;
-      active = true;
-    }
   }
+  
+  String line = configFile.readStringUntil('\n');
+  JsonObject& root = jsonBuffer.parseObject(line);
+  if (!root.success()) {
+  to_debug(3,"dht read cofig","parseObject() failed");
+  }else{
+    #ifdef MQTT_CLIENT
+      mqtt_temp = root["mqtt_temp"].as<String>();
+      mqtt_hum = root["mqtt_hum"].as<String>();
+    #endif
+    intrval=StringToInt(root["intrval"].as<String>());
+    if(intrval<3)intrval=3;
+    active = true;
+  }
+
 
   to_debug(2,"DHT("+String(pin)+") init",String(name));
 }
@@ -243,3 +244,20 @@ void DHTModel::val(JsonVariant root){
     #endif
   }
 }
+
+void DHTModel_init()  {
+    constexpr uint8_t DHT_PIN_[] = DHT_PIN;
+    constexpr uint8_t DHT_TYPE_[] = DHT_TYPE;
+    #ifdef DHT_NAME
+      const String DHT_NAME_[] = DHT_NAME;
+    #endif
+
+    int cnt=COUNT(DHT_PIN_);
+    for(int i=0;i<cnt;i++){
+      #ifdef ANALOG_NAME
+        addModel(new DHTModel(DHT_PIN_[i],DHT_TYPE_[i],DHT_NAME_[i]));
+      #else
+        addModel(new DHTModel(DHT_PIN_[i],DHT_TYPE_[i]));
+      #endif
+    }
+  }

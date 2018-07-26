@@ -54,7 +54,14 @@ String stringIP(IPAddress addr) {
   return out;
 }
 
-String PrintBytes(byte addr) {
+/*String PrintBytes(byte addr) {
+  String out;
+  out = String(addr >> 4, HEX);
+  out += String(addr & 0x0f, HEX);
+  return out;
+}*/
+
+String PrintBytes(uint8_t addr) {
   String out;
   out = String(addr >> 4, HEX);
   out += String(addr & 0x0f, HEX);
@@ -64,8 +71,7 @@ String PrintBytes(byte addr) {
 String PrintBytes(uint8_t* addr, uint8_t i,uint8_t count) {
   String out;
   for (; i < count; i++) {
-    out += String(addr[i] >> 4, HEX);
-    out += String(addr[i] & 0x0f, HEX);
+    out += PrintBytes(addr[i]);
     if (i < count - 1)out += '-';
   }
   return out;
@@ -87,3 +93,9 @@ void string_to_addr(String txt,byte * addr){
   return;
 }
 #endif
+
+#undef max
+#define max(a,b) ((a)>(b)?(a):(b))
+
+#undef min
+#define min(a,b) ((a)<(b)?(a):(b))

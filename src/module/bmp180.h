@@ -88,21 +88,22 @@ void Bmp180Model::init(){
       to_debug(3,"Failed to open bmp180 config file for reding");
       return;
     }
-
-    String line = configFile.readStringUntil('\n');
-    JsonObject& root = jsonBuffer.parseObject(line);
-    if (!root.success()) {
-    to_debug(3,"bmp180 read cofig","parseObject() failed");
-    }else{
-      #ifdef MQTT_CLIENT
-        mqtt_temp = root["mqtt_temp"].as<String>();
-        mqtt_pre = root["mqtt_pre"].as<String>();
-      #endif
-      intrval=StringToInt(root["intrval"].as<String>());
-      if(intrval<3)intrval=3;
-      active = true;
-    }
   }
+
+  String line = configFile.readStringUntil('\n');
+  JsonObject& root = jsonBuffer.parseObject(line);
+  if (!root.success()) {
+  to_debug(3,"bmp180 read cofig","parseObject() failed");
+  }else{
+    #ifdef MQTT_CLIENT
+      mqtt_temp = root["mqtt_temp"].as<String>();
+      mqtt_pre = root["mqtt_pre"].as<String>();
+    #endif
+    intrval=StringToInt(root["intrval"].as<String>());
+    if(intrval<3)intrval=3;
+    active = true;
+  }
+
 
   to_debug(2,"BMP180("+String(addr)+") init",String(name));
 }
@@ -218,3 +219,27 @@ void Bmp180Model::val(JsonVariant root){
     #endif
   }
 }
+
+void Bmp180Model_init()  {
+    constexpr uint8_t BME_ADDR[] = BMP_180;
+    #ifdef BMP_180_NAME
+      const String BMP_180_NAME_[] = BMP_180_NAME;
+    #endif
+
+    int cnt=COUNT(BME_ADDR);
+    for(int i=0;i<cnt;i++){
+      #ifdef BMP_180_NAME
+        if(BME_ADDR[i]==0){
+          addModel(new Bmp180Model(BMP_180_NAME_[i]));
+        }else{
+          addModel(new Bmp180Model(BME_ADDR[i],BMP_180_NAME_[i]));
+        }
+      #else
+        if(BME_ADDR[i]==0){
+          addModel(new Bmp180Model();
+        }else{
+          addModel(new Bmp180Model(BME_ADDR[i]));
+        }
+      #endif
+    }
+  }

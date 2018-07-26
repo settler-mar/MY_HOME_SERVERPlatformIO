@@ -88,22 +88,23 @@ void Bme280Model::init(){
       to_debug(3,"Failed to open bme280 config file for reding");
       return;
     }
-
-    String line = configFile.readStringUntil('\n');
-    JsonObject& root = jsonBuffer.parseObject(line);
-    if (!root.success()) {
-    to_debug(3,"bme280 read cofig","parseObject() failed");
-    }else{
-      #ifdef MQTT_CLIENT
-        mqtt_temp = root["mqtt_temp"].as<String>();
-        mqtt_pre = root["mqtt_pre"].as<String>();
-        mqtt_hum = root["mqtt_hum"].as<String>();
-      #endif
-      intrval=StringToInt(root["intrval"].as<String>());
-      if(intrval<3)intrval=3;
-      active = true;
-    }
   }
+
+  String line = configFile.readStringUntil('\n');
+  JsonObject& root = jsonBuffer.parseObject(line);
+  if (!root.success()) {
+    to_debug(3,"bme280 read cofig","parseObject() failed");
+  }else{
+    #ifdef MQTT_CLIENT
+      mqtt_temp = root["mqtt_temp"].as<String>();
+      mqtt_pre = root["mqtt_pre"].as<String>();
+      mqtt_hum = root["mqtt_hum"].as<String>();
+    #endif
+    intrval=StringToInt(root["intrval"].as<String>());
+    if(intrval<3)intrval=3;
+    active = true;
+  }
+
 
   to_debug(2,"BME280("+String(addr)+") init",String(name));
 }
@@ -237,4 +238,28 @@ void Bme280Model::val(JsonVariant root){
       data["mqtt"]=mqtt_hum;
     #endif
   }
+}
+
+void Bme280Model_init(){
+    constexpr uint8_t BME_ADDR[] = BME_280;
+    #ifdef BME_280_NAME
+      const String BME_280_NAME_[] = BME_280_NAME;
+    #endif
+
+    int cnt=COUNT(BME_ADDR);
+    for(int i=0;i<cnt;i++){
+      #ifdef BME_280_NAME
+        if(BME_ADDR[i]==0){
+          addModel(new Bme280Model(BME_280_NAME_[i]));
+        }else{
+          addModel(new Bme280Model(BME_ADDR[i],BME_280_NAME_[i]));
+        }
+      #else
+        if(BME_ADDR[i]==0){
+          addModel(new Bme280Model();
+        }else{
+          addModel(new Bme280Model(BME_ADDR[i]));
+        }
+      #endif
+    }
 }

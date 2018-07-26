@@ -412,3 +412,19 @@ void oneWireModel::val(JsonVariant root){
   val(root,_firstOWModel);
 }
 
+
+void oneWireModel_init()  {
+    constexpr uint8_t OW_PINS[] = ONE_WIRE_PORT;
+    #ifdef ONE_WIRE_NAME
+      const String NAME_[] = ONE_WIRE_NAME;
+    #endif
+
+    int cnt=COUNT(OW_PINS);
+    for(int i=0;i<cnt;i++){
+      #ifdef ONE_WIRE_NAME
+        addModel(new oneWireModel(OW_PINS[i],NAME_[i]));
+      #else
+        addModel(new oneWireModel(OW_PINS[i]));
+      #endif
+    }
+  }

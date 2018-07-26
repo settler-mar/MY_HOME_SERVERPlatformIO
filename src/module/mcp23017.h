@@ -90,7 +90,7 @@ void MCP23017Model::init(){
 }
 
 void MCP23017Model::save(){
-  File configFile = SPIFFS.open("/config/mcp-"+String(addr)+".json", "w");
+  File configFile = SPIFFS.open("/config/mcp-"+PrintBytes(addr)+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open MCP23017 config file for writing");
     return;
@@ -114,7 +114,7 @@ void MCP23017Model::save(){
 }
 
 MCP23017Model::MCP23017Model(uint8_t addr_,String name_){
-  url="mcp23017-"+String(addr_);
+  url="mcp23017-"+PrintBytes(addr_);
 
   addr=addr_;
   name=name_;
@@ -130,7 +130,7 @@ MCP23017Model::MCP23017Model(uint8_t addr_,String name_){
 void MCP23017Model::load(){
   DynamicJsonBuffer jsonBuffer;
   
-  File configFile = SPIFFS.open("/config/mcp-"+String(addr)+".json", "r");
+  File configFile = SPIFFS.open("/config/mcp-"+PrintBytes(addr)+".json", "r");
   if (!configFile) {
     configFile = SPIFFS.open("/mcp.json", "r");
     if (!configFile) {
@@ -401,3 +401,19 @@ void MCP23017Model::val(JsonVariant root){
     val=val*2;
   }
 }
+
+void MCP23017Model_init()  {
+    constexpr uint8_t ADDR[] = MCP23017;
+    #ifdef MCP23017_NAME
+      const String NAME_[] = MCP23017_NAME;
+    #endif
+
+    int cnt=COUNT(ADDR);
+    for(int i=0;i<cnt;i++){
+      #ifdef MCP23017_NAME
+        addModel(new MCP23017Model(ADDR[i],NAME_[i]));
+      #else
+        addModel(new MCP23017Model(ADDR[i]));
+      #endif
+    }
+  }

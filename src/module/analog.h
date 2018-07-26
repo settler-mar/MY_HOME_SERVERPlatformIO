@@ -72,20 +72,21 @@ AnalogModel::AnalogModel(uint8_t p,String name_){
       to_debug(3,"Failed to open ANALOG config file for reding");
       return;
     }
-
-    String line = configFile.readStringUntil('\n');
-    JsonObject& root = jsonBuffer.parseObject(line);
-    if (!root.success()) {
-    to_debug(3,"Analog read cofig","parseObject() failed");
-    }else{
-      #ifdef MQTT_CLIENT
-        mqtt = root["mqtt"].as<String>();
-      #endif
-      intrval=StringToInt(root["intrval"].as<String>());
-      if(intrval<3)intrval=3;
-      active = true;
-    }
   }
+  
+  String line = configFile.readStringUntil('\n');
+  JsonObject& root = jsonBuffer.parseObject(line);
+  if (!root.success()) {
+  to_debug(3,"Analog read cofig","parseObject() failed");
+  }else{
+    #ifdef MQTT_CLIENT
+      mqtt = root["mqtt"].as<String>();
+    #endif
+    intrval=StringToInt(root["intrval"].as<String>());
+    if(intrval<3)intrval=3;
+    active = true;
+  }
+
 
   to_debug(2,"Analog init",name_);
 }
@@ -165,4 +166,21 @@ void AnalogModel::val(JsonVariant root){
   #ifdef MQTT_CLIENT
     data["mqtt"]=mqtt;
   #endif
+}
+
+void AnalogModel_init(){
+    //#error "SERVO_DEACTIVATION_DELAY is deprecated. Use SERVO_DELAY instead."
+    constexpr uint8_t ANALOG_PINS[] = ANALOG;
+    #ifdef ANALOG_NAME
+      const String ANALOG_NAME_[] = ANALOG_NAME;
+    #endif
+
+    int cnt=COUNT(ANALOG_PINS);
+    for(int i=0;i<cnt;i++){
+      #ifdef ANALOG_NAME
+        addModel(new AnalogModel(ANALOG_PINS[i],ANALOG_NAME_[i]));
+      #else
+        addModel(new AnalogModel(ANALOG_PINS[i]));
+      #endif
+    }
 }
