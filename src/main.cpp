@@ -4,6 +4,7 @@
 
 #include <ArduinoJson.h>          //https://github.com/bblanchon/ArduinoJson
 #include <SPI.h>
+#include <Wire.h> //для сканера
 
 #include <ESP8266WiFi.h>
 #include <WiFiClient.h>

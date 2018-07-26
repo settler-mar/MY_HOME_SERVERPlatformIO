@@ -179,6 +179,43 @@ void main_values(){
   }
 #endif
 
+void main_i2c(){
+  DynamicJsonBuffer jsonBuffer;
+  JsonArray& root = jsonBuffer.createArray();
+
+  byte error, address;
+  int nDevices;
+  nDevices = 0;
+
+  for(address = 1; address < 127; address++ )
+  {
+    // The i2c_scanner uses the return value of
+    // the Write.endTransmisstion to see if
+    // a device did acknowledge to the address.
+    Wire.beginTransmission(address);
+    error = Wire.endTransmission();
+ 
+    if (error == 0)
+    {
+      JsonObject& data = root.createNestedObject();
+      data["addr"]="0x"+PrintBytes(address);
+      data["status"]="ok";
+ 
+      nDevices++;
+    }
+    else if (error==4)
+    {
+      JsonObject& data = root.createNestedObject();
+      data["addr"]="0x"+PrintBytes(address);
+      data["status"]="err";
+    }    
+  }
+
+  String out;
+  root.printTo(out);
+  server.send ( 200, "text/html", out );
+}
+
 void HTTP_route(){
   String uri = server.uri();
   int method = server.method();
@@ -195,7 +232,8 @@ void HTTP_route(){
     }
   #endif
 
-  if(uri == "/config") main_config();
+  if(uri == "/i2c") return main_i2c();  
+  if(uri == "/config") return main_config();
   if(uri == "/values")return main_values ();
   if(uri == "/wifi.json")return handle_wifi_scan();
   /*if(uri == "/info")return main_info ();

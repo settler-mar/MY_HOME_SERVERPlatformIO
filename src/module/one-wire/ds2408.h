@@ -27,8 +27,7 @@ class ds2408 : public OWModule {
 					if(role!=255){
 						mqtt_add_out(mqtt+"/#");
 					}
-				#endif  
-
+				#endif
 				setPortVal(start^invert_);
 			}
 

@@ -145,6 +145,8 @@ void ds2450::val(JsonVariant root){
     data["code"]=local_name+"."+String(i);
     data["type"]="in.analog";
     data["val"]=value[i];
+    data["min"]=0;
+    data["max"]=5.1;
     #ifdef MQTT_CLIENT
         data["mqtt"]=mqtt+"."+String(i);
     #endif

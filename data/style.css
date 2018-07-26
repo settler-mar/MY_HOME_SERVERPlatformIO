@@ -753,3 +753,12 @@ form>*{
   font-size:16px;
   font-weight: 600;
 }
+
+.grid_item  .type_ctrl .progressbar{display: block;height: 10px;margin: auto;border: 1px solid;width: 98%;}
+
+.grid_item  .type_ctrl .progressbar span{
+  display: block;
+  background: #81c12b;
+  height: 100%;
+  -webkit-transition: all linear 0.3s;transition: all linear 0.7s;
+}

@@ -17,7 +17,14 @@ ws.onmessage = function (e) {
   for(var i=0;i<els.length;i++){
     el=els[i];
     if(el.tagName=="SPAN"){
-      el.innerText=val;
+      if(el.hasClass('progressbar')){
+        min=el.getAttribute('min');
+        max=el.getAttribute('max');
+        v=100*(val-min)/(max-min);
+        el.children[0].style.width=v.toFixed(2)+"%";
+      }else{
+        el.innerText=val;
+      }
     }
     if(el.tagName=="INPUT"){
       if(el.type=="checkbox" || el.type=="radio"){

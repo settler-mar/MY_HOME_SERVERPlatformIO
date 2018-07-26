@@ -410,7 +410,14 @@ function genControl(data_,json){
       data.enabled=false
     }
     if(type[1]=="analog"){
-      if(type[0]=="in"){
+      /*if(type[0]=="in"){
+        data.type="text";
+      }*/
+      if(typeof(json.min)!="undefined" && typeof(json.max)!="undefined"){
+        data.type="progressbar";
+        data.min=json.min;
+        data.max=json.max;
+      }else{
         data.type="text";
       }
       data.title="";
@@ -442,6 +449,24 @@ function genControl(data_,json){
       var dop_attr="update="+data.update+" onchange=ws_test(this)"
       out+="<span "+dop_attr+">";
       out+=json[data.name];
+      out+="</span>";
+    }else{
+      out+=json[data.name]; 
+    }
+  }
+  if(data.type=="progressbar"){
+    if(data.update_name && !data.update){
+      data.update=json[data.update_name]
+    }
+    
+    if(data.update){
+      var dop_attr="update="+data.update+" onchange=ws_test(this)"
+      out+="<span "+dop_attr+">";
+      out+=json[data.name];
+      out+="</span>";
+      out+="<span "+dop_attr+" class='progressbar' min="+data.min+" max="+data.max+">";
+      v=100*(json[data.name]-data.min)/(data.max-data.min);
+      out+="<span style='width:"+v.toFixed(2)+"%'><span>";
       out+="</span>";
     }else{
       out+=json[data.name]; 

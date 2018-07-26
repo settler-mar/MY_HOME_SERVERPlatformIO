@@ -54,6 +54,13 @@ String stringIP(IPAddress addr) {
   return out;
 }
 
+String PrintBytes(byte addr) {
+  String out;
+  out = String(addr >> 4, HEX);
+  out += String(addr & 0x0f, HEX);
+  return out;
+}
+
 String PrintBytes(uint8_t* addr, uint8_t i,uint8_t count) {
   String out;
   for (; i < count; i++) {
