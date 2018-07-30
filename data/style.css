@@ -762,3 +762,11 @@ form>*{
   height: 100%;
   -webkit-transition: all linear 0.3s;transition: all linear 0.7s;
 }
+
+.multiinput_wrap{
+  display:flex;
+}
+
+.multiinput_wrap * + input{
+  padding-left: 10px;
+}

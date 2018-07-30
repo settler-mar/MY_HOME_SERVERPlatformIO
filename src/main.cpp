@@ -49,6 +49,11 @@ void handle_wifi_scan();
 #include "base/base_module.h"
 //#include "module/test.h"
 
+#ifdef PID_NAME
+    #include "PID_v1.h"
+    #include "module/pid.h"
+#endif
+
 #ifdef ANALOG
     #include "module/analog.h"
 #endif
@@ -98,7 +103,6 @@ void handle_wifi_scan();
 #endif
 
 void initModel(){
-
   #ifdef ANALOG
     AnalogModel_init();
   #endif
@@ -131,6 +135,9 @@ void initModel(){
     ADS1115_init();
   #endif 
 
+  #ifdef PID_NAME
+    PIDModel_init();
+  #endif
     //addModel(new TestModel("1"));
   /*addModel(new TestModel("2"));
   addModel(new TestModel("3"));*/
@@ -194,6 +201,7 @@ void setup() {
   webSocket.onEvent(webSocketEvent);
 
   to_debug(3);
+
 }
 
 

@@ -4,6 +4,7 @@
 
 #define FILE_EDIT //+
 
+
 //#define DEBUG_ENABLE
 #define UN_drebizg 2 //+
 #define T_PERIOD 10 //+период кратности для опроса датчиков (раз в секунду)
@@ -15,6 +16,8 @@
 //#define ESP_auth_def
 #define MQTT_CLIENT //+
 
+#define PID_NAME {"Kotel PID"}
+
 /*
 #define ANALOG  { A0 }
 #define ANALOG_NAME {"А1"}
@@ -23,12 +26,12 @@
 #define BME_280_NAME {"BME_280"}
 
 #define BMP_180 { 0 }
-#define BMP_180_NAME {"BMP_180"}*/
+#define BMP_180_NAME {"BMP_180"}/**/
 
-
-/*#define DHT_PIN { D2 }
+/*
+#define DHT_PIN { D2 }
 #define DHT_TYPE {DHT11} 
-#define DHT_NAME {"DHT11"}*/
+#define DHT_NAME {"DHT11"}/**/
 
 //  DHT_TYPE:
 //  DHT11     // DHT 11 
@@ -42,9 +45,9 @@
 #define MCP23017 {0}
 //#define MCP23017_NAME {"MCP23017*"}
 
-
-//#define ADS1115_ADDR {0}
-//#define ADS1115_NAME {"ADS1115*"}
+/*
+#define ADS1115_ADDR {0}
+#define ADS1115_NAME {"ADS1115*"}*/
 
 #define BH1750_ADDR {0}
 #define BH1750_NAME {"BH1750*"}

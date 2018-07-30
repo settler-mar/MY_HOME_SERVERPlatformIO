@@ -138,8 +138,8 @@ bool DHTModel::config_http(String url_){
 
   if (server.hasArg("intrval")){
     #ifdef MQTT_CLIENT
-      mqtt = server.arg("mqtt_temp");
-      mqtt = server.arg("mqtt_hum");
+      mqtt_temp = server.arg("mqtt_temp");
+      mqtt_hum = server.arg("mqtt_hum");
     #endif
     intrval = StringToInt(server.arg("intrval"));
     if(intrval<3)intrval=3;

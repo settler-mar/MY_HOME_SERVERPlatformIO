@@ -64,7 +64,7 @@ void BH1750Model::init(){
     bme.setArrd(addr);
   }
 
-  if (!bme.begin(BH1750::ONE_TIME_HIGH_RES_MODE)) {
+  if (!bme.begin()) {
     to_debug(3,"Could not find a valid BH1750("+PrintBytes(addr)+") sensor, check wiring! ");
     active = false;
   }
@@ -201,7 +201,7 @@ void BH1750Model_init()  {
 
     int cnt=COUNT(ADDR);
     for(int i=0;i<cnt;i++){
-      #ifdef NAME_
+      #ifdef BH1750_NAME
         if(ADDR[i]==0){
           addModel(new BH1750Model(NAME_[i]));
         }else{

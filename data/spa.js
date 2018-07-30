@@ -11,7 +11,6 @@ var spa_page = (function() {
       fn:{},
     }
 
-
     function onhashchange() {
       var hash = location.hash || option.def;
       if(hash.length<2)hash=option.def;
@@ -361,7 +360,7 @@ function generateForm(pageName,data,json,source){
 
     if(data[i].prefix)out+=data[i].prefix;
 
-    out+=genControl(data[i],json);
+    out+=genControl(data[i],json,source);
 
     if(data[i].rule){
       rule_list[data[i].name]=data[i].rule;
@@ -401,7 +400,51 @@ function generateForm(pageName,data,json,source){
   }
 }
 
-function genControl(data_,json){
+function genControl(data_,json,source){
+  var types=source?(source.types||{}):{};
+  
+  function genInput(data,json,dop_attr){
+    var is_multi=false;
+    if(!dop_attr){
+      value=(json[data.name]||"");
+      dop="";;
+    }else{
+      is_multi=true;
+      value=dop_attr.value;
+      dop=dop_attr.dop;
+      if(dop_attr.is_multi){
+        dop+=" class='multiinput' type=text onchange='test_multiinput(this)' onkeyup='test_multiinput(this,true)'";
+      }
+    }
+    var out="";
+    var css="";
+    var base = "<input name="+data.name+dop+" type=text value='"+value+"'>";
+    if(data.subtype && types[data.subtype]){
+      css+="multiinput_wrap";
+      var tt=types[data.subtype];
+      for(var j=0;j<tt.length;j++){
+        if(tt[j].type=="parent"){
+          out+=base;
+        }else{
+          var n=tt[j].name;
+          tt[j].name=data.name+"_"+tt[j].name;
+          out+=genControl(tt[j],{},source);
+          tt[j].name=n; 
+        }
+      }
+    }else{
+      out+=base; 
+    }
+    
+    if(is_multi){
+      css+=" multiline_line"
+    }
+    
+    if(css.length>4)out="<div class=\""+css+"\">"+out+"</div>";
+    
+    return out;
+  }
+  
   var out='';
   var data={};
   if(data_.type=="ctrl"){
@@ -473,7 +516,7 @@ function genControl(data_,json){
     }
   }
   if(data.type=="input"){
-    out+="<input name="+data.name+" type=text value='"+(json[data.name]||"")+"'>"
+    out+=genInput(data_,json)
   }
   if(data.type=="multiinput"){
     value=json[data.name]||"";
@@ -494,7 +537,12 @@ function genControl(data_,json){
       if(data.update_name){
         dop_attr+=" update="+json[data.update_name]+" onchange=ws_test(this)";
       }
-      out+="<input name="+data.name+dop_attr+" class='multiinput' type=text value='"+value[j]+"' onchange='test_multiinput(this)' onkeyup='test_multiinput(this,true)'>"
+      dop_attr={
+        value:value[j],
+        is_multi:true,
+        dop:dop_attr,
+      }
+      out+=genInput(data,json,dop_attr);
     }
   }
   if(data.type=="password"){
@@ -563,6 +611,13 @@ function genControl(data_,json){
 
     if(href)out+='</a>'
   }
+  if(data.type=="select"){
+    out+="<select name="+data.name+">";
+    for (var prop in data.variant) {
+      out+="<option value="+prop+(value==prop?"selected":"")+">"+data.variant[prop]+"</option>";
+    }
+    out+="</select>";
+  }
   return out;
 }
 
@@ -578,7 +633,7 @@ function showAlert(txt){
 function serlise_form(form){
   out={}
 
-  els=form.querySelectorAll('[type=text],[type=hidden],[type=password],[type=radio]:checked,[type=checkbox]:checked')
+  els=form.querySelectorAll('select,[type=text],[type=hidden],[type=password],[type=radio]:checked,[type=checkbox]:checked')
   for(i=0;i<els.length;i++){
     if(els[i].value.length>0){
       if(!out[els[i].name]){
@@ -619,26 +674,27 @@ function test_rule(){
   }
 }
 
-function test_multiinput(el,not_del){
-  mt_arr=el.parentNode.querySelectorAll(':not(.anim_hide)');
-  if(!not_del && el!=mt_arr[mt_arr.length-1] && el.value.length<1){
+function test_multiinput(el_s,not_del){
+  el=el_s.closest('.multiline_line');
+  mt_arr=el.parentNode.querySelectorAll('.multiline_line:not(.anim_hide)');
+  if(!not_del && el!=mt_arr[mt_arr.length-1] && el_s.value.length<1){
     animateAndRemove(el,'anim_hide')
     return;
   }
 
-  if(el==mt_arr[mt_arr.length-1] && el.value.length>0){
+  if(el==mt_arr[mt_arr.length-1] && el_s.value.length>0){
 
-    if(el.dataset.maxLine && mt_arr.length>=el.dataset.maxLine)return
+    if(el_s.dataset.maxLine && mt_arr.length>=el_s.dataset.maxLine)return
 
     clone_el=mt_arr[0].cloneNode()
-    clone_el.value=''
+    clone_el.innerHTML=el.innerHTML;
     clone_el.classList.remove('anim_show');
     el.after(clone_el)
     clone_el.classList.add('anim_show');
     return;
   }
 
-  if(el!=mt_arr[mt_arr.length-1] && el.value.length==0 && mt_arr[mt_arr.length-1].value.length==0){
+  if(el!=mt_arr[mt_arr.length-1] && el_s.value.length==0 && mt_arr[mt_arr.length-1].querySelector('input[type=text].multiinput').value.length==0){
     animateAndRemove(mt_arr[mt_arr.length-1],'anim_hide')
   }
 }
