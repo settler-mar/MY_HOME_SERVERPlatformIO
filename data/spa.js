@@ -405,9 +405,10 @@ function genControl(data_,json,source){
   
   function genInput(data,json,dop_attr){
     var is_multi=false;
+    var value=0;
+    var dop="";
     if(!dop_attr){
       value=(json[data.name]||"");
-      dop="";;
     }else{
       is_multi=true;
       value=dop_attr.value;
@@ -428,7 +429,15 @@ function genControl(data_,json,source){
         }else{
           var n=tt[j].name;
           tt[j].name=data.name+"_"+tt[j].name;
-          out+=genControl(tt[j],{},source);
+          
+          var val=typeof(json[tt[j].name])!="undefined"?json[tt[j].name]:(is_multi?[]:"");;
+          if(is_multi){
+            val=(typeof(val)=="object")&&typeof(val[dop_attr.index])!="undefined"?val[dop_attr.index]:"";
+          };
+          var json_={};
+          json_[tt[j].name]=val;
+          
+          out+=genControl(tt[j],json_,source);
           tt[j].name=n; 
         }
       }
@@ -519,7 +528,7 @@ function genControl(data_,json,source){
     out+=genInput(data_,json)
   }
   if(data.type=="multiinput"){
-    value=json[data.name]||"";
+    var value=json[data.name]||"";
     if(typeof(value)!="object"){
       value=[value];
     }
@@ -541,6 +550,7 @@ function genControl(data_,json,source){
         value:value[j],
         is_multi:true,
         dop:dop_attr,
+        index:j
       }
       out+=genInput(data,json,dop_attr);
     }
@@ -612,9 +622,10 @@ function genControl(data_,json,source){
     if(href)out+='</a>'
   }
   if(data.type=="select"){
+    var value=json[data.name];
     out+="<select name="+data.name+">";
     for (var prop in data.variant) {
-      out+="<option value="+prop+(value==prop?"selected":"")+">"+data.variant[prop]+"</option>";
+      out+="<option value="+prop+(value==prop?" selected":"")+">"+data.variant[prop]+"</option>";
     }
     out+="</select>";
   }

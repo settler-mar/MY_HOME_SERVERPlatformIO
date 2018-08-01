@@ -155,23 +155,37 @@ bool PIDModel::config_http(String url_){
   DynamicJsonBuffer jsonBuffer;
   JsonObject& root = jsonBuffer.createObject();
 
+
   if (server.hasArg("pid_z_mqtt")){
     pid_temp_in_cnt=0;
-    if(server.hasArg("pid_temp_in_mqtt")){
-      pid_temp_in_mqtt[0]=StringToInt(server.arg("pid_temp_in_mqtt"));
-      pid_temp_in_cnt=1;
+
+    if(server.hasArg("pid_temp_in_mqtt_type")){
+      pid_temp_in_mqtt[0]=(String)server.arg("pid_temp_in_mqtt_type");
     }
     for ( uint8_t i = 0; i < server.args(); i++ ) {
-      if(server.argName ( i )=="pid_temp_in_mqtt[]"){
+      if(server.argName ( i )=="pid_temp_in_mqtt_type[]"){
         pid_temp_in_mqtt[pid_temp_in_cnt] = (String)server.arg ( i );
         pid_temp_in_cnt++;
       }
     }
+
+    pid_temp_in_cnt=0;
+    if(server.hasArg("pid_temp_in_mqtt")){
+      pid_temp_in_mqtt[0]=pid_temp_in_mqtt[0]+(String)server.arg("pid_temp_in_mqtt");
+      pid_temp_in_cnt=1;
+    }
+    for ( uint8_t i = 0; i < server.args(); i++ ) {
+      if(server.argName ( i )=="pid_temp_in_mqtt[]"){
+        pid_temp_in_mqtt[pid_temp_in_cnt]=pid_temp_in_mqtt[pid_temp_in_cnt]+(String)server.arg ( i );
+        pid_temp_in_cnt++;
+      }
+    }
     
+
     pid_z = StringToFloat(server.arg("pid_z"));
-    pid_z_mqtt = server.arg("pid_z_mqtt");
-    pid_out_mqtt = server.arg("pid_out_mqtt");
-    pid_out_mqtt_z = server.arg("pid_out_mqtt_z");
+    pid_z_mqtt = server.arg("pid_z_mqtt_type")+server.arg("pid_z_mqtt");
+    pid_out_mqtt = server.arg("pid_out_mqtt_type")+server.arg("pid_out_mqtt");
+    pid_out_mqtt_z = server.arg("pid_out_mqtt_z_type")+server.arg("pid_out_mqtt_z");
     pid_temp_in_v = server.arg("pid_temp_in_v");
     pid_out_relay_mqtt = server.arg("pid_out_relay_mqtt");
     pid_out_max = StringToFloat(server.arg("pid_out_max"));
@@ -186,16 +200,9 @@ bool PIDModel::config_http(String url_){
     PIDtemp.SetTunings(pid_i, pid_i, pid_d);
   }
 
-  JsonArray& data = root.createNestedArray("pid_temp_in_mqtt");
-  for (int j=0;j<pid_temp_in_cnt;j++){
-    data.add(pid_temp_in_mqtt[j]);
-  }
-  
-  root["pid_z_mqtt"]=pid_z_mqtt;
+ 
   root["pid_z"]=pid_z;
-  root["pid_out_mqtt"]=pid_out_mqtt;
   root["pid_temp_in_v"]=pid_temp_in_v;
-  root["pid_out_mqtt_z"]=pid_out_mqtt_z;
   root["pid_out_relay_mqtt"]=pid_out_relay_mqtt;
   root["pid_out_max"]=pid_out_max;
   root["pid_p"]=pid_p;
@@ -205,10 +212,42 @@ bool PIDModel::config_http(String url_){
   root["pid_out_d"]=pid_out_d;
 
   if (server.hasArg("pid_z_mqtt")){
-    //PID_TEMP_save();   
-    root["msg"]="Data updated.";
+    root["pid_z_mqtt"]=pid_z_mqtt;
+    root["pid_out_mqtt"]=pid_out_mqtt;
+    root["pid_out_mqtt_z"]=pid_out_mqtt_z;
+
+    JsonArray& data = root.createNestedArray("pid_temp_in_mqtt");
+    for (int j=0;j<pid_temp_in_cnt;j++){
+      data.add(pid_temp_in_mqtt[j]);
+    }
+
+    File configFile = SPIFFS.open("/config/"+url+".json", "w");
+    if (!configFile) {
+      to_debug(3,"Failed to open config file for writing");
+      root["err"]="Data updated error.";   
+    }else{
+      root.printTo(configFile);
+      configFile.close();
+      root["msg"]="Data updated.";      
+    }
   }
   
+  JsonArray& data = root.createNestedArray("pid_temp_in_mqtt");
+  JsonArray& data_t = root.createNestedArray("pid_temp_in_mqtt_type");
+
+  for (int j=0;j<pid_temp_in_cnt;j++){
+    //to_debug(3,pid_temp_in_mqtt[j]);
+    data.add(pid_temp_in_mqtt[j].substring(1));
+    data_t.add(pid_temp_in_mqtt[j].substring(0,1));
+  }
+
+  root["pid_z_mqtt"]=pid_z_mqtt.substring(1);
+  root["pid_z_mqtt_type"]=pid_z_mqtt.substring(0,1);
+  root["pid_out_mqtt"]=pid_out_mqtt.substring(1);
+  root["pid_out_mqtt_type"]=pid_out_mqtt.substring(0,1);
+  root["pid_out_mqtt_z"]=pid_out_mqtt_z.substring(1);
+  root["pid_out_mqtt_z_type"]=pid_out_mqtt_z.substring(0,1);
+
   String out;
   root.printTo(out);
   server.send ( 200, "text/html", out );
