@@ -78,3 +78,20 @@ void ModelSetLocal(BaseModule* model,String addr,String val_s,String addr08,byte
     model->addrIn(addr,val_s,addr08,j);
     ModelSetLocal(model->next(),addr,val_s,addr08,j);
 }
+
+void pub_value(String addr,float val){
+  String type=addr.substring(0,1);    
+  addr=addr.substring(1);
+  
+  #ifdef MQTT_CLIENT
+    if(type=="m"){
+        mqtt_pub(addr,String(val));
+        return;
+    }
+  #endif
+
+  if(type=="l"){
+    local_pub(addr,val); 
+    return;
+  }
+}

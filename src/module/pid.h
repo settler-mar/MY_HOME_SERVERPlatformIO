@@ -6,8 +6,12 @@ class PIDModel : public BaseModule {
     bool config_http(String url);
     void val(JsonVariant root);
 
+    void mqttIn(String,String,byte,String);
+    void addrIn(String,String,String,byte);
   private:
     void configJson();
+    bool save();
+    void dataIn(String,String);
     String baseJson="/pages_base/pid.json";
     
     String pid_temp_in_mqtt[10];
@@ -81,12 +85,12 @@ PIDModel::PIDModel(uint8_t p,String name_){
     pid_temp_in[j]=0;
   }
   pid_temp_in_cnt=0;
-  pid_z_mqtt="/pid/in";
+  pid_z_mqtt="m/pid/in";
   pid_z=24.3;
-  pid_out_mqtt="/pid/out_val";
-  pid_out_mqtt_z="/pid/pid_out_mqtt_z";
-  pid_temp_in_v="/pid/pid_temp_in";
-  pid_out_relay_mqtt="/pid/relay";
+  pid_out_mqtt="m/pid/out_val";
+  pid_out_mqtt_z="m/pid/pid_out_mqtt_z";
+  pid_temp_in_v="m/pid/pid_temp_in";
+  pid_out_relay_mqtt="m/pid/relay";
   pid_out_max=90;
   pid_p=8.6;
   pid_i=0.5;
@@ -149,12 +153,83 @@ PIDModel::PIDModel(uint8_t p,String name_){
   to_debug(2,"PID init",name_);
 }
 
+void PIDModel::mqttIn(String mqtt_str,String mqtt08,byte index,String val_s){
+    mqtt_str="m"+mqtt_str;
+    dataIn(mqtt_str,val_s);
+}
+
+void PIDModel::addrIn(String addr,String val,String addr08,byte j){
+    addr="l"+addr;
+    dataIn(addr,val);
+}
+
+void PIDModel::dataIn(String mqtt_str,String val_s){
+    for(byte i=0;i<pid_temp_in_cnt;i++  ) {
+        if(pid_temp_in_mqtt[i]==mqtt_str){
+            pid_temp_in[i]=StringToFloat(val_s);
+        }
+    }
+
+    if(pid_z_mqtt==mqtt_str){
+        pid_z=StringToFloat(val_s);
+        save();
+    }
+
+    if(pid_out_mqtt==mqtt_str){
+        pid_out_t=StringToFloat(val_s);
+        //сильное охлаждение
+        if(pid_out_t<pid_out-pid_out_d && pid_relay_status==0){
+            pid_relay_status=255;
+            pub_value(pid_out_relay_mqtt,255);
+        }
+
+        //перегрев
+        if(pid_out_t>pid_out+pid_out_d && pid_relay_status!=0){
+        pid_relay_status=0;
+            pub_value(pid_out_relay_mqtt,0);
+        }
+    }
+}
+
+bool PIDModel::save(){
+  DynamicJsonBuffer jsonBuffer;
+  JsonObject& root = jsonBuffer.createObject();
+
+  root["pid_z"]=pid_z;
+  root["pid_temp_in_v"]=pid_temp_in_v;
+  root["pid_out_relay_mqtt"]=pid_out_relay_mqtt;
+  root["pid_out_max"]=pid_out_max;
+  root["pid_p"]=pid_p;
+  root["pid_i"]=pid_i;
+  root["pid_d"]=pid_d;
+  root["pid_t"]=pid_time;
+  root["pid_out_d"]=pid_out_d;
+
+  root["pid_z_mqtt"]=pid_z_mqtt;
+  root["pid_out_mqtt"]=pid_out_mqtt;
+  root["pid_out_mqtt_z"]=pid_out_mqtt_z;
+
+  JsonArray& data = root.createNestedArray("pid_temp_in_mqtt");
+  for (int j=0;j<pid_temp_in_cnt;j++){
+    data.add(pid_temp_in_mqtt[j]);
+  }
+
+  File configFile = SPIFFS.open("/config/"+url+".json", "w");
+  if (!configFile) {
+    to_debug(3,"Failed to open config file for writing"); 
+    return false;
+  }else{
+    root.printTo(configFile);
+    configFile.close();
+    return true;      
+  }
+}
+
 bool PIDModel::config_http(String url_){
   if(url_!="/"+url) return false;
 
   DynamicJsonBuffer jsonBuffer;
   JsonObject& root = jsonBuffer.createObject();
-
 
   if (server.hasArg("pid_z_mqtt")){
     pid_temp_in_cnt=0;
@@ -180,7 +255,6 @@ bool PIDModel::config_http(String url_){
         pid_temp_in_cnt++;
       }
     }
-    
 
     pid_z = StringToFloat(server.arg("pid_z"));
     pid_z_mqtt = server.arg("pid_z_mqtt_type")+server.arg("pid_z_mqtt");
@@ -200,7 +274,6 @@ bool PIDModel::config_http(String url_){
     PIDtemp.SetTunings(pid_i, pid_i, pid_d);
   }
 
- 
   root["pid_z"]=pid_z;
   root["pid_temp_in_v"]=pid_temp_in_v;
   root["pid_out_relay_mqtt"]=pid_out_relay_mqtt;
@@ -212,23 +285,10 @@ bool PIDModel::config_http(String url_){
   root["pid_out_d"]=pid_out_d;
 
   if (server.hasArg("pid_z_mqtt")){
-    root["pid_z_mqtt"]=pid_z_mqtt;
-    root["pid_out_mqtt"]=pid_out_mqtt;
-    root["pid_out_mqtt_z"]=pid_out_mqtt_z;
-
-    JsonArray& data = root.createNestedArray("pid_temp_in_mqtt");
-    for (int j=0;j<pid_temp_in_cnt;j++){
-      data.add(pid_temp_in_mqtt[j]);
-    }
-
-    File configFile = SPIFFS.open("/config/"+url+".json", "w");
-    if (!configFile) {
-      to_debug(3,"Failed to open config file for writing");
-      root["err"]="Data updated error.";   
+    if(save()){
+      root["msg"]="Data updated.";   
     }else{
-      root.printTo(configFile);
-      configFile.close();
-      root["msg"]="Data updated.";      
+      root["err"]="Data updated error.";
     }
   }
   
@@ -288,24 +348,25 @@ void PIDModel::loop(){
     Serial.print("pid_relay_status= ");
     Serial.println(pid_relay_status);
     Serial.println();*/
-    String t;
-    t=pid_out;
-    mqtt_pub(pid_out_mqtt_z,t);
-    t=pid_in;
-    mqtt_pub(pid_temp_in_v,t);
-    t=pid_z;
-    mqtt_pub(pid_z_mqtt,t);
+    pub_value(pid_out_mqtt_z,pid_out);
+    local_pub(url+".temp_out",pid_out); 
+    pub_value(pid_temp_in_v,pid_in);
+    local_pub(url+".temp_sr",pid_in); 
+    pub_value(pid_z_mqtt,pid_z);
+    local_pub(url+".temp_z",pid_z); 
         
     //сильное охлаждение
     if(pid_out_t<pid_out-pid_out_d && pid_relay_status==0){
       pid_relay_status=255;
-      mqtt_pub(pid_out_relay_mqtt,"255");
+      pub_value(pid_out_relay_mqtt,255);
+      local_pub(url+".relay",pid_z); 
     }
 
     //перегрев
     if(pid_out_t>pid_out+pid_out_d && pid_relay_status!=0){
       pid_relay_status=0;
-      mqtt_pub(pid_out_relay_mqtt,"0");
+      pub_value(pid_out_relay_mqtt,0);
+      local_pub(url+".relay",pid_z); 
     }
 }
 
@@ -317,16 +378,51 @@ void PIDModel::menuItem(JsonVariant root){
 }
 
 void PIDModel::val(JsonVariant root){
-  /*JsonArray& array = root;
+  JsonArray& array = root;
   JsonObject& data = array.createNestedObject();
   data["title"]=name;
   data["href"]="/#"+url;
-  data["code"]=url;
+
+/*  data["code"]=url;
   data["type"]="in.PID";
   data["val"]=level;
-  #ifdef MQTT_CLIENT
-    data["mqtt"]=mqtt;
-  #endif*/
+  data["mqtt"]=mqtt;*/
+
+  JsonArray& array2=data.createNestedArray("data");
+  {
+    JsonObject& data = array2.createNestedObject();
+    data["code"]=url+".temp_sr";
+    data["type"]="out.analog";
+    data["min"]="-40";
+    data["max"]="150";
+    data["val"]=pid_in;
+    data["mqtt"]=pid_temp_in_v.substring(1);
+  }
+  {
+    JsonObject& data = array2.createNestedObject();
+    data["code"]=url+".temp_z";
+    data["type"]="out.analog";
+    data["min"]="-40";
+    data["max"]="150";
+    data["val"]=pid_z;
+    data["mqtt"]=pid_z_mqtt.substring(1);
+  }
+  {
+    JsonObject& data = array2.createNestedObject();
+    data["code"]=url+".temp_out";
+    data["type"]="out.analog";
+    data["min"]="-40";
+    data["max"]="150";
+    data["val"]=pid_out;
+    data["mqtt"]=pid_out_mqtt_z.substring(1);
+  }
+  {
+    JsonObject& data = array2.createNestedObject();
+    data["code"]=url+".relay";
+    data["type"]="in.didgi";
+    data["val"]=pid_relay_status;
+    data["mqtt"]=pid_out_relay_mqtt.substring(1);
+  }
 }
 
 void PIDModel_init(){
