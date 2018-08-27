@@ -125,7 +125,9 @@ PIDModel::PIDModel(uint8_t p,String name_){
   }else{
     for( const auto& value : root["pid_temp_in_mqtt"].as<JsonArray>() ) {
       pid_temp_in_mqtt[pid_temp_in_cnt]=value.as<String>();
-      mqtt_add_out(pid_temp_in_mqtt[pid_temp_in_cnt]);
+      #ifdef MQTT_CLIENT
+        mqtt_add_out(pid_temp_in_mqtt[pid_temp_in_cnt]);
+      #endif
       pid_temp_in_cnt++;
     }
       
@@ -144,8 +146,10 @@ PIDModel::PIDModel(uint8_t p,String name_){
     pid_out_d = StringToFloat(root["pid_out_d"].as<String>());
   }
 
-  mqtt_add_out(pid_z_mqtt);
-  mqtt_add_out(pid_out_mqtt);
+  #ifdef MQTT_CLIENT
+    mqtt_add_out(pid_z_mqtt);
+    mqtt_add_out(pid_out_mqtt);
+  #endif
 
   PIDtemp.SetOutputLimits(20, pid_out_max);
   PIDtemp.SetTunings(pid_i, pid_i, pid_d);
@@ -170,9 +174,10 @@ void PIDModel::dataIn(String mqtt_str,String val_s){
         }
     }
 
-    if(pid_z_mqtt==mqtt_str){
+    if((pid_z_mqtt==mqtt_str) || (mqtt_str=="l"+url+".temp_z")){
         pid_z=StringToFloat(val_s);
         save();
+        local_pub(url+".temp_z",pid_z); 
     }
 
     if(pid_out_mqtt==mqtt_str){
@@ -359,14 +364,14 @@ void PIDModel::loop(){
     if(pid_out_t<pid_out-pid_out_d && pid_relay_status==0){
       pid_relay_status=255;
       pub_value(pid_out_relay_mqtt,255);
-      local_pub(url+".relay",pid_z); 
+      local_pub(url+".relay",255); 
     }
 
     //перегрев
     if(pid_out_t>pid_out+pid_out_d && pid_relay_status!=0){
       pid_relay_status=0;
       pub_value(pid_out_relay_mqtt,0);
-      local_pub(url+".relay",pid_z); 
+      local_pub(url+".relay",0); 
     }
 }
 
@@ -392,7 +397,7 @@ void PIDModel::val(JsonVariant root){
   {
     JsonObject& data = array2.createNestedObject();
     data["code"]=url+".temp_sr";
-    data["type"]="out.analog";
+    data["type"]="in.analog";
     data["min"]="-40";
     data["max"]="150";
     data["val"]=pid_in;
@@ -410,9 +415,9 @@ void PIDModel::val(JsonVariant root){
   {
     JsonObject& data = array2.createNestedObject();
     data["code"]=url+".temp_out";
-    data["type"]="out.analog";
-    data["min"]="-40";
-    data["max"]="150";
+    data["type"]="in.analog";
+    data["min"]="-10";
+    data["max"]="50";
     data["val"]=pid_out;
     data["mqtt"]=pid_out_mqtt_z.substring(1);
   }

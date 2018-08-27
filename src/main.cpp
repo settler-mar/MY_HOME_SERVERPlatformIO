@@ -18,6 +18,8 @@
 
 #include "../config.h"
 
+#include "base/pre.h"
+
 #include "base/base_module_pre.h"
 #include "base/global.h"
 #include "base/convert.h"

@@ -37,7 +37,9 @@ class ds2408 : public OWModule {
 			virtual void loop();
 			virtual void val(JsonVariant/*,JsonVariant*/);
 			virtual void addrIn(String ,String ,String ,byte );
-			virtual void mqttIn(String,String,byte,String);
+            #ifdef MQTT_CLIENT
+    		  virtual void mqttIn(String,String,byte,String);
+            #endif
 		private:
 			void updateOutPin(byte,String,byte inv=0);
 			void setPortVal(byte);
@@ -315,11 +317,13 @@ void ds2408::updateOutPin(byte j,String val_s,byte inv){
 	}
 }
 
-void ds2408::mqttIn(String mqtt_full,String mqtt08,byte j,String val_s){
+#ifdef MQTT_CLIENT
+  void ds2408::mqttIn(String mqtt_full,String mqtt08,byte j,String val_s){
 	if(a0==0x12 && mqtt!=mqtt_full) return;
 	if(a0!=0x12 && mqtt!=mqtt08) return;
 	updateOutPin(j,val_s);
-}
+  }
+#endif
 
 void ds2408::addrIn(String addr,String val,String addr08,byte j){
 	if(a0==0x12 && local_name!=addr) return;

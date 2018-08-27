@@ -1,3 +1,7 @@
+#define PCA9685_MAX_VALUE       0xFFF
+#define PCA9685_FULL_ON         0xFFF
+#define PCA9685_FULL_OFF        0x0
+
 class PCA9685Model : public BaseModule { 
   public:  
     PCA9685Model(uint8_t addr_,String name_="PCA9685");
@@ -5,7 +9,9 @@ class PCA9685Model : public BaseModule {
     void menuItem(JsonVariant root);
     bool config_http(String url);
     void val(JsonVariant root);
-    void mqttIn(String,String,byte,String);
+    #ifdef MQTT_CLIENT
+        void mqttIn(String,String,byte,String);
+    #endif
     void addrIn(String,String,String,byte);
 
   private:
