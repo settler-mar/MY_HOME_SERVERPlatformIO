@@ -5,7 +5,9 @@ class MCP23017Model : public BaseModule {
     void menuItem(JsonVariant root);
     bool config_http(String url);
     void val(JsonVariant root);
-    void mqttIn(String,String,byte,String);
+    #ifdef MQTT_CLIENT
+        void mqttIn(String,String,byte,String);
+    #endif
     void addrIn(String,String,String,byte);
 
   private:
@@ -348,21 +350,21 @@ void MCP23017Model::updateOutPin(byte j,String val_s,byte inv){
   }
 }
 
-void MCP23017Model::mqttIn(String mqtt_full,String mqtt08,byte j,String val_s){
-  if(mqtt08!=mqtt)return;
+#ifdef MQTT_CLIENT
+  void MCP23017Model::mqttIn(String mqtt_full,String mqtt08,byte j,String val_s){
+    if(mqtt08!=mqtt)return;
 
-  word inv = invert;
-  if(j>0){
-    inv=inv>>j;
+    word inv = invert;
+    if(j>0){
+        inv=inv>>j;
+    }
+    inv = inv & 1;
+    updateOutPin(j,val_s,(inv==1?1:0));
   }
-  inv = inv & 1;
-  updateOutPin(j,val_s,(inv==1?1:0));
-}
-
+#endif
 
 void MCP23017Model::addrIn(String addr,String val,String addr08,byte j){
     if(addr08!=url)return;
-    
     updateOutPin(j,val,0);
 }
 

@@ -435,7 +435,20 @@ function genControl(data_,json,source){
             val=(typeof(val)=="object")&&typeof(val[dop_attr.index])!="undefined"?val[dop_attr.index]:"";
           };
           var json_={};
-          json_[tt[j].name]=val;
+          
+          
+          if(tt[j].type=="checkbox"){
+            tt[j].title=Math.pow(2,dop_attr.index);
+            var v=0;
+            if(typeof(json[tt[j].name])!=="undefined"){
+              if(json[tt[j].name].indexOf(tt[j].title)>=0){
+                v=1;
+              }
+            }
+            tt[j].value=v;
+          }else{
+            json_[tt[j].name]=val;
+          }
           
           out+=genControl(tt[j],json_,source);
           tt[j].name=n; 
@@ -469,6 +482,7 @@ function genControl(data_,json,source){
         data.type="progressbar";
         data.min=json.min;
         data.max=json.max;
+        data.edit=(type[0]=="out"?true:false);
       }else{
         data.type="text";
       }
@@ -517,8 +531,26 @@ function genControl(data_,json,source){
       out+=json[data.name];
       out+="</span>";
       out+="<span "+dop_attr+" class='progressbar' min="+data.min+" max="+data.max+">";
-      v=100*(json[data.name]-data.min)/(data.max-data.min);
-      out+="<span style='width:"+v.toFixed(2)+"%'><span>";
+      v=parseFloat(json[data.name]?json[data.name]:0);
+      min=parseFloat(data.min?data.min:0);
+      max=parseFloat(data.max?data.max:0);
+      if(min==max)max+=100;
+      v=100*(v-min)/(max-min);
+      if(v<0)v=0;
+      if(v>100)v=100;
+      if(data.edit){
+        out+="<span class='ctrl'>";
+        var f=0;
+        if(max-min<50){
+          f=2;
+        }
+        for(var j=0;j<=50;j++){
+          var val=min+(max-min)*(j/50);
+          out+="<span onclick=\"ws_test(this)\" value='"+val.toFixed(f)+"'></span>";
+        }
+        out+="</span>";
+      }
+      out+="<span style='width:"+v.toFixed(2)+"%'></span>";
       out+="</span>";
     }else{
       out+=json[data.name]; 
@@ -533,7 +565,16 @@ function genControl(data_,json,source){
       value=[value];
     }
     if(value.length==0 || value[value.length-1].length!=0){
-      value.push("")
+      if(data.maxLine && value.length>=data.maxLine){
+        
+      }else{
+        value.push("")
+      }
+    }
+    if(typeof(data.minLine)!=="undefined" && data.minLine>value.length){
+      for (var j=value.length;j<data.minLine;j++){
+        value.push("")
+      }
     }
     for (var j=0;j<value.length;j++){
       dop_attr=''
@@ -745,7 +786,16 @@ function ws_test(el){
     }else{
       val=el.value;
     }
+    addr=el.attributes['update'].value;
+  }else if(el.tagName=="SPAN"){
+    if(el.parentElement.parentElement.classList.value=="progressbar"){
+      val=el.attributes['value'].value
+      addr=el.parentElement.parentElement.attributes['update'].value;
+    }
+  }else{
+    return;
   }
-  str=el.attributes['update'].value+"#"+val;
+  
+  str=addr+"#"+val;
   ws.send(str);
 }

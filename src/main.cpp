@@ -1,7 +1,6 @@
 #include <Arduino.h>
 #include <FS.h>
 
-
 #include <ArduinoJson.h>          //https://github.com/bblanchon/ArduinoJson
 #include <SPI.h>
 #include <Wire.h> //для сканера
@@ -102,6 +101,11 @@ void handle_wifi_scan();
   #include "module/bh1750.h"
 #endif
 
+#ifdef PCA9685_ADDR
+  #include <PCA9685.h>
+  #include "module/pca9685_.h"
+#endif
+
 void initModel(){
   #ifdef ANALOG
     AnalogModel_init();
@@ -134,6 +138,10 @@ void initModel(){
   #ifdef ADS1115_ADDR
     ADS1115_init();
   #endif 
+
+  #ifdef PCA9685_ADDR
+    PCA9685Model_init();
+  #endif
 
   #ifdef PID_NAME
     PIDModel_init();

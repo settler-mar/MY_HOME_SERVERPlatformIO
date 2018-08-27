@@ -49,11 +49,7 @@ void Bmp180Model::configJson(){
     removeItemByName(JSON["data"],"mqtt_temp");
     removeItemByName(JSON["data"],"mqtt_pre");
   #endif
-  #ifndef LOACAL_DO
-    removeItemByName(JSON["data"],"local_name_temp");
-    removeItemByName(JSON["data"],"local_name_pre");
-  #endif
-
+  
   configFile = SPIFFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open JSON file for writing");

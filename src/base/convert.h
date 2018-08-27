@@ -32,8 +32,13 @@ int StringToInt(String txt){
 }
 
 int StringToWord(String txt){
-  word buf;
-  buf=txt.toInt();
+  word buf=0;
+  String t;
+  for(byte v=0;v<txt.length();v++){
+      t=txt.charAt(v);
+      buf=buf*10+t.toInt();
+  }
+  //buf=txt.toInt();
   return buf;
 }
 

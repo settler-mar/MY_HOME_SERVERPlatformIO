@@ -51,3 +51,10 @@
 
 #define BH1750_ADDR {0}
 #define BH1750_NAME {"BH1750*"}
+
+#define PCA9685_ADDR {0}
+#define PCA9685_NAME {"PCA9685*"}
+
+#define PCA9685_MAX_VALUE       0xFFF
+#define PCA9685_FULL_ON         0xFFF
+#define PCA9685_FULL_OFF        0x0

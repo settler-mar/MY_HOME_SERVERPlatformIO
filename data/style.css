@@ -140,7 +140,7 @@ section.show{
           transition-delay: 0s;
 }
 section.show .content{
-  max-height: 1000px;
+  max-height: 100000px;
   opacity:1;
   -webkit-transform: rotate3d(1,0,0.1,0deg) translate3d(0px,0px,0);
   transform: rotate3d(1,0,0.1,0deg) translate3d(0px,0px,0);
@@ -263,11 +263,11 @@ table a:hover {
   position: relative;
   font-size: 20px;
   line-height: 26px;
-  max-height:320px;
+  /* max-height:320px; */
   /* overflow:hidden */
   opacity: 1;
   -webkit-transform: rotate3d(1,0,0,0deg);
-          transform: rotate3d(1,0,0,0deg);
+  transform: rotate3d(1,0,0,0deg);
 }
 [text]{
   border: 1px solid #68b701;
@@ -285,6 +285,7 @@ table a:hover {
   background: #dededf;
   padding: 0px 3px;
   line-height: 16px;
+  counter-reset: section_ml -1;
 }
 input{
   width: 100%;
@@ -323,7 +324,10 @@ input{
     transition: all linear 0.2s;
     min-height: 1em;
     text-align: center;
+    cursor: pointer;
 }
+[type=radio][disabled]+span,
+[type=checkbox][disabled]+span{cursor: default;}
 [type=radio]:checked+span{
     background: #68b705;
     border-color: #81c12b;
@@ -339,9 +343,7 @@ input{
 [type=checkbox]+span:before{
   content:attr(off);
 }
-.label{
-counter-reset: section;
-}
+.label{counter-reset: section;}
 label span{
   counter-increment: section;
   position: relative;
@@ -746,21 +748,52 @@ form>*{
 .grid_item  .radio span:after{
   display:none
 }
-.grid_item  .item_control span{
+.grid_item .item_control span{
   width: 80%;
+  /* margin-top: -10px; */
 }
+
+.grid_item .type_ctrl .progressbar .ctrl{
+  position: absolute;
+  width: 100%;
+  /* overflow: hidden; */
+  display: flex;
+  background: none;
+}
+.grid_item .type_ctrl .progressbar .ctrl>span{
+  opacity:0.1;
+  background: #090;
+  cursor:pointer;
+  margin-top: 0;
+  -webkit-transition: all linear 0.2s;
+  transition: all linear 0.2s;
+}
+
+.grid_item .type_ctrl .progressbar .ctrl>span:hover{
+  opacity:1;
+  margin-top: -10px;
+}
+
 .grid_item  .item_control label{
   font-size:16px;
   font-weight: 600;
 }
 
-.grid_item  .type_ctrl .progressbar{display: block;height: 10px;margin: auto;border: 1px solid;width: 98%;}
-
-.grid_item  .type_ctrl .progressbar span{
+.grid_item  .type_ctrl .progressbar{
   display: block;
-  background: #81c12b;
+  height: 10px;
+  margin: auto;
+  border: 1px solid;
+  width: 98%;
+  position: relative;
+}
+
+.grid_item .type_ctrl .progressbar>span{
+  display: block;
+  background: #7bd700;
   height: 100%;
-  -webkit-transition: all linear 0.3s;transition: all linear 0.7s;
+  -webkit-transition: all linear 0.7s;
+  transition: all linear 0.7s;
 }
 
 .multiinput_wrap{
@@ -769,4 +802,17 @@ form>*{
 
 .multiinput_wrap * + input{
   padding-left: 10px;
+}
+.multiline_line:before{
+  content: counter(section_ml);
+  counter-increment: section_ml;
+  display: inline-block;
+  font-size: 0.8em;
+  padding-top: 0.2em;
+  width: 20px;
+  text-align:right;
+  padding-right: 3px;
+}
+.multiline_line .radio span:after{
+  display:none;
 }

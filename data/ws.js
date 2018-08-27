@@ -21,7 +21,13 @@ ws.onmessage = function (e) {
         min=el.getAttribute('min');
         max=el.getAttribute('max');
         v=100*(val-min)/(max-min);
-        el.children[0].style.width=v.toFixed(2)+"%";
+        if(v<0)v=0;
+        if(v>100)v=100;
+        if(el.children[0].classList.value=='ctrl'){
+          el.children[1].style.width=v.toFixed(2)+"%";
+        }else{
+          el.children[0].style.width=v.toFixed(2)+"%";
+        }
       }else{
         el.innerText=val;
       }
