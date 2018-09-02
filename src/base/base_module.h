@@ -1,7 +1,7 @@
 class BaseModule   // название класса
 {
   public:
-    void loop(){};
+    virtual void loop(){}
     virtual void menuItem(JsonVariant root);
     virtual bool config_http(String url);
     virtual void val(JsonVariant root);

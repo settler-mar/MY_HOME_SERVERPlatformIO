@@ -16,15 +16,18 @@
 //#define ESP_auth_def
 #define MQTT_CLIENT //+
 
-#define PID_NAME {"Kotel PID"}
+//#define PID_NAME {"Kotel PID"}
+
+#define ANALOG  { A0 }
+#define ANALOG_NAME {"А1"}/**/
+
+#define DIDGI_PINS  { 0 }
+#define DIDGI_NAME {"D0"}/**/
+/*
+#define BME_280 { 0 }
+#define BME_280_NAME {"BME_280"}/**/
 
 /*
-#define ANALOG  { A0 }
-#define ANALOG_NAME {"А1"}
-
-#define BME_280 { 0 }
-#define BME_280_NAME {"BME_280"}
-
 #define BMP_180 { 0 }
 #define BMP_180_NAME {"BMP_180"}/**/
 
@@ -39,22 +42,19 @@
 //  DHT21     // DHT 21 (AM2301)
 
 
-#define ONE_WIRE_PORT { D3 }
+//#define ONE_WIRE_PORT { D3 }
 //#define ONE_WIRE_NAME {"ONE WIRE"}
 
-#define MCP23017 {0}
+//#define MCP23017 {0}
 //#define MCP23017_NAME {"MCP23017*"}
 
-/*
-#define ADS1115_ADDR {0}
-#define ADS1115_NAME {"ADS1115*"}*/
 
-#define BH1750_ADDR {0}
-#define BH1750_NAME {"BH1750*"}
+/*#define ADS1115_ADDR {0}
+#define ADS1115_NAME {"ADS1115*"}/**/
 
-#define PCA9685_ADDR {0}
-#define PCA9685_NAME {"PCA9685*"}
+//#define BH1750_ADDR {0}
+//#define BH1750_NAME {"BH1750*"}
 
-#define PCA9685_MAX_VALUE       0xFFF
-#define PCA9685_FULL_ON         0xFFF
-#define PCA9685_FULL_OFF        0x0
+//#define PCA9685_ADDR {0}
+//#define PCA9685_NAME {"PCA9685"}
+

@@ -59,6 +59,10 @@ void handle_wifi_scan();
     #include "module/analog.h"
 #endif
 
+#ifdef DIDGI_PINS
+    #include "module/didgi.h"
+#endif
+
 #ifdef BME_280
   #include <Adafruit_BME280.h>
   #include "module/bme280.h"
@@ -111,6 +115,10 @@ void handle_wifi_scan();
 void initModel(){
   #ifdef ANALOG
     AnalogModel_init();
+  #endif
+
+  #ifdef DIDGI_PINS
+    DidgiModel_init();
   #endif
 
   #ifdef BH1750_ADDR
@@ -235,7 +243,7 @@ void loop() {
 
     if(t_sec!=last_sec){
       last_sec=t_sec;
-
+      to_debug(2,"start loop");
       loopModel(_firstModel);
 
       if(start_init){
