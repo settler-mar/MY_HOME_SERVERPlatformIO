@@ -174,10 +174,30 @@ void main_values(){
 #ifdef WEB_REBOOT
   void softRestart(){
     server.send ( 200, "text/html", "reset...." );
+    delay(100);
+    //ESP.restart();
     //ESP.reset();
-    ESP.restart();
+    //delay(100);
+    WiFi.forceSleepBegin();
+    wdt_reset(); 
+    ESP.restart(); 
+    while(1)wdt_reset();
   }
 #endif
+
+void main_info(){
+  String out="Mhome\n";
+  out+=(String)VERSION+"\n";
+  out+=config.name+"\n";
+  out+=(String)ESP.getChipId()+"\n";
+  out+=(String)ESP.getFlashChipRealSize()+"\n";
+  out+=(String)ESP.getFlashChipSpeed()+"\n";
+  out+=(String)ESP.getVcc()+"\n";
+  out+=(String)WiFi.SSID()+"\n";
+  out+=(String)WiFi.RSSI()+"\n";
+  
+  server.send ( 200, "text/html", out);
+}
 
 void main_i2c(){
   DynamicJsonBuffer jsonBuffer;
@@ -236,9 +256,9 @@ void HTTP_route(){
   if(uri == "/config") return main_config();
   if(uri == "/values")return main_values ();
   if(uri == "/wifi.json")return handle_wifi_scan();
-  /*if(uri == "/info")return main_info ();
-  if(uri == "/firmware_config")return firmware_config ();
-  if(uri == "/networks")return listNetworks ();*/
+  if(uri == "/info")return main_info ();
+  ///if(uri == "/firmware_config")return firmware_config ();//данные для congih.h
+  if(uri == "/networks")return listNetworks ();
 
   #ifdef WEB_REBOOT
     if(uri == "/restart")return softRestart();

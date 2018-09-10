@@ -177,7 +177,7 @@ void setup() {
   to_debug(3,"Chip Speed", ESP.getFlashChipSpeed());
 
   to_debug();
-  //listNetworks();
+  listNetworks();
 
   to_debug(3,"Mounting FS...");
   if (!SPIFFS.begin()) {
@@ -243,7 +243,6 @@ void loop() {
 
     if(t_sec!=last_sec){
       last_sec=t_sec;
-      to_debug(2,"start loop");
       loopModel(_firstModel);
 
       if(start_init){

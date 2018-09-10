@@ -13,7 +13,7 @@ class PCA9685Model : public BaseModule {
         void mqttIn(String,String,byte,String);
     #endif
     void addrIn(String,String,String,byte);
-
+    void loop();
   private:
     PCA9685 PCA;
 
@@ -39,6 +39,8 @@ class PCA9685Model : public BaseModule {
     word level[16];
     byte type[16];
     word state=0;
+    word mode=0;
+    word timer[16];
 
     word	PCA_uint_ANGLE[16];	//	максимальный угол поворота
     word	PCA_uint_ANGLE_MIN[16];	//	коэффициент заполнения для угла 0°
@@ -235,6 +237,7 @@ void PCA9685Model::updateOutPin(byte j){
   state=state|s;
 
   PCA.setChannelPWM(j,v);
+  timer[j]=0;
 }
 
 void PCA9685Model::updateOutSt(byte j,String val_s){
@@ -294,12 +297,21 @@ bool PCA9685Model::config_http(String url_){
     #endif
 
     byte temp_cnt=0;
+    mode=0;
+    if(server.hasArg("type_mode")){
+      mode=StringToInt(server.arg("type_mode"));
+    }
+
     for ( uint8_t i = 0; i < server.args(); i++ ) {
       if(server.argName ( i )=="type_type[]"){
         type[temp_cnt]=StringToInt(server.arg ( i ));
         temp_cnt++;
       }
+      if(server.argName ( i )=="type_mode[]"){
+        mode=mode+StringToInt(server.arg ( i ));
+      }
     }
+    type[mode]=mode;
   }
 
   #ifdef MQTT_CLIENT
@@ -336,6 +348,15 @@ bool PCA9685Model::config_http(String url_){
   root["addr_d"] = url+".d";
   root["id"] = addr;
   
+  JsonArray& data3 = root.createNestedArray("type_mode");
+  val=1;
+  for (int j=0;j<16;j++){
+    if(val & mode){
+      data3.add(val);
+    }
+    val=val*2;
+  }
+
   String out;
   root.printTo(out);
   server.send ( 200, "text/html", out );
@@ -365,6 +386,23 @@ void PCA9685Model::load(){
       type[j]=StringToInt(root["type"][j]);
     }
   }
+}
+
+
+void PCA9685Model::loop(){
+    if(mode==0)return;
+    word t=mode;
+    word val=1;
+    for (byte j=0;j<16;j++){
+      if(val & t){
+        timer[j]++;
+        if(timer[j]>=pulse_perion){
+          timer[j]=0;
+          updateOutSt(j,"0");
+        }
+      }
+      val=val*2;
+    }
 }
 
 void PCA9685Model_init(){

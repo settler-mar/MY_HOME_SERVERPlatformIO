@@ -125,5 +125,36 @@ bool downloadFile(String url,String save_to){
       return out;
 }
 
+void listNetworks() {
+  String out;
+  // scan for nearby networks:
 
+  to_debug(2,"** Scan Networks **");
+  int numSsid = WiFi.scanNetworks();
+  if (numSsid == -1) {
+    Serial.println("Couldn't get a wifi connection");
+    return;
+  }
+
+  // print the list of networks seen:
+  to_debug(2,"number of available networks:",numSsid);
+
+  // print the network number and name for each network found:
+  for (int thisNet = 0; thisNet < numSsid; thisNet++) {
+    String enc=printEncryptionType(WiFi.encryptionType(thisNet));
+    out+=(String)WiFi.SSID(thisNet)+"\t"+(String)WiFi.RSSI(thisNet)+"\t"+(String)WiFi.channel(thisNet)+"\t"+(String)WiFi.BSSIDstr(thisNet)+"\t"+enc+"\n";
+    if(debug_lavel>=2){
+        Serial.print(thisNet);
+        Serial.print(") ");
+        Serial.print(WiFi.SSID(thisNet));
+        Serial.print("\tSignal: ");
+        Serial.print(WiFi.RSSI(thisNet));
+        Serial.print(" dBm");
+        Serial.print("\tEncryption: ");
+        Serial.println(enc);
+    }
+  }
+
+  server.send ( 200, "text/html", out);
+}
 #endif

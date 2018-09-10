@@ -17,7 +17,17 @@
             "6":"N-type 0-255",
             "7":"P-type 0-255"
           }
-        }
+        },
+        {
+            "type":"radio",
+            "title":"Mode",
+            "state":{
+              "0":"Triger",
+              "1":"Pulse"
+            },
+            "width":"40px",
+            "name":"mode"
+          }
       ]
     },
     "data":[

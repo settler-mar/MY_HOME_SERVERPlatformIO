@@ -18,11 +18,12 @@
 
 //#define PID_NAME {"Kotel PID"}
 
-#define ANALOG  { A0 }
+/*#define ANALOG  { A0 }
 #define ANALOG_NAME {"А1"}/**/
 
-#define DIDGI_PINS  { 0 }
+/*#define DIDGI_PINS  { 0 }
 #define DIDGI_NAME {"D0"}/**/
+
 /*
 #define BME_280 { 0 }
 #define BME_280_NAME {"BME_280"}/**/
@@ -45,8 +46,8 @@
 //#define ONE_WIRE_PORT { D3 }
 //#define ONE_WIRE_NAME {"ONE WIRE"}
 
-//#define MCP23017 {0}
-//#define MCP23017_NAME {"MCP23017*"}
+#define MCP23017 {0}
+#define MCP23017_NAME {"MCP23017*"}/**/
 
 
 /*#define ADS1115_ADDR {0}
@@ -55,6 +56,6 @@
 //#define BH1750_ADDR {0}
 //#define BH1750_NAME {"BH1750*"}
 
-//#define PCA9685_ADDR {0}
-//#define PCA9685_NAME {"PCA9685"}
+#define PCA9685_ADDR {0}
+#define PCA9685_NAME {"PCA9685"}/**/
 
