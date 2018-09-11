@@ -36,9 +36,12 @@
   #include "base/auth_pre.h"
 #endif
 
-void handle_wifi_scan();
 #include "base/web_server.h"
 #include "base/net_helper.h"
+
+#ifdef wifi_ota
+  #include "base/OTA.h"
+#endif
 
 #ifdef ESP_auth_def
   #include "base/auth.h"
@@ -205,9 +208,11 @@ void setup() {
   }
   
   server_init();
+  #ifdef wifi_ota
+    OTA_init();
+  #endif
 
   if(debug_mode){
-
     return;
   }
 
@@ -224,7 +229,6 @@ void setup() {
 
 
 void loop() {
-  //constexpr uint16_t servo_delay[] = SERVO_DELAY;
   if(!debug_mode){
     t_sec = millis() / (1000 / T_PERIOD);
 
@@ -253,4 +257,7 @@ void loop() {
     webSocket.loop();
   }
   server.handleClient();
+  #ifdef wifi_ota
+    OTA_loop();
+  #endif
 }

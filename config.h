@@ -1,6 +1,6 @@
 #define wifi_ota
-#define wifi_update
-#define WEB_REBOOT
+//#define wifi_update
+#define WEB_REBOOT 
 
 #define FILE_EDIT //+
 

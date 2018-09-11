@@ -260,6 +260,15 @@ void HTTP_route(){
   ///if(uri == "/firmware_config")return firmware_config ();//данные для congih.h
   if(uri == "/networks")return listNetworks ();
 
+  #ifdef wifi_ota
+    if(uri == "/wifi_ota")return wifi_ota_init();
+  #endif
+
+  #ifdef wifi_update
+    if(uri == "/auto_update")return auto_update_init();
+    if(uri == "/auto_update_spiffs")return auto_update_spiffs_init();
+  #endif
+
   #ifdef WEB_REBOOT
     if(uri == "/restart")return softRestart();
   #endif
@@ -347,7 +356,7 @@ void nav_menu(){
   {
     JsonObject& data = root.createNestedObject();
     data["title"]="Configuration";
-    data["url"]="/config";
+    data["url"]="/#config";
   }
 
   navModel(_firstModel,root);
@@ -358,6 +367,26 @@ void nav_menu(){
     data["title"]="File manager";
     data["url"]="/edit";
   }
+  #endif
+
+  #ifdef wifi_ota
+    {
+      JsonObject& data = root.createNestedObject();
+      data["title"]="ON OTA";
+      data["url"]="/wifi_ota";
+    }
+   #endif
+   #ifdef wifi_update
+    {
+      JsonObject& data = root.createNestedObject();
+      data["title"]="UPDATE FROM NET";
+      data["url"]="/auto_update";
+    }
+    {
+      JsonObject& data = root.createNestedObject();
+      data["title"]="UPDATE spiffs";
+      data["url"]="/auto_update_spiffs";
+    }
   #endif
 
   #ifdef WEB_REBOOT
