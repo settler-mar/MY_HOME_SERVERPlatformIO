@@ -72,4 +72,8 @@ void local_pub(String adress,float val){
   webSocket.broadcastTXT(adress+"#"+String(val));
 }
 
+void local_pub(String adress,String val){
+  webSocket.broadcastTXT(adress+"#"+val);
+}
+
 #endif

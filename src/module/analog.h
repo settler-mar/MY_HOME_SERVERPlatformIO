@@ -18,13 +18,13 @@ class AnalogModel : public BaseModule {
       String mqtt;
     #endif
     boolean active;
-    int intrval;
+    int interval;
 };
 
 void AnalogModel::configJson(){
   File configFile = SPIFFS.open(baseJson, "r");
   if (!configFile) {
-    to_debug(3,"Failed to open json file");
+    to_debug(3,"Failed to open json file",baseJson);
     return;
   }
 
@@ -56,7 +56,7 @@ AnalogModel::AnalogModel(uint8_t p,String name_){
   pin=p;
   url="analog-"+String(pin);
 
-  intrval=3;
+  interval=3;
   #ifdef MQTT_CLIENT
     mqtt="/home/room1/analog_test";
   #endif
@@ -82,8 +82,8 @@ AnalogModel::AnalogModel(uint8_t p,String name_){
     #ifdef MQTT_CLIENT
       mqtt = root["mqtt"].as<String>();
     #endif
-    intrval=StringToInt(root["intrval"].as<String>());
-    if(intrval<3)intrval=3;
+    interval=StringToInt(root["interval"].as<String>());
+    if(interval<3)interval=3;
     active = true;
   }
 
@@ -97,21 +97,21 @@ bool AnalogModel::config_http(String url_){
   DynamicJsonBuffer jsonBuffer;
   JsonObject& root = jsonBuffer.createObject();
 
-  if (server.hasArg("intrval")){
+  if (server.hasArg("interval")){
     #ifdef MQTT_CLIENT
       mqtt = server.arg("mqtt");
     #endif
-    intrval = StringToInt(server.arg("intrval"));
-    if(intrval<3)intrval=3;
+    interval = StringToInt(server.arg("interval"));
+    if(interval<3)interval=3;
     active = true;
   }
 
   #ifdef MQTT_CLIENT
     root["mqtt"] = mqtt;
   #endif
-  root["intrval"]=intrval;
+  root["interval"]=interval;
 
-  if (server.hasArg("intrval")){
+  if (server.hasArg("interval")){
     File configFile = SPIFFS.open("/config/"+url+".json", "w");
     if (!configFile) {
       to_debug(3,"Failed to open config file for writing");
@@ -125,9 +125,7 @@ bool AnalogModel::config_http(String url_){
   }
 
   root["val"]=level;
-  #ifdef LOACAL_DO
-    root["local_name"] = url;
-  #endif
+  root["local_name"] = url;
   
   String out;
   root.printTo(out);
@@ -136,7 +134,7 @@ bool AnalogModel::config_http(String url_){
 }
 
 void AnalogModel::loop(){
-  byte temp_period=(t_sec % (intrval*T_PERIOD));
+  byte temp_period=(t_sec % (interval*T_PERIOD));
   if(temp_period!=0) return;
 
   level= analogRead(pin);

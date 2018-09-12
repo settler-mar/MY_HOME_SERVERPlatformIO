@@ -31,7 +31,7 @@ int StringToInt(String txt){
   return buf;
 }
 
-int StringToWord(String txt){
+word StringToWord(String txt){
   word buf=0;
   String t;
   for(byte v=0;v<txt.length();v++){

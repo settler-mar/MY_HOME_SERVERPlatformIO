@@ -43,6 +43,10 @@
   #include "base/OTA.h"
 #endif
 
+#ifdef wifi_update
+  #include "base/wifi_updater.h"
+#endif
+
 #ifdef ESP_auth_def
   #include "base/auth.h"
 #endif
@@ -115,6 +119,10 @@
   #include "module/pca9685_.h"
 #endif
 
+#ifdef RC433_PINS
+  #include "module/rc433.h"
+#endif
+
 void initModel(){
   #ifdef ANALOG
     AnalogModel_init();
@@ -158,6 +166,10 @@ void initModel(){
 
   #ifdef PID_NAME
     PIDModel_init();
+  #endif
+
+  #ifdef RC433_PINS
+    RC433Model_init();
   #endif
     //addModel(new TestModel("1"));
   /*addModel(new TestModel("2"));

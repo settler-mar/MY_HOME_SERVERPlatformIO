@@ -104,11 +104,13 @@ bool downloadFile(String url,String save_to){
 
           // file found at server
           if(httpCode == HTTP_CODE_OK) {
-              //String payload = http.getString();
+              String payload = http.getString();
               //Serial.println(payload);
               //Serial.println("[HTTP] load - ok");
+              to_debug(2,payload,"- load");
               File f = SPIFFS.open("/"+save_to, "w");
               if (!f) {
+                to_debug(2,"[HTTP] Failed to open file for writing");
                 //Serial.println("[HTTP] Failed to open file for writing");
               }else{
                 //Serial.println("[HTTP] Save - ok");
@@ -119,6 +121,7 @@ bool downloadFile(String url,String save_to){
               }
           }
       } else {
+          to_debug(2,"[HTTP] GET... failed",http.errorToString(httpCode).c_str());
           //Serial.printf("[HTTP] GET... failed, error: %s\n", http.errorToString(httpCode).c_str());
       }
       http.end();

@@ -6,3 +6,8 @@ void handle_wifi_scan();
   boolean wifi_ota_run=false;
   void wifi_ota_init();
 #endif
+
+#ifdef wifi_update
+  void auto_update_init();
+  void auto_update_spiffs_init();
+#endif

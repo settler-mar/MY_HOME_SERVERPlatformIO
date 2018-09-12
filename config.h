@@ -1,5 +1,5 @@
 #define wifi_ota
-//#define wifi_update
+#define wifi_update
 #define WEB_REBOOT 
 
 #define FILE_EDIT //+
@@ -43,19 +43,21 @@
 //  DHT21     // DHT 21 (AM2301)
 
 
-//#define ONE_WIRE_PORT { D3 }
-//#define ONE_WIRE_NAME {"ONE WIRE"}
+#define ONE_WIRE_PORT { D3 }
+//#define ONE_WIRE_NAME {"ONE WIRE"}/**/
 
 #define MCP23017 {0}
-#define MCP23017_NAME {"MCP23017*"}/**/
+//#define MCP23017_NAME {"MCP23017*"}/**/
 
 
 /*#define ADS1115_ADDR {0}
 #define ADS1115_NAME {"ADS1115*"}/**/
 
 //#define BH1750_ADDR {0}
-//#define BH1750_NAME {"BH1750*"}
+//#define BH1750_NAME {"BH1750*"}/**/
 
 #define PCA9685_ADDR {0}
-#define PCA9685_NAME {"PCA9685"}/**/
+//#define PCA9685_NAME {"PCA9685"}/**/
 
+#define RC433_PINS {D7}
+//#define RC433_NAME {"RC433**"}/**/

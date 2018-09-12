@@ -1,12 +1,32 @@
 {
-  "type":"form",
-  "title":"RC433",
-  "url":"/rc433",
-  "data":[
-    {
-      "type":"input",
-      "title":"MQTT",
-      "name":"mqtt"
-    }
-  ]
-}
+    "type":"form",
+    "title":"RC433",
+    "url":"/rc433",
+    "data":[
+       {
+          "type":"text",
+          "title":"Value",
+          "name":"val"
+       },
+       {
+          "type":"text",
+          "title":"Local adress",
+          "name":"local_name"
+       },
+       {
+          "type":"input",
+          "title":"MQTT",
+          "name":"mqtt"
+       },
+       {
+          "type":"input",
+          "title":"Интервал обновления (в секундах)",
+          "name":"interval"
+       },
+       {
+          "type":"hidden",
+          "name":"id"
+       }
+    ]
+ }
+ 
