@@ -36,9 +36,9 @@ void mqtt_subscribe(){
   to_debug(2);
   to_debug(2,"Mqtt subscribe:");
   for (int i = 0; i < mqtt_count; i++){
-    to_debug(2,i+") ",mqtt_output[i]);
+    to_debug(2,String(i)+") ",mqtt_output[i]);
     
-    if (mqtt_output[i].length()>5 && mqtt_connect) {
+    if (mqtt_output[i].length()>2 && mqtt_connect) {
       mqtt.subscribe(mqtt_output[i]);
     }
   }
@@ -88,6 +88,9 @@ void mqtt_add_out(String txt){
     }
   }
   mqtt_output[mqtt_count]=txt;
+  if(mqtt_connect && txt.length()>2){
+      mqtt.subscribe(txt);
+  }
   mqtt_count++;
   return;
 }

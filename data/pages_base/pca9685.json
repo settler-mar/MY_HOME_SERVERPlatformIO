@@ -19,13 +19,13 @@
           }
         },
         {
-            "type":"radio",
+            "type":"checkbox",
             "title":"Mode",
             "state":{
-              "0":"Triger",
-              "1":"Pulse"
+              "off":"Triger",
+              "on":"Pulse"
             },
-            "width":"40px",
+            "width":"80px",
             "name":"mode"
           }
       ]

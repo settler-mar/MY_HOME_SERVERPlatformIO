@@ -98,10 +98,9 @@
   #include "base/ow_module.h"
 #endif
 
-#ifdef MCP23017
-  #include "Adafruit_MCP23017.h"
-  #include "module/mcp23017.h"
-#endif 
+#ifdef RC433_PINS
+  #include "module/rc433.h"
+#endif
 
 #ifdef ADS1115_ADDR
   //#include "ADS1115.h"
@@ -114,14 +113,16 @@
   #include "module/bh1750.h"
 #endif
 
+#ifdef MCP23017
+  #include "Adafruit_MCP23017.h"
+  #include "module/mcp23017.h"
+#endif 
+
 #ifdef PCA9685_ADDR
   #include <PCA9685.h>
   #include "module/pca9685_.h"
 #endif
 
-#ifdef RC433_PINS
-  #include "module/rc433.h"
-#endif
 
 void initModel(){
   #ifdef ANALOG
@@ -151,14 +152,18 @@ void initModel(){
   #ifdef ONE_WIRE_PORT
     oneWireModel_init();
   #endif
-
-  #ifdef MCP23017
-    MCP23017Model_init();
-  #endif 
+   
+  #ifdef RC433_PINS
+    RC433Model_init();
+  #endif
 
   #ifdef ADS1115_ADDR
     ADS1115_init();
   #endif 
+
+  #ifdef MCP23017
+    MCP23017Model_init();
+  #endif
 
   #ifdef PCA9685_ADDR
     PCA9685Model_init();
@@ -168,9 +173,6 @@ void initModel(){
     PIDModel_init();
   #endif
 
-  #ifdef RC433_PINS
-    RC433Model_init();
-  #endif
     //addModel(new TestModel("1"));
   /*addModel(new TestModel("2"));
   addModel(new TestModel("3"));*/

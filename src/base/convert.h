@@ -35,6 +35,7 @@ word StringToWord(String txt){
   word buf=0;
   String t;
   for(byte v=0;v<txt.length();v++){
+      if(!isDigit(txt.charAt(v)))break;
       t=txt.charAt(v);
       buf=buf*10+t.toInt();
   }

@@ -65,7 +65,8 @@ RC433Model::RC433Model(uint8_t p,String name_){
   #endif
   configJson();
 
-  //pinMode(pin, INPUT);
+  rc433.enableReceive(pin);
+
   DynamicJsonBuffer jsonBuffer;
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");

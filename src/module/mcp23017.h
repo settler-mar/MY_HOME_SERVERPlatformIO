@@ -168,6 +168,9 @@ bool MCP23017Model::config_http(String url_){
 
     #ifdef MQTT_CLIENT     
       mqtt =server.arg("mqtt");
+      if(role!=65535){
+        mqtt_add_out(mqtt+"/#");
+      }
     #endif
 
     role=0;
@@ -246,10 +249,7 @@ bool MCP23017Model::config_http(String url_){
 }
 
 void MCP23017Model::loop(){
-  uint8_t buf=mcp.readGPIOAB();
-  uint8_t t_buf;
   word val=1;
-  buf= role & buf;
 
   if(mode>0){ 
     word t=mode & (65535^role);
@@ -271,6 +271,11 @@ void MCP23017Model::loop(){
     }
   }
   
+  if(role==0)return;
+  uint8_t buf=mcp.readGPIOAB();
+  uint8_t t_buf;
+  buf= role & buf;
+
   #ifdef UN_drebizg
     t_buf=buf;
     uint8_t t_buf_n=buf;
@@ -296,7 +301,7 @@ void MCP23017Model::loop(){
   val=1;
   byte out;
   for (int j=0;j<16;j++){
-    if(val & t_buf){
+    if(val & t_buf & role){
       out = (val & last_satate)?255:0;
       #ifdef MQTT_CLIENT
         mqtt_pub(mqtt+"/"+String(j), String(out));

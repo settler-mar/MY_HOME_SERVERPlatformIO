@@ -86,6 +86,11 @@ void PCA9685Model::init(){
 
   load();
 
+  #ifdef MQTT_CLIENT
+    mqtt_add_out(mqtt_analog+"/#");
+    mqtt_add_out(mqtt_d+"/#");
+  #endif
+
   for (byte i = 0;i<16;i++){
     servoSet(i,type[i]);
     PCA.setChannelPWM(i,PCA_uint_ANGLE_OFF[i]);
@@ -178,7 +183,7 @@ void PCA9685Model::val(JsonVariant root){
   }
 }
 
-void	PCA9685Model::servoSet(byte i, byte j){
+void PCA9685Model::servoSet(byte i, byte j){
   switch(j){
     // PCA_uint_ANGLE  PCA_uint_ANGLE_MIN  PCA_uint_ANGLE_MAX  MODE
     case 0:		servoSet(i, 4095, 0, 4095,0); break; //Обычный PWM
@@ -194,7 +199,7 @@ void	PCA9685Model::servoSet(byte i, byte j){
 }
 
 // установка параметров для сервопривода
-void	PCA9685Model::servoSet(byte i, word j, word a, word b,byte o){
+void PCA9685Model::servoSet(byte i, word j, word a, word b,byte o){
   //uint8_t k=i; 
   //if(i>=16||j==0||j>360||a>4095||b>4095||b==0){return;} 	//	игнорируем команду
   byte n=i;
@@ -219,7 +224,7 @@ void PCA9685Model::updateOutPin(byte j,String val_s){
   }
   //to_debug(3,"updateOutPin "+String(j));
   level[j] = v;
-  Serial.println(level[j]);
+  //Serial.println(level[j]);
   updateOutPin(j);
 }
 
@@ -230,6 +235,7 @@ void PCA9685Model::updateOutPin(byte j){
   //PCA.setup();
   //PCA.getPin(j).setValueAndWrite(level[j]);
   local_pub(url+".d."+String(j),255);
+  local_pub(url+".analog."+String(j),level[j]);
     word s=1;
   if(j>0){
     s=s>>j;
@@ -294,6 +300,9 @@ bool PCA9685Model::config_http(String url_){
     #ifdef MQTT_CLIENT
       mqtt_analog = server.arg("mqtt_analog");
       mqtt_d = server.arg("mqtt_d");
+
+      mqtt_add_out(mqtt_analog+"/#");
+      mqtt_add_out(mqtt_d+"/#");
     #endif
 
     byte temp_cnt=0;
@@ -311,7 +320,8 @@ bool PCA9685Model::config_http(String url_){
         mode=mode+StringToInt(server.arg ( i ));
       }
     }
-    type[mode]=mode;
+    root["mode"]=mode;
+    //type[mode]=mode;
   }
 
   #ifdef MQTT_CLIENT
@@ -376,16 +386,19 @@ void PCA9685Model::load(){
   JsonObject& root = jsonBuffer.parseObject(line);
   if (!root.success()) {
     to_debug(3,"PCA9685 read cofig","parseObject() failed");
-  }else{
-    #ifdef MQTT_CLIENT
-      mqtt_analog = root["mqtt_analog"].as<String>();
-      mqtt_d = root["mqtt_d"].as<String>();
-    #endif
-
-    for(int j=0;j<16;j++){
-      type[j]=StringToInt(root["type"][j]);
-    }
+    return;
   }
+
+  #ifdef MQTT_CLIENT
+    mqtt_analog = root["mqtt_analog"].as<String>();
+    mqtt_d = root["mqtt_d"].as<String>();
+  #endif
+
+  for(int j=0;j<16;j++){
+    type[j]=StringToInt(root["type"][j]);
+  }
+
+  mode=StringToWord(root["mode"]);
 }
 
 
