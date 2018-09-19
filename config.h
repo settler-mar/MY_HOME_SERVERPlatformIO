@@ -32,6 +32,9 @@
 #define BMP_180 { 0 }
 #define BMP_180_NAME {"BMP_180"}/**/
 
+/*#define SI7021_ADDR 
+#define SI7021_NAME "SI7021*"/**/
+
 /*
 #define DHT_PIN { D2 }
 #define DHT_TYPE {DHT11} 
@@ -61,3 +64,6 @@
 
 #define RC433_PINS {D7}
 //#define RC433_NAME {"RC433**"}/**/
+
+//#define RDM6300_ 
+//#define RDM6300_NAME "RDM6300*"/**/

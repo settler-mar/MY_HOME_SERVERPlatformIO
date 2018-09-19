@@ -80,6 +80,10 @@
   #include "module/bmp180.h"
 #endif
 
+#ifdef SI7021_ADDR
+  #include "module/SI7021_.h"
+#endif
+
 #ifdef DHT_PIN
   #include <DHT.h>
   #include <DHT_U.h>
@@ -100,6 +104,10 @@
 
 #ifdef RC433_PINS
   #include "module/rc433.h"
+#endif
+
+#ifdef RDM6300_
+  #include "module/rdm6300.h"
 #endif
 
 #ifdef ADS1115_ADDR
@@ -145,6 +153,10 @@ void initModel(){
     Bmp180Model_init();
   #endif
 
+  #ifdef SI7021_ADDR
+    SI7021Model_init();
+  #endif
+
   #ifdef DHT_PIN
     DHTModel_init();
   #endif
@@ -155,6 +167,10 @@ void initModel(){
    
   #ifdef RC433_PINS
     RC433Model_init();
+  #endif
+
+  #ifdef RDM6300_
+    RDM6300Model_init();
   #endif
 
   #ifdef ADS1115_ADDR

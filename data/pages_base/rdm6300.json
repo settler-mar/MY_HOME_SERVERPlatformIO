@@ -3,10 +3,29 @@
   "title":"RDM6300",
   "url":"rdm6300",
   "data":[
-        {
-      "type":"input",
-      "title":"MQTT adress",
-      "name":"mqtt"
-    }
+       {
+          "type":"text",
+          "title":"Value",
+          "name":"val"
+       },
+       {
+          "type":"text",
+          "title":"Local adress",
+          "name":"local_name"
+       },
+       {
+          "type":"input",
+          "title":"MQTT",
+          "name":"mqtt"
+       },
+       {
+          "type":"input",
+          "title":"Интервал обновления (в секундах)",
+          "name":"interval"
+       },
+       {
+          "type":"hidden",
+          "name":"id"
+       }
   ]
 }

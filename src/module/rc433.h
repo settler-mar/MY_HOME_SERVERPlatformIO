@@ -2,7 +2,7 @@
 
 class RC433Model : public BaseModule { 
   public:  
-    RC433Model(uint8_t p,String name_="RC433 pin");  
+    RC433Model(uint8_t p,String name_="RC433");  
     void loop();
     void menuItem(JsonVariant root);
     bool config_http(String url);
@@ -142,11 +142,11 @@ void RC433Model::loop(){
     
     int value_ = rc433.getReceivedValue();
     
-    if (value_ == 0 || (value_==value && time==0)) {
+    if (value_ == 0 || (value_==value && time<pulse_perion*interval)) {
 
     } else {
       value = value_;
-      time=pulse_perion*interval;
+      time=0;
 
 
       #ifdef MQTT_CLIENT
@@ -166,7 +166,7 @@ void RC433Model::loop(){
     rc433.resetAvailable();
   }
 
-    if(time>0)time--;
+  if(time<pulse_perion*interval)time++;
 }
 
 void RC433Model::menuItem(JsonVariant root){
