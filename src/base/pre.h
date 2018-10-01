@@ -11,3 +11,6 @@ void handle_wifi_scan();
   void auto_update_init();
   void auto_update_spiffs_init();
 #endif
+
+void to_debug(int, String, String);
+void to_debug(int,String, unsigned char);

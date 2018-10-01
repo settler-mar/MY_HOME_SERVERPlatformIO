@@ -18,7 +18,7 @@ class MCP23017Model : public BaseModule {
     void updateOutPin(byte,String,byte);
     Adafruit_MCP23017 mcp;
     
-    String baseJson="/pages_base/mcp23017.json";
+    String baseJson="/pages_base/gpio16.json";
     uint8_t addr;
     String name;
     String url;

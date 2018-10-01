@@ -1,4 +1,3 @@
-#ifndef LOACAL_DO
 WebSocketsServer webSocket(81);
 
 void webSocketEvent(uint8_t num, WStype_t type, uint8_t * payload, size_t length) {
@@ -75,5 +74,3 @@ void local_pub(String adress,float val){
 void local_pub(String adress,String val){
   webSocket.broadcastTXT(adress+"#"+val);
 }
-
-#endif

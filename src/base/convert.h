@@ -68,6 +68,12 @@ String uint_8_toString(uint8_t *str){
 #ifndef StringToCharH
   #define StringToCharH(txt) (const_cast<char*>(txt.c_str()))
 #endif
+
+
+uint16_t	        byte2word(uint8_t h, uint8_t l) { return (h << 8) | l; }
+inline byte			word2highByte(uint16_t data){return (byte)(data >> 8);};
+inline byte			word2lowByte(uint16_t data){return (byte)(data & 0x00FF);};
+
 //char* StringToCharH(String txt){
  /*char out[txt.length()+1];
  txt.toCharArray(out, txt.length()+1);

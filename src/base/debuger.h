@@ -1,4 +1,8 @@
 void to_debug(int lavel,String txt, String param){
+  #ifdef WEB_DEBUG
+    webSocket.broadcastTXT("console#"+txt+"    "+param);
+  #endif
+
   if(lavel<=debug_lavel)return;
 
   Serial.print(txt);
@@ -7,6 +11,10 @@ void to_debug(int lavel,String txt, String param){
 }
 
 void to_debug(int lavel,String txt, unsigned char param){
+  #ifdef WEB_DEBUG
+    webSocket.broadcastTXT("console#"+txt+"    "+param);
+  #endif
+
   if(lavel<=debug_lavel)return;
 
   Serial.print(txt);

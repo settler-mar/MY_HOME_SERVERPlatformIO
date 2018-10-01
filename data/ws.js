@@ -13,6 +13,31 @@ ws.onmessage = function (e) {
     val=t[1];  
   }
   t=t[0];
+  
+  if(t=="console"){
+    var console_=document.getElementById('console');
+    if(!console_){
+      console_=document.createElement('div');
+      console_.id='console';
+      document.getElementsByTagName('body')[0].appendChild(console_);
+    }
+    
+    function tz(v,n){
+      v+="";  
+      if(v.length<2)v="0"+v;
+      if(n==3 && v.length<3)v="0"+v;
+      return v;
+    }
+    
+    var d = new Date();
+    ts=d.getHours() + ":" + tz(d.getMinutes()) + ":" + tz(d.getSeconds()) + "." + tz(d.getMilliseconds(),3)
+    console_li=document.createElement('div');
+    console_li.innerHTML = '<span>'+ts+'</span>'+val;
+    //console_.appendChild(console_li);
+    console_.insertBefore(console_li,console_.firstChild)
+    return;
+  }
+  
   var els=document.querySelectorAll('[update="'+t+'"]');
   for(var i=0;i<els.length;i++){
     el=els[i];

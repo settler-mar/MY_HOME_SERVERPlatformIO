@@ -25,6 +25,7 @@
 #include "base/convert.h"
 #include "base/config.h"
 #include "base/helpers.h"
+#include "base/local_tasks.h"
 #include "base/debuger.h"
 
 #ifdef MQTT_CLIENT
@@ -52,7 +53,6 @@
 #endif
 
 #include "base/config_f.h"
-#include "base/local_tasks.h"
 
 #include "base/base_module.h"
 //#include "module/test.h"
@@ -126,6 +126,10 @@
   #include "module/mcp23017.h"
 #endif 
 
+#ifdef GPIO_EXP
+  #include "module/gpio_exp.h"
+#endif 
+
 #ifdef PCA9685_ADDR
   #include <PCA9685.h>
   #include "module/pca9685_.h"
@@ -179,6 +183,10 @@ void initModel(){
 
   #ifdef MCP23017
     MCP23017Model_init();
+  #endif
+
+  #ifdef GPIO_EXP
+    GPIO_EXP_Model_init();
   #endif
 
   #ifdef PCA9685_ADDR

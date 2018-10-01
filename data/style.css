@@ -816,3 +816,23 @@ form>*{
 .multiline_line .radio span:after{
   display:none;
 }
+
+#console{
+    background: #000;
+    position: fixed;
+    top: 0;
+    padding: 5px;
+    color: #fff;
+    height: 90px;
+    width: 300px;
+    border: 1px solid #999;
+    overflow: auto;
+    z-index: 9999;
+}
+
+#console span{
+  color: #999;
+  width: 75px;
+  display: inline-block;
+  margin-right: 10px;
+}
