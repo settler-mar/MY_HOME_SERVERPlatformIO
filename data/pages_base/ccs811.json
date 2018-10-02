@@ -1,0 +1,42 @@
+{  
+   "type":"form",
+   "title":"CCS811",
+   "url":"/ccs811",
+   "data":[  
+      {  
+         "type":"text",
+         "title":"Value eCO2",
+         "name":"val_eco2"
+      },
+      {  
+         "type":"text",
+         "title":"Value TVOC",
+         "name":"val_tvoc"
+      },
+      {  
+         "type":"text",
+         "title":"Local adress eCO2",
+         "name":"local_name_eco2"
+      },
+      {  
+         "type":"text",
+         "title":"Local adress TVOC",
+         "name":"local_name_tvoc"
+      },
+      {  
+         "type":"input",
+         "title":"MQTT for eCO2",
+         "name":"mqtt_eco2"
+      },
+      {  
+         "type":"input",
+         "title":"MQTT fot TVOC",
+         "name":"mqtt_tvoc"
+      },
+      {  
+         "type":"input",
+         "title":"Интервал обновления (в секундах. Минимум 3.)",
+         "name":"intrval"
+      }
+   ]
+}

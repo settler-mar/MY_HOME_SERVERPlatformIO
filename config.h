@@ -57,8 +57,11 @@
 * type:
 */
 //#define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017*"}}
-#define GPIO_EXP {{0x21,TYPE_PCF8574,"PCF8574*"}}
+//#define GPIO_EXP {{0x21,TYPE_PCF8574,"PCF8574*"}}
 /**/
+
+#define CCS811 {0x5a}
+//#define CCS811_NAME {"CCS811*"}
 
 /*#define ADS1115_ADDR {0}
 #define ADS1115_NAME {"ADS1115*"}/**/

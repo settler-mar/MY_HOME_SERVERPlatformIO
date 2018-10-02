@@ -70,6 +70,10 @@
     #include "module/didgi.h"
 #endif
 
+#ifdef CCS811
+    #include "module/ccs811.h"
+#endif
+
 #ifdef BME_280
   #include <Adafruit_BME280.h>
   #include "module/bme280.h"
@@ -143,6 +147,10 @@ void initModel(){
 
   #ifdef DIDGI_PINS
     DidgiModel_init();
+  #endif
+
+  #ifdef CCS811
+    CCS811Model_init();
   #endif
 
   #ifdef BH1750_ADDR
