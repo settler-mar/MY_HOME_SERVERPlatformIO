@@ -5,6 +5,9 @@
 
 #define FILE_EDIT //+
 
+#define SDA 0
+#define SCL 2
+
 //#define DEBUG_ENABLE
 #define UN_drebizg 2 //+
 #define T_PERIOD 10 //+период кратности для опроса датчиков (раз в секунду)
@@ -60,13 +63,13 @@
 //#define GPIO_EXP {{0x21,TYPE_PCF8574,"PCF8574*"}}
 /**/
 
-#define CCS811 {0x5a}
+//#define CCS811 {0x5a}
 //#define CCS811_NAME {"CCS811*"}
 
 /*#define ADS1115_ADDR {0}
 #define ADS1115_NAME {"ADS1115*"}/**/
 
-//#define BH1750_ADDR {0}
+#define BH1750_ADDR {0}
 //#define BH1750_NAME {"BH1750*"}/**/
 
 //#define PCA9685_ADDR {0}

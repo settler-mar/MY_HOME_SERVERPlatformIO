@@ -216,6 +216,11 @@ void setup() {
   WiFi.mode(WIFI_OFF);
   delay(1000);
 
+
+  #ifdef SDA
+    Wire.begin(SDA, SCL);
+  #endif
+
   to_debug();
   to_debug();
 
