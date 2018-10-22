@@ -1,5 +1,6 @@
 #define TYPE_PCF8574 1
 #define TYPE_MCP23017 2
+#define TYPE_PCA9555 3
 
 #define MCP23017_IODIRA 0x00
 #define MCP23017_IODIRB 0x01
@@ -100,6 +101,11 @@ void GPIO_EXP_Model::init(){
   if(type==TYPE_MCP23017){
     writeWord(0x00,role);
   }  
+
+  if(type == TYPE_PCA9555){
+    writeWord(0x06,0xffff ^ role); //role
+    writeWord(0x04,0); //invert
+  }
   //while(true){
   //  writeWord(0x14,0xFFFF);
   //  delay(200);
@@ -109,7 +115,7 @@ void GPIO_EXP_Model::init(){
 }
 
 void GPIO_EXP_Model::save(){
-  File configFile = SPIFFS.open("/config/mcp-"+PrintBytes(addr)+".json", "w");
+  File configFile = SPIFFS.open("/config/gpio"+PrintBytes(addr)+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open GPIO_EXP_ config file for writing");
     return;
@@ -139,28 +145,32 @@ GPIO_EXP_Model::GPIO_EXP_Model(GPIO_EXP_STRUCT data){
     mqtt="/didgital/"+url;
   #endif
 
-  baseJson="/pages_base/gpio_"+String(pin_cnt)+".json";
   addr=data.addr;
   name=data.name;
 
   Wire.begin();
+  pin_cnt=16;
+
   if (data.type == TYPE_PCF8574){
     pin_cnt=8;
   }
-  if (data.type == TYPE_MCP23017){
-    pin_cnt=16;
-    //writeByte(0x0A,0b00100000);
-    //writeByte(MCP23017_IODIRA,0xff);
-	//writeByte(MCP23017_IODIRB,0xff);
+
+  // TYPE_MCP23017 - 16
+  // TYPE_PCA9555  - 16
+
+  baseJson="/pages_base/gpio"+String(pin_cnt)+".json";
+
+  if (data.type == TYPE_PCA9555){
+    writeWord(0x02,0); // clear bits
   }
-  
+
   role=0;
   word val=1;
   for (int j=0;j<pin_cnt/2;j++){
     role+=val;
     val=val*2;
   }
-
+  
   configJson();
   load();
   init();
@@ -171,13 +181,10 @@ GPIO_EXP_Model::GPIO_EXP_Model(GPIO_EXP_STRUCT data){
 void GPIO_EXP_Model::load(){
   DynamicJsonBuffer jsonBuffer;
   
-  File configFile = SPIFFS.open("/config/mcp-"+PrintBytes(addr)+".json", "r");
+  File configFile = SPIFFS.open("/config/gpio"+PrintBytes(addr)+".json", "r");
   if (!configFile) {
-    configFile = SPIFFS.open("/mcp.json", "r");
-    if (!configFile) {
-      Serial.println("Failed to open MCP config file for reding");
-      return;
-    }
+    Serial.println("Failed to open gpio config file for reding");
+    return;
   }
   
   String line = configFile.readStringUntil('\n');
@@ -273,7 +280,7 @@ bool GPIO_EXP_Model::config_http(String url_){
     root["mqtt"]=mqtt;
   #endif
 
-  root["id"]="mcp";
+  root["id"]="gpio";
   root["local_name"]=url;
 
   if (server.hasArg("id")){
@@ -333,21 +340,25 @@ void GPIO_EXP_Model::loop(){
     buf = (last_satate & buf) | (t_buf & t_buf_n);
   #endif
 
-  t_buf=buf ^ last_satate;
+  t_buf=buf ^ (last_satate & role);
   if(t_buf==0)return;
-  last_satate=buf;
 
-  
+  last_satate=(role & buf) | ((0xFFFF ^ role) & last_satate);
+  to_debug(3,String(last_satate));
+  //last_satate = buf;
+
   val=1;
   byte out;
   for (int j=0;j<pin_cnt;j++){
-    if(val & t_buf){
-      out = (val & last_satate)?255:0;
-      #ifdef MQTT_CLIENT
-        mqtt_pub(mqtt+"/"+String(j), String(out));
-      #endif
+    if(role & val ){
+        if(val & t_buf){
+        out = (val & last_satate)?255:0;
+        #ifdef MQTT_CLIENT
+            mqtt_pub(mqtt+"/"+String(j), String(out));
+        #endif
 
-      local_pub(url+"."+String(j),out);
+        local_pub(url+"."+String(j),out);
+        }
     }
     val=val*2;
   }
@@ -446,15 +457,24 @@ void GPIO_EXP_Model::val(JsonVariant root){
 }
 
 void GPIO_EXP_Model::write(uint16_t data){
+    data = data & (0xffff ^ role);
+
+    to_debug(3,String(data));
 
     Wire.beginTransmission(addr);
 
-    if(type==TYPE_MCP23017){
-      Wire.write(0x12);
-    }
-
     if(pin_cnt==16){
-        Wire.write(data >> 8);
+        if(type==TYPE_PCA9555){
+            Wire.write(0x02);
+            Wire.write(data & 0xFF);
+            data = data >> 8;
+        }
+
+        if(type==TYPE_MCP23017){
+            Wire.write(0x12);
+            Wire.write(data >> 8);
+        }
+        
     }
 
     Wire.write(data & 0xFF);
@@ -487,7 +507,13 @@ uint16_t GPIO_EXP_Model::readGPIO() {
       Wire.endTransmission();
     }
     
-    if(pin_cnt==8){
+    if(type==TYPE_PCA9555){
+	  Wire.beginTransmission(addr);
+      Wire.write(0x0);
+      Wire.endTransmission();
+    }
+
+    if(pin_cnt==16){ //тут было 8???!!!
       Wire.requestFrom(addr,(uint8_t)1);
       byte low_byte = 0;
 	  byte high_byte = 0;

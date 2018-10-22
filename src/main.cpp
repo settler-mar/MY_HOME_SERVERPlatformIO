@@ -219,7 +219,10 @@ void setup() {
 
   #ifdef SDA
     Wire.begin(SDA, SCL);
+  #else
+    Wire.begin();
   #endif
+
 
   to_debug();
   to_debug();
