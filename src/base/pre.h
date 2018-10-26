@@ -12,5 +12,9 @@ void handle_wifi_scan();
   void auto_update_spiffs_init();
 #endif
 
+#ifdef MQTT_CLIENT
+  void mqtt_add_out(String);
+#endif
+
 void to_debug(int, String, String);
 void to_debug(int,String, unsigned char);

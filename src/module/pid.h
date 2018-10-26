@@ -10,7 +10,9 @@ class PIDModel : public BaseModule {
     void addrIn(String,String,String,byte);
   private:
     void configJson();
+    void load();
     bool save();
+    void upd();
     void dataIn(String,String);
     String baseJson="/pages_base/pid.json";
     
@@ -102,13 +104,26 @@ PIDModel::PIDModel(uint8_t p,String name_){
 
   PIDtemp.SetMode(AUTOMATIC);
 
-  #ifdef MQTT_CLIENT
-
-  #endif
   configJson();
+  load();
 
-  pinMode(pin, INPUT);
-  DynamicJsonBuffer jsonBuffer;
+
+  PIDtemp.SetOutputLimits(20, pid_out_max);
+  PIDtemp.SetTunings(pid_i, pid_i, pid_d);
+
+  to_debug(2,"PID init",name_);
+}
+
+void PIDModel::upd(){
+    for(byte i=0;i<pid_temp_in_cnt;i++  ) {
+        mqtt_add_out_mode(pid_temp_in_mqtt[i]);
+    }
+    mqtt_add_out_mode(pid_z_mqtt);
+    mqtt_add_out_mode(pid_out_mqtt);
+} 
+
+void PIDModel::load(){
+      DynamicJsonBuffer jsonBuffer;
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -125,9 +140,6 @@ PIDModel::PIDModel(uint8_t p,String name_){
   }else{
     for( const auto& value : root["pid_temp_in_mqtt"].as<JsonArray>() ) {
       pid_temp_in_mqtt[pid_temp_in_cnt]=value.as<String>();
-      #ifdef MQTT_CLIENT
-        mqtt_add_out(pid_temp_in_mqtt[pid_temp_in_cnt]);
-      #endif
       pid_temp_in_cnt++;
     }
       
@@ -144,17 +156,9 @@ PIDModel::PIDModel(uint8_t p,String name_){
     pid_time = StringToInt(root["pid_t"].as<String>());
     if(pid_time<3)pid_time=3;
     pid_out_d = StringToFloat(root["pid_out_d"].as<String>());
+
+    upd();
   }
-
-  #ifdef MQTT_CLIENT
-    mqtt_add_out(pid_z_mqtt);
-    mqtt_add_out(pid_out_mqtt);
-  #endif
-
-  PIDtemp.SetOutputLimits(20, pid_out_max);
-  PIDtemp.SetTunings(pid_i, pid_i, pid_d);
-
-  to_debug(2,"PID init",name_);
 }
 
 void PIDModel::mqttIn(String mqtt_str,String mqtt08,byte index,String val_s){
@@ -226,8 +230,10 @@ bool PIDModel::save(){
   }else{
     root.printTo(configFile);
     configFile.close();
-    return true;      
   }
+
+  upd();
+  return true;
 }
 
 bool PIDModel::config_http(String url_){
@@ -266,7 +272,7 @@ bool PIDModel::config_http(String url_){
     pid_out_mqtt = server.arg("pid_out_mqtt_type")+server.arg("pid_out_mqtt");
     pid_out_mqtt_z = server.arg("pid_out_mqtt_z_type")+server.arg("pid_out_mqtt_z");
     pid_temp_in_v = server.arg("pid_temp_in_v");
-    pid_out_relay_mqtt = server.arg("pid_out_relay_mqtt");
+    pid_out_relay_mqtt = server.arg("pid_out_relay_mqtt_type")+server.arg("pid_out_relay_mqtt");
     pid_out_max = StringToFloat(server.arg("pid_out_max"));
     pid_p = StringToFloat(server.arg("pid_p"));
     pid_i = StringToFloat(server.arg("pid_i"));
@@ -281,7 +287,6 @@ bool PIDModel::config_http(String url_){
 
   root["pid_z"]=pid_z;
   root["pid_temp_in_v"]=pid_temp_in_v;
-  root["pid_out_relay_mqtt"]=pid_out_relay_mqtt;
   root["pid_out_max"]=pid_out_max;
   root["pid_p"]=pid_p;
   root["pid_i"]=pid_i;
@@ -312,6 +317,8 @@ bool PIDModel::config_http(String url_){
   root["pid_out_mqtt_type"]=pid_out_mqtt.substring(0,1);
   root["pid_out_mqtt_z"]=pid_out_mqtt_z.substring(1);
   root["pid_out_mqtt_z_type"]=pid_out_mqtt_z.substring(0,1);
+  root["pid_out_relay_mqtt"]=pid_out_relay_mqtt.substring(1);
+  root["pid_out_relay_mqtt_type"]=pid_out_relay_mqtt.substring(0,1);
 
   String out;
   root.printTo(out);
@@ -361,14 +368,14 @@ void PIDModel::loop(){
     local_pub(url+".temp_z",pid_z); 
         
     //сильное охлаждение
-    if(pid_out_t<pid_out-pid_out_d && pid_relay_status==0){
+    if(pid_out_t<pid_out-pid_out_d /*&& pid_relay_status==0*/){
       pid_relay_status=255;
       pub_value(pid_out_relay_mqtt,255);
       local_pub(url+".relay",255); 
     }
 
     //перегрев
-    if(pid_out_t>pid_out+pid_out_d && pid_relay_status!=0){
+    if(pid_out_t>pid_out+pid_out_d /*&& pid_relay_status!=0*/){
       pid_relay_status=0;
       pub_value(pid_out_relay_mqtt,0);
       local_pub(url+".relay",0); 
@@ -387,11 +394,6 @@ void PIDModel::val(JsonVariant root){
   JsonObject& data = array.createNestedObject();
   data["title"]=name;
   data["href"]="/#"+url;
-
-/*  data["code"]=url;
-  data["type"]="in.PID";
-  data["val"]=level;
-  data["mqtt"]=mqtt;*/
 
   JsonArray& array2=data.createNestedArray("data");
   {

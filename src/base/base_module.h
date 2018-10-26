@@ -80,6 +80,8 @@ void ModelSetLocal(BaseModule* model,String addr,String val_s,String addr08,byte
 }
 
 void pub_value(String addr,float val){
+  //to_debug(3,"pub value:    "+addr,val);
+  
   String type=addr.substring(0,1);    
   addr=addr.substring(1);
   

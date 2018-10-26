@@ -40,3 +40,11 @@ void init_global(){
   }
   JSON.printTo(configFile);
 }
+
+void mqtt_add_out_mode(String txt){
+    #ifdef MQTT_CLIENT
+        if(txt.substring(0,1)=="m"){
+            mqtt_add_out(txt.substring(1));
+        }
+    #endif
+}

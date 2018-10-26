@@ -1,5 +1,5 @@
 #define wifi_ota
-#define wifi_update
+//#define wifi_update
 #define WEB_REBOOT 
 #define WEB_DEBUG
 
@@ -12,14 +12,14 @@
 #define UN_drebizg 2 //+
 #define T_PERIOD 10 //+период кратности для опроса датчиков (раз в секунду)
 #define UART_SPEAD 115200 //+
-#define pulse_perion 10 //+
+#define pulse_perion 10 //Через сколько опросов датчика выключить включенный вывод
 
 //#define PRESSURE_TYPE 2 //единица имерения давления 1-Pa 2-mm.rt.st
 
 //#define ESP_auth_def
 #define MQTT_CLIENT //+
 
-//#define PID_NAME {"Kotel PID"}
+#define PID_NAME {"Kotel PID"}
 
 /*#define ANALOG  { A0 }
 #define ANALOG_NAME {"А1"}/**/
@@ -52,7 +52,7 @@
 #define ONE_WIRE_PORT { D3 }
 //#define ONE_WIRE_NAME {"ONE WIRE"}/**/
 
-//#define MCP23017 {0}
+//#define MCP23017 {0,3}
 //#define MCP23017_NAME {"MCP23017*"}/**/
 
 /*
@@ -61,7 +61,8 @@
 */
 //#define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017*"}}
 //#define GPIO_EXP {{0x21,TYPE_PCF8574,"PCF8574*"}}
-#define GPIO_EXP {{0x27,TYPE_PCA9555,"PCA9555"}}
+//#define GPIO_EXP {{0x21,TYPE_PCA9555,"PCA9555"}}
+#define GPIO_EXP {{0x23,TYPE_MCP23017,"MCP23017"}}
 /**/
 
 //#define CCS811 {0x5a}
