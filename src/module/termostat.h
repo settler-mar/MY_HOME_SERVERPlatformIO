@@ -74,6 +74,7 @@ TERMOSTATModel::TERMOSTATModel(uint8_t p,String name_){
   out_d=5;
   out_relay_mqtt="m/temp/relay";
   interval_=20;
+  relay = 0;
     
   configJson();
   load();
