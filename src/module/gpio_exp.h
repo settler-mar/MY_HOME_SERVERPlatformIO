@@ -16,7 +16,7 @@ class GPIO_EXP_Model : public BaseModule {
     bool config_http(String url);
     void val(JsonVariant root);
     #ifdef MQTT_CLIENT
-        void mqttIn(String,String,byte,String);
+      void mqttIn(String,String,byte,String);
     #endif
     void addrIn(String,String,String,byte);
 
@@ -372,9 +372,10 @@ void GPIO_EXP_Model::updateOutPin(byte j,String val_s,byte inv){
   if(j>0){
     role_t=role_t>>j;
   }
-
   if(role_t&1)return;
-  byte val=(val_s=="0"?0:1);
+
+  byte val=StringToInt(val_s);
+  val=val?1:0;
   if(j>0){
     last_satate=last_satate&(65535-(1<<j));
     if(val==1){
@@ -386,7 +387,7 @@ void GPIO_EXP_Model::updateOutPin(byte j,String val_s,byte inv){
       last_satate=last_satate+1;     
     }
   };
-  
+
   val=val^inv;
   write(last_satate^invert); 
   local_pub(url+"."+String(j),(val&1)==0?0:255);

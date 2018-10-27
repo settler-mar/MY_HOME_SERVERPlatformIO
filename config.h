@@ -19,7 +19,9 @@
 //#define ESP_auth_def
 #define MQTT_CLIENT //+
 
-#define PID_NAME {"Kotel PID"}
+//#define PID_NAME {"Kotel PID"}
+
+#define TERMOSTAT_NAME {"test"}
 
 /*#define ANALOG  { A0 }
 #define ANALOG_NAME {"А1"}/**/

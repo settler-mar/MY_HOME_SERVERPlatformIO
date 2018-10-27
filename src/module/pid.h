@@ -1,3 +1,5 @@
+#include "PID_v1.h"
+
 class PIDModel : public BaseModule { 
   public:  
     PIDModel(uint8_t p,String name_="PID");  
@@ -127,7 +129,6 @@ void PIDModel::load(){
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
-    File configFile = SPIFFS.open("/pid.json", "r");
     to_debug(3,"Failed to open PID config file for reding");
     return;
   }
@@ -136,7 +137,7 @@ void PIDModel::load(){
     //Serial.println(line);
   JsonObject& root = jsonBuffer.parseObject(line);
   if (!root.success()) {
-   Serial.println("parseObject() failed");
+    to_debug(3,"parseObject() failed");
   }else{
     for( const auto& value : root["pid_temp_in_mqtt"].as<JsonArray>() ) {
       pid_temp_in_mqtt[pid_temp_in_cnt]=value.as<String>();

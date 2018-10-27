@@ -58,8 +58,11 @@
 //#include "module/test.h"
 
 #ifdef PID_NAME
-    #include "PID_v1.h"
     #include "module/pid.h"
+#endif
+
+#ifdef TERMOSTAT_NAME
+    #include "module/termostat.h"
 #endif
 
 #ifdef ANALOG
@@ -203,6 +206,10 @@ void initModel(){
 
   #ifdef PID_NAME
     PIDModel_init();
+  #endif
+
+  #ifdef TERMOSTAT_NAME
+    TERMOSTATModel_init();
   #endif
 
     //addModel(new TestModel("1"));

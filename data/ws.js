@@ -1,71 +1,94 @@
-var ws=new WebSocket('ws://'+location.hostname+':81');
-ws.onopen = function () {
-  console.log('WebSocket Connect');
-};
-ws.onerror = function (error) {
-  console.log('WebSocket Error ', error);
-};
-ws.onmessage = function (e) {
-  console.log('Server: ', e.data);
-  var t=e.data.split('#');
-  val=parseFloat(t[1]);
-  if(isNaN(val)){
-    val=t[1];  
-  }
-  t=t[0];
-  
-  if(t=="console"){
-    var console_=document.getElementById('console');
-    if(!console_){
-      console_=document.createElement('div');
-      console_.id='console';
-      document.getElementsByTagName('body')[0].appendChild(console_);
-    }
-    
-    function tz(v,n){
-      v+="";  
-      if(v.length<2)v="0"+v;
-      if(n==3 && v.length<3)v="0"+v;
-      return v;
-    }
-    
-    var d = new Date();
-    ts=d.getHours() + ":" + tz(d.getMinutes()) + ":" + tz(d.getSeconds()) + "." + tz(d.getMilliseconds(),3)
-    console_li=document.createElement('div');
-    console_li.innerHTML = '<span>'+ts+'</span>'+val;
-    //console_.appendChild(console_li);
-    console_.insertBefore(console_li,console_.firstChild)
-    return;
+var ws=false;
+var ws_timer = false;
+
+function ws_start(){
+  if(ws){
+    ws.close();
+    ws.onclose = function () {};
+    ws.onopen = function () {};
+    ws.onerror = function () {};
+    ws.onmessage = function () {};
   }
   
-  var els=document.querySelectorAll('[update="'+t+'"]');
-  for(var i=0;i<els.length;i++){
-    el=els[i];
-    if(el.tagName=="SPAN"){
-      if(el.hasClass('progressbar')){
-        min=el.getAttribute('min');
-        max=el.getAttribute('max');
-        v=100*(val-min)/(max-min);
-        if(v<0)v=0;
-        if(v>100)v=100;
-        if(el.children[0].classList.value=='ctrl'){
-          el.children[1].style.width=v.toFixed(2)+"%";
+  ws=new WebSocket('ws://'+location.hostname+':81');
+  ws_timer=setInterval(ws_start,2000);
+  
+  ws.onopen = function () {
+    console.log('WebSocket Connect');
+    clearInterval(ws_timer);
+  };
+  
+  ws.onerror = function (error) {
+    console.log('WebSocket Error ', error);
+    setTimeout(ws_start,1000);
+  };
+  
+  ws.onclose = function () {
+    console.log('WebSocket connection closed');
+    setTimeout(ws_start,1000);
+  };
+  
+  ws.onmessage = function (e) {
+    console.log('Server: ', e.data);
+    var t=e.data.split('#');
+    val=parseFloat(t[1]);
+    if(isNaN(val)){
+      val=t[1];  
+    }
+    t=t[0];
+    
+    if(t=="console"){
+      var console_=document.getElementById('console');
+      if(!console_){
+        console_=document.createElement('div');
+        console_.id='console';
+        document.getElementsByTagName('body')[0].appendChild(console_);
+      }
+      
+      function tz(v,n){
+        v+="";  
+        if(v.length<2)v="0"+v;
+        if(n==3 && v.length<3)v="0"+v;
+        return v;
+      }
+      
+      var d = new Date();
+      ts=d.getHours() + ":" + tz(d.getMinutes()) + ":" + tz(d.getSeconds()) + "." + tz(d.getMilliseconds(),3)
+      console_li=document.createElement('div');
+      console_li.innerHTML = '<span>'+ts+'</span>'+val;
+      //console_.appendChild(console_li);
+      console_.insertBefore(console_li,console_.firstChild)
+      return;
+    }
+    
+    var els=document.querySelectorAll('[update="'+t+'"]');
+    for(var i=0;i<els.length;i++){
+      el=els[i];
+      if(el.tagName=="SPAN"){
+        if(el.hasClass('progressbar')){
+          min=el.getAttribute('min');
+          max=el.getAttribute('max');
+          v=100*(val-min)/(max-min);
+          if(v<0)v=0;
+          if(v>100)v=100;
+          if(el.children[0].classList.value=='ctrl'){
+            el.children[1].style.width=v.toFixed(2)+"%";
+          }else{
+            el.children[0].style.width=v.toFixed(2)+"%";
+          }
         }else{
-          el.children[0].style.width=v.toFixed(2)+"%";
+          el.innerText=val;
         }
-      }else{
-        el.innerText=val;
+      }
+      if(el.tagName=="INPUT"){
+        if(el.type=="checkbox" || el.type=="radio"){
+          el.checked=(val!=0);
+        }else{
+          el.value=val;
+        }
       }
     }
-    if(el.tagName=="INPUT"){
-      if(el.type=="checkbox" || el.type=="radio"){
-        el.checked=(val!=0);
-      }else{
-        el.value=val;
-      }
-    }
-  }
-};
-ws.onclose = function () {
-  console.log('WebSocket connection closed');
-};
+  };
+}
+
+ws_start();
