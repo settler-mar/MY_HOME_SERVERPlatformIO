@@ -135,7 +135,7 @@ void ds18b20::loop(){
   if(temp_period!=0) return;
   getTemp();
 
-  if(celsius>124 || celsius<54) return;
+  if(celsius>124 || celsius<-54) return;
   
   #ifdef MQTT_CLIENT
     mqtt_pub(mqtt,String(celsius));

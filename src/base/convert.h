@@ -62,6 +62,16 @@ String uint_8_toString(uint8_t *str){
     return String((char *)str);
 }
 
+uint8_t red(uint32_t c) {
+  return 0xff&(c >> 8);
+}
+uint8_t green(uint32_t c) {
+  return 0xff&(c >> 16);
+}
+uint8_t blue(uint32_t c) {
+  return 0xff&(c);
+}
+
 #ifndef StringToChar
   #define StringToChar(txt) (const_cast<char*>(txt.c_str()))
 #endif

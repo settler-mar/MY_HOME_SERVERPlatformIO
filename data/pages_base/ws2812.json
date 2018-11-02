@@ -1,0 +1,114 @@
+{
+  "type":"form",
+  "title":"WS FX",
+  "url":"ws2812fx",
+    "types":{
+    "resurce":[
+      {
+        "type":"select",
+        "name":"type",
+        "variant":{
+          "m":"MQTT",
+          "l":"Local"
+        }
+      },
+      {
+        "type":"parent"
+      }
+    ]
+  },
+  "data":[
+    {
+        "name":"mqtt_control",
+        "title":"Адрес запуска прямой",
+        "type":"input",
+        "subtype":"resurce"
+      },
+    {
+      "name":"mqtt_in_line",
+      "title":"Адрес запуска прямой",
+      "type":"input",
+      "subtype":"resurce"
+    },
+    {
+      "name":"mqtt_in_revers",
+      "title":"Адрес запуска обратный",
+      "type":"input",
+      "subtype":"resurce"
+    },
+    {
+      "name":"mqtt_out",
+      "title":"информация о завершении выход",
+      "type":"input",
+      "subtype":"resurce"
+    },
+    {
+      "name":"led_cnt",
+      "title":"Количество светодиодав",
+      "type":"input"
+    },
+    {
+      "name":"led_z",
+      "title":"Количество сегментов",
+      "type":"input"
+    },
+    {
+      "name":"led_d",
+      "title":"Смещение 1-го",
+      "type":"input"
+    },
+    {
+      "name":"micro_step_d",
+      "title":"Время микрошага",
+      "type":"input"
+    },
+    {
+      "name":"step_d",
+      "title":"Микрошагов в шаге",
+      "type":"input"
+    },
+    {
+    "name":"mqtt_br",
+        "title":"Удаленная установка яркости",
+        "type":"input",
+        "subtype":"resurce"
+    },
+    {
+      "name":"br",
+      "title":"Яркость",
+      "type":"input"
+    },
+    {
+      "name":"effect",
+      "title":"Эффект",
+      "type":"select",
+      "variant":{
+        "0":"run",
+        "1":"add",
+        "2":"raduga",
+        "3":"flash raduga",
+        "4":"rnd",
+        "5":"candy",
+        "6":"wave"
+      }
+    },
+
+    {
+      "name":"color",
+      "title":"Цвет 0-255",
+      "type":"input"
+    },
+    {
+      "name":"dir",
+      "title":"Направление",
+      "type":"checkbox",
+      "value":{
+        "1":""
+      },
+      "state":{
+        "on":"<",
+        "off":">"
+      }
+    }
+  ]
+}

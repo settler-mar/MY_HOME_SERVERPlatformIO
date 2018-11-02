@@ -1,6 +1,7 @@
 class BaseModule;
 
 void loopModel(BaseModule* );
+void loopModelFast(BaseModule* );
 void navModel(BaseModule* ,JsonVariant );
 bool httpModel(BaseModule* , String );
 void valModel(BaseModule* ,JsonVariant );

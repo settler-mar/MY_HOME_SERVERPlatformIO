@@ -386,7 +386,7 @@ void ds2408::val(JsonVariant root/*,JsonVariant base_*/){
 
 		val=val*2;
 		if(a0==0x85){ //для 2-х портов
-			j=j+2;
+			j=j+3;
 			if(j>4)return;
 		}else{
 			j++;

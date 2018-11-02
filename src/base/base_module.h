@@ -2,6 +2,7 @@ class BaseModule   // название класса
 {
   public:
     virtual void loop(){}
+    virtual void loopFast(){}
     virtual void menuItem(JsonVariant root);
     virtual bool config_http(String url);
     virtual void val(JsonVariant root);
@@ -43,6 +44,12 @@ void loopModel(BaseModule* model){
     if(!model)return;
     model->loop();
     loopModel(model->next());
+}
+
+void loopModelFast(BaseModule* model){
+    if(!model)return;
+    model->loopFast();
+    loopModelFast(model->next());
 }
 
 void navModel(BaseModule* model,JsonVariant root){

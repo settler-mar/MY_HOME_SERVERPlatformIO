@@ -142,6 +142,9 @@
   #include "module/pca9685_.h"
 #endif
 
+#ifdef WS2812_PINS
+  #include "module/ws2812.h"
+#endif
 
 void initModel(){
   #ifdef ANALOG
@@ -212,6 +215,9 @@ void initModel(){
     TERMOSTATModel_init();
   #endif
 
+  #ifdef WS2812_PINS
+    WS2812Model_init();
+  #endif
     //addModel(new TestModel("1"));
   /*addModel(new TestModel("2"));
   addModel(new TestModel("3"));*/
@@ -314,6 +320,7 @@ void loop() {
         start_init=start_init-1;
       }
     }
+    loopModelFast(_firstModel);
 
     webSocket.loop();
   }

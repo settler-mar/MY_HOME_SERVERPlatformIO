@@ -64,7 +64,7 @@
 //#define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017*"}}
 //#define GPIO_EXP {{0x21,TYPE_PCF8574,"PCF8574*"}}
 //#define GPIO_EXP {{0x21,TYPE_PCA9555,"PCA9555"}}
-#define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017"}}
+//#define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017"}}
 /**/
 
 //#define CCS811 {0x5a}
@@ -76,11 +76,14 @@
 //#define BH1750_ADDR {0}
 //#define BH1750_NAME {"BH1750*"}/**/
 
-#define PCA9685_ADDR {0}
+//#define PCA9685_ADDR {0}
 //#define PCA9685_NAME {"PCA9685"}/**/
 
-#define RC433_PINS {D7}
+//#define RC433_PINS {D7}
 //#define RC433_NAME {"RC433**"}/**/
 
 //#define RDM6300_ 
 //#define RDM6300_NAME "RDM6300*"/**/
+
+//#define WS2812_PINS {D3}
+//#define WS2812_NAME "WS2812*"

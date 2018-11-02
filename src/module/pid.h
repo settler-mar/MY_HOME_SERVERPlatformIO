@@ -65,7 +65,7 @@ void PIDModel::configJson(){
   JSON["url"]="/"+url;
 
   #ifndef MQTT_CLIENT
-    removeItemByName(JSON["data"],"mqtt");
+    removeItemByValue(JSON["types"]["resurce"]["variant"],"mqtt");
   #endif
 
   configFile = SPIFFS.open("/pages/"+url+".json", "w");

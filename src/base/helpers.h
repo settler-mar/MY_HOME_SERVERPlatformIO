@@ -43,6 +43,17 @@ void removeItemByName(JsonVariant root,String name){
   }
   return ;
 }
+void removeItemByValue(JsonVariant root,String name){
+  JsonArray& array = root;
+  int arraySize =  array.size();
+  for (int i = 0; i< arraySize; i++){
+    String name_=array[i];
+    if(name_==name){
+      array.remove(i);
+    }
+  }
+  return ;
+}
 
 String stringIP(IPAddress addr) {
   String out;

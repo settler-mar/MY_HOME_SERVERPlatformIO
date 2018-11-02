@@ -101,14 +101,19 @@ void GPIO_EXP_Model::init(){
 
 void GPIO_EXP_Model::update_role(){
   if(type == TYPE_MCP23017){
-    writeWord(0x00, role);
-    to_debug(3,"Set role 23017",role);
+    writeWordA(0x00, role);
   }  
 
   if(type == TYPE_PCA9555){
     writeWordA(0x06,role); //role
     writeWordA(0x04,0); //invert
   }
+
+  /*write(0);delay(200);
+  write(0xffff);delay(200);
+  write(0);delay(200);
+  write(0xffff);delay(200);
+  write(0);*/
 }
 
 void GPIO_EXP_Model::save(){
@@ -461,7 +466,7 @@ void GPIO_EXP_Model::val(JsonVariant root){
 }
 
 void GPIO_EXP_Model::write(uint16_t data){
-    data = data & (0xffff ^ role);
+    //data = data & (0xffff ^ role);
 
     //to_debug(3,"set to mcp",data);
     //to_debug(3,"type ",type);
@@ -478,7 +483,9 @@ void GPIO_EXP_Model::write(uint16_t data){
 
         if(type == TYPE_MCP23017){
             Wire.write(0x12);
-            Wire.write(data >> 8);
+            Wire.write(data & 0xFF);
+            data = data >> 8;
+            //Wire.write(data >> 8);
         }
     //}
 
