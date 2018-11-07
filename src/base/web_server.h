@@ -199,6 +199,30 @@ void main_info(){
   server.send ( 200, "text/html", out);
 }
 
+void firmware_config(){
+    String out=config.name+"\n";
+    Dir dir = SPIFFS.openDir("/config");
+    while (dir.next()) {
+        out+="\n";
+        out+=dir.fileName()+"   ";
+
+        File f = dir.openFile("r");
+        if (!f){
+            out="Read error\n\n";
+            continue;
+        }
+
+        out+=String(f.size());
+        out+="\n---\n";
+
+        while(f.available()) {
+           out += f.readStringUntil('\n');
+           out+="\n";
+        }
+    }
+    server.send ( 200, "text/html", out);
+}
+
 void main_i2c(){
   DynamicJsonBuffer jsonBuffer;
   JsonArray& root = jsonBuffer.createArray();
@@ -251,12 +275,13 @@ void HTTP_route(){
       return;
     }
   #endif
-
+  
   if(uri == "/i2c") return main_i2c();  
   if(uri == "/config") return main_config();
   if(uri == "/values")return main_values ();
   if(uri == "/wifi.json")return handle_wifi_scan();
   if(uri == "/info")return main_info ();
+  if(uri == "/config.json") return firmware_config();
   ///if(uri == "/firmware_config")return firmware_config ();//данные для congih.h
   if(uri == "/networks")return listNetworks ();
 
