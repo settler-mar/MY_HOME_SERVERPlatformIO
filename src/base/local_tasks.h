@@ -67,10 +67,26 @@ void webSocketEvent(uint8_t num, WStype_t type, uint8_t * payload, size_t length
 
 }
 
+void ModelSetLocalStart(String adress,String val){
+    byte  j = adress.lastIndexOf(".");
+    String str_p08="";
+
+    if(j>0 && adress.length()-4<j){ //что б ограничить 2-мя знаками 
+        str_p08 = adress.substring(0, j);
+        j= StringToInt( adress.substring(j+1));
+    }else{
+        j=-1;
+    }
+
+    ModelSetLocal(_firstModel,adress,val,str_p08,j);
+}
+
 void local_pub(String adress,float val){
   webSocket.broadcastTXT(adress+"#"+String(val));
+  ModelSetLocalStart(adress,String(val));
 }
 
 void local_pub(String adress,String val){
   webSocket.broadcastTXT(adress+"#"+val);
+  ModelSetLocalStart(adress,val);
 }

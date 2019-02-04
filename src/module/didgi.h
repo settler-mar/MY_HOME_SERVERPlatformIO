@@ -179,9 +179,9 @@ void DidgiModel::loop(){
   }
 
   int buf = digitalRead(pin);
-  Serial.print(role);
-  Serial.print(" - ");
-  Serial.println(buf);
+  //Serial.print(role);
+  //Serial.print(" - ");
+  //Serial.println(buf);
 
   int t_buf;
   int val=1;

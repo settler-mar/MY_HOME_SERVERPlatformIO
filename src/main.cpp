@@ -1,4 +1,4 @@
-#include <Arduino.h>
+//#include <Arduino.h> //Увеличивает объем памяти на 12% для esp12 и замедляет скорость работы
 #include <FS.h>
 
 #include <ArduinoJson.h>          //https://github.com/bblanchon/ArduinoJson

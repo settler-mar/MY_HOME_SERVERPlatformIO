@@ -2,7 +2,7 @@
   "type":"form",
   "title":"WS FX",
   "url":"ws2812fx",
-    "types":{
+  "types":{
     "resurce":[
       {
         "type":"select",
@@ -20,7 +20,7 @@
   "data":[
     {
         "name":"mqtt_control",
-        "title":"Адрес запуска прямой",
+        "title":"Адрес запуска управления",
         "type":"input",
         "subtype":"resurce"
       },
@@ -109,6 +109,11 @@
         "on":"<",
         "off":">"
       }
+    },
+    {
+      "name":"run_cnt",
+      "title":"Количество проходов(0 - неограниченно)",
+      "type":"input"
     }
   ]
 }

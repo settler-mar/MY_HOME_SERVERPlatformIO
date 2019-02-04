@@ -2,7 +2,34 @@
    "type":"form",
    "title":"CCS811",
    "url":"/ccs811",
+   "types":{
+        "resurce":[
+        {
+            "type":"select",
+            "name":"type",
+            "variant":{
+            "m":"MQTT",
+            "l":"Local"
+            }
+        },
+        {
+            "type":"parent"
+        }
+        ]
+    },
    "data":[  
+           {
+      "name":"addr_temp",
+      "title":"Адрес входной температуры",
+      "type":"input",
+      "subtype":"resurce"
+    },
+        {
+      "name":"addr_hum",
+      "title":"Адрес входной влажности",
+      "type":"input",
+      "subtype":"resurce"
+    },
       {  
          "type":"text",
          "title":"Value eCO2",
@@ -10,7 +37,7 @@
       },
       {  
          "type":"text",
-         "title":"Value TVOC",
+         "title":"Value VOC",
          "name":"val_tvoc"
       },
       {  
@@ -20,7 +47,7 @@
       },
       {  
          "type":"text",
-         "title":"Local adress TVOC",
+         "title":"Local adress VOC",
          "name":"local_name_tvoc"
       },
       {  
@@ -30,7 +57,7 @@
       },
       {  
          "type":"input",
-         "title":"MQTT fot TVOC",
+         "title":"MQTT fot VOC",
          "name":"mqtt_tvoc"
       },
       {  

@@ -8,10 +8,18 @@ class CCS811Model : public BaseModule {
     bool config_http(String url);
     void val(JsonVariant root);
 
+    void addrIn(String,String,String,byte);
+    #ifdef MQTT_CLIENT
+      void mqttIn(String,String,byte,String);
+    #endif
   private:
     void configJson();
     void init();
+
+    void testInData(String,String);
+
     uint8_t addr;
+
     String name;
     String url;
 
@@ -24,6 +32,13 @@ class CCS811Model : public BaseModule {
         String mqtt_eco2;
         String mqtt_tvoc;
     #endif
+
+    uint8_t humidity=30;
+    double temperature = 26;
+
+    String addr_hum = "lSI7021.hum";
+    String addr_temp = "lSI7021.temp";
+
     boolean active;
     int intrval;
 };
@@ -63,7 +78,7 @@ void CCS811Model::init(){
   url="ccs811-"+PrintBytes(addr);
 
   configJson();
-  if(!ccs.begin()){
+  if(!ccs.begin(addr)){
     to_debug(3,"Could not find a valid CCS811("+PrintBytes(addr)+") sensor, check wiring! ");
     active = false;
   }
@@ -96,9 +111,14 @@ void CCS811Model::init(){
       mqtt_tvoc = root["mqtt_tvoc"].as<String>();
       mqtt_eco2 = root["mqtt_eco2"].as<String>();
     #endif
+    addr_hum = root["addr_hum"].as<String>();
+    addr_temp = root["addr_temp"].as<String>();
     intrval=StringToInt(root["intrval"].as<String>());
     if(intrval<3)intrval=3;
     active = true;
+
+    mqtt_add_out_mode(addr_hum);
+    mqtt_add_out_mode(addr_temp);
   }
 
 
@@ -122,15 +142,21 @@ bool CCS811Model::config_http(String url_){
       mqtt_tvoc = server.arg("mqtt_tvoc");
       mqtt_eco2 = server.arg("mqtt_eco2");
     #endif
+    addr_hum = server.arg("addr_hum_type")+server.arg("addr_hum");
+    addr_temp = server.arg("addr_temp_type")+server.arg("addr_temp");
     intrval = StringToInt(server.arg("intrval"));
     if(intrval<3)intrval=3;
     active = true;
+    mqtt_add_out_mode(addr_hum);
+    mqtt_add_out_mode(addr_temp);
   }
 
   #ifdef MQTT_CLIENT
     root["mqtt_eco2"] = mqtt_eco2;
     root["mqtt_tvoc"] = mqtt_tvoc;
   #endif
+  root["addr_hum"] = addr_hum;
+  root["addr_temp"] = addr_temp;
   root["intrval"]=intrval;
 
   if (server.hasArg("intrval")){
@@ -148,6 +174,10 @@ bool CCS811Model::config_http(String url_){
   root["val_tvoc"]=tvoc;
   root["val_eco2"]=eco2;
 
+  root["addr_hum"] = addr_hum.substring(1);
+  root["addr_hum_type"] = addr_hum.substring(0,1);
+  root["addr_temp"] = addr_temp.substring(1);
+  root["addr_temp_type"] = addr_temp.substring(0,1);
 
     root["local_name_eco2"] = url+".eco";
     root["local_name_tvoc"] = url+".tvoc";
@@ -170,6 +200,10 @@ void CCS811Model::loop(){
       tvoc = ccs.getTVOC();
     }
     else{
+        ccs.begin(addr);
+        /*if(reset_pin!=-1){
+            ccs.begin()
+        }*/
       to_debug(3,"CCS811: ","ERROR!");
       return;
     }
@@ -220,6 +254,32 @@ void CCS811Model::val(JsonVariant root){
   }
 }
 
+#ifdef MQTT_CLIENT
+  void CCS811Model::mqttIn(String mqtt_full,String mqtt08,byte j,String val_s){
+      testInData("m"+mqtt_full,val_s);
+  }
+#endif
+
+void CCS811Model::addrIn(String addr,String val,String addr08,byte j){
+    testInData("l"+addr,val);
+}
+
+void CCS811Model::testInData(String addr,String val){
+    boolean nead_update = false;
+    if(addr==addr_hum){
+        humidity = StringToInt(val);
+        nead_update = true;
+    }else if(addr==addr_temp){
+        temperature = StringToFloat(val);
+        nead_update = true;
+    }
+    
+    if(nead_update){
+        ccs.setEnvironmentalData(humidity,temperature);
+    }
+    
+}
+
 void CCS811Model_init(){
   constexpr uint8_t CCS811_ADDR[] = CCS811;
   #ifdef CCS811_NAME
@@ -229,9 +289,9 @@ void CCS811Model_init(){
   int cnt=COUNT(CCS811_ADDR);
   for(int i=0;i<cnt;i++){
     #ifdef CCS811_280_NAME
-      addModel(new CCS811Model(CCS811_ADDR[i],CCS811_280_NAME_[i]));
+        addModel(new CCS811Model(CCS811_ADDR[i],CCS811_280_NAME_[i]));
     #else
-      addModel(new CCS811Model(CCS811_ADDR[i]));
+        addModel(new CCS811Model(CCS811_ADDR[i]));
     #endif
   }
 }
