@@ -1,4 +1,4 @@
-#define VERSION "3.1.2"
+#define VERSION "3.1.3"
 #define FR_NAME "MHOME"
 
  //период кратности для опроса датчиков (раз в секунду)
@@ -19,8 +19,6 @@
 #define CONF_H
 
 struct Config_srtuct {
-  String ssid;
-  String password;
   String mac;
   String my_ip;
   int temp_interval;
@@ -38,6 +36,12 @@ struct Config_srtuct {
     char* www_password;
   #endif
 } config;
+
+struct Config_wifi {
+  String ssid;
+  String password;
+} wifi_cfg[10];
+byte wifi_cnt;
 
 void main_config();
 

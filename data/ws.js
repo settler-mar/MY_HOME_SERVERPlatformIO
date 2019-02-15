@@ -92,3 +92,21 @@ function ws_start(){
 }
 
 ws_start();
+
+
+function add_wifi(data){
+  this.event.preventDefault();
+  var networks = document.querySelectorAll('[name=network]');
+  for(var i=0;i<networks.length;i++){
+    var network = networks[i];
+    if(network.value==data.ssid){
+      showAlert("SSID already listed");
+      return;
+    }
+    if(network.value.trim().length==0){
+      network.value=data.ssid;
+      network.onchange();
+      return;
+    }
+  }
+}

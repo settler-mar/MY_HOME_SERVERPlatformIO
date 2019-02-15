@@ -1,4 +1,6 @@
 var rule_list = {};
+var js_after_render=false;
+
 var spa_page = (function() {
   var base_url='/';
     var option ={
@@ -63,6 +65,7 @@ var spa_page = (function() {
             render_sub.bind(this)(pageName,data,json,url)
           }.bind(this))
         }
+
         if(data.url){
           url=data.url;
           if(param && param!=undefined)url+='?'+param;
@@ -83,15 +86,21 @@ var spa_page = (function() {
         generateTable(pageName,data.data,json)
         return;
       }
+
       if(data.type=="form"){
-        generateForm(pageName,data.data,json,data)
+        generateForm(pageName,data.data,json,data);
+        if(js_after_render){
+          eval(js_after_render);
+          js_after_render=false;
+        }
         return;
       }
+
       if(data.type=="grid"){
         generateGrid(pageName,data.data,json,data)
         return;
       }
-      if(this.costume_function[data.type])this.costume_function[data.type](pageName,data)
+      if(this.costume_function[data.type])this.costume_function[data.type](pageName,data);
     }
 
     function render_sub(pageName,data,json,url_){
@@ -111,9 +120,6 @@ var spa_page = (function() {
       el.innerHTML=out
       parent.insertBefore(el, content);
     }
-    /*function app(pageName,param) {
-      this.fn.show(pageName,param);
-    }*/
 
     function set_menu(data){
       if(typeof(data)=="object"){
@@ -249,26 +255,43 @@ function generateTable(pageName,data,json,echo){
   var input_blk=document.querySelectorAll('#'+pageName+" .content")[0];
   var out="<thead><tr>";
   for(i=0;i<data.length;i++){
-      out+="<th>"+data[i].title+"</th>"
-  }
-  out+="</tr></thead>"
-
-  for(var j=0;j<json.length;j++){
-    out+="<tr>"
-    for(var i=0;i<data.length;i++){
-        out+="<td class='type_"+data[i].type+"'>";
-        out+=genControl(data[i],json[j]);
-        out+="</td>";
+    if(data[i].type=="btn"){
+      var btn_f = data[i].fn?data[i].fn:"";
+      out+="<th type='btn' fn='"+btn_f+"'  name='"+(data[i].name||"")+"'>";
+      if(typeof(json)=="string"){
+         out+='<button class="refresh" onclick="refreshTable(\''+pageName+'\',\''+json+'\')">refresh</button>'; 
+         js_after_render = 'refreshTable(\''+pageName+'\',\''+json+'\')'
+      }
+      out+="</th>";
+      continue;
     }
-    out+="</tr>"
+    out+="<th name='"+(data[i].name||"")+"' type='"+(data[i].type||"")+"'>"+data[i].title+"</th>"
   }
-  out='<table>'+out+'</table>'
+  out+="</tr></thead><tbody>"
+
+  if(typeof(json)=="string"){
+
+  }else{
+    for(var j=0;j<json.length;j++){
+        out+="<tr>"
+        for(var i=0;i<data.length;i++){
+            out+="<td class='type_"+data[i].type+"'>";
+            out+=genControl(data[i],json[j]);
+            out+="</td>";
+        }
+        out+="</tr>"
+    }
+  }
+  out+="</tbody>";
+  var table_id=typeof(json)=="string"?" id="+pageName:'';
+  out='<table'+table_id+'>'+out+'</table>'
   if(echo){
     input_blk.innerHTML=out
   }else{
-    return out
+    return out;
   }
 }
+
 function generateGrid(pageName,data,json,echo){
   if(echo!==false)echo=true;
   var out="";
@@ -339,7 +362,9 @@ function generateForm(pageName,data,json,source){
   for(var i=0;i<data.length;i++){
     json[data[i].name]=typeof(json[data[i].name])!="undefined"?json[data[i].name]:typeof(data[i].default)!="undefined"?data[i].default:"";
     if(data[i].type=="table"){
-      out+=generateTable(pageName,data[i].data,json[data[i].name],false)
+      if(typeof(data[i].url!="undefined"))
+        json[data[i].name]=data[i].url;
+      out+=generateTable(data[i].name,data[i].data,json[data[i].name],false)
       continue;
     }
 
@@ -424,6 +449,9 @@ function genControl(data_,json,source){
       css+="multiinput_wrap";
       var tt=types[data.subtype];
       for(var j=0;j<tt.length;j++){
+        if(typeof(tt[j].title)!="undefined"){
+          out+='<span title="'+tt[j].title+'">';
+        }
         if(tt[j].type=="parent"){
           out+=base;
         }else{
@@ -452,6 +480,9 @@ function genControl(data_,json,source){
           
           out+=genControl(tt[j],json_,source);
           tt[j].name=n; 
+        }
+        if(typeof(tt[j].title)!="undefined"){
+          out+='</span>';
         }
       }
     }else{
@@ -675,7 +706,7 @@ function genControl(data_,json,source){
 
 function showAlert(txt){
   alert='<div class="alert">'+txt+'</div>'
-  document.querySelectorAll('.wrapper')[0].innerHTML+=alert;
+  document.querySelectorAll('header')[0].innerHTML+=alert;
   setTimeout(function(){
     alert=document.querySelectorAll('.alert')[0];
     alert.remove()
@@ -687,8 +718,21 @@ function serlise_form(form){
 
   els=form.querySelectorAll('select,[type=text],[type=hidden],[type=password],[type=radio]:checked,[type=checkbox]:checked')
   for(i=0;i<els.length;i++){
-    if(els[i].value.length>0){
-      if(!out[els[i].name]){
+    if(typeof(els[i].value)=="undefined")continue;
+    var add = els[i].value.length>0;
+    if(!add){
+      var name = els[i].name.split('_');
+      var t = false;
+      for(var j=0;j<name.length-1;j++){
+        t = (t?t+'_':'')+name[j];
+        if(out[t]){
+          add = true;
+          break; 
+        }
+      }
+    }    
+    if(add){
+      if(typeof(out[els[i].name])=="undefined"){
         out[els[i].name]=els[i].value
       }else{
         if(typeof(out[els[i].name])=="object"){
@@ -698,7 +742,6 @@ function serlise_form(form){
         }
       }
     }
-
   }
 
   return arrayToQueryString(out);
@@ -747,7 +790,7 @@ function test_multiinput(el_s,not_del){
   }
 
   if(el!=mt_arr[mt_arr.length-1] && el_s.value.length==0 && mt_arr[mt_arr.length-1].querySelector('input[type=text].multiinput').value.length==0){
-    animateAndRemove(mt_arr[mt_arr.length-1],'anim_hide')
+    //animateAndRemove(mt_arr[mt_arr.length-1],'anim_hide')
   }
 }
 
@@ -798,4 +841,45 @@ function ws_test(el){
   
   str=addr+"#"+val;
   ws.send(str);
+}
+
+function refreshTable(table,url){
+  this.event.preventDefault();
+  var box=document.getElementById(table);
+  if(box.hasClass('loading'))return false;
+  box.classList.add('loading');
+  box.getElementsByTagName('tbody')[0].innerHTML='';
+  getPost(url,'',function(data){
+    table = this.toString();
+    var box=document.getElementById(table);
+    box.classList.remove('loading');
+    var cols = box.getElementsByTagName('th');
+    data = JSON.parse(data);
+    if(!data[table])return;
+    data = data[table];
+    out = '';
+    for(var i=0;i<data.length;i++){
+      out += "<tr>";
+      var t_data = JSON.stringify(data[i]);
+      for(j=0;j<cols.length;j++){
+        var col = cols[j];
+        out += "<td>";
+        var type = !!col.attributes.type?col.attributes.type["value"]:"";
+        var name = !!col.attributes.name?col.attributes.name["value"]:"";
+        var fn = !!col.attributes.fn?col.attributes.fn["value"]:"";
+        var val = (typeof(data[i][name])!="undefined")?data[i][name]:"";
+        if(type == "counter"){
+          out += (i+1);
+        }else if(type=="btn"){
+          out += "<button class=\"refresh\" onclick='"+fn+"("+t_data+");'>"+name+"</button>";
+        }else{
+          out += val;
+        }
+        out += "</td>";
+      }
+      out += "</tr>";
+    }
+    box.getElementsByTagName('tbody')[0].innerHTML=out;
+  }.bind(table),'GET')
+  return false;
 }

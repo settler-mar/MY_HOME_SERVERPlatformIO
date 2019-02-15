@@ -285,7 +285,7 @@ table a:hover {
   background: #dededf;
   padding: 0px 3px;
   line-height: 16px;
-  counter-reset: section_ml -1;
+  counter-reset: section_ml 0;
 }
 input{
   width: 100%;
@@ -364,7 +364,7 @@ label:first-child span{
 [type=checkbox]:checked+span:before{
   content:attr(on);
 }
-input[type="submit"], [type="button"] {
+input[type="submit"], [type="button"],button {
     position: relative;
     display: block;
     padding: 11px 0 10px 0;
@@ -382,7 +382,11 @@ input[type="submit"], [type="button"] {
     max-width: 240px;
     margin-top: 35px;
 }
-
+button{
+  margin: 0;
+  padding: 3px 0 2px 0;
+  font-size: 15px;
+}
 .loading:before {
     width: 24px;
     height: 24px;
@@ -798,21 +802,36 @@ form>*{
 
 .multiinput_wrap{
   display:flex;
+  align-items: baseline;
+}
+
+label .multiinput_wrap:first-child [title]{
+  margin-top: 10px;
+}
+
+label .multiinput_wrap:first-child [title]:before{
+  content: attr(title);
+  color: #4eca00;
+  position: absolute;
+  font-size: 0.7em;
+  margin-top: -16px;
 }
 
 .multiinput_wrap * + input{
   padding-left: 10px;
 }
+
 .multiline_line:before{
-  content: counter(section_ml);
   counter-increment: section_ml;
+  content: counter(section_ml);
   display: inline-block;
   font-size: 0.8em;
   padding-top: 0.2em;
   width: 20px;
   text-align:right;
-  padding-right: 3px;
+  padding-right: 7px;
 }
+
 .multiline_line .radio span:after{
   display:none;
 }

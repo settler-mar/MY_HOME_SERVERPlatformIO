@@ -2,8 +2,8 @@
 #define CONF_CPP
 
 void defaultConfig(){
-  config.ssid = "Settler";
-  config.password = "332018334";
+  //config.ssid = "Settler";
+  //config.password = "332018334";
 
   #ifdef MQTT_CLIENT
     config.mqtt_user = "";
@@ -37,6 +37,20 @@ void defaultConfig(){
   return;
 }
 
+void saveConfigWiFi() {
+    File configFile = SPIFFS.open("/config/wifi.json", "w");
+    DynamicJsonBuffer jsonBuffer;
+    for(int i=0;i<wifi_cnt;i++){
+        JsonObject& root = jsonBuffer.createObject();
+        
+        root["ssid"] = wifi_cfg[i].ssid;
+        root["password"] = wifi_cfg[i].password;
+
+        root.printTo(configFile);
+        configFile.println();
+    }
+}
+
 void saveConfig() {
   DynamicJsonBuffer jsonBuffer;
   {
@@ -54,10 +68,10 @@ void saveConfig() {
     configJSON.printTo(configFile);
   }
 
-  {
+  /*{
     JsonObject& configJSON = jsonBuffer.createObject();
-    configJSON["ssid"] = config.ssid;
-    configJSON["password"] = config.password;
+    //configJSON["ssid"] = config.ssid;
+    //configJSON["password"] = config.password;
 
     File configFile = SPIFFS.open("/config/wifi.json", "w");
     if (!configFile) {
@@ -65,7 +79,7 @@ void saveConfig() {
       return;
     }
     configJSON.printTo(configFile);
-  }
+  }*/
 
   #ifdef MQTT_CLIENT
     {
@@ -137,8 +151,10 @@ bool loadConfigOld() {
   //config.mqtt_server=StringToChar(configJSON["mqtt_server"]);
   //const char* serverName = configJSON["mqtt_server"];
   config.name = clearString(configJSON["name"]);
-  config.ssid = StringToChar(configJSON["ssid"].as<String>());
-  config.password = StringToChar(configJSON["password"].as<String>());
+  
+  //config.ssid = StringToChar(configJSON["ssid"].as<String>());
+  //config.password = StringToChar(configJSON["password"].as<String>());
+  
   config.temp_interval=StringToInt(configJSON["temp_interval"]);
 
   #ifdef MQTT_CLIENT
@@ -266,23 +282,27 @@ bool loadConfig() {
   #endif
 
   {
+    wifi_cnt = 0;
     String path = "/config/wifi.json";
     File configFile = SPIFFS.open(path, "r");
     if (!configFile) {
+      wifiMulti.addAP(wifi_ssid, wifi_password);
       to_debug(3,"Failed to open wifi config file");
     }else{
-      size_t size = configFile.size();
-      std::unique_ptr<char[]> buf(new char[size]);
-      configFile.readBytes(buf.get(), size);
-
       DynamicJsonBuffer jsonBuffer;
-      JsonObject& configJSON = jsonBuffer.parseObject(buf.get());
 
-      if (!configJSON.success()) {
-        to_debug(3,"Failed to parse wifi config file");
-      }else{
-        config.ssid = StringToChar(configJSON["ssid"].as<String>());
-        config.password = StringToChar(configJSON["password"].as<String>());
+      while(configFile.available()) {
+        String line = configFile.readStringUntil('\n');
+        JsonObject& configJSON = jsonBuffer.parseObject(line); 
+        
+        if (!configJSON.success()) {
+            to_debug(3,"Failed to parse wifi config line file");
+        }else{
+            wifi_cfg[wifi_cnt].ssid = configJSON["ssid"].as<String>();
+            wifi_cfg[wifi_cnt].password = configJSON["password"].as<String>();
+            wifiMulti.addAP(StringToChar(wifi_cfg[wifi_cnt].ssid), StringToChar(wifi_cfg[wifi_cnt].password));
+            wifi_cnt++;
+        }
       }
     }
   }
@@ -301,10 +321,23 @@ void main_config(){
     }
   #endif
   
-  if (server.hasArg("ssid")){
-    config.ssid = server.arg("ssid");
-    config.password = server.arg("password");
-    saveConfig();
+  if (server.hasArg("network")||server.hasArg("network[]")){
+      byte ssid_cnt = 0;
+      byte pass_cnt = 0;
+    for ( uint8_t i = 0; i < server.args(); i++ ) {
+      if((server.argName( i )=="network") || (server.argName( i )=="network[]")) {
+        wifi_cfg[ssid_cnt].ssid = (String)server.arg ( i );
+        ssid_cnt++;
+      }
+      if((server.argName( i )=="network_pass") || (server.argName( i )=="network_pass[]")) {
+        wifi_cfg[pass_cnt].password = (String)server.arg ( i );
+        pass_cnt++;
+      }
+    }
+
+    wifi_cnt = ssid_cnt;
+    to_debug(3,"add wifi",wifi_cnt);
+    saveConfigWiFi();
   }
 
   if (server.hasArg("name")){
@@ -332,8 +365,17 @@ void main_config(){
   DynamicJsonBuffer jsonBuffer;
   JsonObject& configJSON = jsonBuffer.createObject();
   
-  configJSON["ssid"] = config.ssid;
-  configJSON["password"] = config.password;
+  //configJSON["ssid"] = config.ssid;
+  //configJSON["password"] = config.password;
+
+  JsonArray& data_ssid = configJSON.createNestedArray("network");
+  JsonArray& data_pass = configJSON.createNestedArray("network_pass");
+
+  for(int i=0;i<wifi_cnt;i++){
+    data_ssid.add(wifi_cfg[i].ssid);
+    data_pass.add(wifi_cfg[i].password);
+  }
+
   configJSON["name"] = config.name;
   configJSON["temp_interval"] = config.temp_interval;
 

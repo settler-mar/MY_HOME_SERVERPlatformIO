@@ -52,18 +52,20 @@ void handle_wifi_scan() {
   server.send(200, "application/json", root);
 }
 
-boolean WiFi_STA_begin(String& ssid, String& pass){
-  WiFi.mode(WIFI_STA);
-  // Wait for connection
-  to_debug(1);
-  WiFi.begin ( StringToChar(ssid), StringToChar(pass));
+void WiFi_STA_test(){
+    if(WiFi.status() == WL_CONNECTED){
+        return;
+    }
 
-  to_debug( 2,"Connected to ",ssid);
-  to_debug( 1,"Password",pass);
-
-  to_debug(2,"Connected WIFI");
+    to_debug(2,"Connected WIFI");
+    
   int cnt = WIFI_MAX_TRY;
-  while (cnt!=0 && WiFi.status() != WL_CONNECTED) {
+  if (wifiMulti.run() == WL_CONNECTED) {
+
+  }else{
+      return;
+  }
+  /*while (cnt!=0 && WiFi.status() != WL_CONNECTED) {
     delay(500);
     cnt--;
     to_debug_process(2);
@@ -72,15 +74,27 @@ boolean WiFi_STA_begin(String& ssid, String& pass){
     to_debug(2,"ERROR");
     to_debug(3,"Connection error to WIFI");
     return false;
-  }
+  }*/
   
-  to_debug(2,"OK");
+  to_debug( 2,"Connected to ",WiFi.SSID());
+  //to_debug( 1,"Password",pass);
   config.mac=GetMacAddress();
   
   config.my_ip = IpAddress2String(WiFi.localIP());
   to_debug( 3,"IP address:",config.my_ip);
   to_debug( 2,"MAC address:",config.mac);
-  return true;
+  return;
+}
+
+boolean WiFi_STA_begin(){
+  WiFi.mode(WIFI_STA);
+  // Wait for connection
+  to_debug(1);
+  //WiFi.begin ( StringToChar(ssid), StringToChar(pass));
+  WiFi_STA_test();
+
+  //to_debug( 2,"Connected to ",ssid);
+  //to_debug( 1,"Password",pass);
 }
 
 bool downloadFile(String url,String save_to){

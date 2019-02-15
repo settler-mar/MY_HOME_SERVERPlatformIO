@@ -6,11 +6,12 @@
 #include <Wire.h> //для сканера
 
 #include <ESP8266WiFi.h>
+#include <ESP8266WiFiMulti.h>
+
 #include <WiFiClient.h>
 #include <ESP8266mDNS.h>
 #include <ESP8266HTTPClient.h>
 #include <WebSocketsServer.h>
-
 
 //#include <ESP8266WebServerSecure.h>
 //#include <SoftwareSerial.h>
@@ -27,6 +28,18 @@
 #include "base/helpers.h"
 #include "base/local_tasks.h"
 #include "base/debuger.h"
+
+#ifdef Multicast
+    #include "base/Multicast.h"
+#endif
+
+#ifdef NetBios
+    #include "base/NetBios.h"
+#endif
+
+#ifdef LLMNR
+    #include "base/LLMNR.h"
+#endif
 
 #ifdef MQTT_CLIENT
   #include <MQTTClient.h>
@@ -283,12 +296,24 @@ void setup() {
     return;
   }
 
-  WiFi_STA_begin ( config.ssid, config.password);
+  WiFi_STA_begin ();
 
   to_debug(3);
   to_debug(3,"webSocket init");
   webSocket.begin();
   webSocket.onEvent(webSocketEvent);
+
+  #ifdef Multicast
+    mDNS_init();
+  #endif
+
+  #ifdef NetBios
+    NetBios_init();
+  #endif
+
+  #ifdef LLMNR
+    LLMNR_init();
+  #endif
 
   to_debug(3);
 
@@ -319,11 +344,17 @@ void loop() {
       if(start_init){
         start_init=start_init-1;
       }
+
+      WiFi_STA_test();
     }
     loopModelFast(_firstModel);
 
     webSocket.loop();
+    #ifdef Multicast
+      mDNS_update();
+    #endif
   }
+
   server.handleClient();
   #ifdef wifi_ota
     OTA_loop();

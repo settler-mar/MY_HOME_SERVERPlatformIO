@@ -1,4 +1,5 @@
 WiFiClient espClient;
+ESP8266WiFiMulti wifiMulti;
 
 int debug_lavel=0;
 int subsribe=0;

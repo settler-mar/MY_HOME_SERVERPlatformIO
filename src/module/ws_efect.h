@@ -1,10 +1,23 @@
-void WS2812Model::ws_efect_run(){
+void WS2812Model::ws_efect_run(boolean is_big){
   uint32_t color;
   int i;
   color=color_wheel(ws_sel_color);
 
+  if(ws_step_cnt>=cnt){
+    ws_step_cnt=0;
+    ADDCounter();
+    if(state==0){
+       setAllColor(BLACK);
+       pixels.show();
+       return;
+    }
+  }
   i=ws_step_cnt % cnt;
-  ws_sel_color=ws_sel_color+8;
+
+  //to_debug(3,"ws_step_cnt",ws_step_cnt);
+  //to_debug(3,"i",i);
+
+  ws_sel_color=ws_sel_color+2;
   if(ws_sel_color>255){
     ws_sel_color-=255;
   }
@@ -12,15 +25,16 @@ void WS2812Model::ws_efect_run(){
   setPixelColor(i, color);
   if(i==0){
     i=cnt-1;
-    ADDCounter();
   }else{
     i=i-1;
   }
-  setPixelColor(i, BLACK);
+  if(is_big){
+   setPixelColor(i, BLACK);
+  }
   pixels.show();
 }
 
-void WS2812Model::ws_efect_add(){
+void WS2812Model::ws_efect_add(boolean is_big){
   uint32_t color;
   int i;
 
@@ -68,6 +82,7 @@ void WS2812Model::ws_efect_raduga(){
   pixels.show();
   ADDCounter();
 }
+
 void WS2812Model::ws_efect_flash_raduga(boolean is_big){
   uint32_t color;
   int i;
@@ -98,6 +113,7 @@ void WS2812Model::ws_efect_flash_raduga(boolean is_big){
   }
   pixels.show();
 }
+
 void WS2812Model::ws_efect_rnd(){
   int i=random(0,cnt);
   uint32_t color=color_wheel(ws_sel_color);

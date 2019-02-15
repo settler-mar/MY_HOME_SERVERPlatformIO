@@ -26,19 +26,20 @@ class WS2812Model : public BaseModule {
     void load();
     bool save();
 
-
     uint32_t color_wheel_br(int,byte);
     uint32_t color_wheel(int);
     uint32_t wave_color(byte);
     void ADDCounter();
     void setPixelColor(int,uint32_t);
+    void setAllColor(uint32_t);
     void on();
     void off();
+    void testInData(String,String);
 
     void ws_efect(boolean),
          ws_efect_candy(boolean),
-         ws_efect_run(),
-         ws_efect_add(),
+         ws_efect_run(boolean),
+         ws_efect_add(boolean),
          ws_efect_raduga(),
          ws_efect_flash_raduga(boolean),
          ws_efect_rnd(),
@@ -59,17 +60,17 @@ class WS2812Model : public BaseModule {
     int ws_sel_color=0;
     int ws_sel_color_cnt=0;
     int ws_effect_cnt=0; //счетчик внутри эффекта
-    byte ws_effect_cnt2=0; //счетчик внутри эффекта
-    byte counter;
-    byte counter_active=0;
+    int ws_effect_cnt2=0; //счетчик внутри эффекта
+    int counter;
     int cnt; //количество пикселей с учетом сегментации
     byte state; //вкл/выкл ленты
     byte dim_step=20;//для плавного наращивания яркости
+    int run_counter = 0;//Счетчик проходов
 
     //настройки
-    String mqtt_control = "m/koreidor/move_up";
+    String mqtt_control = "m/koreidor/control";
     String mqtt_in_line = "m/koreidor/move_down";
-    String mqtt_in_revers = "m/koreidor/analog";
+    String mqtt_in_revers = "m/koreidor/move_up";
     String mqtt_out = "m/koreidor/analog";
     String mqtt_br  = "m/koreidor/br";
 
@@ -79,9 +80,10 @@ class WS2812Model : public BaseModule {
     int micro_step_d=100;
     int step_d=120;
     int br=200;
-    int effect=0;
-    int color = 4;
-    int dir = 0;
+    int effect=0; //эффект
+    int color = 4; //цвет
+    int dir = 0; //направление
+    int run_cnt = 0; //Количество проходов до выключения
 
     /*#ifdef MQTT_CLIENT
       String mqtt;
@@ -187,28 +189,36 @@ uint32_t  WS2812Model::wave_color(byte i){
 }
 
 void WS2812Model::ADDCounter(){
-  if(counter_active==0){
+  //to_debug(3,"ADDCounter",run_counter);
+  if(run_cnt==0){
     return;
   }
-  if(counter<=0){
-    counter_active=0;
+  run_counter++;
+  if(run_counter>=run_cnt){
+    run_counter=0;
     off();
     //mqtt_pub(ws2812_mqtt_out,"end");
     return;
   }
-  counter--;
+}
+
+void WS2812Model::setAllColor(uint32_t color){
+  for(int j=0;j<led_cnt;j++){
+    pixels.setPixelColor(j, color);
+  }
 }
 
 void WS2812Model::setPixelColor(int i,uint32_t color){
-  i=(led_d + i) % led_cnt;
   if(dir){
-    i=led_cnt-i-1;
+    i=cnt-i-1;
   }
-  pixels.setPixelColor(i, color);
+  i=i%cnt;
+  i=(led_d + i*led_z) % led_cnt;
+  pixels.setPixelColor(i % led_cnt , color);
   if(led_z>1){
     for(int j=1;j<led_z;j++){
-      i=i+led_cnt;
-      pixels.setPixelColor(i, color);
+      i++;
+      pixels.setPixelColor(i % led_cnt, color);
     }
   }
 }
@@ -233,7 +243,9 @@ void WS2812Model::init(){
   pixels.begin();
 
   pixels.setBrightness(5);
-  off();
+  if(run_cnt>0){
+    off();
+  }
 }
 
 void WS2812Model::load(){
@@ -267,6 +279,7 @@ void WS2812Model::load(){
     effect=StringToInt(root["effect"].as<String>());
     color = StringToInt(root["color"].as<String>());
     dir = StringToInt(root["dir"].as<String>());
+    run_cnt = StringToInt(root["run_cnt"].as<String>());
   }
 }
 
@@ -319,6 +332,7 @@ bool WS2812Model::save(){
   root["effect"] =  effect;
   root["color"] =  color;
   root["dir"] =  dir;
+  root["run_cnt"] =  run_cnt;
 
   File configFile = SPIFFS.open("/config/"+url+".json", "w");
   if (!configFile) {
@@ -333,20 +347,23 @@ bool WS2812Model::save(){
 }
 
 void WS2812Model::off(){
-  pixels.clear();
-  pixels.show();
+  //pixels.clear();
+  //pixels.show();
   state=0;
 }
 
 void WS2812Model::on(){
-  state=1;
-  ws_step=0;
-  ws_step_cnt=0;
-  ws_micro_step_cnt=0;
-  ws_sel_color=0;
-  ws_sel_color_cnt=0;
-  ws_effect_cnt=0; //счетчик внутри эффекта
-  ws_effect_cnt2=0; //счетчик внутри 
+  if(state!=1){
+    state=1;
+    ws_step=0;
+    ws_step_cnt=0;
+    ws_micro_step_cnt=0;
+    ws_sel_color=0;
+    ws_sel_color_cnt=0;
+    ws_effect_cnt=0; //счетчик внутри эффекта
+    ws_effect_cnt2=0; //счетчик внутри
+  } 
+  run_counter=0;
 }
 
 bool WS2812Model::config_http(String url_){
@@ -371,6 +388,7 @@ bool WS2812Model::config_http(String url_){
     effect=StringToInt(server.arg("effect"));
     color = StringToInt(server.arg("color"));
     dir = StringToInt(server.arg("dir"));
+    run_cnt = StringToInt(server.arg("run_cnt"));
 
     if(save()){
       root["msg"]="Data updated."; 
@@ -378,6 +396,7 @@ bool WS2812Model::config_http(String url_){
       root["err"]="Data updated error.";
     }
     init();
+    on();
   }
 
   root["mqtt_control"]=mqtt_control.substring(1);
@@ -400,6 +419,7 @@ bool WS2812Model::config_http(String url_){
   root["effect"] =  effect;
   root["color"] =  color;
   root["dir"] =  dir;
+  root["run_cnt"] =  run_cnt;
 
   String out;
   root.printTo(out);
@@ -409,6 +429,8 @@ bool WS2812Model::config_http(String url_){
 
 void WS2812Model::loopFast(){
   //if(!ws2812_state)return;
+
+  if(state==0)return;
   int t_sec = millis() % 32000 ;
   int t;
   t=t_sec/micro_step_d;
@@ -417,9 +439,8 @@ void WS2812Model::loopFast(){
   
   //to_debug(3,"ws",effect);
 
-  t=t/step_d;
-  if(ws_step!=t){
-    ws_step!=t;
+  ws_micro_step_cnt++;
+  if(ws_micro_step_cnt>=step_d){
     //отрисовка большого шага если надо
     ws_step_cnt++;
     ws_micro_step_cnt=0;
@@ -429,16 +450,29 @@ void WS2812Model::loopFast(){
     ws_micro_step_cnt++;
     ws_efect(false); 
   }
+/*
+  t=t/step_d;
+  if(ws_step>=t){
+    //ws_step!=t;
+    //отрисовка большого шага если надо
+    ws_step_cnt++;
+    ws_micro_step_cnt=0;
+    ws_efect(true);
+  }else{
+    //отрисовка микро шага если надо и если не отрисовывали основной
+    ws_micro_step_cnt++;
+    ws_efect(false); 
+  }*/
 }
 
 void WS2812Model::ws_efect(boolean is_big){
   if(effect==0){
-    ws_efect_run();
+    ws_efect_run(is_big);
     return;    
   }
   if(effect==1){
     //if(is_big){
-      ws_efect_add();
+      ws_efect_add(is_big);
     //}
     return;    
   }
@@ -479,10 +513,16 @@ void WS2812Model::ws_efect(boolean is_big){
 
 #ifdef MQTT_CLIENT
   void WS2812Model::mqttIn(String mqtt_full,String mqtt08,byte j,String val_s){
+      testInData("m"+mqtt_full,val_s);
   }
 #endif
 
 void WS2812Model::addrIn(String addr,String val,String addr08,byte j){
+    testInData("l"+addr,val);
+}
+
+void WS2812Model::testInData(String addr,String val){
+    //дописать обработчик входящих данных
 }
 
 void WS2812Model::menuItem(JsonVariant root){

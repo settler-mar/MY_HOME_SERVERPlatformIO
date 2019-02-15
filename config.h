@@ -2,6 +2,12 @@
 //#define wifi_update
 #define WEB_REBOOT 
 #define WEB_DEBUG
+#define Multicast
+#define NetBios
+//#define LLMNR //не работает ((
+
+#define wifi_ssid "Settler"
+#define wifi_password "332018334"
 
 #define FILE_EDIT //+
 
@@ -26,21 +32,25 @@
 /*#define ANALOG  { A0 }
 #define ANALOG_NAME {"А1"}/**/
 
-/*#define DIDGI_PINS  { 0 }
-#define DIDGI_NAME {"D0"}/**/
+//#define DIDGI_PINS  { 0,2 }
+//#define DIDGI_NAME {"D0","D2"}/**/
 
 /*
+//датчик температуры, влажности, давления
 #define BME_280 { 0 }
 #define BME_280_NAME {"BME_280"}/**/
 
 /*
+//датчик температуры, давления
 #define BMP_180 { 0 }
 #define BMP_180_NAME {"BMP_180"}/**/
 
-/*#define SI7021_ADDR 
-#define SI7021_NAME "SI7021*"/**/
+//#define SI7021_ADDR 
+//влажности и температуры
+//#define SI7021_NAME "SI7021*"/**/
 
 /*
+//влажности и температуры
 #define DHT_PIN { D2 }
 #define DHT_TYPE {DHT11} 
 #define DHT_NAME {"DHT11"}/**/
@@ -51,7 +61,7 @@
 //  DHT21     // DHT 21 (AM2301)
 
 
-#define ONE_WIRE_PORT { D3 }
+//#define ONE_WIRE_PORT { D3 }
 //#define ONE_WIRE_NAME {"ONE WIRE"}/**/
 
 //#define MCP23017 {0,3}
@@ -67,15 +77,20 @@
 //#define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017"}}
 /**/
 
+//качества воздуха
+//eCO2: от 400 до 8 192 частей на миллион
 //#define CCS811 {0x5a}
 //#define CCS811_NAME {"CCS811*"}
 
+//Модуль АЦП
 /*#define ADS1115_ADDR {0}
 #define ADS1115_NAME {"ADS1115*"}/**/
 
+//Датчик освещенности
 //#define BH1750_ADDR {0}
 //#define BH1750_NAME {"BH1750*"}/**/
 
+//PWM
 //#define PCA9685_ADDR {0}
 //#define PCA9685_NAME {"PCA9685"}/**/
 

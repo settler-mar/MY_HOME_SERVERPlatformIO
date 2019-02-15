@@ -186,7 +186,7 @@ void main_values(){
 #endif
 
 void main_info(){
-  String out="Mhome\n";
+  String out=(String)FR_NAME+"\n";
   out+=(String)VERSION+"\n";
   out+=config.name+"\n";
   out+=(String)ESP.getChipId()+"\n";
