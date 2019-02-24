@@ -1,6 +1,8 @@
 #ifndef NET_HELPER
 #define NET_HELPER
 
+byte WIFI_conetcion_error = 0;
+
 String printEncryptionType(int thisType) {
   // read the encryption type and print out the name:
   switch (thisType) {
@@ -53,17 +55,17 @@ void handle_wifi_scan() {
 }
 
 void WiFi_STA_test(){
-    if(WiFi.status() == WL_CONNECTED){
-        return;
-    }
+  if(WiFi.status() == WL_CONNECTED){
+    return;
+  }
 
-    to_debug(2,"Connected WIFI");
+  to_debug(2,"Connected WIFI");
     
   int cnt = WIFI_MAX_TRY;
   if (wifiMulti.run() == WL_CONNECTED) {
-
+    to_debug( 2,"Connection error");
   }else{
-      return;
+    return;
   }
   /*while (cnt!=0 && WiFi.status() != WL_CONNECTED) {
     delay(500);
@@ -95,6 +97,30 @@ boolean WiFi_STA_begin(){
 
   //to_debug( 2,"Connected to ",ssid);
   //to_debug( 1,"Password",pass);
+}
+
+boolean WiFi_AP_begin(){
+  WiFi.mode(WIFI_AP);
+  // Wait for connection
+  to_debug(3,"Start WIFI Access Point");
+  //WiFi.begin ( StringToChar(ssid), StringToChar(pass));
+
+  IPAddress local_IP(192,168,4,1);
+  IPAddress subnet(255,255,255,0);
+  WiFi.softAPConfig(local_IP,local_IP,subnet);
+
+  /* Set these to your desired credentials. */
+  const char *ssid = wifi_ssid;
+  const char *password = wifi_password;
+
+  if(!WiFi.softAP(ssid, password)){
+    to_debug(3,"Failed stert WIFI");
+  }
+
+
+  to_debug( 2,"SSID ",wifi_ssid);
+  to_debug( 1,"Password",wifi_password);
+  to_debug( 1,"IP", WiFi.softAPIP());
 }
 
 bool downloadFile(String url,String save_to){

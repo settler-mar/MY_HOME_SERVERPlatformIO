@@ -10,6 +10,18 @@ void to_debug(int lavel,String txt, String param){
   Serial.println(param);
 }
 
+void to_debug(int lavel,String txt, IPAddress param){
+  #ifdef WEB_DEBUG
+    webSocket.broadcastTXT("console#"+txt+"    "+param);
+  #endif
+
+  if(lavel<=debug_lavel)return;
+
+  Serial.print(txt);
+  Serial.print("    ");
+  Serial.println(param);
+}
+
 void to_debug(int lavel,String txt, unsigned char param){
   #ifdef WEB_DEBUG
     webSocket.broadcastTXT("console#"+txt+"    "+param);

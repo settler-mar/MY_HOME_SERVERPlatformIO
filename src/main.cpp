@@ -29,6 +29,10 @@
 #include "base/local_tasks.h"
 #include "base/debuger.h"
 
+#ifdef SSDP_MODE
+  #include <ESP8266SSDP.h>
+#endif
+
 #ifdef Multicast
     #include "base/Multicast.h"
 #endif
@@ -275,6 +279,7 @@ void setup() {
 
   if(!loadConfig()){
     defaultConfig();
+    debug_mode = true;
     //saveConfig();
   };
   
@@ -293,6 +298,7 @@ void setup() {
   #endif
 
   if(debug_mode){
+    WiFi_AP_begin();
     return;
   }
 
@@ -314,6 +320,30 @@ void setup() {
   #ifdef LLMNR
     LLMNR_init();
   #endif
+
+  #ifdef SSDP_MODE
+    server.on("/description.xml", HTTP_GET, [&]() {
+        SSDP.schema(server.client());
+    });
+
+    SSDP.setSchemaURL("description.xml");
+    SSDP.setHTTPPort(80);
+    //SSDP.setName("Philips hue clone");
+    //SSDP.setSerialNumber("001788102201");
+    SSDP.setURL("/");
+    SSDP.setModelName(FR_NAME);
+    //SSDP.setModelNumber("929000226503");
+    //SSDP.setModelURL("http://www.meethue.com");
+    //SSDP.setManufacturer("Royal Philips Electronics");
+    //SSDP.setManufacturerURL("http://www.philips.com");
+    char str1[30]="upnp:";
+    strcat (str1, FR_NAME);
+    SSDP.setDeviceType(str1);
+    SSDP.begin();
+
+
+  #endif
+  
 
   to_debug(3);
 

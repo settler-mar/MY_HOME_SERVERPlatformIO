@@ -5,9 +5,10 @@
 #define Multicast
 #define NetBios
 //#define LLMNR //не работает ((
+#define SSDP_MODE
 
-#define wifi_ssid "Settler"
-#define wifi_password "332018334"
+#define wifi_ssid "ESP-AP"
+#define wifi_password "12345678"
 
 #define FILE_EDIT //+
 
@@ -71,7 +72,7 @@
 * {addr,type,name}
 * type:
 */
-//#define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017*"}}
+#define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017"}}
 //#define GPIO_EXP {{0x21,TYPE_PCF8574,"PCF8574*"}}
 //#define GPIO_EXP {{0x21,TYPE_PCA9555,"PCA9555"}}
 //#define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017"}}
