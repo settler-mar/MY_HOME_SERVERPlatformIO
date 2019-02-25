@@ -26,7 +26,7 @@ class GPIO_EXP_Model : public BaseModule {
     void save();
     void load();
     void update_role();
-    void updateOutPin(byte,String,byte);
+    void updateOutPin(byte,String,byte,byte);
     byte type;
     
     uint16_t readGPIO();
@@ -372,7 +372,7 @@ void GPIO_EXP_Model::loop(){
   }
 }
 
-void GPIO_EXP_Model::updateOutPin(byte j,String val_s,byte inv){
+void GPIO_EXP_Model::updateOutPin(byte j,String val_s,byte inv,byte is_local){
   word role_t = role;
   if(j>0){
     role_t=role_t>>j;
@@ -395,7 +395,9 @@ void GPIO_EXP_Model::updateOutPin(byte j,String val_s,byte inv){
 
   val=val^inv;
   write(last_satate^invert); 
-  local_pub(url+"."+String(j),(val&1)==0?0:255);
+  if(!is_local){
+    local_pub(url+"."+String(j),(val&1)==0?0:255);
+  }
 
   val=((val&1)==0?LOW:HIGH);
   //Serial.println(val);
@@ -420,13 +422,13 @@ void GPIO_EXP_Model::updateOutPin(byte j,String val_s,byte inv){
         inv=inv>>j;
     }
     inv = inv & 1;
-    updateOutPin(j,val_s,(inv==1?1:0));
+    updateOutPin(j,val_s,(inv==1?1:0),0);
   }
 #endif
 
 void GPIO_EXP_Model::addrIn(String addr,String val,String addr08,byte j){
     if(addr08!=url)return;
-    updateOutPin(j,val,0);
+    updateOutPin(j,val,0,1);
 }
 
 void GPIO_EXP_Model::menuItem(JsonVariant root){

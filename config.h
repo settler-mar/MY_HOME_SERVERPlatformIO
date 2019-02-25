@@ -2,10 +2,10 @@
 //#define wifi_update
 #define WEB_REBOOT 
 #define WEB_DEBUG
-#define Multicast
-#define NetBios
+//#define Multicast
+//#define NetBios
 //#define LLMNR //не работает ((
-#define SSDP_MODE
+//#define SSDP_MODE
 
 #define wifi_ssid "ESP-AP"
 #define wifi_password "12345678"
@@ -33,22 +33,29 @@
 /*#define ANALOG  { A0 }
 #define ANALOG_NAME {"А1"}/**/
 
-//#define DIDGI_PINS  { 0,2 }
-//#define DIDGI_NAME {"D0","D2"}/**/
+#define DIDGI_PINS  { 0,2 }
+#define DIDGI_NAME {"D0","D2"}/**/
 
-/*
-//датчик температуры, влажности, давления
-#define BME_280 { 0 }
-#define BME_280_NAME {"BME_280"}/**/
+//*
+//датчик температуры, влажности, давления. питание 3.3В(платки 6 пинов); питание 5В(платки 4 пинов)
+//#define BME_280 { 0x76 }
+//#define BME_280_NAME {"BME_280"}/**/
 
 /*
 //датчик температуры, давления
 #define BMP_180 { 0 }
 #define BMP_180_NAME {"BMP_180"}/**/
 
-//#define SI7021_ADDR 
+
+//HDC1080
+//влажности и температуры. 3.3v
+#define hdc1080_ADDR { 0x40 }
+#define HDC1080_NAME {"hdc1080"}
+
 //влажности и температуры
+//#define SI7021_ADDR 
 //#define SI7021_NAME "SI7021*"/**/
+
 
 /*
 //влажности и температуры
@@ -65,22 +72,22 @@
 //#define ONE_WIRE_PORT { D3 }
 //#define ONE_WIRE_NAME {"ONE WIRE"}/**/
 
-//#define MCP23017 {0,3}
+//#define MCP23017 {0}
 //#define MCP23017_NAME {"MCP23017*"}/**/
 
 /*
 * {addr,type,name}
 * type:
 */
-#define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017"}}
+//#define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017"}}
 //#define GPIO_EXP {{0x21,TYPE_PCF8574,"PCF8574*"}}
 //#define GPIO_EXP {{0x21,TYPE_PCA9555,"PCA9555"}}
 //#define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017"}}
 /**/
 
 //качества воздуха
-//eCO2: от 400 до 8 192 частей на миллион
-//#define CCS811 {0x5a}
+//eCO2: от 400 до 8 192 частей на миллион. Питание 3.3В
+#define CCS811 {0x5a}
 //#define CCS811_NAME {"CCS811*"}
 
 //Модуль АЦП
@@ -88,7 +95,7 @@
 #define ADS1115_NAME {"ADS1115*"}/**/
 
 //Датчик освещенности
-//#define BH1750_ADDR {0}
+#define BH1750_ADDR {0}
 //#define BH1750_NAME {"BH1750*"}/**/
 
 //PWM

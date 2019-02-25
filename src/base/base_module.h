@@ -9,7 +9,7 @@ class BaseModule   // название класса
     virtual void mqttIn(String,String,byte,String);
     virtual void addrIn(String,String,String,byte);
 
-    BaseModule* next() { return _next; }
+    BaseModule* next() { return _next;}
     void next(BaseModule* r) { _next = r; }
     
   private:
@@ -30,6 +30,7 @@ void BaseModule::val(JsonVariant root){
 }
 
 void addModel(BaseModule* model){
+    Serial.println("add model");
     if (!_lastModel) {
       _firstModel = model;
       _lastModel = model;
@@ -38,6 +39,7 @@ void addModel(BaseModule* model){
       _lastModel->next(model);
       _lastModel = model;
     }
+    _lastModel->next(nullptr);
 }
 
 void loopModel(BaseModule* model){
@@ -81,7 +83,6 @@ void MQTTInModel(BaseModule* model,String mqtt,String mqtt08,byte index,String v
 
 void ModelSetLocal(BaseModule* model,String addr,String val_s,String addr08,byte j){
     if(!model)return;
-
     model->addrIn(addr,val_s,addr08,j);
     ModelSetLocal(model->next(),addr,val_s,addr08,j);
 }

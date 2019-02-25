@@ -108,6 +108,10 @@
   #include "module/SI7021_.h"
 #endif
 
+#ifdef hdc1080_ADDR
+  #include "module/hdc1080.h"
+#endif
+
 #ifdef DHT_PIN
   #include <DHT.h>
   #include <DHT_U.h>
@@ -190,6 +194,10 @@ void initModel(){
 
   #ifdef SI7021_ADDR
     SI7021Model_init();
+  #endif
+  
+  #ifdef hdc1080_ADDR
+    HDC1080Model_init();
   #endif
 
   #ifdef DHT_PIN

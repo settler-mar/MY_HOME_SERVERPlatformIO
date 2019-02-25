@@ -286,7 +286,8 @@ bool loadConfig() {
     String path = "/config/wifi.json";
     File configFile = SPIFFS.open(path, "r");
     if (!configFile) {
-      wifiMulti.addAP(wifi_ssid, wifi_password);
+      //wifiMulti.addAP(wifi_ssid, wifi_password);
+      debug_mode = true;
       to_debug(3,"Failed to open wifi config file");
     }else{
       DynamicJsonBuffer jsonBuffer;
@@ -300,7 +301,9 @@ bool loadConfig() {
         }else{
             wifi_cfg[wifi_cnt].ssid = configJSON["ssid"].as<String>();
             wifi_cfg[wifi_cnt].password = configJSON["password"].as<String>();
-            wifiMulti.addAP(StringToChar(wifi_cfg[wifi_cnt].ssid), StringToChar(wifi_cfg[wifi_cnt].password));
+            if(!debug_mode){
+                wifiMulti.addAP(StringToChar(wifi_cfg[wifi_cnt].ssid), StringToChar(wifi_cfg[wifi_cnt].password));
+            }
             wifi_cnt++;
         }
       }

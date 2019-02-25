@@ -100,6 +100,7 @@ boolean WiFi_STA_begin(){
 }
 
 boolean WiFi_AP_begin(){
+    //wifiMulti.addAP(wifi_ssid, wifi_password);
   WiFi.mode(WIFI_AP);
   // Wait for connection
   to_debug(3,"Start WIFI Access Point");
