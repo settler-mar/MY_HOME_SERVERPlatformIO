@@ -31,6 +31,11 @@ int StringToInt(String txt){
   return buf;
 }
 
+byte isTrue(String str){
+    int v = StringToInt(str);
+    return v>0?1:0;
+}
+
 word StringToWord(String txt){
   word buf=0;
   String t;

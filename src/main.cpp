@@ -86,6 +86,10 @@
     #include "module/analog.h"
 #endif
 
+#ifdef SERVO_PINS
+    #include "module/servo.h"
+#endif
+
 #ifdef DIDGI_PINS
     #include "module/didgi.h"
 #endif
@@ -174,6 +178,10 @@ void initModel(){
 
   #ifdef DIDGI_PINS
     DidgiModel_init();
+  #endif
+
+  #ifdef SERVO_PINS
+    ServoModel_init();
   #endif
 
   #ifdef CCS811
@@ -361,6 +369,7 @@ void setup() {
 void loop() {
   if(!debug_mode){
     t_sec = millis() / (1000 / T_PERIOD);
+    local_pub_reset();
 
     #ifdef MQTT_CLIENT
       mqtt.loop();

@@ -7,7 +7,7 @@
 //#define LLMNR //не работает ((
 //#define SSDP_MODE
 
-#define wifi_ssid "ESP-AP"
+#define wifi_ssid "MHOME-AP"
 #define wifi_password "12345678"
 
 #define FILE_EDIT //+
@@ -33,8 +33,11 @@
 /*#define ANALOG  { A0 }
 #define ANALOG_NAME {"А1"}/**/
 
-#define DIDGI_PINS  { 0,2 }
-#define DIDGI_NAME {"D0","D2"}/**/
+#define DIDGI_PINS  { 2 }
+//#define DIDGI_NAME {"D0","D2"}/**/
+
+#define SERVO_PINS {0}
+//#define SERVO_NAME {"D0"}
 
 //*
 //датчик температуры, влажности, давления. питание 3.3В(платки 6 пинов); питание 5В(платки 4 пинов)
@@ -49,8 +52,8 @@
 
 //HDC1080
 //влажности и температуры. 3.3v
-#define hdc1080_ADDR { 0x40 }
-#define HDC1080_NAME {"hdc1080"}
+//#define hdc1080_ADDR { 0x40 }
+//#define HDC1080_NAME {"hdc1080"}
 
 //влажности и температуры
 //#define SI7021_ADDR 
@@ -87,7 +90,7 @@
 
 //качества воздуха
 //eCO2: от 400 до 8 192 частей на миллион. Питание 3.3В
-#define CCS811 {0x5a}
+//#define CCS811 {0x5a}
 //#define CCS811_NAME {"CCS811*"}
 
 //Модуль АЦП
@@ -95,7 +98,7 @@
 #define ADS1115_NAME {"ADS1115*"}/**/
 
 //Датчик освещенности
-#define BH1750_ADDR {0}
+//#define BH1750_ADDR {0}
 //#define BH1750_NAME {"BH1750*"}/**/
 
 //PWM

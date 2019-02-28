@@ -169,11 +169,13 @@ bool DidgiModel::config_http(String url_){
 
 void DidgiModel::loop(){
   if(role==1){
-    timer++;
-    if(timer>=pulse_perion){
-       timer=0;
-       digitalWrite(pin, LOW);
-       local_pub(url,0);
+    if(mode==1){
+      timer++;
+      if(timer>=pulse_perion){
+         timer=0;
+         digitalWrite(pin, LOW);
+         local_pub(url,0);
+      }
     }    
     return;
   }
@@ -231,11 +233,8 @@ void DidgiModel::loop(){
   void DidgiModel::mqttIn(String mqtt_full,String mqtt08,byte j,String val_s){
     if(mqtt_full!=mqtt)return;
     if(role==0) return;
-    if(val_s!="0"){
-        value=1;
-    }else{
-        value=0;
-    }
+
+    value = isTrue(val_s);
 
     if(value==1)timer=0;
     if(invert){
@@ -250,11 +249,10 @@ void DidgiModel::loop(){
 void DidgiModel::addrIn(String addr,String val,String addr08,byte j){
     if(addr!=url)return;
     if(role==0) return;
-    if(val!="0"){
-        value=1;
+    value = isTrue(val);
+    if(value){
         digitalWrite(pin, LOW);
     }else{
-        value=0;
         digitalWrite(pin, HIGH);
     }
     if(value==1)timer=0;

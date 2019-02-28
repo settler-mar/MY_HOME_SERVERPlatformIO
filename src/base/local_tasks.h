@@ -2,6 +2,13 @@ WebSocketsServer webSocket(81);
 
 void ModelSetLocalStart(String,String);
 
+struct local_h  {
+  String addr;
+  String val;
+} local_history[6];
+
+byte local_history_cnt;
+
 void webSocketEvent(uint8_t num, WStype_t type, uint8_t * payload, size_t length) {
     Serial.println("webSocketEvent");
     switch(type) {
@@ -70,8 +77,38 @@ void webSocketEvent(uint8_t num, WStype_t type, uint8_t * payload, size_t length
 
 }
 
+void local_pub_reset(){
+  local_history_cnt=0;
+}
+
 void ModelSetLocalStart(String adress,String val){
-    byte  j = adress.lastIndexOf(".");
+    byte  j;
+    for(j=0;j<local_history_cnt;j++){
+        if(local_history[j].addr==adress){
+            if(local_history[j].val==val){
+                return;
+            }else{
+                local_history[j].val=val;
+                break;
+            }
+        }
+    }
+    to_debug(2,"local_history_cnt",local_history_cnt);
+    to_debug(2,adress,val);
+
+    local_history[local_history_cnt].addr=adress;
+    local_history[local_history_cnt].val=val;
+    local_history_cnt++;
+    if(local_history_cnt>5){
+        local_history_cnt--;
+        for(j=0;j<local_history_cnt;j++){
+            local_history[j].addr=local_history[j+1].addr;
+            local_history[j].val=local_history[j+1].val;
+        }
+        to_debug(3,"local_history","full");
+    }
+
+    j = adress.lastIndexOf(".");
     String str_p08="";
 
     if(j>0 && adress.length()-4<j){ //что б ограничить 2-мя знаками 

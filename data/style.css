@@ -836,17 +836,22 @@ label .multiinput_wrap:first-child [title]:before{
   display:none;
 }
 
+.active #console{
+  height:90px;
+  padding: 5px 5px;
+  border: 1px solid #999;
+}
+
 #console{
     background: #000;
-    position: fixed;
-    top: 0;
-    padding: 5px;
+    padding: 0 5px;
     color: #fff;
-    height: 90px;
+    height: 0px;
     width: 300px;
-    border: 1px solid #999;
+    border: 0px solid #999;
     overflow: auto;
     z-index: 9999;
+    transition: all .3s;
 }
 
 #console span{
@@ -855,3 +860,12 @@ label .multiinput_wrap:first-child [title]:before{
   display: inline-block;
   margin-right: 10px;
 }
+
+#console_ctrl{bottom: 0;text-align: center;display: inline-block;margin: auto;background: #000;color: #fff;padding: 2px 10px;border-radius: 0  0 10px 10px;border: 1px solid #fff;border-top: 0;cursor: pointer;}
+
+#console_ctrl:before{
+  content: "console";
+  margin: auto;
+}
+
+#console_wrap{position: fixed;top: 0;z-index: 999;display: flex;flex-direction: column;}

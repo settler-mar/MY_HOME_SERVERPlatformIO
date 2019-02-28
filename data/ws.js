@@ -40,9 +40,27 @@ function ws_start(){
     if(t=="console"){
       var console_=document.getElementById('console');
       if(!console_){
+        console_wrap = document.createElement('div');
+        console_wrap.id='console_wrap';
+        document.getElementsByTagName('body')[0].appendChild(console_wrap);
+        
         console_=document.createElement('div');
         console_.id='console';
-        document.getElementsByTagName('body')[0].appendChild(console_);
+        console_wrap.appendChild(console_);
+        
+        console_=document.createElement('div');
+        console_.id='console_ctrl';
+        console_wrap.appendChild(console_);
+        console_.addEventListener("click", function(){
+          console_wrap=document.getElementById('console_wrap');
+          if(console_wrap.classList.contains("active")){
+            console_wrap.classList.remove("active")
+          }else{
+            console_wrap.classList.add("active")
+          }
+        });
+        
+        console_=document.getElementById('console');
       }
       
       function tz(v,n){
