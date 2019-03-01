@@ -132,9 +132,10 @@ void ServoModel::updateOutSt(String val_s){
 void ServoModel::updateOut(){
   if(!st){
     servo.detach();
-    local_pub(url+".analog",0);
+    //local_pub(url+".analog",0);
     local_pub(url+".d",0);
   }else{
+    servo.attach(pin);
     local_pub(url+".analog",value);
     local_pub(url+".d",255);
     timer = 0;
@@ -204,8 +205,8 @@ void ServoModel::loop(){
     if(mode==1){
       timer++;
       if(timer>=pulse_perion){
-         timer=0;
-         local_pub(url+".d",0);
+        timer=0;
+        local_pub(url+".d",0);
       }
     }    
 }
