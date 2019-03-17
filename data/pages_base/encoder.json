@@ -1,0 +1,38 @@
+{
+    "type":"form",
+    "title":"PID temperature",
+    "url":"encoder",
+    "types":{
+      "resurce":[
+        {
+          "type":"select",
+          "name":"type",
+          "variant":{
+            "m":"MQTT",
+            "l":"Local"
+          }
+        },
+        {
+          "type":"parent"
+        }
+      ]
+    },
+    "data":[
+      {
+        "type":"hidden",
+        "name":"id"
+      },
+      {
+        "type":"input",
+        "title":"Step left",
+        "name":"mqtt_left",
+        "subtype":"resurce"
+      },
+      {
+        "type":"input",
+        "title":"Step right",
+        "name":"mqtt_right",
+        "subtype":"resurce"
+      }
+    ]
+  }

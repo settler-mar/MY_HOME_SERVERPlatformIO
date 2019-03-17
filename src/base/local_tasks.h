@@ -93,8 +93,8 @@ void ModelSetLocalStart(String adress,String val){
             }
         }
     }
-    to_debug(2,"local_history_cnt",local_history_cnt);
-    to_debug(2,adress,val);
+    //to_debug(2,"local_history_cnt",local_history_cnt);
+    //to_debug(2,adress,val);
 
     local_history[local_history_cnt].addr=adress;
     local_history[local_history_cnt].val=val;

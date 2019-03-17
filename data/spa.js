@@ -529,6 +529,10 @@ function genControl(data_,json,source){
       };
       data.title=type[0];
     }
+    if(type[1]=="flash"){
+      data.type="flash";
+      data.title=type[0];
+    }
     
     data.update=json.code;
     data.value=json.val;
@@ -537,6 +541,11 @@ function genControl(data_,json,source){
   }
   
   if(data.update)data.update_name=data.update;
+  if(data.type=="flash"){
+      var dop_attr="update="+data.update
+      out+="<span class='flash' update='"+data.update+"'>";
+      out+="</span>";
+  }
   if(data.type=="text"){
     if(data.update_name && !data.update){
       data.update=json[data.update_name]

@@ -757,6 +757,20 @@ form>*{
   /* margin-top: -10px; */
 }
 
+.grid_item .type_ctrl .flash{
+  position:relative;
+  height: 50px;
+  width: 100%;
+  background: #00000021;
+  display: block;
+  box-shadow: inset 0 0 5px 1px #999;
+}
+
+.grid_item .type_ctrl .flash span{position: absolute;bottom: 0;height: 100%;width: 1px;background: #0068ba;right: 0;animation-name: r2l;animation-duration: 5s;animation-timing-function: linear;}
+@keyframes r2l {
+  from {right:0;}
+  to {right:100%}
+}
 .grid_item .type_ctrl .progressbar .ctrl{
   position: absolute;
   width: 100%;

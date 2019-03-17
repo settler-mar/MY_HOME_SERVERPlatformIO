@@ -1,5 +1,6 @@
 var ws=false;
 var ws_timer = false;
+var animationEnd = 'webkitAnimationEnd mozAnimationEnd MSAnimationEnd oanimationend animationend';
 
 function ws_start(){
   if(ws){
@@ -94,6 +95,13 @@ function ws_start(){
           }else{
             el.children[0].style.width=v.toFixed(2)+"%";
           }
+        }else if(el.hasClass('flash')){
+          var span = document.createElement('span');
+          function removeEl(){
+            this.remove();
+          }
+          span.addEventListener(animationEnd, removeEl, false);
+          el.append(span);
         }else{
           el.innerText=val;
         }

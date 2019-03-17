@@ -33,11 +33,14 @@
 /*#define ANALOG  { A0 }
 #define ANALOG_NAME {"А1"}/**/
 
-#define DIDGI_PINS  { 2 }
+//#define DIDGI_PINS  { 2 }
 //#define DIDGI_NAME {"D0","D2"}/**/
 
-#define SERVO_PINS {0}
+//#define SERVO_PINS {0}
 //#define SERVO_NAME {"D0"}
+
+#define ENCODER {{14,12}}
+#define ENCODER_NAME {"энкодер"}
 
 //*
 //датчик температуры, влажности, давления. питание 3.3В(платки 6 пинов); питание 5В(платки 4 пинов)

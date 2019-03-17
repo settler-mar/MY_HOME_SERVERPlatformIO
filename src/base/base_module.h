@@ -92,11 +92,12 @@ void pub_value(String addr,float val){
   
   String type=addr.substring(0,1);    
   addr=addr.substring(1);
+  if(addr=="")return;
   
   #ifdef MQTT_CLIENT
     if(type=="m"){
-        mqtt_pub(addr,String(val));
-        return;
+      mqtt_pub(addr,String(val));
+      return;
     }
   #endif
 

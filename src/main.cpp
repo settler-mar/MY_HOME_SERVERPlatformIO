@@ -112,6 +112,10 @@
   #include "module/SI7021_.h"
 #endif
 
+#ifdef ENCODER
+  #include "module/encoderMy.h"
+#endif
+
 #ifdef hdc1080_ADDR
   #include "module/hdc1080.h"
 #endif
@@ -182,6 +186,10 @@ void initModel(){
 
   #ifdef SERVO_PINS
     ServoModel_init();
+  #endif
+
+  #ifdef ENCODER
+    EncoderMY_Model_init();
   #endif
 
   #ifdef CCS811

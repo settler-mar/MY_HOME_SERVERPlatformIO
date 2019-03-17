@@ -1,0 +1,86 @@
+{
+    "type":"form",
+    "title":"PID temperature",
+    "url":"encoder",
+    "types":{
+      "mode":[
+        {
+          "type":"select",
+          "name":"mode",
+          "variant":{
+            "1":"Control",
+            "2":"Set value",
+            "3":"Dimmer"
+          }
+        },
+        {
+          "type":"select",
+          "name":"type",
+          "variant":{
+            "m":"MQTT",
+            "l":"Local"
+          }
+        },
+        {
+          "type":"parent"
+        },
+        {
+          "type":"input",
+          "title":"min/left",
+          "name":"min"
+        },
+        {
+          "type":"input",
+          "title":"max/rigth",
+          "name":"max"
+        },
+        {
+          "type":"input",
+          "title":"delta",
+          "name":"delta"
+        }
+      ],
+      "resurce":[
+        {
+          "type":"select",
+          "name":"type",
+          "variant":{
+            "m":"MQTT",
+            "l":"Local"
+          }
+        },
+        {
+          "type":"parent"
+        }
+      ]
+    },
+    "data":[
+        {
+            "type":"hidden",
+            "name":"id"
+         },
+      {
+        "type":"multiinput",
+        "title":"Режимы (до 10)",
+        "name":"mode",
+        "maxLine":10,
+        "subtype":"mode"
+      },
+      {
+        "type":"input",
+        "title":"Адрес кнопки",
+        "name":"buttom_mqtt",
+        "subtype":"resurce"
+      },
+      {
+        "type":"select",
+        "title":"Режим кнопки",
+        "name":"buttom_mode",
+        "variant":{
+          "1":"Send VALUE",
+          "2":"Next MODE",
+          "3":"BUTTON"
+        }
+      }
+    ]
+  }
