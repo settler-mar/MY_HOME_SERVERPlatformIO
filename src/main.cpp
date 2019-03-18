@@ -116,6 +116,10 @@
   #include "module/encoderMy.h"
 #endif
 
+#ifdef MODES_NAME
+  #include "module/modes.h"
+#endif
+
 #ifdef hdc1080_ADDR
   #include "module/hdc1080.h"
 #endif
@@ -250,6 +254,10 @@ void initModel(){
 
   #ifdef PID_NAME
     PIDModel_init();
+  #endif
+
+  #ifdef MODES_NAME
+    MODES_init();
   #endif
 
   #ifdef TERMOSTAT_NAME

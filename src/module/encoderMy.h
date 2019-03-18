@@ -65,15 +65,14 @@ void EncoderMY::loadData(){
     return;
   }
 
-  mqtt_right = root["mqtt_right"].as<String>();;
-  mqtt_left = root["mqtt_left"].as<String>();;
+  mqtt_right = root["mqtt_right"].as<String>();
+  mqtt_left = root["mqtt_left"].as<String>();
 }
 
 EncoderMY::EncoderMY(const uint8_t pins[3],String name_){
   url="encoder-"+String(pins[0]);
   name=name_;
 
-  //enc =  Rotary(D4,D5);
   enc.init(pins[0],pins[1]);
   enc.begin();
 
@@ -114,7 +113,6 @@ bool EncoderMY::config_http(String url_){
     root["mqtt_right"]=mqtt_right;
 
     //тут делаем запись в фаил
-
     File configFile = SPIFFS.open("/config/"+url+".json", "w");
     if (!configFile) {
       to_debug(3,"Failed to open config file for writing"); 
@@ -149,14 +147,14 @@ void EncoderMY::val(JsonVariant root){
     data["code"]=url+".left";
     data["type"]="out.flash";
     data["val"]=0; 
-    data["mqtt"]=mqtt_left.substring(0,1)+': '+mqtt_left.substring(1);
+    data["mqtt"]=mqtt_left.substring(0,1)+": "+mqtt_left.substring(1);
   }
   {
     JsonObject& data = array2.createNestedObject();
     data["code"]=url+".right";
     data["type"]="out.flash";
     data["val"]=0; 
-    data["mqtt"]=mqtt_right.substring(0,1)+': '+mqtt_right.substring(1);
+    data["mqtt"]=mqtt_right.substring(0,1)+": "+mqtt_right.substring(1);
   }
 
 }

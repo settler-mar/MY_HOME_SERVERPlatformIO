@@ -28,6 +28,8 @@
 
 //#define PID_NAME {"Kotel PID"}
 
+#define MODES_NAME {"TEST"}
+
 //#define TERMOSTAT_NAME {"test"}
 
 /*#define ANALOG  { A0 }

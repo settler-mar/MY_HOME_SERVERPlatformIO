@@ -1,8 +1,8 @@
-class EncoderMY : public BaseModule { 
+class MODES : public BaseModule { 
   public:  
-    EncoderMY(const uint8_t [3],String name = "encoder");  
-    void loop();
-    void loopFast();
+    MODES(byte,String);  
+    //void loop();
+    //void loopFast();
     void menuItem(JsonVariant root);
     bool config_http(String url);
     void val(JsonVariant root);
@@ -15,18 +15,21 @@ class EncoderMY : public BaseModule {
     void configJson();
     void loadData();
 
-    uint8_t pins_btn;
-    Rotary enc = Rotary();
+    void dataIn(String,String);
+    void gotoMode(byte);
 
     byte mode_cnt = 0;
+    byte mode_select=0;
 
-    String baseJson="/pages_base/encoder.json";
+    String baseJson="/pages_base/modes.json";
     String name;
     String url;
 
-    String buttom_mqtt = "m/encoder_btn";
-    byte buttom_mode = 2;
-    byte value=0;
+    String mqtt_next = "m/modes/next";
+    String mqtt_status = "m/modes/status";
+    String mqtt_send = "m/modes/mqtt_send";
+    String mqtt_up = "m/encoder/right";
+    String mqtt_down = "m/encoder/left";
 
     byte mode[10];
     String addr[10];
@@ -34,14 +37,10 @@ class EncoderMY : public BaseModule {
     float val_min[10];
     float val_delta[10];
     float val_mode[10];
-
-    #ifdef UN_drebizg
-      word last_satate_dreb[UN_drebizg];
-      byte last_satate_dreb_cnt=0;
-    #endif
+    float val_old[10];
 };
 
-void EncoderMY::configJson(){
+void MODES::configJson(){
   File configFile = SPIFFS.open(baseJson, "r");
   if (!configFile) {
     to_debug(3,"Failed to open json file");
@@ -58,11 +57,6 @@ void EncoderMY::configJson(){
   JSON["title"]=name;
   JSON["url"]="/"+url;
 
-  if(pins_btn<=0){
-    removeItemByName(JSON["data"],"buttom_mqtt");
-    removeItemByName(JSON["data"],"buttom_mode");
-  }
-
   configFile = SPIFFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open JSON file for writing");
@@ -72,77 +66,55 @@ void EncoderMY::configJson(){
   return;
 }
 
-void EncoderMY::loadData(){
+void MODES::loadData(){
+  DynamicJsonBuffer jsonBuffer;
 
+  File configFile = SPIFFS.open("/config/"+url+".json", "r");
+  if (!configFile) {
+    to_debug(3,"Failed to open ENCODER config file for reding");
+    return;
+  }
+
+  String line = configFile.readStringUntil('\n');
+  JsonObject& root = jsonBuffer.parseObject(line);
+  if (!root.success()) {
+    to_debug(3,"parseObject() failed");
+    return;
+  }
+
+  mqtt_next = root["mqtt_next"].as<String>();
+  mqtt_status = root["mqtt_status"].as<String>();
+  mqtt_send = root["mqtt_send"].as<String>();
+  mqtt_up = root["mqtt_up"].as<String>();
+  mqtt_down = root["mqtt_down"].as<String>();
+
+  mode_cnt = root["addr"].size();
+  for ( byte i = 0; i < mode_cnt; i++ ) {
+    mode[i]=StringToInt(root["mode"][i].as<String>());
+    addr[i]=root["addr"][i].as<String>();
+    val_max[i]=StringToFloat(root["mode_max"][i].as<String>());
+    val_min[i]=StringToFloat(root["mode_min"][i].as<String>());
+    val_delta[i]=StringToFloat(root["mode_delta"][i].as<String>());
+  }
 }
 
-EncoderMY::EncoderMY(const uint8_t pins[3],String name_){
-  url="encoder-"+String(pins[0]);
+MODES::MODES(byte i,String name_){
+  url="modes-"+String(i);
   name=name_;
-
-  //enc =  Rotary(D4,D5);
-  enc.init(pins[0],pins[1]);
-  pins_btn = pins[2];
-  if(pins_btn>0){
-    pinMode(pins_btn, INPUT);
-  }
-  enc.begin();
 
   configJson();
   
   loadData();
 }
 
-void EncoderMY::loopFast(){
-    unsigned char result = enc.process();
-    if (result) {
-        to_debug(3,"encoder",result == DIR_CW ? "Right" : "Left");
-    }
-}
-
-void EncoderMY::loop(){
-  int buf = digitalRead(pins_btn);
-    int t_buf;
-  int val=1;
-
-  #ifdef UN_drebizg
-    t_buf=buf;
-    uint8_t t_buf_n=buf;
-    for (int j=0;j<UN_drebizg;j++){
-      t_buf=t_buf & last_satate_dreb[j];
-      t_buf_n=t_buf_n | last_satate_dreb[j];
-    }
-    last_satate_dreb[last_satate_dreb_cnt]=buf;
-    last_satate_dreb_cnt++;
-    if(last_satate_dreb_cnt>=UN_drebizg)last_satate_dreb_cnt=0;
-    
-    buf=t_buf^t_buf_n;
-    t_buf=1^buf;
-    buf = (value & buf) | (t_buf & t_buf_n);
-  #endif
-  
-  t_buf=buf ^ value;
-  if(t_buf==0)return;
-  value=buf?1:0;
-
-  local_pub(url+".btn",value);
-/*  #ifdef MQTT_CLIENT
-    if(value){
-        mqtt_pub(mqtt, "255");
-    }else{
-        mqtt_pub(mqtt, "0");
-    }
-  #endif*/
-}
-
-void EncoderMY::menuItem(JsonVariant root){
+void MODES::menuItem(JsonVariant root){
   JsonArray& array = root;
   JsonObject& data = array.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
 
-bool EncoderMY::config_http(String url_){
+bool MODES::config_http(String url_){
   uint8_t i;
 
   if(url_!="/"+url) return false;
@@ -150,17 +122,16 @@ bool EncoderMY::config_http(String url_){
   DynamicJsonBuffer jsonBuffer;
   JsonObject& root = jsonBuffer.createObject();
 
+
   if (server.hasArg("id")){
     mode_cnt=0;
 
-    buttom_mqtt = (String)server.arg("buttom_mqtt_type")+(String)server.arg("buttom_mqtt");
-    buttom_mode = StringToInt(server.arg("buttom_mode"));
+    mqtt_status = (String)server.arg("mqtt_status_type")+(String)server.arg("mqtt_status");
+    mqtt_next = (String)server.arg("mqtt_next_type")+(String)server.arg("mqtt_next");
+    mqtt_send = (String)server.arg("mqtt_send_type")+(String)server.arg("mqtt_send");
+    mqtt_up = (String)server.arg("mqtt_up_type")+(String)server.arg("mqtt_up");
+    mqtt_down = (String)server.arg("mqtt_down_type")+(String)server.arg("mqtt_down");
 
-    //byte mode[10];
-    //String addr[10];
-    //float val_max[10];
-    //float val_min[10];
-    //float val_delta[10];
     byte cnt_mode=0;
     byte cnt_a=0;
     byte cnt_b=0;
@@ -217,8 +188,12 @@ bool EncoderMY::config_http(String url_){
     }
   }
 
-  root["buttom_mqtt"]=buttom_mqtt;
-  root["buttom_mode"]=buttom_mode;
+  root["mqtt_status"]=mqtt_status;
+  root["mqtt_next"]=mqtt_next;
+  root["mqtt_send"]=mqtt_send;
+  root["mqtt_up"]=mqtt_up;
+  root["mqtt_down"]=mqtt_down;
+
   JsonArray& mode_min = root.createNestedArray("mode_min");
   JsonArray& mode_max = root.createNestedArray("mode_max");
   JsonArray& mode_delta = root.createNestedArray("mode_delta");
@@ -229,10 +204,19 @@ bool EncoderMY::config_http(String url_){
     mode_max.add(val_max[i]);
     mode_delta.add(val_delta[i]);
     mode_s.add(mode[i]);
-    mode_a.add(addr);
+    mode_a.add(addr[i]);
   }
-   //тут делаем запись в фаил
-
+  
+  if (server.hasArg("id")){
+    File configFile = SPIFFS.open("/config/"+url+".json", "w");
+    if (!configFile) {
+      to_debug(3,"Failed to open config file for writing"); 
+      return false;
+    }else{
+      root.printTo(configFile);
+      configFile.close();
+    }
+  }
 
   JsonArray& data = root.createNestedArray("mode");
   JsonArray& data_t = root.createNestedArray("mode_type");
@@ -243,10 +227,18 @@ bool EncoderMY::config_http(String url_){
     data_t.add(addr[j].substring(0,1));
     data_m.add(mode[i]);
   }
-  root["buttom_mqtt_type"]=buttom_mqtt.substring(0,1);
-  root["buttom_mqtt"]=buttom_mqtt.substring(1);
-  
-  root["id"]="encoder";
+  root["mqtt_status_type"]=mqtt_status.substring(0,1);
+  root["mqtt_status"]=mqtt_status.substring(1);
+  root["mqtt_next_type"]=mqtt_next.substring(0,1);
+  root["mqtt_next"]=mqtt_next.substring(1);
+  root["mqtt_send_type"]=mqtt_send.substring(0,1);
+  root["mqtt_send"]=mqtt_send.substring(1);
+  root["mqtt_up_type"]=mqtt_up.substring(0,1);
+  root["mqtt_up"]=mqtt_up.substring(1);
+  root["mqtt_down_type"]=mqtt_down.substring(0,1);
+  root["mqtt_down"]=mqtt_down.substring(1);
+
+  root["id"]="mode";
   
   String out;
   root.printTo(out);
@@ -254,48 +246,117 @@ bool EncoderMY::config_http(String url_){
   return true;
 }
 
-void EncoderMY::val(JsonVariant root){
-  /*JsonArray& array = root;
+void MODES::val(JsonVariant root){
+  JsonArray& array = root;
   JsonObject& data = array.createNestedObject();
-  data["title"]=name;
   data["href"]="/#"+url;
-  data["code"]=url;
-  data["val"]=value;
-  if(role==0){
-    data["type"]="in.didgi";
-  }else{
-    data["type"]="out.didgi";
-  };
-  
-  #ifdef MQTT_CLIENT
-    data["mqtt"]=mqtt;
-  #endif*/
-}
+  data["title"]=name;
+  JsonArray& array2=data.createNestedArray("data");
 
-void EncoderMY::addrIn(String a,String b,String c,byte d){
-    
+  {
+    JsonObject& data = array2.createNestedObject();
+    data["code"]=url+".mode";
+    data["type"]="in.analog";
+    data["min"]=0;
+    data["max"]=mode_cnt-1;
+    data["val"]=mode_select; 
+    data["mqtt"]=mqtt_status.substring(0,1)+": "+mqtt_status.substring(1);
+  }
+
+  for (int j=0;j<mode_cnt;j++){
+    {
+      JsonObject& data = array2.createNestedObject();
+      data["code"]=url+".val."+String(j);
+      data["type"]="in.analog";
+      data["min"]=val_min[j];
+      data["max"]=val_max[j];
+      data["val"]=val_mode[j];
+      data["mqtt"]=addr[j].substring(0,1)+": "+addr[j].substring(1);
+    }
+  }
+
 }
 
 #ifdef MQTT_CLIENT
-    void EncoderMY::mqttIn(String a,String b,byte c ,String d){
-
-    }
+void MODES::mqttIn(String mqtt_str,String mqtt08,byte index,String val_s){
+    mqtt_str="m"+mqtt_str;
+    dataIn(mqtt_str,val_s);
+}
 #endif
 
-void EncoderMY_Model_init()  {
-  //addModel(new EncoderMY());
 
-  constexpr uint8_t  CODE_[][3] = ENCODER;
-  #ifdef ENCODER_NAME
-    const String NAME_[] = ENCODER_NAME;
-  #endif
+void MODES::addrIn(String addr,String val,String addr08,byte j){
+    addr="l"+addr;
+    dataIn(addr,val);
+}
 
-  int cnt=COUNT(CODE_);
+void MODES::gotoMode(byte k){
+  k=k%mode_cnt;
+  val_mode[mode_select] = val_old[mode_select];
+  local_pub(url+".val."+String(mode_select),val_mode[mode_select]); 
+  mode_select = k;
+  local_pub(url+".mode",mode_select); 
+}
+
+void MODES::dataIn(String mqtt_str,String val_s){
+  for (int j=0;j<mode_cnt;j++){
+    if(addr[j]==mqtt_str){
+      val_mode[j]=StringToFloat(val_s);
+      val_old[j] = val_mode[j];
+      local_pub(url+".val."+String(j),val_mode[j]); 
+    }
+  }
+
+  if(mqtt_status==mqtt_str){
+    gotoMode(StringToInt(val_s));
+  };
+
+  if(StringToInt(val_s)!=255){
+    return;
+  }
+
+  if(mqtt_next==mqtt_str){
+    gotoMode(mode_select+1);
+    pub_value(mqtt_status,mode_select); 
+  };
+
+  if(mqtt_send==mqtt_str){
+    val_old[mode_select] = val_mode[mode_select];
+    pub_value(addr[mode_select],val_mode[mode_select]);
+  };
+
+  if(mqtt_up==mqtt_str){
+    val_mode[mode_select]=val_mode[mode_select]+val_delta[mode_select];
+    if(val_mode[mode_select]>val_max[mode_select])
+      val_mode[mode_select]=val_max[mode_select];
+
+    local_pub(url+".val."+String(mode_select),val_mode[mode_select]); 
+    
+    if(val_mode[mode_select]==1){
+      val_old[mode_select] = val_mode[mode_select];
+      pub_value(addr[mode_select],val_mode[mode_select]);
+    }
+  };
+
+  if(mqtt_down==mqtt_str){
+    val_mode[mode_select]=val_mode[mode_select]-val_delta[mode_select];
+    if(val_mode[mode_select]<val_min[mode_select])
+      val_mode[mode_select]=val_min[mode_select];
+
+    local_pub(url+".val."+String(mode_select),val_mode[mode_select]); 
+    
+    if(val_mode[mode_select]==1){
+      val_old[mode_select] = val_mode[mode_select];
+      pub_value(addr[mode_select],val_mode[mode_select]);
+    }
+  };
+}
+
+void MODES_init()  {
+  const String NAME_[] = MODES_NAME;
+
+  int cnt=COUNT(NAME_);
   for(int i=0;i<cnt;i++){
-    #ifdef ENCODER_NAME
-      addModel(new EncoderMY(CODE_[i],NAME_[i]));
-    #else
-      addModel(new EncoderMY(CODE_[i]));
-    #endif
+    addModel(new MODES(i,NAME_[i]));
   }
 }

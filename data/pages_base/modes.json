@@ -1,86 +1,99 @@
 {
-    "type":"form",
-    "title":"PID temperature",
-    "url":"encoder",
-    "types":{
-      "mode":[
-        {
-          "type":"select",
-          "name":"mode",
-          "variant":{
-            "1":"Control",
-            "2":"Set value",
-            "3":"Dimmer"
-          }
-        },
-        {
-          "type":"select",
-          "name":"type",
-          "variant":{
-            "m":"MQTT",
-            "l":"Local"
-          }
-        },
-        {
-          "type":"parent"
-        },
-        {
-          "type":"input",
-          "title":"min/left",
-          "name":"min"
-        },
-        {
-          "type":"input",
-          "title":"max/rigth",
-          "name":"max"
-        },
-        {
-          "type":"input",
-          "title":"delta",
-          "name":"delta"
-        }
-      ],
-      "resurce":[
-        {
-          "type":"select",
-          "name":"type",
-          "variant":{
-            "m":"MQTT",
-            "l":"Local"
-          }
-        },
-        {
-          "type":"parent"
-        }
-      ]
-    },
-    "data":[
-        {
-            "type":"hidden",
-            "name":"id"
-         },
+  "type":"form",
+  "title":"PID temperature",
+  "url":"encoder",
+  "types":{
+    "mode":[
       {
-        "type":"multiinput",
-        "title":"Режимы (до 10)",
+        "type":"select",
         "name":"mode",
-        "maxLine":10,
-        "subtype":"mode"
-      },
-      {
-        "type":"input",
-        "title":"Адрес кнопки",
-        "name":"buttom_mqtt",
-        "subtype":"resurce"
+        "variant":{
+          "1":"on change",
+          "2":"on click"
+        }
       },
       {
         "type":"select",
-        "title":"Режим кнопки",
-        "name":"buttom_mode",
+        "name":"type",
         "variant":{
-          "1":"Send VALUE",
-          "2":"Next MODE",
-          "3":"BUTTON"
+          "m":"MQTT",
+          "l":"Local"
         }
+      },
+      {
+        "type":"parent"
+      },
+      {
+        "type":"input",
+        "title":"min/left",
+        "name":"min"
+      },
+      {
+        "type":"input",
+        "title":"max/rigth",
+        "name":"max"
+      },
+      {
+        "type":"input",
+        "title":"delta",
+        "name":"delta"
+      }
+    ],
+    "resurce":[
+      {
+        "type":"select",
+        "name":"type",
+        "variant":{
+          "m":"MQTT",
+          "l":"Local"
+        }
+      },
+      {
+        "type":"parent"
       }
     ]
-  }
+  },
+  "data":[
+    {
+      "type":"hidden",
+      "name":"id"
+    },
+    {
+      "type":"multiinput",
+      "title":"Режимы (до 10)",
+      "name":"mode",
+      "maxLine":10,
+      "subtype":"mode"
+    },
+    {
+      "type":"input",
+      "title":"Следующий режим",
+      "name":"mqtt_next",
+      "subtype":"resurce"
+    },
+    {
+      "type":"input",
+      "title":"Текущий режим",
+      "name":"mqtt_status",
+      "subtype":"resurce"
+    },
+    {
+      "type":"input",
+      "title":"Отправить значение",
+      "name":"mqtt_send",
+      "subtype":"resurce"
+    },
+    {
+      "type":"input",
+      "title":"Увеличить значение",
+      "name":"mqtt_up",
+      "subtype":"resurce"
+    },
+    {
+      "type":"input",
+      "title":"Уменьшить значение",
+      "name":"mqtt_down",
+      "subtype":"resurce"
+    }
+  ]
+}

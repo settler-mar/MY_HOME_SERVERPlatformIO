@@ -166,25 +166,25 @@ void oneWireModel::init(){
   DynamicJsonBuffer jsonBuffer;
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
-      File configFile = SPIFFS.open("/ds.json", "r");
-      if (!configFile) {
-          to_debug(3,"Failed to open ds file for reading");
-          return;
-      }
+    File configFile = SPIFFS.open("/ds.json", "r");
+    if (!configFile) {
+      to_debug(3,"Failed to open ds file for reading");
+      return;
+    }
   }
 
   while(configFile.available()) {
-      String line = configFile.readStringUntil('\n');
-      JsonObject& root = jsonBuffer.parseObject(line);
-      if (!root.success()) {
-          to_debug(3,"parseObject() failed",line);
-          continue;
-      }
-      byte new_addr[8];
-      for(int j=0;j<8;j++){
-        new_addr[j]=root["addr"][j];
-      }
-      addOW(new_addr,root);
+    String line = configFile.readStringUntil('\n');
+    JsonObject& root = jsonBuffer.parseObject(line);
+    if (!root.success()) {
+        to_debug(3,"parseObject() failed",line);
+        continue;
+    }
+    byte new_addr[8];
+    for(int j=0;j<8;j++){
+      new_addr[j]=root["addr"][j];
+    }
+    addOW(new_addr,root);
   }
 }
 
