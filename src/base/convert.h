@@ -25,8 +25,21 @@ byte h2int(char c)
 
 char c2h(char c){  return "0123456789ABCDEF"[0x0F & (unsigned char)c];}
 
-int StringToInt(String txt){
-  int buf;
+String longToColorString(long c){
+  String s;
+  if(c==-1){
+    return "";
+  }
+  s = String(c, HEX);
+  s.toUpperCase();
+  while(s.length()<6){
+    s="0"+s;
+  }
+  return s;
+}
+
+long StringToInt(String txt){
+  long buf;
   buf=txt.toInt();
   return buf;
 }
@@ -159,6 +172,29 @@ float StringToFloat(String chislo){
   out=out+tmp_f;
   
   return out;
+}
+
+long StringHEXToInt(String txt){
+ char *s = StringToChar(txt);
+ long x = 0;
+ for(byte i=0;i<txt.length();i++) {
+   char c = *s;
+   if (c >= '0' && c <= '9') {
+      x *= 16;
+      x += c - '0'; 
+   }
+   else if (c >= 'A' && c <= 'F') {
+      x *= 16;
+      x += (c - 'A') + 10; 
+   }
+   else if (c >= 'a' && c <= 'f') {
+      x *= 16;
+      x += (c - 'a') + 10; 
+   }
+   //else break;
+   s++;
+ }
+ return x;
 }
 
 String IpAddress2String(const IPAddress& ipAddress)

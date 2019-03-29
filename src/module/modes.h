@@ -225,7 +225,7 @@ bool MODES::config_http(String url_){
   for (int j=0;j<mode_cnt;j++){
     data.add(addr[j].substring(1));
     data_t.add(addr[j].substring(0,1));
-    data_m.add(mode[i]);
+    data_m.add(mode[j]);
   }
   root["mqtt_status_type"]=mqtt_status.substring(0,1);
   root["mqtt_status"]=mqtt_status.substring(1);

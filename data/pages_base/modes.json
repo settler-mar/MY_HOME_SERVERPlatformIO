@@ -1,7 +1,7 @@
 {
   "type":"form",
-  "title":"PID temperature",
-  "url":"encoder",
+  "title":"modes",
+  "url":"modes",
   "types":{
     "mode":[
       {

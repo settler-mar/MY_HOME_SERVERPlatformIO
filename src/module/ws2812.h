@@ -551,17 +551,17 @@ void WS2812Model::val(JsonVariant root){
 }
 
 void WS2812Model_init(){
-    constexpr uint8_t  WS2812_[] = WS2812_PINS;
-    #ifdef WS2812_NAME
-      const String NAME_[] = WS2812_NAME;
-    #endif
+  constexpr uint8_t  PINS_[] = WS2812_PINS;
+  #ifdef WS2812_NAME
+    const String NAME_[] = PROGRESS_BAR;
+  #endif
 
-    int cnt=COUNT(WS2812_);
-    for(int i=0;i<cnt;i++){
-      #ifdef WS2812_NAME
-        addModel(new WS2812Model(WS2812_[i],NAME_[i]));
-      #else
-        addModel(new WS2812Model(WS2812_[i]));
-      #endif
-    }
+  int cnt=COUNT(PINS_);
+  for(int i=0;i<cnt;i++){
+    #ifdef WS2812_NAME
+      addModel(new WS2812Model(PINS_[i],NAME_[i]));
+    #else
+      addModel(new WS2812Model(PINS_[i]));
+    #endif
+  }
 }

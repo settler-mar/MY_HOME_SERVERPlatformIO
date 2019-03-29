@@ -120,6 +120,10 @@
   #include "module/modes.h"
 #endif
 
+#ifdef PROGRESS_BAR
+  #include "module/progressbar.h"
+#endif
+
 #ifdef hdc1080_ADDR
   #include "module/hdc1080.h"
 #endif
@@ -258,6 +262,10 @@ void initModel(){
 
   #ifdef MODES_NAME
     MODES_init();
+  #endif
+
+  #ifdef PROGRESS_BAR
+    Progressbar_Model_init();
   #endif
 
   #ifdef TERMOSTAT_NAME

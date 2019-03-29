@@ -1,0 +1,90 @@
+{
+  "type":"form",
+  "title":"modes",
+  "url":"modes",
+  "types":{
+    "mode":[
+      {
+        "type":"select",
+        "name":"mode",
+        "variant":{
+          "1":"mode 1",
+          "2":"mode 2"
+        }
+      },
+      {
+        "type":"select",
+        "name":"type",
+        "variant":{
+          "m":"MQTT",
+          "l":"Local"
+        }
+      },
+      {
+        "type":"parent"
+      },
+      {
+        "type":"input",
+        "title":"min",
+        "name":"min"
+      },
+      {
+        "type":"input",
+        "title":"max",
+        "name":"max"
+      },
+      {
+        "type":"input",
+        "title":"color min",
+        "name":"color_min"
+      },
+      {
+        "type":"input",
+        "title":"color max",
+        "name":"color_max"
+      },
+      {
+        "type":"input",
+        "title":"color val",
+        "name":"color_val"
+      }
+    ],
+    "resurce":[
+      {
+        "type":"select",
+        "name":"type",
+        "variant":{
+          "m":"MQTT",
+          "l":"Local"
+        }
+      },
+      {
+        "type":"parent"
+      }
+    ]
+  },
+  "data":[
+    {
+      "type":"hidden",
+      "name":"id"
+    },
+    {
+      "type":"multiinput",
+      "title":"Режимы (до 10)",
+      "name":"mode",
+      "maxLine":10,
+      "subtype":"mode"
+    },
+    {
+      "type":"input",
+      "title":"Текущий режим",
+      "name":"mqtt_status",
+      "subtype":"resurce"
+    },
+    {
+      "type":"input",
+      "title":"Яркость",
+      "name":"br"
+    }
+  ]
+}

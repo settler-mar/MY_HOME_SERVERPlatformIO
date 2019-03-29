@@ -16,9 +16,9 @@
 //#define SCL 2
 
 //#define DEBUG_ENABLE
-#define UN_drebizg 2 //+
-#define T_PERIOD 10 //+период кратности для опроса датчиков (раз в секунду)
-#define UART_SPEAD 115200 //+
+#define UN_drebizg 2 //
+#define T_PERIOD 10 //период кратности для опроса датчиков (раз в секунду)
+#define UART_SPEAD 115200 //
 #define pulse_perion 10 //Через сколько опросов датчика выключить включенный вывод
 
 //#define PRESSURE_TYPE 2 //единица имерения давления 1-Pa 2-mm.rt.st
@@ -28,7 +28,10 @@
 
 //#define PID_NAME {"Kotel PID"}
 
-#define MODES_NAME {"TEST"}
+#define MODES_NAME {"MODES"}
+
+#define PROGRESS_BAR {D3}
+#define PROGRESS_BAR_NAME {"Progressbar"}
 
 //#define TERMOSTAT_NAME {"test"}
 
