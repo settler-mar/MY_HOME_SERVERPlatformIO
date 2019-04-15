@@ -13,15 +13,9 @@
         }
       },
       {
-        "type":"select",
-        "name":"type",
-        "variant":{
-          "m":"MQTT",
-          "l":"Local"
-        }
-      },
-      {
-        "type":"parent"
+        "type": "addr",
+        "title":"addr from",
+        "name": "@parent"
       },
       {
         "type":"input",
@@ -38,19 +32,6 @@
         "title":"delta",
         "name":"delta"
       }
-    ],
-    "resurce":[
-      {
-        "type":"select",
-        "name":"type",
-        "variant":{
-          "m":"MQTT",
-          "l":"Local"
-        }
-      },
-      {
-        "type":"parent"
-      }
     ]
   },
   "data":[
@@ -66,34 +47,29 @@
       "subtype":"mode"
     },
     {
-      "type":"input",
+      "type":"addr",
       "title":"Следующий режим",
-      "name":"mqtt_next",
-      "subtype":"resurce"
+      "name":"mqtt_next"
     },
     {
-      "type":"input",
+      "type":"addr",
       "title":"Текущий режим",
-      "name":"mqtt_status",
-      "subtype":"resurce"
+      "name":"mqtt_status"
     },
     {
-      "type":"input",
+      "type":"addr",
       "title":"Отправить значение",
-      "name":"mqtt_send",
-      "subtype":"resurce"
+      "name":"mqtt_send"
     },
     {
-      "type":"input",
+      "type":"addr",
       "title":"Увеличить значение",
-      "name":"mqtt_up",
-      "subtype":"resurce"
+      "name":"mqtt_up"
     },
     {
-      "type":"input",
+      "type":"addr",
       "title":"Уменьшить значение",
-      "name":"mqtt_down",
-      "subtype":"resurce"
+      "name":"mqtt_down"
     }
   ]
 }

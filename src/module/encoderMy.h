@@ -39,6 +39,7 @@ void EncoderMY::configJson(){
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
+  addProtocolList(JSON);
 
   configFile = SPIFFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
@@ -86,7 +87,7 @@ void EncoderMY::loopFast(){
   if (result) {
     pub_value(result == DIR_CW?mqtt_right:mqtt_left,255);
     to_debug(2,url,result == DIR_CW ? "Right" : "Left");
-    local_pub(url+(result == DIR_CW ? ".right" : ".left"),255);
+    ModelSetLocalStart(url+(result == DIR_CW ? ".right" : ".left"),255);
   }
 }
 
@@ -106,8 +107,8 @@ bool EncoderMY::config_http(String url_){
   JsonObject& root = jsonBuffer.createObject();
 
   if (server.hasArg("id")){
-    mqtt_right = (String)server.arg("mqtt_right_type")+(String)server.arg("mqtt_right");
-    mqtt_left = (String)server.arg("mqtt_left_type")+(String)server.arg("mqtt_left");
+    mqtt_right = (String)server.arg("mqtt_right");
+    mqtt_left = (String)server.arg("mqtt_left");
 
     root["mqtt_left"]=mqtt_left;
     root["mqtt_right"]=mqtt_right;
@@ -123,10 +124,8 @@ bool EncoderMY::config_http(String url_){
     }
   } 
 
-  root["mqtt_left_type"]=mqtt_left.substring(0,1);
-  root["mqtt_left"]=mqtt_left.substring(1);
-  root["mqtt_right_type"]=mqtt_right.substring(0,1);
-  root["mqtt_right"]=mqtt_right.substring(1);
+  root["mqtt_left"]=mqtt_left;
+  root["mqtt_right"]=mqtt_right;
   root["id"]="encoder";
   
   String out;
@@ -147,18 +146,16 @@ void EncoderMY::val(JsonVariant root){
     data["code"]=url+".left";
     data["type"]="out.flash";
     data["val"]=0; 
-    data["mqtt"]=mqtt_left.substring(0,1)+": "+mqtt_left.substring(1);
+    data["mqtt"]=mqtt_left.substring(1);
   }
   {
     JsonObject& data = array2.createNestedObject();
     data["code"]=url+".right";
     data["type"]="out.flash";
     data["val"]=0; 
-    data["mqtt"]=mqtt_right.substring(0,1)+": "+mqtt_right.substring(1);
+    data["mqtt"]=mqtt_right.substring(1);
   }
-
 }
-
 
 void EncoderMY_Model_init()  {
   //addModel(new EncoderMY());

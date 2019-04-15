@@ -2,12 +2,11 @@ class ds18b20 : public OWModule {
     public:
       ds18b20(OneWire  ds_,byte* addr_,JsonVariant config_): OWModule( ds_,addr_,config_){
         JsonObject& conf = config_;
-        
-        #ifdef MQTT_CLIENT
-          if(conf.containsKey("mqtt")){
-            mqtt = conf["mqtt"].as<String>();
-          }
-        #endif  
+      
+        if(conf.containsKey("mqtt")){
+          mqtt = conf["mqtt"].as<String>();
+        }
+
         local_name="ds_temp."+String(getAddr(1))+":"+String(getAddr(6))+":"+String(getAddr(7));
 
         selectThis();
@@ -33,9 +32,8 @@ class ds18b20 : public OWModule {
       float celsius;
       int intrval;
 
-      #ifdef MQTT_CLIENT
-        String mqtt;
-      #endif
+      String mqtt;
+
       String local_name;
 };
 
@@ -137,10 +135,9 @@ void ds18b20::loop(){
 
   if(celsius>124 || celsius<-54) return;
   
-  #ifdef MQTT_CLIENT
-    mqtt_pub(mqtt,String(celsius));
-  #endif
-  local_pub(local_name,celsius);
+
+  pub_value(mqtt,celsius);
+  ModelSetLocalStart(local_name,celsius);
   
 }
 
@@ -153,8 +150,5 @@ void ds18b20::val(JsonVariant root){
   data["units"]="*C";
   data["min"]="-85";
   data["max"]="125";
-  #ifdef MQTT_CLIENT
-    data["mqtt"]=mqtt;
-  #endif
-
+  data["mqtt"]=mqtt;
 }

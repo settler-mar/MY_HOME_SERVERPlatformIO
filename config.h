@@ -31,8 +31,9 @@
 #define MODES_NAME {"MODES"}
 
 #define PROGRESS_BAR {D3}
-#define PROGRESS_BAR_NAME {"Progressbar"}
+//#define PROGRESS_BAR_NAME {"Progressbar"}
 
+#define RESENDER {"Resender"}
 //#define TERMOSTAT_NAME {"test"}
 
 /*#define ANALOG  { A0 }
@@ -45,7 +46,7 @@
 //#define SERVO_NAME {"D0"}
 
 #define ENCODER {{14,12}}
-#define ENCODER_NAME {"энкодер"}
+//#define ENCODER_NAME {"энкодер"}
 
 //*
 //датчик температуры, влажности, давления. питание 3.3В(платки 6 пинов); питание 5В(платки 4 пинов)

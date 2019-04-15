@@ -269,6 +269,10 @@ table a:hover {
   -webkit-transform: rotate3d(1,0,0,0deg);
   transform: rotate3d(1,0,0,0deg);
 }
+.group-addr{
+  display:flex;
+  min-width: 300px;
+}
 [text]{
   border: 1px solid #68b701;
   border-radius: 3px;
@@ -422,7 +426,11 @@ form>*{
 .loading>*{
   opacity:0.3;
 }
-
+select {
+  height:100%;
+  padding:3px 3px;
+  vertical-align: middle;
+}
 @-webkit-keyframes cp-boxes-animate-before {
     0% {
         -webkit-transform: translateX(-40px) rotate(45deg);

@@ -12,7 +12,7 @@ class EncoderMY : public BaseModule {
     #endif
 
   private:
-
+    String url
 };
 
 EncoderMY::EncoderMY(){
@@ -27,8 +27,9 @@ void EncoderMY::menuItem(JsonVariant root){
     
 }
 
-bool EncoderMY::config_http(String url){
-    return false;
+bool EncoderMY::config_http(String url_){
+  if(url_!="/"+url) return false;
+  return false;
 }
 
 void EncoderMY::val(JsonVariant root){

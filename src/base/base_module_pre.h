@@ -5,9 +5,12 @@ void loopModelFast(BaseModule* );
 void navModel(BaseModule* ,JsonVariant );
 bool httpModel(BaseModule* , String );
 void valModel(BaseModule* ,JsonVariant );
-void MQTTInModel(BaseModule*,String,String,byte,String);
-void ModelSetLocal(BaseModule*,String,String,String,byte);
-void pub_value(String,float);
+void pub_value(String,String);
+void pub_value(String,byte,String);
+void pub_value(String addr,float val){
+  pub_value(addr,String(val));
+}
+void DataSet(BaseModule*, String, String, String, byte);
 
 BaseModule*  _firstModel=nullptr;
 BaseModule*  _lastModel=nullptr;

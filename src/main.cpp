@@ -75,27 +75,31 @@
 //#include "module/test.h"
 
 #ifdef PID_NAME
-    #include "module/pid.h"
+  #include "module/pid.h"
 #endif
 
 #ifdef TERMOSTAT_NAME
-    #include "module/termostat.h"
+  #include "module/termostat.h"
+#endif
+
+#ifdef RESENDER
+  #include "module/resender.h"
 #endif
 
 #ifdef ANALOG
-    #include "module/analog.h"
+  #include "module/analog.h"
 #endif
 
 #ifdef SERVO_PINS
-    #include "module/servo.h"
+  #include "module/servo.h"
 #endif
 
 #ifdef DIDGI_PINS
-    #include "module/didgi.h"
+  #include "module/didgi.h"
 #endif
 
 #ifdef CCS811
-    #include "module/ccs811.h"
+  #include "module/ccs811.h"
 #endif
 
 #ifdef BME_280
@@ -266,6 +270,10 @@ void initModel(){
 
   #ifdef PROGRESS_BAR
     Progressbar_Model_init();
+  #endif
+
+  #ifdef RESENDER
+    ReSender_Model_init();
   #endif
 
   #ifdef TERMOSTAT_NAME

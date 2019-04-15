@@ -15,7 +15,7 @@ void updateMQTT(String mqtt_str,String val_s){
     j=-1;
   }
 
-  MQTTInModel(_firstModel,mqtt_str,mqtt_str08,j,val_s);
+  DataSet(_firstModel,"m"+mqtt_str,val_s, "m"+mqtt_str08, j);
 }
 
 void mqtt_pub(String mqtt_addr,String data){

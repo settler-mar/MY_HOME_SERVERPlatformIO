@@ -1,227 +1,226 @@
 var rule_list = {};
-var js_after_render=false;
+var js_after_render = false;
 
 var spa_page = (function() {
-  var base_url='/';
-    var option ={
-      all_section: false,
-      def:false,
-      wrapper:false,
-      nav:false,
-      nav_url_last:false,
-      costume_function:{},
-      fn:{},
+  var base_url = '/';
+  var option = {
+    all_section: false,
+    def: false,
+    wrapper: false,
+    nav: false,
+    nav_url_last: false,
+    costume_function: {},
+    fn: {},
+  }
+
+  function onhashchange() {
+    var hash = location.hash || option.def;
+    if (hash.length < 2) hash = option.def;
+
+    var re = /#([-0-9A-Za-z]+)(\:(.+))?/;
+    var match = re.exec(hash);
+    hash = match[1];
+    var param = match[3];
+    this.fn.show(hash, param);
+  }
+
+  function show(pageName, param) {
+    this.all_section = document.querySelectorAll('section');
+    this.all_section.forEach(function(el) {
+      el.classList.remove("show");
+      content = el.getElementsByClassName('content')
+      content[0].innerHTML = "";
+    })
+
+    if (!(this_page = document.getElementById(pageName))) {
+      this_page = '<section id="' + pageName + '"><h2><span class="bg"></span><span class="text">' + pageName + '</span></h2><div class="content"></div></section>';
+      this.wrapper.innerHTML += this_page
+      this_page = document.getElementById(pageName);
+
+      this.all_section = document.querySelectorAll('section');
     }
-
-    function onhashchange() {
-      var hash = location.hash || option.def;
-      if(hash.length<2)hash=option.def;
-
-      var re = /#([-0-9A-Za-z]+)(\:(.+))?/;
-      var match = re.exec(hash);
-      hash = match[1];
-      var param = match[3];
-      this.fn.show(hash,param);
-    }
-
-    function show(pageName,param) {
-      this.all_section=document.querySelectorAll('section');
-      this.all_section.forEach(function(el){
-        el.classList.remove("show");
-        content=el.getElementsByClassName('content')
-        content[0].innerHTML="";
-      })
-
-      if(!(this_page=document.getElementById(pageName))){
-        this_page='<section id="'+pageName+'"><h2><span class="bg"></span><span class="text">'+pageName+'</span></h2><div class="content"></div></section>';
-        this.wrapper.innerHTML+=this_page
-        this_page=document.getElementById(pageName);
-
-        this.all_section=document.querySelectorAll('section');
-      }
-      getPost('pages/'+pageName+'.json','',function(data){
-        data=JSON.parse(data)
-        if(data.title){
-          var this_page_title=this_page.querySelectorAll('h2 .text')[0]
-          this_page_title.innerHTML=data.title
-        }
-
-        if(data.className){
-          var this_content = this_page.getElementsByClassName('content')[0];
-          if(this_content.className.indexOf(data.className)<0){
-              this_content.className+=" "+data.className;
-          }
-        }
-
-        this_page.classList.add("show");
-
-        if(data.nav && data.nav!=undefined){
-          spa_page.set_menu(data.nav)
-        }
-
-        if(data['sub-menu']){
-          getPost(data['sub-menu'],'',function(json){
-            json=JSON.parse(json)
-            render_sub.bind(this)(pageName,data,json,url)
-          }.bind(this))
-        }
-
-        if(data.url){
-          url=data.url;
-          if(param && param!=undefined)url+='?'+param;
-          getPost(url,'',function(json){
-            json=JSON.parse(json)
-            render_blk.bind(this)(pageName,data,json,url)
-          }.bind(this))
-        }else{
-          url='/'+pageName;
-          render_blk.bind(this)(pageName,data,{},url)
-        }
-      }.bind(this),"GET")
-    }
-
-    function render_blk(pageName,data,json,url){
-      if(!data.url)data.url='/'+pageName;
-      if(data.type=="table"){
-        generateTable(pageName,data.data,json)
-        return;
+    getPost('pages/' + pageName + '.json', '', function(data) {
+      data = JSON.parse(data)
+      if (data.title) {
+        var this_page_title = this_page.querySelectorAll('h2 .text')[0]
+        this_page_title.innerHTML = data.title
       }
 
-      if(data.type=="form"){
-        generateForm(pageName,data.data,json,data);
-        if(js_after_render){
-          eval(js_after_render);
-          js_after_render=false;
+      if (data.className) {
+        var this_content = this_page.getElementsByClassName('content')[0];
+        if (this_content.className.indexOf(data.className) < 0) {
+          this_content.className += " " + data.className;
         }
-        return;
       }
 
-      if(data.type=="grid"){
-        generateGrid(pageName,data.data,json,data)
-        return;
-      }
-      if(this.costume_function[data.type])this.costume_function[data.type](pageName,data);
-    }
+      this_page.classList.add("show");
 
-    function render_sub(pageName,data,json,url_){
-      var url="/#"+pageName
-      var sm = document.querySelectorAll('#'+pageName+" .sub-menu");
-      if(sm.length>0)return;
-      //url=(url=='/main'?'/':url);
-      var content=document.querySelectorAll('#'+pageName+" .content")[0];
-      var parent = content.parentNode;
-      var out="";
-      for(i=0;i<json.length;i++){
-        var sel=(url==json[i].url?" class='active'":"");
-        out+="<li"+sel+"><a href='"+json[i].url+"'>"+json[i].title+"</a></li>"
-      }
-      var el=document.createElement('ul');
-      el.className='sub-menu';
-      el.innerHTML=out
-      parent.insertBefore(el, content);
-    }
-
-    function set_menu(data){
-      if(typeof(data)=="object"){
-        html='';
-        var nav=document.querySelectorAll(this.nav)[0];
-        for(i=0;i<data.length;i++){
-          html+="<a href='"+data[i].url+"'>"+data[i].title+"</a>"
-        }
-        nav.innerHTML=html
-        return;
+      if (data.nav && data.nav != undefined) {
+        spa_page.set_menu(data.nav)
       }
 
-      if(data && data!=undefined && this.nav_url_last!=data){
-        this.nav_url_last=data
-        getPost(data,'',function(data){
-          data=JSON.parse(data)
-          this.fn.set_menu(data)
+      if (data['sub-menu']) {
+        getPost(data['sub-menu'], '', function(json) {
+          json = JSON.parse(json)
+          render_sub.bind(this)(pageName, data, json, url)
         }.bind(this))
       }
+
+      if (data.url) {
+        url = data.url;
+        if (param && param != undefined) url += '?' + param;
+        getPost(url, '', function(json) {
+          json = JSON.parse(json)
+          render_blk.bind(this)(pageName, data, json, url)
+        }.bind(this))
+      } else {
+        url = '/' + pageName;
+        render_blk.bind(this)(pageName, data, {}, url)
+      }
+    }.bind(this), "GET")
+  }
+
+  function render_blk(pageName, data, json, url) {
+    if (!data.url) data.url = '/' + pageName;
+    if (data.type == "table") {
+      generateTable(pageName, data.data, json)
+      return;
     }
 
-    function init(params){
-      base_url='/';
-      if(params){
-        if(params.nav){
-          this.nav=params.nav.parant;
-          this.fn.set_menu(params.nav.url)
-        }
-        if(params.costume_function){
-          this.costume_function=params.costume_function;
-        }
-        if(!params.costume_function ||
-          !params.costume_function.base_url ||
-          typeof(params.costume_function.base_url)=="undefined")
-        {
-          base_url="/";
-        }else{
-          base_url=params.costume_function.base_url;
-          if(base_url[base_url.length-1]!='/'){
-            base_url+='/';
-          }
+    if (data.type == "form") {
+      generateForm(pageName, data.data, json, data);
+      if (js_after_render) {
+        eval(js_after_render);
+        js_after_render = false;
+      }
+      return;
+    }
+
+    if (data.type == "grid") {
+      generateGrid(pageName, data.data, json, data)
+      return;
+    }
+    if (this.costume_function[data.type]) this.costume_function[data.type](pageName, data);
+  }
+
+  function render_sub(pageName, data, json, url_) {
+    var url = "/#" + pageName
+    var sm = document.querySelectorAll('#' + pageName + " .sub-menu");
+    if (sm.length > 0) return;
+    //url=(url=='/main'?'/':url);
+    var content = document.querySelectorAll('#' + pageName + " .content")[0];
+    var parent = content.parentNode;
+    var out = "";
+    for (i = 0; i < json.length; i++) {
+      var sel = (url == json[i].url ? " class='active'" : "");
+      out += "<li" + sel + "><a href='" + json[i].url + "'>" + json[i].title + "</a></li>"
+    }
+    var el = document.createElement('ul');
+    el.className = 'sub-menu';
+    el.innerHTML = out
+    parent.insertBefore(el, content);
+  }
+
+  function set_menu(data) {
+    if (typeof(data) == "object") {
+      html = '';
+      var nav = document.querySelectorAll(this.nav)[0];
+      for (i = 0; i < data.length; i++) {
+        html += "<a href='" + data[i].url + "'>" + data[i].title + "</a>"
+      }
+      nav.innerHTML = html
+      return;
+    }
+
+    if (data && data != undefined && this.nav_url_last != data) {
+      this.nav_url_last = data
+      getPost(data, '', function(data) {
+        data = JSON.parse(data)
+        this.fn.set_menu(data)
+      }.bind(this))
+    }
+  }
+
+  function init(params) {
+    base_url = '/';
+    if (params) {
+      if (params.nav) {
+        this.nav = params.nav.parant;
+        this.fn.set_menu(params.nav.url)
+      }
+      if (params.costume_function) {
+        this.costume_function = params.costume_function;
+      }
+      if (!params.costume_function ||
+        !params.costume_function.base_url ||
+        typeof(params.costume_function.base_url) == "undefined") {
+        base_url = "/";
+      } else {
+        base_url = params.costume_function.base_url;
+        if (base_url[base_url.length - 1] != '/') {
+          base_url += '/';
         }
       }
-
-      this.all_section=document.querySelectorAll('section');
-      this.def=document.querySelectorAll('section[default]')[0];
-      this.def="#"+option.def.id;
-      this.wrapper = document.querySelectorAll('.wrapper')[0];
-
-      window.addEventListener("hashchange", this.fn.onhashchange);
-      window.setTimeout( this.fn.onhashchange);
     }
 
-    option.fn={
-      init:init.bind(option),
-      show:show.bind(option),
-      set_menu:set_menu.bind(option),
-      //app:app.bind(option),
-      onhashchange:onhashchange.bind(option),
-    };
-    return option.fn;
-  }())
+    this.all_section = document.querySelectorAll('section');
+    this.def = document.querySelectorAll('section[default]')[0];
+    this.def = "#" + option.def.id;
+    this.wrapper = document.querySelectorAll('.wrapper')[0];
 
-  function getXmlHttp() {
-    var xmlhttp;
-    try {
-      xmlhttp = new ActiveXObject("Msxml2.XMLHTTP");
-    } catch (e) {
+    window.addEventListener("hashchange", this.fn.onhashchange);
+    window.setTimeout(this.fn.onhashchange);
+  }
+
+  option.fn = {
+    init: init.bind(option),
+    show: show.bind(option),
+    set_menu: set_menu.bind(option),
+    //app:app.bind(option),
+    onhashchange: onhashchange.bind(option),
+  };
+  return option.fn;
+}())
+
+function getXmlHttp() {
+  var xmlhttp;
+  try {
+    xmlhttp = new ActiveXObject("Msxml2.XMLHTTP");
+  } catch (e) {
     try {
       xmlhttp = new ActiveXObject("Microsoft.XMLHTTP");
     } catch (E) {
       xmlhttp = false;
     }
-    }
-    if (!xmlhttp && typeof XMLHttpRequest!='undefined') {
-      xmlhttp = new XMLHttpRequest();
-    }
-    return xmlhttp;
   }
+  if (!xmlhttp && typeof XMLHttpRequest != 'undefined') {
+    xmlhttp = new XMLHttpRequest();
+  }
+  return xmlhttp;
+}
 
-  function getPost(url,data,callback,type) {
-    var xmlhttp = getXmlHttp(); 
-    if(url[0]=='/'){
-      url=url.substring(1);
-    }
-    if(!base_url || typeof(base_url)=="undefined"){
-      var base_url="/";
-    }
-    xmlhttp.open(type||'POST', base_url+url, true); 
-    xmlhttp.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded'); 
-    if(typeof(data)!="string"){
-      data=arrayToQueryString(data);
-    }
-    xmlhttp.send(data);
-    xmlhttp.onreadystatechange = function() { 
-      if (xmlhttp.readyState == 4) {
-        if(xmlhttp.status == 200) { 
-          callback(xmlhttp.responseText); 
-        }
-      }
-    };
+function getPost(url, data, callback, type) {
+  var xmlhttp = getXmlHttp();
+  if (url[0] == '/') {
+    url = url.substring(1);
   }
+  if (!base_url || typeof(base_url) == "undefined") {
+    var base_url = "/";
+  }
+  xmlhttp.open(type || 'POST', base_url + url, true);
+  xmlhttp.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+  if (typeof(data) != "string") {
+    data = arrayToQueryString(data);
+  }
+  xmlhttp.send(data);
+  xmlhttp.onreadystatechange = function() {
+    if (xmlhttp.readyState == 4) {
+      if (xmlhttp.status == 200) {
+        callback(xmlhttp.responseText);
+      }
+    }
+  };
+}
 
 /*function loadDoc() {
   var xhttp = new XMLHttpRequest();
@@ -234,520 +233,579 @@ var spa_page = (function() {
   xhttp.send();
 }*/
 
-function arrayToQueryString(array_in){
+function arrayToQueryString(array_in) {
   var out = new Array();
-  for(var key in array_in){
-    if(typeof(array_in[key])=="object"){
-      for(var k in array_in[key]){
+  for (var key in array_in) {
+    if (typeof(array_in[key]) == "object") {
+      for (var k in array_in[key]) {
         out.push(key + '[]=' + encodeURIComponent(array_in[key][k]));
       }
-    }else{
+    } else {
       out.push(key + '=' + encodeURIComponent(array_in[key]));
     }
   }
   return out.join('&');
 }
 
-function generateTable(pageName,data,json,echo){
-  if(echo!==false)echo=true;
+function generateTable(pageName, data, json, echo) {
+  if (echo !== false) echo = true;
   var out;
 
-  var input_blk=document.querySelectorAll('#'+pageName+" .content")[0];
-  var out="<thead><tr>";
-  for(i=0;i<data.length;i++){
-    if(data[i].type=="btn"){
-      var btn_f = data[i].fn?data[i].fn:"";
-      out+="<th type='btn' fn='"+btn_f+"'  name='"+(data[i].name||"")+"'>";
-      if(typeof(json)=="string"){
-         out+='<button class="refresh" onclick="refreshTable(\''+pageName+'\',\''+json+'\')">refresh</button>'; 
-         js_after_render = 'refreshTable(\''+pageName+'\',\''+json+'\')'
+  var input_blk = document.querySelectorAll('#' + pageName + " .content")[0];
+  var out = "<thead><tr>";
+  for (i = 0; i < data.length; i++) {
+    if (data[i].type == "btn") {
+      var btn_f = data[i].fn ? data[i].fn : "";
+      out += "<th type='btn' fn='" + btn_f + "'  name='" + (data[i].name || "") + "'>";
+      if (typeof(json) == "string") {
+        out += '<button class="refresh" onclick="refreshTable(\'' + pageName + '\',\'' + json + '\')">refresh</button>';
+        js_after_render = 'refreshTable(\'' + pageName + '\',\'' + json + '\')'
       }
-      out+="</th>";
+      out += "</th>";
       continue;
     }
-    out+="<th name='"+(data[i].name||"")+"' type='"+(data[i].type||"")+"'>"+data[i].title+"</th>"
+    out += "<th name='" + (data[i].name || "") + "' type='" + (data[i].type || "") + "'>" + data[i].title + "</th>"
   }
-  out+="</tr></thead><tbody>"
+  out += "</tr></thead><tbody>"
 
-  if(typeof(json)=="string"){
+  if (typeof(json) == "string") {
 
-  }else{
-    for(var j=0;j<json.length;j++){
-        out+="<tr>"
-        for(var i=0;i<data.length;i++){
-            out+="<td class='type_"+data[i].type+"'>";
-            out+=genControl(data[i],json[j]);
-            out+="</td>";
-        }
-        out+="</tr>"
+  } else {
+    for (var j = 0; j < json.length; j++) {
+      out += "<tr>"
+      for (var i = 0; i < data.length; i++) {
+        out += "<td class='type_" + data[i].type + "'>";
+        out += genControl(data[i], json[j]);
+        out += "</td>";
+      }
+      out += "</tr>"
     }
   }
-  out+="</tbody>";
-  var table_id=typeof(json)=="string"?" id="+pageName:'';
-  out='<table'+table_id+'>'+out+'</table>'
-  if(echo){
-    input_blk.innerHTML=out
-  }else{
+  out += "</tbody>";
+  var table_id = typeof(json) == "string" ? " id=" + pageName : '';
+  out = '<table' + table_id + '>' + out + '</table>'
+  if (echo) {
+    input_blk.innerHTML = out
+  } else {
     return out;
   }
 }
 
-function generateGrid(pageName,data,json,echo){
-  if(echo!==false)echo=true;
-  var out="";
-  var input_blk=document.querySelectorAll('#'+pageName+" .content")[0];
+function generateGrid(pageName, data, json, echo) {
+  if (echo !== false) echo = true;
+  var out = "";
+  var input_blk = document.querySelectorAll('#' + pageName + " .content")[0];
   //var out="<thead><tr>";
   //for(i=0;i<data.length;i++){
   //    out+="<th>"+data[i].title+"</th>"
   //}
   //out+="</tr></thead>"
 
-  function genItemList(data,json){
-    var out="";
-    for(var i=0;i<data.length;i++){
-        if(
-          (!data[i].name||typeof(json[data[i].name])=="undefined") &&
-          data[i].type!="ctrl"
-        )continue;
-        
-        if(data[i].class && data[i].class.length>1){
-          out+="<div class="+data[i].class+">";
-        }else{
-          out+="<div>";
-        }
-        if(data[i].title && data[i].title.length>0){
-          out+="<span class=title>"+data[i].title+"</span>"
-        }
-        if(data[i].type && data[i].type.length>0){
-          if(data[i].type=="ctrl" && !(json.type && json.type.length>0)){
-            if(json.data){
-              out+="<span class='type_group'>";
-              for(var j=0;j<json.data.length;j++){
-                out+=genItemList(data,json.data[j]);
-              }
-              out+="</span>";
+  function genItemList(data, json) {
+    var out = "";
+    for (var i = 0; i < data.length; i++) {
+      if (
+        (!data[i].name || typeof(json[data[i].name]) == "undefined") &&
+        data[i].type != "ctrl"
+      ) continue;
+
+      if (data[i].class && data[i].class.length > 1) {
+        out += "<div class=" + data[i].class + ">";
+      } else {
+        out += "<div>";
+      }
+      if (data[i].title && data[i].title.length > 0) {
+        out += "<span class=title>" + data[i].title + "</span>"
+      }
+      if (data[i].type && data[i].type.length > 0) {
+        if (data[i].type == "ctrl" && !(json.type && json.type.length > 0)) {
+          if (json.data) {
+            out += "<span class='type_group'>";
+            for (var j = 0; j < json.data.length; j++) {
+              out += genItemList(data, json.data[j]);
             }
-          }else{
-            out+="<span class='type_"+data[i].type+"'>";
-            out+=genControl(data[i],json);
-            out+="</span>";
+            out += "</span>";
           }
+        } else {
+          out += "<span class='type_" + data[i].type + "'>";
+          out += genControl(data[i], json);
+          out += "</span>";
         }
-        out+="</div>"
+      }
+      out += "</div>"
     }
-    if(json.data){
-      return "<div class='grid_item grid_item-line'>"+out+"</div>";
-    }else{
-      return "<div class=grid_item>"+out+"</div>"; 
+    if (json.data) {
+      return "<div class='grid_item grid_item-line'>" + out + "</div>";
+    } else {
+      return "<div class=grid_item>" + out + "</div>";
     }
   }
-  
-  for(var j=0;j<json.length;j++){
-    out+=genItemList(data,json[j])
+
+  for (var j = 0; j < json.length; j++) {
+    out += genItemList(data, json[j])
   }
-  out='<div class=grid_wrap>'+out+'</div>'
-  if(echo){
-    input_blk.innerHTML=out
-  }else{
+  out = '<div class=grid_wrap>' + out + '</div>'
+  if (echo) {
+    input_blk.innerHTML = out
+  } else {
     return out
   }
 }
 
-function generateForm(pageName,data,json,source){
+function generateForm(pageName, data, json, source) {
   var out;
   rule_list = {}
-  url=source.url
-  var input_blk=document.querySelectorAll('#'+pageName+" .content")[0];
-  var out="<form method='post' action="+url+">";
-  for(var i=0;i<data.length;i++){
-    json[data[i].name]=typeof(json[data[i].name])!="undefined"?json[data[i].name]:typeof(data[i].default)!="undefined"?data[i].default:"";
-    if(data[i].type=="table"){
-      if(typeof(data[i].url!="undefined"))
-        json[data[i].name]=data[i].url;
-      out+=generateTable(data[i].name,data[i].data,json[data[i].name],false)
+  url = source.url
+  var input_blk = document.querySelectorAll('#' + pageName + " .content")[0];
+  var out = "<form method='post' action=" + url + ">";
+  for (var i = 0; i < data.length; i++) {
+    json[data[i].name] = typeof(json[data[i].name]) != "undefined" ? json[data[i].name] : typeof(data[i].default) != "undefined" ? data[i].default : "";
+    if (data[i].type == "table") {
+      if (typeof(data[i].url != "undefined"))
+        json[data[i].name] = data[i].url;
+      out += generateTable(data[i].name, data[i].data, json[data[i].name], false)
       continue;
     }
 
-    if(data[i].type=="hidden"){
-      out+="<input name="+data[i].name+" type=hidden value='"+json[data[i].name]+"'>"
+    if (data[i].type == "hidden") {
+      out += "<input name=" + data[i].name + " type=hidden value='" + json[data[i].name] + "'>"
       continue;
     }
 
-    if(data[i].type!="radio" && data[i].type!="checkbox"){
-      baze_tag="label"
-    }else{
-      baze_tag="div"
+    if (data[i].type != "radio" && data[i].type != "checkbox") {
+      baze_tag = "label"
+    } else {
+      baze_tag = "div"
     }
 
-    out+="<"+baze_tag+" class=label"
-    if(data[i].title)out+=" text='"+data[i].title+"'"
-    out+=">"
+    out += "<" + baze_tag + " class=label"
+    if (data[i].title) out += " text='" + data[i].title + "'"
+    out += ">"
 
-    if(data[i].prefix)out+=data[i].prefix;
+    if (data[i].prefix) out += data[i].prefix;
 
-    out+=genControl(data[i],json,source);
+    out += genControl(data[i], json, source);
 
-    if(data[i].rule){
-      rule_list[data[i].name]=data[i].rule;
+    if (data[i].rule) {
+      rule_list[data[i].name] = data[i].rule;
     }
 
-    if(data[i].sufix)out+=data[i].sufix;
-    out+="</"+baze_tag+">";
+    if (data[i].sufix) out += data[i].sufix;
+    out += "</" + baze_tag + ">";
   }
-  submitName=source.submitName||"Save";
-  out+="<input type='submit' value='"+submitName+"'>"
-  out+="</form>";
-  input_blk.innerHTML=out
+  submitName = source.submitName || "Save";
+  out += "<input type='submit' value='" + submitName + "'>"
+  out += "</form>";
+  input_blk.innerHTML = out
 
   test_rule();
-  var form=input_blk.querySelectorAll('form')[0]
+  var form = input_blk.querySelectorAll('form')[0]
   form.onsubmit = function(e) {
     e.preventDefault()
-    form=this;
-    post=serlise_form(form);
+    form = this;
+    post = serlise_form(form);
     form.classList.add("loading");
-    getPost(url,post,function(json){
+    getPost(url, post, function(json) {
       form.classList.remove("loading");
-      json=JSON.parse(json)
-      if(typeof(json_alert)!="undefined"){
+      json = JSON.parse(json)
+      if (typeof(json_alert) != "undefined") {
         json_alert.analis(json)
-      }else{
-        if(json.msg){
+      } else {
+        if (json.msg) {
           showAlert(json.msg);
         }
-        if(json.reload){
+        if (json.reload) {
           location.reload();
         }
       }
-      generateForm(pageName,data,json,source)
+      generateForm(pageName, data, json, source)
     })
     return false;
   }
 }
 
-function genControl(data_,json,source){
-  var types=source?(source.types||{}):{};
-  
-  function genInput(data,json,dop_attr){
-    var is_multi=false;
-    var value=0;
-    var dop="";
-    if(!dop_attr){
-      value=(json[data.name]||"");
-    }else{
-      is_multi=true;
-      value=dop_attr.value;
-      dop=dop_attr.dop;
-      if(dop_attr.is_multi){
-        dop+=" class='multiinput' type=text onchange='test_multiinput(this)' onkeyup='test_multiinput(this,true)'";
+function genControl(data_, json, source) {
+  var types = source ? (source.types || {}) : {};
+
+  function genInput(data, json, dop_attr) {
+    var is_multi = false;
+    var value = 0;
+    var dop = "";
+    if (!dop_attr) {
+      value = (json[data.name] || "");
+      if (data.event) {
+        dop += " " + data.event
+      }
+    } else {
+      is_multi = true;
+      value = dop_attr.value;
+      dop = dop_attr.dop;
+      if (dop_attr.is_multi) {
+        dop += " class='multiinput' type=text onchange='test_multiinput(this)' onkeyup='test_multiinput(this,true)'";
       }
     }
-    var out="";
-    var css="";
-    var base = "<input name="+data.name+dop+" type=text value='"+value+"'>";
-    if(data.subtype && types[data.subtype]){
-      css+="multiinput_wrap";
-      var tt=types[data.subtype];
-      for(var j=0;j<tt.length;j++){
-        if(typeof(tt[j].title)!="undefined"){
-          out+='<span title="'+tt[j].title+'">';
+    dop += " type=";
+    dop += data.type && data.type!="input" ? data.type : "text";
+
+    if (data.class) {
+      dop += " class='" + data.class + "'";
+    }
+    var out = "";
+    var css = "";
+    var base = "<input name=" + data.name + dop + " value='" + value + "'>";
+    if (data.subtype && types[data.subtype]) {
+      css += "multiinput_wrap";
+      var tt = types[data.subtype];
+      var json_ = {};
+      json_[data.name]=value;
+      for (var j = 0; j < tt.length; j++) {
+        if (typeof(tt[j].title) != "undefined") {
+          out += '<span title="' + tt[j].title + '">';
         }
-        if(tt[j].type=="parent"){
-          out+=base;
-        }else{
-          var n=tt[j].name;
-          tt[j].name=data.name+"_"+tt[j].name;
-          
-          var val=typeof(json[tt[j].name])!="undefined"?json[tt[j].name]:(is_multi?[]:"");;
-          if(is_multi){
-            val=(typeof(val)=="object")&&typeof(val[dop_attr.index])!="undefined"?val[dop_attr.index]:"";
+        if (tt[j].type == "parent") {
+          out += base;
+        } else {
+          tt[j].parentName = data.name;
+          var n = tt[j].name;
+          tt[j].name = data.name + "_" + tt[j].name;
+
+          var val = typeof(json[tt[j].name]) != "undefined" ? json[tt[j].name] : (is_multi ? [] : "");;
+          if (is_multi) {
+            val = (typeof(val) == "object") && typeof(val[dop_attr.index]) != "undefined" ? val[dop_attr.index] : "";
           };
-          var json_={};
           
-          
-          if(tt[j].type=="checkbox"){
-            tt[j].title=Math.pow(2,dop_attr.index);
-            var v=0;
-            if(typeof(json[tt[j].name])!=="undefined"){
-              if(json[tt[j].name].indexOf(tt[j].title)>=0){
-                v=1;
+          if (tt[j].type == "checkbox") {
+            tt[j].title = Math.pow(2, dop_attr.index);
+            var v = 0;
+            if (typeof(json[tt[j].name]) !== "undefined") {
+              if (json[tt[j].name].indexOf(tt[j].title) >= 0) {
+                v = 1;
               }
             }
-            tt[j].value=v;
-          }else{
-            json_[tt[j].name]=val;
+            tt[j].value = v;
+          } else {
+            json_[tt[j].name] = val;
           }
-          
-          out+=genControl(tt[j],json_,source);
-          tt[j].name=n; 
+          tt[j].event = "onchange='test_multiinput(this)' onkeyup='test_multiinput(this,true)'";
+          out += genControl(tt[j], json_, source);
+          tt[j].name = n;
         }
-        if(typeof(tt[j].title)!="undefined"){
-          out+='</span>';
+        if (typeof(tt[j].title) != "undefined") {
+          out += '</span>';
         }
       }
-    }else{
-      out+=base; 
+    } else {
+      out += base;
     }
-    
-    if(is_multi){
-      css+=" multiline_line"
+
+    if (is_multi) {
+      css += " multiline_line"
     }
-    
-    if(css.length>4)out="<div class=\""+css+"\">"+out+"</div>";
-    
+
+    if (css.length > 4) out = "<div class=\"" + css + "\">" + out + "</div>";
+
     return out;
   }
-  
-  var out='';
-  var data={};
-  if(data_.type=="ctrl"){
-    type=json.type.split('.');
-    if(type[0]=="in"){
-      data.enabled=false
+
+  var out = '';
+  var data = {};
+
+  if (data_.type == "ctrl") {
+    type = json.type.split('.');
+    if (type[0] == "in") {
+      data.enabled = false
     }
-    if(type[1]=="analog"){
+    if (type[1] == "analog") {
       /*if(type[0]=="in"){
         data.type="text";
       }*/
-      if(typeof(json.min)!="undefined" && typeof(json.max)!="undefined"){
-        data.type="progressbar";
-        data.min=json.min;
-        data.max=json.max;
-        data.edit=(type[0]=="out"?true:false);
-      }else{
-        data.type="text";
+      if (typeof(json.min) != "undefined" && typeof(json.max) != "undefined") {
+        data.type = "progressbar";
+        data.min = json.min;
+        data.max = json.max;
+        data.edit = (type[0] == "out" ? true : false);
+      } else {
+        data.type = "text";
       }
-      data.title="";
-      data.name="val";
+      data.title = "";
+      data.name = "val";
     }
-    
-    if(type[1]=="didgi"){
-      data.type="checkbox";
-      data.state={
-        on:"ON",
-        off:"off"
-      };
-      data.title=type[0];
-    }
-    if(type[1]=="flash"){
-      data.type="flash";
-      data.title=type[0];
-    }
-    
-    data.update=json.code;
-    data.value=json.val;
-  }else{
-    data=data_;
-  }
-  
-  if(data.update)data.update_name=data.update;
-  if(data.type=="flash"){
-      var dop_attr="update="+data.update
-      out+="<span class='flash' update='"+data.update+"'>";
-      out+="</span>";
-  }
-  if(data.type=="text"){
-    if(data.update_name && !data.update){
-      data.update=json[data.update_name]
-    }
-    
-    if(data.update){
-      var dop_attr="update="+data.update+" onchange=ws_test(this)"
-      out+="<span "+dop_attr+">";
-      out+=json[data.name];
-      out+="</span>";
-    }else{
-      out+=json[data.name]; 
-    }
-  }
-  if(data.type=="progressbar"){
-    if(data.update_name && !data.update){
-      data.update=json[data.update_name]
-    }
-    
-    if(data.update){
-      var dop_attr="update="+data.update+" onchange=ws_test(this)"
-      out+="<span "+dop_attr+">";
-      out+=json[data.name];
-      out+="</span>";
-      out+="<span "+dop_attr+" class='progressbar' min="+data.min+" max="+data.max+">";
-      v=parseFloat(json[data.name]?json[data.name]:0);
-      min=parseFloat(data.min?data.min:0);
-      max=parseFloat(data.max?data.max:0);
-      if(min==max)max+=100;
-      v=100*(v-min)/(max-min);
-      if(v<0)v=0;
-      if(v>100)v=100;
-      if(data.edit){
-        out+="<span class='ctrl'>";
-        var f=0;
-        if(max-min<50){
-          f=2;
-        }
-        for(var j=0;j<=50;j++){
-          var val=min+(max-min)*(j/50);
-          out+="<span onclick=\"ws_test(this)\" value='"+val.toFixed(f)+"'></span>";
-        }
-        out+="</span>";
-      }
-      out+="<span style='width:"+v.toFixed(2)+"%'></span>";
-      out+="</span>";
-    }else{
-      out+=json[data.name]; 
-    }
-  }
-  if(data.type=="input"){
-    out+=genInput(data_,json)
-  }
-  if(data.type=="multiinput"){
-    var value=json[data.name]||"";
-    if(typeof(value)!="object"){
-      value=[value];
-    }
-    if(value.length==0 || value[value.length-1].length!=0){
-      if(data.maxLine && value.length>=data.maxLine){
-        
-      }else{
-        value.push("")
-      }
-    }
-    if(typeof(data.minLine)!=="undefined" && data.minLine>value.length){
-      for (var j=value.length;j<data.minLine;j++){
-        value.push("")
-      }
-    }
-    for (var j=0;j<value.length;j++){
-      dop_attr=''
-      if(data.maxLine){
-        dop_attr=" data-max-line="+data.maxLine+" "
-      }
-      if(data.enabled===false){
-        dop_attr+=" readonly";
-      }
-      if(data.update_name){
-        dop_attr+=" update="+json[data.update_name]+" onchange=ws_test(this)";
-      }
-      dop_attr={
-        value:value[j],
-        is_multi:true,
-        dop:dop_attr,
-        index:j
-      }
-      out+=genInput(data,json,dop_attr);
-    }
-  }
-  if(data.type=="password"){
-    out+="<input name="+data.name+" type=password >"
-  }
-  if (data.type=="control"){
-    out+="<div class=remove onclick='remove_line'>"+(data.text||"Remove")+"</div>"
-  }
-  if(data.type=="radio" || data.type=="checkbox"){
-    dop_to_span='';
 
-    if(data.width){
-      dop_to_span+="style='width:"+data.width+"' "
+    if (type[1] == "didgi") {
+      data.type = "checkbox";
+      data.state = {
+        on: "ON",
+        off: "off"
+      };
+      data.title = type[0];
     }
-    if(data.state){
-      dop_to_span+="on='"+data.state.on+"' "
-      dop_to_span+="off='"+data.state.off+"' "
+    if (type[1] == "flash") {
+      data.type = "flash";
+      data.title = type[0];
     }
-    val=json[data.name];
-    k=0;
-    function gen_ch(j,ch,txt){
-      ch=ch?" checked ":"";
-      if(data.enabled===false){
-        ch+=" disabled";
+
+    data.update = json.code;
+    data.value = json.val;
+  } else {
+    data = data_;
+  }
+  if (data.name && data.name.indexOf("@parent") >= 0 && data.parentName) {
+    data_.name = data_.parentName;
+    data = data_;
+  }
+
+  if (data.update) data.update_name = data.update;
+  if (data.type == "flash") {
+    var dop_attr = "update=" + data.update
+    out += "<span class='flash' update='" + data.update + "'>";
+    out += "</span>";
+  }
+  if (data.type == "text") {
+    if (data.update_name && !data.update) {
+      data.update = json[data.update_name]
+    }
+
+    if (data.update) {
+      var dop_attr = "update=" + data.update + " onchange=ws_test(this)"
+      out += "<span " + dop_attr + ">";
+      out += json[data.name];
+      out += "</span>";
+    } else {
+      out += json[data.name];
+    }
+  }
+  if (data.type == "progressbar") {
+    if (data.update_name && !data.update) {
+      data.update = json[data.update_name]
+    }
+
+    if (data.update) {
+      var dop_attr = "update=" + data.update + " onchange=ws_test(this)"
+      out += "<span " + dop_attr + ">";
+      out += json[data.name];
+      out += "</span>";
+      out += "<span " + dop_attr + " class='progressbar' min=" + data.min + " max=" + data.max + ">";
+      v = parseFloat(json[data.name] ? json[data.name] : 0);
+      min = parseFloat(data.min ? data.min : 0);
+      max = parseFloat(data.max ? data.max : 0);
+      if (min == max) max += 100;
+      v = 100 * (v - min) / (max - min);
+      if (v < 0) v = 0;
+      if (v > 100) v = 100;
+      if (data.edit) {
+        out += "<span class='ctrl'>";
+        var f = 0;
+        if (max - min < 50) {
+          f = 2;
+        }
+        for (var j = 0; j <= 50; j++) {
+          var val = min + (max - min) * (j / 50);
+          out += "<span onclick=\"ws_test(this)\" value='" + val.toFixed(f) + "'></span>";
+        }
+        out += "</span>";
       }
-      if(data.update){
-        ch+=" update="+data.update+" onchange=ws_test(this)"
-      } else if(data.update_name){
-        ch+=" update="+json[data.update_name]+'.'+k+" onchange=ws_test(this)"
+      out += "<span style='width:" + v.toFixed(2) + "%'></span>";
+      out += "</span>";
+    } else {
+      out += json[data.name];
+    }
+  }
+  if (data.type == "input") {
+    out += genInput(data_, json)
+  }
+  if (data.type == "hidden") {
+    out += genInput(data_, json)
+  }
+  if (data.type == "multiinput") {
+    var value = json[data.name] || "";
+    if (typeof(value) != "object") {
+      value = [value];
+    }
+    if (value.length == 0 || value[value.length - 1].length != 0) {
+      if (data.maxLine && value.length >= data.maxLine) {
+
+      } else {
+        value.push("")
+      }
+    }
+    if (typeof(data.minLine) !== "undefined" && data.minLine > value.length) {
+      for (var j = value.length; j < data.minLine; j++) {
+        value.push("")
+      }
+    }
+    for (var j = 0; j < value.length; j++) {
+      dop_attr = ''
+      if (data.maxLine) {
+        dop_attr = " data-max-line=" + data.maxLine + " "
+      }
+      if (data.enabled === false) {
+        dop_attr += " readonly";
+      }
+      if (data.update_name) {
+        dop_attr += " update=" + json[data.update_name] + " onchange=ws_test(this)";
+      }
+      dop_attr = {
+        value: value[j],
+        is_multi: true,
+        dop: dop_attr,
+        index: j
+      }
+      out += genInput(data, json, dop_attr);
+    }
+  }
+  if (data.type == "password") {
+    out += "<input name=" + data.name + " type=password >"
+  }
+  if (data.type == "control") {
+    out += "<div class=remove onclick='remove_line'>" + (data.text || "Remove") + "</div>"
+  }
+  if (data.type == "radio" || data.type == "checkbox") {
+    dop_to_span = '';
+
+    if (data.width) {
+      dop_to_span += "style='width:" + data.width + "' "
+    }
+    if (data.state) {
+      dop_to_span += "on='" + data.state.on + "' "
+      dop_to_span += "off='" + data.state.off + "' "
+    }
+    val = json[data.name];
+    k = 0;
+
+    function gen_ch(j, ch, txt) {
+      ch = ch ? " checked " : "";
+      if (data.enabled === false) {
+        ch += " disabled";
+      }
+      if (data.update) {
+        ch += " update=" + data.update + " onchange=ws_test(this)"
+      } else if (data.update_name) {
+        ch += " update=" + json[data.update_name] + '.' + k + " onchange=ws_test(this)"
       }
       k++;
-      out+="<label class=radio>"
-      out+="<input name="+data.name+" type="+data.type+" value='"+j+"'"+ch+" onchange='test_rule()'>"
-      out+="<span "+dop_to_span+">"+txt+"</span>"
-      out+="</label>"
+      out += "<label class=radio>"
+      out += "<input name=" + data.name + " type=" + data.type + " value='" + j + "'" + ch + " onchange='test_rule()'>"
+      out += "<span " + dop_to_span + ">" + txt + "</span>"
+      out += "</label>"
     }
-    if(typeof(data.value)=="object"){
-      for (var j in  data.value) {
-        j=parseInt(j);
-        if(typeof(val)=="object"){
-          ch=val.indexOf(j)>=0;
-        }else{
-          ch=val==j;
+    if (typeof(data.value) == "object") {
+      for (var j in data.value) {
+        j = parseInt(j);
+        if (typeof(val) == "object") {
+          ch = val.indexOf(j) >= 0;
+        } else {
+          ch = val == j;
         }
-        
-        gen_ch(j,ch,data.value[j]);
+
+        gen_ch(j, ch, data.value[j]);
       }
-    }else{
-      gen_ch(data.title||"",data.value!=0,"");
+    } else {
+      gen_ch(data.title || "", data.value != 0, "");
     }
   }
-  if(data.type=="href"){
-    href=json[data.name]
-    txt=json[data.description]||href
+  if (data.type == "href") {
+    href = json[data.name]
+    txt = json[data.description] || href
 
-    if(href)out+='<a href="'+href+'">'
+    if (href) out += '<a href="' + href + '">'
 
-    if(data.icon){
-      out+='<span>'+txt+'</span>';
-      icon=json[data.icon];
-      if(!icon)icon="";
-      out+='<i class="'+icon+'"></i>';
-    }else{
-      out+=txt;
+    if (data.icon) {
+      out += '<span>' + txt + '</span>';
+      icon = json[data.icon];
+      if (!icon) icon = "";
+      out += '<i class="' + icon + '"></i>';
+    } else {
+      out += txt;
     }
 
-    if(href)out+='</a>'
+    if (href) out += '</a>'
   }
-  if(data.type=="select"){
-    var value=json[data.name];
-    out+="<select name="+data.name+">";
+  if (data.type == "select") {
+    var value = json[data.name];
+    out += "<select name=" + data.name + ">";
     for (var prop in data.variant) {
-      out+="<option value="+prop+(value==prop?" selected":"")+">"+data.variant[prop]+"</option>";
+      out += "<option value=" + prop + (value == prop ? " selected" : "") + ">" + data.variant[prop] + "</option>";
     }
-    out+="</select>";
+    out += "</select>";
+  }
+  if (data.type == "addr") {
+    var value = json[data.name];
+    if (!value) {
+      value = "";
+    }
+
+    data = Object.assign({}, data_);
+    data.type = "hidden";
+    out = genControl(data, json, source);
+
+    if (value.length < 2) {
+      value = [
+        value,
+        ""
+      ];
+    } else {
+      value = [
+        value[0],
+        value.substr(1)
+      ];
+    }
+
+    data = Object.assign({}, types.resurce[0]);
+    data.name = data_['name'] + "_mode";
+    if (data_.event) {
+      data.event = data_.event;
+    }
+
+    json_ = {};
+    json_[data_['name'] + "_mode"] = value[0];
+    json_[data_['name'] + "_addr"] = value[1];
+
+    out += genControl(data, json_, source)
+
+    data.name = data_['name'] + "_addr";
+    data.type = "input";
+    data.class = "big_input"
+    out += genControl(data, json_, source);
+    out = "<div class='group-addr'>" + out + "</div>";
   }
   return out;
 }
 
-function showAlert(txt){
-  alert='<div class="alert">'+txt+'</div>'
-  document.querySelectorAll('header')[0].innerHTML+=alert;
-  setTimeout(function(){
-    alert=document.querySelectorAll('.alert')[0];
+function showAlert(txt) {
+  alert = '<div class="alert">' + txt + '</div>'
+  document.querySelectorAll('header')[0].innerHTML += alert;
+  setTimeout(function() {
+    alert = document.querySelectorAll('.alert')[0];
     alert.remove()
-  },2000)
+  }, 2000)
 }
 
-function serlise_form(form){
-  out={}
+function serlise_form(form) {
+  out = {}
 
-  els=form.querySelectorAll('select,[type=text],[type=hidden],[type=password],[type=radio]:checked,[type=checkbox]:checked')
-  for(i=0;i<els.length;i++){
-    if(typeof(els[i].value)=="undefined")continue;
-    var add = els[i].value.length>0;
-    if(!add){
+  els = form.querySelectorAll('select,[type=text],[type=hidden],[type=password],[type=radio]:checked,[type=checkbox]:checked')
+  for (i = 0; i < els.length; i++) {
+    if (typeof(els[i].value) == "undefined") continue;
+    var add = els[i].value.length > 0;
+    if (!add) {
       var name = els[i].name.split('_');
       var t = false;
-      for(var j=0;j<name.length-1;j++){
-        t = (t?t+'_':'')+name[j];
-        if(out[t]){
+      for (var j = 0; j < name.length - 1; j++) {
+        t = (t ? t + '_' : '') + name[j];
+        if (out[t]) {
           add = true;
-          break; 
+          break;
         }
       }
-    }    
-    if(add){
-      if(typeof(out[els[i].name])=="undefined"){
-        out[els[i].name]=els[i].value
-      }else{
-        if(typeof(out[els[i].name])=="object"){
+    }
+    if (add) {
+      if (typeof(out[els[i].name]) == "undefined") {
+        out[els[i].name] = els[i].value
+      } else {
+        if (typeof(out[els[i].name]) == "object") {
           out[els[i].name].push(els[i].value);
-        }else{
-          out[els[i].name]=[out[els[i].name],els[i].value]
+        } else {
+          out[els[i].name] = [out[els[i].name], els[i].value]
         }
       }
     }
@@ -756,139 +814,156 @@ function serlise_form(form){
   return arrayToQueryString(out);
 }
 
-function test_rule(){
-  var t_val={}
-  var t_val={}
-  for (var j in  rule_list) {
-    sel=true;
-    for (var i in  rule_list[j]) {
-      if(t_val[i]==undefined){
-        t_val[i]=document.querySelectorAll('[name='+i+']:checked')
-        t_val[i]=t_val[i].length>0?t_val[i][0].value:"";
+function test_rule() {
+  var t_val = {}
+  var t_val = {}
+  for (var j in rule_list) {
+    sel = true;
+    for (var i in rule_list[j]) {
+      if (t_val[i] == undefined) {
+        t_val[i] = document.querySelectorAll('[name=' + i + ']:checked')
+        t_val[i] = t_val[i].length > 0 ? t_val[i][0].value : "";
       }
-      sel=sel && (t_val[i]==rule_list[j][i]);
+      sel = sel && (t_val[i] == rule_list[j][i]);
     }
-    el=document.querySelectorAll('[name='+j+']')[0].parentNode;
-    if(!el.hasClass('label'))el=el.parentNode
-    if(sel){
+    el = document.querySelectorAll('[name=' + j + ']')[0].parentNode;
+    if (!el.hasClass('label')) el = el.parentNode
+    if (sel) {
       el.classList.remove("hiden");
-    }else{
+    } else {
       el.classList.add("hiden");
     }
   }
 }
 
-function test_multiinput(el_s,not_del){
-  el=el_s.closest('.multiline_line');
-  mt_arr=el.parentNode.querySelectorAll('.multiline_line:not(.anim_hide)');
-  if(!not_del && el!=mt_arr[mt_arr.length-1] && el_s.value.length<1){
-    animateAndRemove(el,'anim_hide')
-    return;
+function test_multiinput(el_s, not_del) {
+  el = el_s.closest('.multiline_line');
+  mt_arr = el.parentNode.querySelectorAll('.multiline_line:not(.anim_hide)');
+  if (!not_del && el != mt_arr[mt_arr.length - 1] && el_s.value.length < 1) {
+    var els = el_s.closest('.multiinput_wrap').querySelectorAll('input[type=input]');
+    var has_val = false;
+    for(var i=0;els.length>i;i++){
+      if(els[i].value.length >0 ){
+        has_val=true;
+        break;
+      }
+    }
+    if(!has_val){
+      animateAndRemove(el, 'anim_hide')
+      return;
+    }
   }
 
-  if(el==mt_arr[mt_arr.length-1] && el_s.value.length>0){
+  if (el == mt_arr[mt_arr.length - 1] && el_s.value.length > 0) {
 
-    if(el_s.dataset.maxLine && mt_arr.length>=el_s.dataset.maxLine)return
+    if (el_s.dataset.maxLine && mt_arr.length >= el_s.dataset.maxLine) return
 
-    clone_el=mt_arr[0].cloneNode()
-    clone_el.innerHTML=el.innerHTML;
+    clone_el = mt_arr[0].cloneNode()
+    clone_el.innerHTML = el.innerHTML;
     clone_el.classList.remove('anim_show');
     el.after(clone_el)
     clone_el.classList.add('anim_show');
     return;
   }
 
-  if(el!=mt_arr[mt_arr.length-1] && el_s.value.length==0 && mt_arr[mt_arr.length-1].querySelector('input[type=text].multiinput').value.length==0){
+  if (el != mt_arr[mt_arr.length - 1] && el_s.value.length == 0 && mt_arr[mt_arr.length - 1].querySelector('input[type=text].multiinput').value.length == 0) {
     //animateAndRemove(mt_arr[mt_arr.length-1],'anim_hide')
   }
 }
 
-function addClassWithCalback(element,className,callback){
+function addClassWithCalback(element, className, callback) {
   var ev_name = ["animationend", "animationend", "webkitAnimationEnd", "oanimationend", "MSAnimationEnd"];
   element.classList.remove(className);
-  for(var i=0;i<ev_name.length;i++){
+  for (var i = 0; i < ev_name.length; i++) {
     element.addEventListener(ev_name[i], callback, false);
   }
   element.classList.add(className);
 }
 
-function animateAndRemove(element,className){
-  var remove_el=function(){
+function animateAndRemove(element, className) {
+  var remove_el = function() {
     this.remove()
   }
-  addClassWithCalback(element,className,remove_el)
+  addClassWithCalback(element, className, remove_el)
 }
 
 HTMLElement.prototype.hasClass = function(cls) {
-    var i;
-    var classes = this.className.split(" ");
-    for(i = 0; i < classes.length; i++) {
-        if(classes[i] == cls) {
-            return true;
-        }
+  var i;
+  var classes = this.className.split(" ");
+  for (i = 0; i < classes.length; i++) {
+    if (classes[i] == cls) {
+      return true;
     }
-    return false;
+  }
+  return false;
 };
 
-function ws_test(el){
-  if(!ws)return;
-  if(el.tagName=="INPUT"){
-    if(el.type=="checkbox" || el.type=="radio"){
-      val=el.checked?255:0;
-    }else{
-      val=el.value;
+function ws_test(el) {
+  if (!ws) return;
+  if (el.tagName == "INPUT") {
+    if (el.type == "checkbox" || el.type == "radio") {
+      val = el.checked ? 255 : 0;
+    } else {
+      val = el.value;
     }
-    addr=el.attributes['update'].value;
-  }else if(el.tagName=="SPAN"){
-    if(el.parentElement.parentElement.classList.value=="progressbar"){
-      val=el.attributes['value'].value
-      addr=el.parentElement.parentElement.attributes['update'].value;
+    addr = el.attributes['update'].value;
+  } else if (el.tagName == "SPAN") {
+    if (el.parentElement.parentElement.classList.value == "progressbar") {
+      val = el.attributes['value'].value
+      addr = el.parentElement.parentElement.attributes['update'].value;
     }
-  }else{
+  } else {
     return;
   }
-  
-  str=addr+"#"+val;
+
+  str = addr + "#" + val;
   ws.send(str);
 }
 
-function refreshTable(table,url){
+function refreshTable(table, url) {
   this.event.preventDefault();
-  var box=document.getElementById(table);
-  if(box.hasClass('loading'))return false;
+  var box = document.getElementById(table);
+  if (box.hasClass('loading')) return false;
   box.classList.add('loading');
-  box.getElementsByTagName('tbody')[0].innerHTML='';
-  getPost(url,'',function(data){
+  box.getElementsByTagName('tbody')[0].innerHTML = '';
+  getPost(url, '', function(data) {
     table = this.toString();
-    var box=document.getElementById(table);
+    var box = document.getElementById(table);
     box.classList.remove('loading');
     var cols = box.getElementsByTagName('th');
     data = JSON.parse(data);
-    if(!data[table])return;
+    if (!data[table]) return;
     data = data[table];
     out = '';
-    for(var i=0;i<data.length;i++){
+    for (var i = 0; i < data.length; i++) {
       out += "<tr>";
       var t_data = JSON.stringify(data[i]);
-      for(j=0;j<cols.length;j++){
+      for (j = 0; j < cols.length; j++) {
         var col = cols[j];
         out += "<td>";
-        var type = !!col.attributes.type?col.attributes.type["value"]:"";
-        var name = !!col.attributes.name?col.attributes.name["value"]:"";
-        var fn = !!col.attributes.fn?col.attributes.fn["value"]:"";
-        var val = (typeof(data[i][name])!="undefined")?data[i][name]:"";
-        if(type == "counter"){
-          out += (i+1);
-        }else if(type=="btn"){
-          out += "<button class=\"refresh\" onclick='"+fn+"("+t_data+");'>"+name+"</button>";
-        }else{
+        var type = !!col.attributes.type ? col.attributes.type["value"] : "";
+        var name = !!col.attributes.name ? col.attributes.name["value"] : "";
+        var fn = !!col.attributes.fn ? col.attributes.fn["value"] : "";
+        var val = (typeof(data[i][name]) != "undefined") ? data[i][name] : "";
+        if (type == "counter") {
+          out += (i + 1);
+        } else if (type == "btn") {
+          out += "<button class=\"refresh\" onclick='" + fn + "(" + t_data + ");'>" + name + "</button>";
+        } else {
           out += val;
         }
         out += "</td>";
       }
       out += "</tr>";
     }
-    box.getElementsByTagName('tbody')[0].innerHTML=out;
-  }.bind(table),'GET')
+    box.getElementsByTagName('tbody')[0].innerHTML = out;
+  }.bind(table), 'GET')
   return false;
+}
+
+document.body.onchange = function(event) {
+  if (!event.srcElement.parentElement.hasClass('group-addr')) return;
+  var parent = event.srcElement.parentElement;
+  var els = parent.querySelectorAll('input,select');
+  els[0].value = els[1].value + els[2].value
 }

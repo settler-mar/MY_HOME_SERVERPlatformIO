@@ -7,7 +7,9 @@ class BaseModule   // название класса
     virtual bool config_http(String url);
     virtual void val(JsonVariant root);
     virtual void mqttIn(String,String,byte,String);
-    virtual void addrIn(String,String,String,byte);
+
+    virtual void dataIn(String,String){};
+    virtual void dataIn(String ,String ,String ,byte){}
 
     BaseModule* next() { return _next;}
     void next(BaseModule* r) { _next = r; }
@@ -20,10 +22,7 @@ bool BaseModule::config_http(String url){
   return false;
 }
 void BaseModule::mqttIn(String mqtt,String mqtt08,byte index,String val){
-    return;
-}
-void BaseModule::addrIn(String addr,String val,String addr08,byte j){
-    return;
+  return;
 }
 void BaseModule::val(JsonVariant root){
   return ;
@@ -74,20 +73,34 @@ void valModel(BaseModule* model,JsonVariant root){
     valModel(model->next(),root);
 }
 
-void MQTTInModel(BaseModule* model,String mqtt,String mqtt08,byte index,String val_s){
+void DataSet(BaseModule* model,String addr,String val_s,String addr08,byte j){
     if(!model)return;
-
-    model->mqttIn(mqtt,mqtt08,index,val_s);
-    MQTTInModel(model->next(),mqtt,mqtt08,index,val_s);
+    model->dataIn(addr, val_s, addr08, j);
+    model->dataIn(addr, val_s);
+    DataSet(model->next(), addr, val_s, addr08, j);
 }
 
-void ModelSetLocal(BaseModule* model,String addr,String val_s,String addr08,byte j){
-    if(!model)return;
-    model->addrIn(addr,val_s,addr08,j);
-    ModelSetLocal(model->next(),addr,val_s,addr08,j);
+void pub_value(String addr,byte j,String val){
+  String type=addr.substring(0,1); 
+  addr=addr.substring(1);
+  if(addr=="")return;
+
+  #ifdef MQTT_CLIENT
+    if(type=="m"){
+      addr=addr+"/"+String(j);
+      mqtt_pub(addr,val);
+      return;
+    }
+  #endif
+
+  if(type=="l"){
+    String str_p08 = addr+"."+String(j);
+    ModelSetLocalStart(addr,val,str_p08, j);
+    return;
+  }
 }
 
-void pub_value(String addr,float val){
+void pub_value(String addr,String val){
   //to_debug(3,"pub value:    "+addr,val);
   
   String type=addr.substring(0,1);    
@@ -96,13 +109,30 @@ void pub_value(String addr,float val){
   
   #ifdef MQTT_CLIENT
     if(type=="m"){
-      mqtt_pub(addr,String(val));
+      mqtt_pub(addr,val);
       return;
     }
   #endif
 
   if(type=="l"){
-    local_pub(addr,val); 
+    ModelSetLocalStart(addr,val);
+    return;
+  }
+}
+
+void subscribe_value(String addr){   
+  addr=addr.substring(1);
+  if(addr=="")return;
+  String type=addr.substring(0,1);  
+    
+  #ifdef MQTT_CLIENT
+    if(type=="m"){
+      mqtt_add_out(addr);
+      return;
+    }
+  #endif
+
+  if(type=="l"){
     return;
   }
 }

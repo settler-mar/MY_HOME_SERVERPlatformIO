@@ -81,8 +81,14 @@ void local_pub_reset(){
   local_history_cnt=0;
 }
 
+void ModelSetLocalStart(String adress,String val,String str_p08, byte j){
+  webSocket.broadcastTXT(adress+"#"+val);
+  DataSet(_firstModel,"l"+adress,val,"l"+str_p08, j);
+}
+
 void ModelSetLocalStart(String adress,String val){
     byte  j;
+    //to_debug(3,adress,val);
     for(j=0;j<local_history_cnt;j++){
         if(local_history[j].addr==adress){
             if(local_history[j].val==val){
@@ -121,18 +127,10 @@ void ModelSetLocalStart(String adress,String val){
     //Serial.print(adress);
     //Serial.print("  ");
     //Serial.println(val);
-
-    ModelSetLocal(_firstModel,adress,val,str_p08,j);
+    ModelSetLocalStart(adress,val,str_p08, j);
 }
 
-void local_pub(String adress,float val){
-  webSocket.broadcastTXT(adress+"#"+String(val));
-  //Serial.println("webSocketEvent local pub float");
+void ModelSetLocalStart(String adress,float val){
+    //Serial.println("webSocketEvent local pub float");
   ModelSetLocalStart(adress,String(val));
-}
-
-void local_pub(String adress,String val){
-  webSocket.broadcastTXT(adress+"#"+val);
-  //Serial.println("webSocketEvent local pub string");
-  ModelSetLocalStart(adress,val);
 }

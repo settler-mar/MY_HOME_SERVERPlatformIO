@@ -79,6 +79,7 @@ void Progressbar::configJson(){
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
+  addProtocolList(JSON);
 
   configFile = SPIFFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
@@ -147,9 +148,8 @@ void Progressbar::menuItem(JsonVariant root){
 }
 
 bool Progressbar::config_http(String url_){
-  uint8_t i;
-
   if(url_!="/"+url) return false;
+  uint8_t i;
 
   DynamicJsonBuffer jsonBuffer;
   JsonObject& root = jsonBuffer.createObject();
@@ -157,7 +157,7 @@ bool Progressbar::config_http(String url_){
   if (server.hasArg("id")){
     mode_cnt=0;
 
-    mqtt_status = (String)server.arg("mqtt_status_type")+(String)server.arg("mqtt_status");
+    mqtt_status = (String)server.arg("mqtt_status");
     br = StringToInt((String)server.arg("br"));
     pixels->setBrightness(br);
     pixels->show();
@@ -174,8 +174,8 @@ bool Progressbar::config_http(String url_){
       value_t = server.arg ( i );
       name_t = server.argName ( i );
       //to_debug(3,name_t,value_t);
-      if(name_t=="mode_type" || name_t=="mode_type[]"){
-        addr[mode_cnt] = value_t;
+      if(server.argName ( i )=="mode" || server.argName ( i )=="mode[]"){
+        addr[mode_cnt] = (String)server.arg ( i );
         mode_cnt++;
       }
 
@@ -229,14 +229,6 @@ bool Progressbar::config_http(String url_){
         cnt_c3++;
       }
     }
-
-    mode_cnt=0;
-    for ( i = 0; i < server.args(); i++ ) {
-      if(server.argName ( i )=="mode" || server.argName ( i )=="mode[]"){
-        addr[mode_cnt] = addr[mode_cnt]+(String)server.arg ( i );
-        mode_cnt++;
-      }
-    }
   }
 
   root["mqtt_status"]=mqtt_status;
@@ -276,21 +268,18 @@ bool Progressbar::config_http(String url_){
   }
 
   JsonArray& data = root.createNestedArray("mode");
-  JsonArray& data_t = root.createNestedArray("mode_type");
   JsonArray& data_m = root.createNestedArray("mode_mode");
   JsonArray& mode_color1 = root.createNestedArray("mode_cmin");
   JsonArray& mode_color2 = root.createNestedArray("mode_cmax");
   JsonArray& mode_color3 = root.createNestedArray("mode_cval");
   for (int j=0;j<mode_cnt;j++){
-    data.add(addr[j].substring(1));
-    data_t.add(addr[j].substring(0,1));
+    data.add(addr[j]);
     data_m.add(mode[j]);
     mode_color1.add(longToColorString(color_min[j]));
     mode_color2.add(longToColorString(color_max[j]));
     mode_color3.add(longToColorString(color_val[j]));
   }
-  root["mqtt_status_type"]=mqtt_status.substring(0,1);
-  root["mqtt_status"]=mqtt_status.substring(1);
+  root["mqtt_status"]=mqtt_status;
 
   root["id"]="progressbar";
   

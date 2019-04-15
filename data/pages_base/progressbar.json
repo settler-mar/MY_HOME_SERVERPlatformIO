@@ -13,15 +13,9 @@
         }
       },
       {
-        "type":"select",
-        "name":"type",
-        "variant":{
-          "m":"MQTT",
-          "l":"Local"
-        }
-      },
-      {
-        "type":"parent"
+        "type": "addr",
+        "title":"addr from",
+        "name": "@parent"
       },
       {
         "type":"input",
@@ -36,30 +30,17 @@
       {
         "type":"input",
         "title":"color min",
-        "name":"color_min"
+        "name":"cmin"
       },
       {
         "type":"input",
         "title":"color max",
-        "name":"color_max"
+        "name":"cmax"
       },
       {
         "type":"input",
         "title":"color val",
-        "name":"color_val"
-      }
-    ],
-    "resurce":[
-      {
-        "type":"select",
-        "name":"type",
-        "variant":{
-          "m":"MQTT",
-          "l":"Local"
-        }
-      },
-      {
-        "type":"parent"
+        "name":"cval"
       }
     ]
   },
@@ -76,10 +57,9 @@
       "subtype":"mode"
     },
     {
-      "type":"input",
+      "type":"addr",
       "title":"Текущий режим",
-      "name":"mqtt_status",
-      "subtype":"resurce"
+      "name":"mqtt_status"
     },
     {
       "type":"input",

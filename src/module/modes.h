@@ -6,16 +6,12 @@ class MODES : public BaseModule {
     void menuItem(JsonVariant root);
     bool config_http(String url);
     void val(JsonVariant root);
-    void addrIn(String,String,String,byte);
-    #ifdef MQTT_CLIENT
-      void mqttIn(String,String,byte,String);
-    #endif
 
+    void dataIn(String,String);
   private:
     void configJson();
     void loadData();
 
-    void dataIn(String,String);
     void gotoMode(byte);
 
     byte mode_cnt = 0;
@@ -56,6 +52,7 @@ void MODES::configJson(){
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
+  addProtocolList(JSON);
 
   configFile = SPIFFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
@@ -126,11 +123,11 @@ bool MODES::config_http(String url_){
   if (server.hasArg("id")){
     mode_cnt=0;
 
-    mqtt_status = (String)server.arg("mqtt_status_type")+(String)server.arg("mqtt_status");
-    mqtt_next = (String)server.arg("mqtt_next_type")+(String)server.arg("mqtt_next");
-    mqtt_send = (String)server.arg("mqtt_send_type")+(String)server.arg("mqtt_send");
-    mqtt_up = (String)server.arg("mqtt_up_type")+(String)server.arg("mqtt_up");
-    mqtt_down = (String)server.arg("mqtt_down_type")+(String)server.arg("mqtt_down");
+    mqtt_status = (String)server.arg("mqtt_status");
+    mqtt_next = (String)server.arg("mqtt_next");
+    mqtt_send = (String)server.arg("mqtt_send");
+    mqtt_up = (String)server.arg("mqtt_up");
+    mqtt_down = (String)server.arg("mqtt_down");
 
     byte cnt_mode=0;
     byte cnt_a=0;
@@ -138,11 +135,6 @@ bool MODES::config_http(String url_){
     byte cnt_c=0;
     String value_t;
     for ( i = 0; i < server.args(); i++ ) {
-      if(server.argName ( i )=="mode_type" || server.argName ( i )=="mode_type[]"){
-        addr[mode_cnt] = (String)server.arg ( i );
-        mode_cnt++;
-      }
-
       if(server.argName ( i )=="mode_mode" || server.argName ( i )=="mode_mode[]"){
         mode[cnt_mode] = StringToInt((String)server.arg ( i ));
         cnt_mode++;
@@ -177,12 +169,9 @@ bool MODES::config_http(String url_){
         }
         cnt_c++;
       }
-    }
 
-    mode_cnt=0;
-    for ( i = 0; i < server.args(); i++ ) {
       if(server.argName ( i )=="mode" || server.argName ( i )=="mode[]"){
-        addr[mode_cnt] = addr[mode_cnt]+(String)server.arg ( i );
+        addr[mode_cnt] = (String)server.arg ( i );
         mode_cnt++;
       }
     }
@@ -219,24 +208,17 @@ bool MODES::config_http(String url_){
   }
 
   JsonArray& data = root.createNestedArray("mode");
-  JsonArray& data_t = root.createNestedArray("mode_type");
   JsonArray& data_m = root.createNestedArray("mode_mode");
 
   for (int j=0;j<mode_cnt;j++){
-    data.add(addr[j].substring(1));
-    data_t.add(addr[j].substring(0,1));
+    data.add(addr[j]);
     data_m.add(mode[j]);
   }
-  root["mqtt_status_type"]=mqtt_status.substring(0,1);
-  root["mqtt_status"]=mqtt_status.substring(1);
-  root["mqtt_next_type"]=mqtt_next.substring(0,1);
-  root["mqtt_next"]=mqtt_next.substring(1);
-  root["mqtt_send_type"]=mqtt_send.substring(0,1);
-  root["mqtt_send"]=mqtt_send.substring(1);
-  root["mqtt_up_type"]=mqtt_up.substring(0,1);
-  root["mqtt_up"]=mqtt_up.substring(1);
-  root["mqtt_down_type"]=mqtt_down.substring(0,1);
-  root["mqtt_down"]=mqtt_down.substring(1);
+  root["mqtt_status"]=mqtt_status;
+  root["mqtt_next"]=mqtt_next;
+  root["mqtt_send"]=mqtt_send;
+  root["mqtt_up"]=mqtt_up;
+  root["mqtt_down"]=mqtt_down;
 
   root["id"]="mode";
   
@@ -260,7 +242,7 @@ void MODES::val(JsonVariant root){
     data["min"]=0;
     data["max"]=mode_cnt-1;
     data["val"]=mode_select; 
-    data["mqtt"]=mqtt_status.substring(0,1)+": "+mqtt_status.substring(1);
+    data["mqtt"]=mqtt_status;
   }
 
   for (int j=0;j<mode_cnt;j++){
@@ -271,39 +253,27 @@ void MODES::val(JsonVariant root){
       data["min"]=val_min[j];
       data["max"]=val_max[j];
       data["val"]=val_mode[j];
-      data["mqtt"]=addr[j].substring(0,1)+": "+addr[j].substring(1);
+      data["mqtt"]=addr[j];
     }
   }
 
 }
 
-#ifdef MQTT_CLIENT
-void MODES::mqttIn(String mqtt_str,String mqtt08,byte index,String val_s){
-    mqtt_str="m"+mqtt_str;
-    dataIn(mqtt_str,val_s);
-}
-#endif
-
-
-void MODES::addrIn(String addr,String val,String addr08,byte j){
-    addr="l"+addr;
-    dataIn(addr,val);
-}
-
 void MODES::gotoMode(byte k){
   k=k%mode_cnt;
   val_mode[mode_select] = val_old[mode_select];
-  local_pub(url+".val."+String(mode_select),val_mode[mode_select]); 
+  ModelSetLocalStart(url+".val."+String(mode_select),val_mode[mode_select]); 
   mode_select = k;
-  local_pub(url+".mode",mode_select); 
+  ModelSetLocalStart(url+".mode",mode_select); 
 }
 
 void MODES::dataIn(String mqtt_str,String val_s){
+  to_debug(3,mqtt_str, val_s);
   for (int j=0;j<mode_cnt;j++){
     if(addr[j]==mqtt_str){
       val_mode[j]=StringToFloat(val_s);
       val_old[j] = val_mode[j];
-      local_pub(url+".val."+String(j),val_mode[j]); 
+      ModelSetLocalStart(url+".val."+String(j),val_mode[j]); 
     }
   }
 
@@ -330,7 +300,7 @@ void MODES::dataIn(String mqtt_str,String val_s){
     if(val_mode[mode_select]>val_max[mode_select])
       val_mode[mode_select]=val_max[mode_select];
 
-    local_pub(url+".val."+String(mode_select),val_mode[mode_select]); 
+    ModelSetLocalStart(url+".val."+String(mode_select),val_mode[mode_select]); 
     
     if(val_mode[mode_select]==1){
       val_old[mode_select] = val_mode[mode_select];
@@ -343,7 +313,7 @@ void MODES::dataIn(String mqtt_str,String val_s){
     if(val_mode[mode_select]<val_min[mode_select])
       val_mode[mode_select]=val_min[mode_select];
 
-    local_pub(url+".val."+String(mode_select),val_mode[mode_select]); 
+    ModelSetLocalStart(url+".val."+String(mode_select),val_mode[mode_select]); 
     
     if(val_mode[mode_select]==1){
       val_old[mode_select] = val_mode[mode_select];

@@ -32,6 +32,32 @@ String formatBytes(size_t bytes){
   }
 }
 
+void addProtocolList(JsonVariant root){
+  DynamicJsonBuffer jsonBuffer;
+  JsonObject& array1 = root;
+  if(!array1.containsKey("types")){
+    array1.createNestedObject("types");
+  }
+  JsonObject& array2 = array1["types"];
+
+  JsonArray& resurce = array2.createNestedArray("resurce");
+  {
+    JsonObject& data = resurce.createNestedObject();
+    data["type"] = "select";
+    data["name"] = "mode";
+    JsonObject& variant = data.createNestedObject("variant");
+    variant["l"] = "Local";
+    #ifdef MQTT_CLIENT
+      variant["m"] = "MQTT";
+    #endif
+  }
+  {
+    JsonObject& data = resurce.createNestedObject();
+    data["type"] = "parent";
+  }
+  return ;
+}
+
 void removeItemByName(JsonVariant root,String name){
   JsonArray& array = root;
   int arraySize =  array.size();
@@ -43,6 +69,7 @@ void removeItemByName(JsonVariant root,String name){
   }
   return ;
 }
+
 void removeItemByValue(JsonVariant root,String name){
   JsonArray& array = root;
   int arraySize =  array.size();
