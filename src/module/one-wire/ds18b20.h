@@ -38,9 +38,7 @@ class ds18b20 : public OWModule {
 };
 
 void ds18b20::setParamsServer(){
-  #ifdef MQTT_CLIENT
-    mqtt = server.arg("mqtt");
-  #endif
+  mqtt = server.arg("mqtt");
 
   intrval=StringToInt(server.arg("intrval"));
   if(intrval<3)intrval=3;
@@ -49,9 +47,7 @@ void ds18b20::setParamsServer(){
 void ds18b20::configParams(JsonVariant conf,byte is_local){
   JsonObject& c = conf;
 
-  #ifdef MQTT_CLIENT
-    c["mqtt"]= mqtt;
-  #endif
+  c["mqtt"]= mqtt;
 
   if(is_local){
       c["local_name"] = local_name;
@@ -135,7 +131,6 @@ void ds18b20::loop(){
 
   if(celsius>124 || celsius<-54) return;
   
-
   pub_value(mqtt,celsius);
   ModelSetLocalStart(local_name,celsius);
   

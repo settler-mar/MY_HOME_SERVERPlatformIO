@@ -1,7 +1,5 @@
 {
   "type":"form",
-  "title":"BME280",
-  "url":"/bme280",
   "data":[    
     {
       "type":"text",
@@ -34,16 +32,16 @@
       "name":"local_name_hum"
     },
     {
-      "type":"input",
-      "title":"MQTT for tem",
+      "type":"addr",
+      "title":"addr for tem",
       "name":"mqtt_temp"
     },{
-      "type":"input",
-      "title":"MQTT fot Pressure",
+      "type":"addr",
+      "title":"addr fot Pressure",
       "name":"mqtt_pre"
     },{
-      "type":"input",
-      "title":"MQTT fot humidity",
+      "type":"addr",
+      "title":"addr fot humidity",
       "name":"mqtt_hum"
     },{
       "type":"input",

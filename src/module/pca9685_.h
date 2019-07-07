@@ -9,10 +9,7 @@ class PCA9685Model : public BaseModule {
     void menuItem(JsonVariant root);
     bool config_http(String url);
     void val(JsonVariant root);
-    #ifdef MQTT_CLIENT
-        void mqttIn(String,String,byte,String);
-    #endif
-    void addrIn(String,String,String,byte);
+    void dataIn(String,String,String,byte);
     void loop();
   private:
     PCA9685 PCA;
@@ -47,10 +44,8 @@ class PCA9685Model : public BaseModule {
     word	PCA_uint_ANGLE_MAX[16];	//	коэффициент заполнения для максимального угла
     byte	PCA_uint_ANGLE_OFF[16];	//	коэффициент заполнения для максимального угла
 
-    #ifdef MQTT_CLIENT
-      String mqtt_analog;
-      String mqtt_d;
-    #endif
+    String mqtt_analog;
+    String mqtt_d;
 };
 
 PCA9685Model::PCA9685Model(uint8_t addr_,String name_){
@@ -73,10 +68,8 @@ void PCA9685Model::init(){
   PCA.setPWMFrequency(50); // Default is 200Hz, supports 24Hz to 1526Hz
 
 
-  #ifdef MQTT_CLIENT
-    mqtt_analog = "/home/"+url+"/analog";
-    mqtt_d = "/home/"+url+"/d";
-  #endif
+  mqtt_analog = "/home/"+url+"/analog";
+  mqtt_d = "/home/"+url+"/d";
 
   for (byte i = 0;i<16;i++){
     level[i]=0;
@@ -86,10 +79,8 @@ void PCA9685Model::init(){
 
   load();
 
-  #ifdef MQTT_CLIENT
-    mqtt_add_out(mqtt_analog+"/#");
-    mqtt_add_out(mqtt_d+"/#");
-  #endif
+  mqtt_add_out(mqtt_analog+"/#");
+  mqtt_add_out(mqtt_d+"/#");
 
   for (byte i = 0;i<16;i++){
     servoSet(i,type[i]);
@@ -116,10 +107,7 @@ void PCA9685Model::configJson(){
   JSON["title"]=name;
   JSON["url"]="/"+url;
 
-  #ifndef MQTT_CLIENT
-    removeItemByName(JSON["data"],"mqtt_analog");
-    removeItemByName(JSON["data"],"mqtt_d");
-  #endif
+  addProtocolList(JSON);
 
   configFile = SPIFFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
@@ -155,9 +143,7 @@ void PCA9685Model::val(JsonVariant root){
     }else{
       data["val"]=0; 
     }
-    #ifdef MQTT_CLIENT
-      data["mqtt"]=mqtt_d+"/"+String(j);
-    #endif
+    data["mqtt"]=mqtt_d+"/"+String(j);
     val=val*2;
   }
 
@@ -175,10 +161,8 @@ void PCA9685Model::val(JsonVariant root){
 
     data["min"]=0;
     data["max"]=PCA_uint_ANGLE[j];
+    data["mqtt"]=mqtt_analog+"/"+String(j);
 
-    #ifdef MQTT_CLIENT
-      data["mqtt"]=mqtt_analog+"/"+String(j);
-    #endif
     val=val*2;
   }
 }
@@ -217,7 +201,7 @@ void PCA9685Model::updateOutPin(byte j,String val_s){
   word v = StringToWord(val_s);
   if(v<0)v=0;
   if(v>PCA_uint_ANGLE[j])v=PCA_uint_ANGLE[j];
-  local_pub(url+".analog."+String(j),v);
+  ModelSetLocalStart(url+".analog."+String(j),v);
 
   if(PCA_uint_ANGLE_OFF[j]&2){
     v=PCA_uint_ANGLE[j]-v;
@@ -234,8 +218,8 @@ void PCA9685Model::updateOutPin(byte j){
   //Serial.println(level[j]);
   //PCA.setup();
   //PCA.getPin(j).setValueAndWrite(level[j]);
-  local_pub(url+".d."+String(j),255);
-  local_pub(url+".analog."+String(j),level[j]);
+  ModelSetLocalStart(url+".d."+String(j),255);
+  ModelSetLocalStart(url+".analog."+String(j),level[j]);
     word s=1;
   if(j>0){
     s=s>>j;
@@ -255,8 +239,8 @@ void PCA9685Model::updateOutSt(byte j,String val_s){
     s=~s;
     state=state&s;
     s=PCA_uint_ANGLE_OFF[j]&1?PCA9685_MAX_VALUE:PCA9685_FULL_OFF;
-    local_pub(url+".d."+String(j),0);
-    local_pub(url+".analog."+String(j),0);
+    ModelSetLocalStart(url+".d."+String(j),0);
+    ModelSetLocalStart(url+".analog."+String(j),0);
     //PCA.getPin(j).setValueAndWrite(s);
     PCA.setChannelPWM(j,s);
   }else{
@@ -266,28 +250,18 @@ void PCA9685Model::updateOutSt(byte j,String val_s){
       level[j]=(PCA_uint_ANGLE_MIN[j], PCA_uint_ANGLE_MAX[j])/2;
     }
     s=level[j];
-    local_pub(url+".d."+String(j),255);
-    local_pub(url+".analog."+String(j),level[j]);
+    ModelSetLocalStart(url+".d."+String(j),255);
+    ModelSetLocalStart(url+".analog."+String(j),level[j]);
     updateOutPin(j);
   }
 }
 
-#ifdef MQTT_CLIENT
-  void PCA9685Model::mqttIn(String mqtt_full,String mqtt08,byte j,String val_s){
-    if(mqtt08!=mqtt_analog && mqtt08!=mqtt_d)return;
-    to_debug(3,"Set servo val "+mqtt08,val_s);
-    if(mqtt08==mqtt_analog){
-      updateOutPin(j,val_s);
-    }else{
-      updateOutSt(j,val_s);
-    }
-  }
-#endif
-
-
-void PCA9685Model::addrIn(String addr,String val,String addr08,byte j){
-  if(addr08==url+".analog")updateOutPin(j,val);
-  if(addr08==url+".d")updateOutSt(j,val);
+void PCA9685Model::dataIn(String addr,String val,String addr08,byte j){
+  //to_debug(3,"Set servo val "+addr08,val_s);
+  if(addr08=="l"+url+".analog")updateOutPin(j,val);
+  if(addr08=="l"+url+".d")updateOutSt(j,val);
+  if(addr08==mqtt_analog)updateOutPin(j,val);
+  if(addr08==mqtt_d)updateOutSt(j,val);
 }
 
 bool PCA9685Model::config_http(String url_){
@@ -297,13 +271,11 @@ bool PCA9685Model::config_http(String url_){
   JsonObject& root = jsonBuffer.createObject();
 
   if (server.hasArg("id")){
-    #ifdef MQTT_CLIENT
-      mqtt_analog = server.arg("mqtt_analog");
-      mqtt_d = server.arg("mqtt_d");
+    mqtt_analog = server.arg("mqtt_analog");
+    mqtt_d = server.arg("mqtt_d");
 
-      mqtt_add_out(mqtt_analog+"/#");
-      mqtt_add_out(mqtt_d+"/#");
-    #endif
+    mqtt_add_out(mqtt_analog+"/#");
+    mqtt_add_out(mqtt_d+"/#");
 
     byte temp_cnt=0;
     mode=0;
@@ -324,10 +296,8 @@ bool PCA9685Model::config_http(String url_){
     //type[mode]=mode;
   }
 
-  #ifdef MQTT_CLIENT
-    root["mqtt_analog"] = mqtt_analog;
-    root["mqtt_d"] = mqtt_d;
-  #endif
+  root["mqtt_analog"] = mqtt_analog;
+  root["mqtt_d"] = mqtt_d;
 
   JsonArray& data_t = root.createNestedArray("type");
   word val=1;
@@ -389,10 +359,8 @@ void PCA9685Model::load(){
     return;
   }
 
-  #ifdef MQTT_CLIENT
-    mqtt_analog = root["mqtt_analog"].as<String>();
-    mqtt_d = root["mqtt_d"].as<String>();
-  #endif
+  mqtt_analog = root["mqtt_analog"].as<String>();
+  mqtt_d = root["mqtt_d"].as<String>();
 
   for(int j=0;j<16;j++){
     type[j]=StringToInt(root["type"][j]);

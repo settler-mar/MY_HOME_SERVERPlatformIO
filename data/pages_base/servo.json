@@ -1,7 +1,5 @@
 {
   "type":"form",
-  "title":"servo",
-  "url":"servo",
   "data":[
     {
     "type":"text",
@@ -9,8 +7,8 @@
     "name":"addr_analog"
     },
     {
-      "type":"input",
-      "title":"MQTT adress analog",
+      "type":"addr",
+      "title":"adress analog",
       "name":"mqtt_analog"
     },
     {
@@ -19,8 +17,8 @@
       "name":"addr_d"
     },
     {
-      "type":"input",
-      "title":"MQTT логического состояния на выходе",
+      "type":"addr",
+      "title":"addr логического состояния на выходе",
       "name":"mqtt_d"
     },
     {

@@ -20,9 +20,7 @@ class RC433Model : public BaseModule {
     float interval = 0.5;
     int time = 0;
 
-    #ifdef MQTT_CLIENT
-      String mqtt;
-    #endif
+    String mqtt;
 };
 
 void RC433Model::configJson(){
@@ -42,9 +40,7 @@ void RC433Model::configJson(){
   JSON["title"]=name;
   JSON["url"]="/"+url;
 
-  #ifndef MQTT_CLIENT
-    removeItemByName(JSON["data"],"mqtt");
-  #endif
+  addProtocolList(JSON);
 
   configFile = SPIFFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
@@ -59,10 +55,7 @@ RC433Model::RC433Model(uint8_t p,String name_){
   name=name_;
   pin=p;
   url="rc433-"+String(pin);
-
-  #ifdef MQTT_CLIENT
-    mqtt="/rc433";
-  #endif
+  mqtt="/rc433";
   configJson();
 
   rc433.enableReceive(pin);
@@ -83,9 +76,7 @@ RC433Model::RC433Model(uint8_t p,String name_){
   if (!root.success()) {
     to_debug(3,"RC433 read cofig","parseObject() failed");
   }else{
-    #ifdef MQTT_CLIENT
-      mqtt = root["mqtt"].as<String>();
-    #endif
+    mqtt = root["mqtt"].as<String>();
     interval=StringToFloat(root["interval"].as<String>());
   }
 
@@ -102,15 +93,11 @@ bool RC433Model::config_http(String url_){
   JsonObject& root = jsonBuffer.createObject();
 
   if (server.hasArg("id")){
-    #ifdef MQTT_CLIENT
-      mqtt = server.arg("mqtt");
-    #endif
+    mqtt = server.arg("mqtt");
     interval = StringToFloat(server.arg("interval"));
   }
 
-  #ifdef MQTT_CLIENT
-    root["mqtt"] = mqtt;
-  #endif
+  root["mqtt"] = mqtt;
   root["interval"]=interval;
 
 
@@ -148,13 +135,9 @@ void RC433Model::loop(){
       value = value_;
       time=0;
 
-
-      #ifdef MQTT_CLIENT
-        mqtt_pub(mqtt,String(value));
-      #endif
-
-      local_pub(url,value);
-      //mqtt_pub(rc433_mqtt,String(value));
+      pub_value(mqtt,String(value));
+      ModelSetLocalStart(url,value);
+      //pub_value(rc433_mqtt,String(value));
       /*Serial.print("Received ");
       Serial.print( rc433.getReceivedValue() );
       Serial.print(" / ");
@@ -184,9 +167,7 @@ void RC433Model::val(JsonVariant root){
   data["code"]=url;
   data["type"]="in.analog";
   data["val"]=value;
-  #ifdef MQTT_CLIENT
-    data["mqtt"]=mqtt;
-  #endif
+  data["mqtt"]=mqtt;
 }
 
 void RC433Model_init(){

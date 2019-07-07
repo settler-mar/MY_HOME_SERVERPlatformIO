@@ -94,8 +94,8 @@
         "name":"pin"
       },
     {
-      "type":"input",
-      "title":"MQTT adress",
+      "type":"addr",
+      "title":"adress",
       "name":"mqtt",
       "default":"/room1/didgi"
     }

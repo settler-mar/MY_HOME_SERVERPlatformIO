@@ -14,8 +14,8 @@
       "name":"local_name"
     },
     {
-      "type":"input",
-      "title":"MQTT",
+      "type":"addr",
+      "title":"addr",
       "name":"mqtt"
     },{
       "type":"input",

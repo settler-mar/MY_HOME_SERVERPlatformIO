@@ -16,10 +16,7 @@ class RDM6300Model : public BaseModule {
     String buff;
     float interval = 0.5;
     int time = 0;
-
-    #ifdef MQTT_CLIENT
-      String mqtt;
-    #endif
+    String mqtt;
 };
 
 void RDM6300Model::configJson(){
@@ -39,9 +36,7 @@ void RDM6300Model::configJson(){
   JSON["title"]=name;
   JSON["url"]="/"+url;
 
-  #ifndef MQTT_CLIENT
-    removeItemByName(JSON["data"],"mqtt");
-  #endif
+  addProtocolList(JSON);
 
   configFile = SPIFFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
@@ -62,9 +57,7 @@ RDM6300Model::RDM6300Model(String name_){
   Serial.begin(9600);
   
 
-  #ifdef MQTT_CLIENT
-    mqtt="/RDM6300";
-  #endif
+  mqtt="/RDM6300";
   configJson();
 
   DynamicJsonBuffer jsonBuffer;
@@ -83,9 +76,7 @@ RDM6300Model::RDM6300Model(String name_){
   if (!root.success()) {
     to_debug(3,"RDM6300 read cofig","parseObject() failed");
   }else{
-    #ifdef MQTT_CLIENT
-      mqtt = root["mqtt"].as<String>();
-    #endif
+    mqtt = root["mqtt"].as<String>();
     interval=StringToFloat(root["interval"].as<String>());
   }
 
@@ -102,15 +93,11 @@ bool RDM6300Model::config_http(String url_){
   JsonObject& root = jsonBuffer.createObject();
 
   if (server.hasArg("id")){
-    #ifdef MQTT_CLIENT
-      mqtt = server.arg("mqtt");
-    #endif
+    mqtt = server.arg("mqtt");
     interval = StringToFloat(server.arg("interval"));
   }
 
-  #ifdef MQTT_CLIENT
-    root["mqtt"] = mqtt;
-  #endif
+  root["mqtt"] = mqtt;
   root["interval"]=interval;
 
 
@@ -160,12 +147,8 @@ void RDM6300Model::loop(){
       value = value_;
       time=0;
 
-
-      #ifdef MQTT_CLIENT
-        mqtt_pub(mqtt,value);
-      #endif
-
-      local_pub(url,value);
+      pub_value(mqtt,value);
+      ModelSetLocalStart(url,value);
     }
   }
 
@@ -187,9 +170,7 @@ void RDM6300Model::val(JsonVariant root){
   data["code"]=url;
   data["type"]="in.analog";
   data["val"]=value;
-  #ifdef MQTT_CLIENT
-    data["mqtt"]=mqtt;
-  #endif
+  data["mqtt"]=mqtt;
 }
 
 void RDM6300Model_init(){

@@ -8,10 +8,8 @@ class CCS811Model : public BaseModule {
     bool config_http(String url);
     void val(JsonVariant root);
 
-    void addrIn(String,String,String,byte);
-    #ifdef MQTT_CLIENT
-      void mqttIn(String,String,byte,String);
-    #endif
+    void dataIn(String,String,String,byte);
+
   private:
     void configJson();
     void init();
@@ -28,10 +26,8 @@ class CCS811Model : public BaseModule {
 
     Adafruit_CCS811 ccs;
 
-    #ifdef MQTT_CLIENT
-        String mqtt_eco2;
-        String mqtt_tvoc;
-    #endif
+    String mqtt_eco2;
+    String mqtt_tvoc;
 
     uint8_t humidity=30;
     double temperature = 26;
@@ -60,10 +56,7 @@ void CCS811Model::configJson(){
   JSON["title"]=name;
   JSON["url"]="/"+url;
 
-  #ifndef MQTT_CLIENT
-    removeItemByName(JSON["data"],"mqtt_tvoc");
-    removeItemByName(JSON["data"],"mqtt_eco2");
-  #endif
+  addProtocolList(JSON);
 
   configFile = SPIFFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
@@ -89,10 +82,8 @@ void CCS811Model::init(){
   //ccs.settvocOffset( temp-25.0);
 
   intrval=3;
-  #ifdef MQTT_CLIENT
-    mqtt_eco2 = "/home/"+url+"/eco2";
-    mqtt_tvoc = "/home/"+url+"/tvoc";
-  #endif
+  mqtt_eco2 = "/home/"+url+"/eco2";
+  mqtt_tvoc = "/home/"+url+"/tvoc";
 
   DynamicJsonBuffer jsonBuffer;
 
@@ -107,20 +98,17 @@ void CCS811Model::init(){
   if (!root.success()) {
     to_debug(3,"CCS811 read cofig","parseObject() failed");
   }else{
-    #ifdef MQTT_CLIENT
-      mqtt_tvoc = root["mqtt_tvoc"].as<String>();
-      mqtt_eco2 = root["mqtt_eco2"].as<String>();
-    #endif
+    mqtt_tvoc = root["mqtt_tvoc"].as<String>();
+    mqtt_eco2 = root["mqtt_eco2"].as<String>();
     addr_hum = root["addr_hum"].as<String>();
     addr_temp = root["addr_temp"].as<String>();
     intrval=StringToInt(root["intrval"].as<String>());
     if(intrval<3)intrval=3;
     active = true;
 
-    mqtt_add_out_mode(addr_hum);
-    mqtt_add_out_mode(addr_temp);
+    subscribe_value(addr_hum);
+    subscribe_value(addr_temp);
   }
-
 
   to_debug(2,"CCS811("+PrintBytes(addr)+") init",String(name));
 }
@@ -138,23 +126,19 @@ bool CCS811Model::config_http(String url_){
   JsonObject& root = jsonBuffer.createObject();
 
   if (server.hasArg("intrval")){
-    #ifdef MQTT_CLIENT
-      mqtt_tvoc = server.arg("mqtt_tvoc");
-      mqtt_eco2 = server.arg("mqtt_eco2");
-    #endif
-    addr_hum = server.arg("addr_hum_type")+server.arg("addr_hum");
-    addr_temp = server.arg("addr_temp_type")+server.arg("addr_temp");
+    mqtt_tvoc = server.arg("mqtt_tvoc");
+    mqtt_eco2 = server.arg("mqtt_eco2");
+    addr_hum = server.arg("addr_hum");
+    addr_temp = server.arg("addr_temp");
     intrval = StringToInt(server.arg("intrval"));
     if(intrval<3)intrval=3;
     active = true;
-    mqtt_add_out_mode(addr_hum);
-    mqtt_add_out_mode(addr_temp);
+    subscribe_value(addr_hum);
+    subscribe_value(addr_temp);
   }
 
-  #ifdef MQTT_CLIENT
-    root["mqtt_eco2"] = mqtt_eco2;
-    root["mqtt_tvoc"] = mqtt_tvoc;
-  #endif
+  root["mqtt_eco2"] = mqtt_eco2;
+  root["mqtt_tvoc"] = mqtt_tvoc;
   root["addr_hum"] = addr_hum;
   root["addr_temp"] = addr_temp;
   root["intrval"]=intrval;
@@ -174,13 +158,11 @@ bool CCS811Model::config_http(String url_){
   root["val_tvoc"]=tvoc;
   root["val_eco2"]=eco2;
 
-  root["addr_hum"] = addr_hum.substring(1);
-  root["addr_hum_type"] = addr_hum.substring(0,1);
-  root["addr_temp"] = addr_temp.substring(1);
-  root["addr_temp_type"] = addr_temp.substring(0,1);
+  root["addr_hum"] = addr_hum;
+  root["addr_temp"] = addr_temp;
 
-    root["local_name_eco2"] = url+".eco";
-    root["local_name_tvoc"] = url+".tvoc";
+  root["local_name_eco2"] = url+".eco";
+  root["local_name_tvoc"] = url+".tvoc";
 
   
   String out;
@@ -209,14 +191,12 @@ void CCS811Model::loop(){
     }
 
     if(active){
-      #ifdef MQTT_CLIENT
-        mqtt_pub(mqtt_eco2,String(eco2));
-        mqtt_pub(mqtt_tvoc,String(tvoc));
-      #endif
+      pub_value(mqtt_eco2,String(eco2));
+      pub_value(mqtt_tvoc,String(tvoc));
     }
 
-    local_pub(url+".eco2",eco2);
-    local_pub(url+".tvoc",tvoc);
+    ModelSetLocalStart(url+".eco2",eco2);
+    ModelSetLocalStart(url+".tvoc",tvoc);
   }
 }
 
@@ -239,29 +219,19 @@ void CCS811Model::val(JsonVariant root){
     data["code"]=url+".eco2";
     data["type"]="in.analog";
     data["val"]=eco2;   
-    #ifdef MQTT_CLIENT
-      data["mqtt"]=mqtt_eco2;
-    #endif
+    data["mqtt"]=mqtt_eco2;
   }
   {
     JsonObject& data = array2.createNestedObject();
     data["code"]=url+".tvoc";
     data["type"]="in.analog";
     data["val"]=tvoc;
-    #ifdef MQTT_CLIENT
-      data["mqtt"]=mqtt_tvoc;
-    #endif
+    data["mqtt"]=mqtt_tvoc;
   }
 }
 
-#ifdef MQTT_CLIENT
-  void CCS811Model::mqttIn(String mqtt_full,String mqtt08,byte j,String val_s){
-      testInData("m"+mqtt_full,val_s);
-  }
-#endif
-
-void CCS811Model::addrIn(String addr,String val,String addr08,byte j){
-    testInData("l"+addr,val);
+void CCS811Model::dataIn(String addr,String val,String addr08,byte j){
+    testInData(addr,val);
 }
 
 void CCS811Model::testInData(String addr,String val){

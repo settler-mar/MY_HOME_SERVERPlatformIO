@@ -1,7 +1,5 @@
 {
   "type":"form",
-  "title":"BMP180",
-  "url":"/bmp180",
   "data":[
     {
       "type":"text",
@@ -24,12 +22,12 @@
       "name":"local_name_pre"
     },
     {
-      "type":"input",
-      "title":"MQTT for tem",
+      "type":"addr",
+      "title":"addr for tem",
       "name":"mqtt_temp"
     },{
-      "type":"input",
-      "title":"MQTT fot Pressure",
+      "type":"addr",
+      "title":"addr fot Pressure",
       "name":"mqtt_pre"
     },{
 

@@ -28,16 +28,16 @@
 
 //#define PID_NAME {"Kotel PID"}
 
-#define MODES_NAME {"MODES"}
+//#define MODES_NAME {"MODES"}
 
-#define PROGRESS_BAR {D3}
+//#define PROGRESS_BAR {D3}
 //#define PROGRESS_BAR_NAME {"Progressbar"}
 
-#define RESENDER {"Resender"}
+//#define RESENDER {"Resender"}
 //#define TERMOSTAT_NAME {"test"}
 
-/*#define ANALOG  { A0 }
-#define ANALOG_NAME {"А1"}/**/
+//#define ANALOG  { A0 }
+//#define ANALOG_NAME {"А1"}/**/
 
 //#define DIDGI_PINS  { 2 }
 //#define DIDGI_NAME {"D0","D2"}/**/
@@ -45,7 +45,7 @@
 //#define SERVO_PINS {0}
 //#define SERVO_NAME {"D0"}
 
-#define ENCODER {{14,12}}
+//#define ENCODER {{14,12}}
 //#define ENCODER_NAME {"энкодер"}
 
 //*
@@ -53,10 +53,10 @@
 //#define BME_280 { 0x76 }
 //#define BME_280_NAME {"BME_280"}/**/
 
-/*
+
 //датчик температуры, давления
-#define BMP_180 { 0 }
-#define BMP_180_NAME {"BMP_180"}/**/
+//#define BMP_180 { 0 }
+//#define BMP_180_NAME {"BMP_180"}/**/
 
 
 //HDC1080
@@ -83,9 +83,6 @@
 
 //#define ONE_WIRE_PORT { D3 }
 //#define ONE_WIRE_NAME {"ONE WIRE"}/**/
-
-//#define MCP23017 {0}
-//#define MCP23017_NAME {"MCP23017*"}/**/
 
 /*
 * {addr,type,name}
@@ -120,5 +117,5 @@
 //#define RDM6300_ 
 //#define RDM6300_NAME "RDM6300*"/**/
 
-//#define WS2812_PINS {D3}
+#define WS2812_PINS {D3}
 //#define WS2812_NAME "WS2812*"

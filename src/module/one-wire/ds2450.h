@@ -3,11 +3,10 @@ class ds2450 : public OWModule {
       ds2450(OneWire  ds_,byte* addr_,JsonVariant config_): OWModule( ds_,addr_,config_){
         JsonObject& conf = config_;
         
-        #ifdef MQTT_CLIENT
-          if(conf.containsKey("mqtt")){
-            mqtt = conf["mqtt"].as<String>();
-          }
-        #endif  
+        if(conf.containsKey("mqtt")){
+          mqtt = conf["mqtt"].as<String>();
+        }
+
         local_name="ds_analog."+String(getAddr(1))+":"+String(getAddr(6))+":"+String(getAddr(7));
 
         selectThis();
@@ -53,9 +52,7 @@ class ds2450 : public OWModule {
 };
 
 void ds2450::setParamsServer(){
-  #ifdef MQTT_CLIENT
-    mqtt = server.arg("mqtt");
-  #endif
+  mqtt = server.arg("mqtt");
 
   intrval=StringToInt(server.arg("intrval"));
   if(intrval<3)intrval=3;
@@ -64,9 +61,7 @@ void ds2450::setParamsServer(){
 void ds2450::configParams(JsonVariant conf,byte is_local){
   JsonObject& c = conf;
 
-  #ifdef MQTT_CLIENT
-    c["mqtt"]= mqtt;
-  #endif
+  c["mqtt"]= mqtt;
 
   if(is_local){
     c["local_name"] = local_name;
@@ -129,10 +124,8 @@ void ds2450::loop(){
   getAnalog();
 
   for(byte i=0;i<4;i++){
-    #ifdef MQTT_CLIENT
-        mqtt_pub(mqtt+"."+String(i),String(value[i]));
-    #endif
-    local_pub(local_name+"."+String(i),value[i]);
+    pub_value(mqtt+"."+String(i),String(value[i]));
+    ModelSetLocalStart(local_name+"."+String(i),value[i]);
   }
 }
 

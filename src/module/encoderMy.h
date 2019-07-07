@@ -8,7 +8,6 @@ class EncoderMY : public BaseModule {
     bool config_http(String url);
     void val(JsonVariant root);
 
-
   private:
     void configJson();
     void loadData();

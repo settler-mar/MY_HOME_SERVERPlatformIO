@@ -1,46 +1,29 @@
 {
   "type":"form",
-  "title":"WS FX",
-  "url":"ws2812fx",
-  "types":{
-    "resurce":[
-      {
-        "type":"select",
-        "name":"type",
-        "variant":{
-          "m":"MQTT",
-          "l":"Local"
-        }
-      },
-      {
-        "type":"parent"
-      }
-    ]
-  },
   "data":[
     {
         "name":"mqtt_control",
         "title":"Адрес запуска управления",
         "type":"input",
-        "subtype":"resurce"
+        "subtype":"addr"
       },
     {
       "name":"mqtt_in_line",
       "title":"Адрес запуска прямой",
       "type":"input",
-      "subtype":"resurce"
+      "subtype":"addr"
     },
     {
       "name":"mqtt_in_revers",
       "title":"Адрес запуска обратный",
       "type":"input",
-      "subtype":"resurce"
+      "subtype":"addr"
     },
     {
       "name":"mqtt_out",
       "title":"информация о завершении выход",
       "type":"input",
-      "subtype":"resurce"
+      "subtype":"addr"
     },
     {
       "name":"led_cnt",
@@ -71,7 +54,7 @@
     "name":"mqtt_br",
         "title":"Удаленная установка яркости",
         "type":"input",
-        "subtype":"resurce"
+        "subtype":"addr"
     },
     {
       "name":"br",

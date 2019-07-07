@@ -1,7 +1,5 @@
 {
    "type":"form",
-   "title":"pcf8574",
-   "url":"pcf8574",
    "data":[
       {
          "type":"hidden",
@@ -95,8 +93,8 @@
          "name":"mode"
       },
       {
-         "type":"input",
-         "title":"MQTT adress",
+         "type":"addr",
+         "title":"adress",
          "name":"mqtt"
       }
    ]

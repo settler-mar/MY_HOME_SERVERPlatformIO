@@ -22,10 +22,8 @@ class HDC1080Model : public BaseModule {
     //HDC1080 sensor;
     ClosedCube_HDC1080 sensor;
 
-    #ifdef MQTT_CLIENT
-        String mqtt_temp;
-        String mqtt_hum;
-    #endif
+    String mqtt_temp;
+    String mqtt_hum;
 
     boolean active;
     int intrval;
@@ -47,11 +45,7 @@ void HDC1080Model::configJson(){
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
-
-  #ifndef MQTT_CLIENT
-    removeItemByName(JSON["data"],"mqtt_temp");
-    removeItemByName(JSON["data"],"mqtt_hum");
-  #endif
+  addProtocolList(JSON);
   
   configFile = SPIFFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
@@ -72,10 +66,8 @@ void HDC1080Model::init(){
   //}/**/
 
   intrval=3;
-  #ifdef MQTT_CLIENT
-    mqtt_temp = "/home/"+url+"/temp";
-    mqtt_hum = "/home/"+url+"/hum";
-  #endif
+  mqtt_temp = "/home/"+url+"/temp";
+  mqtt_hum = "/home/"+url+"/hum";
 
   configJson();
 
@@ -92,16 +84,13 @@ void HDC1080Model::init(){
   if (!root.success()) {
   to_debug(3,"HDC1080 read cofig","parseObject() failed");
   }else{
-    #ifdef MQTT_CLIENT
-      mqtt_temp = root["mqtt_temp"].as<String>();
-      mqtt_hum = root["mqtt_hum"].as<String>();
-    #endif
+    mqtt_temp = root["mqtt_temp"].as<String>();
+    mqtt_hum = root["mqtt_hum"].as<String>();
 
     intrval=StringToInt(root["intrval"].as<String>());
     if(intrval<3)intrval=3;
     active = true;
   }
-
 
   to_debug(2,"HDC1080("+PrintBytes(addr)+") init",String(name));
 }
@@ -119,19 +108,16 @@ bool HDC1080Model::config_http(String url_){
   JsonObject& root = jsonBuffer.createObject();
 
   if (server.hasArg("intrval")){
-    #ifdef MQTT_CLIENT
-      mqtt_temp = server.arg("mqtt_temp");
-      mqtt_hum = server.arg("mqtt_hum");
-    #endif
+    mqtt_temp = server.arg("mqtt_temp");
+    mqtt_hum = server.arg("mqtt_hum");
+
     intrval = StringToInt(server.arg("intrval"));
     if(intrval<3)intrval=3;
     active = true;
   }
 
-  #ifdef MQTT_CLIENT
-    root["mqtt_temp"] = mqtt_temp;
-    root["mqtt_hum"] = mqtt_hum;
-  #endif
+  root["mqtt_temp"] = mqtt_temp;
+  root["mqtt_hum"] = mqtt_hum;
   root["intrval"]=intrval;
 
   if (server.hasArg("intrval")){
@@ -172,13 +158,11 @@ void HDC1080Model::loop(){
   hum=sensor.readHumidity();
 
   if(active){
-    #ifdef MQTT_CLIENT
-        mqtt_pub(mqtt_temp,String(temp));
-        mqtt_pub(mqtt_hum,String(hum));
-    #endif
+    pub_value(mqtt_temp,temp);
+    pub_value(mqtt_hum,hum);
   }
-  local_pub(url+".temp",temp);
-  local_pub(url+".hum",hum);
+  ModelSetLocalStart(url+".temp",temp);
+  ModelSetLocalStart(url+".hum",hum);
 }
 
 void HDC1080Model::menuItem(JsonVariant root){
@@ -199,18 +183,14 @@ void HDC1080Model::val(JsonVariant root){
     data["code"]=url+".temp";
     data["type"]="in.analog";
     data["val"]=temp;  
-    #ifdef MQTT_CLIENT
-      data["mqtt"]=mqtt_temp;
-    #endif
+    data["mqtt"]=mqtt_temp;
   }
   {
     JsonObject& data = array2.createNestedObject();
     data["code"]=url+".hum";
     data["type"]="in.analog";
     data["val"]=hum;  
-    #ifdef MQTT_CLIENT
-      data["mqtt"]=mqtt_hum;
-    #endif
+    data["mqtt"]=mqtt_hum;
   }
 }
 

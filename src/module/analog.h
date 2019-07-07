@@ -14,9 +14,7 @@ class AnalogModel : public BaseModule {
     String url;
     int level=0;
 
-    #ifdef MQTT_CLIENT
-      String mqtt;
-    #endif
+    String mqtt;
     boolean active;
     int interval;
 };
@@ -37,10 +35,7 @@ void AnalogModel::configJson(){
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
-
-  #ifndef MQTT_CLIENT
-    removeItemByName(JSON["data"],"mqtt");
-  #endif
+  addProtocolList(JSON);
 
   configFile = SPIFFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
@@ -57,9 +52,8 @@ AnalogModel::AnalogModel(uint8_t p,String name_){
   url="analog-"+String(pin);
 
   interval=3;
-  #ifdef MQTT_CLIENT
-    mqtt="/home/room1/analog_test";
-  #endif
+  mqtt="m/home/room1/analog_test";
+
   configJson();
 
   pinMode(pin, INPUT);
@@ -79,9 +73,7 @@ AnalogModel::AnalogModel(uint8_t p,String name_){
   if (!root.success()) {
   to_debug(3,"Analog read cofig","parseObject() failed");
   }else{
-    #ifdef MQTT_CLIENT
-      mqtt = root["mqtt"].as<String>();
-    #endif
+    mqtt = root["mqtt"].as<String>();
     interval=StringToInt(root["interval"].as<String>());
     if(interval<3)interval=3;
     active = true;
@@ -98,17 +90,13 @@ bool AnalogModel::config_http(String url_){
   JsonObject& root = jsonBuffer.createObject();
 
   if (server.hasArg("interval")){
-    #ifdef MQTT_CLIENT
-      mqtt = server.arg("mqtt");
-    #endif
+    mqtt = server.arg("mqtt");
     interval = StringToInt(server.arg("interval"));
     if(interval<3)interval=3;
     active = true;
   }
 
-  #ifdef MQTT_CLIENT
-    root["mqtt"] = mqtt;
-  #endif
+  root["mqtt"] = mqtt;
   root["interval"]=interval;
 
   if (server.hasArg("interval")){
@@ -139,11 +127,9 @@ void AnalogModel::loop(){
 
   level= analogRead(pin);
   if(active){
-    #ifdef MQTT_CLIENT
-      mqtt_pub(mqtt,String(level));
-    #endif
+    pub_value(mqtt,level);
   }
-  local_pub(url,level);  
+  ModelSetLocalStart(url,level);  
 }
 
 void AnalogModel::menuItem(JsonVariant root){
@@ -161,9 +147,7 @@ void AnalogModel::val(JsonVariant root){
   data["code"]=url;
   data["type"]="in.analog";
   data["val"]=level;
-  #ifdef MQTT_CLIENT
-    data["mqtt"]=mqtt;
-  #endif
+  data["mqtt"]=mqtt;
 }
 
 void AnalogModel_init(){

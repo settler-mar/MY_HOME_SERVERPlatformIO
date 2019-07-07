@@ -10,14 +10,14 @@
       "prefix":"Code: "
     },
     {
-      "type":"input",
-      "title":"MQTT adress temp",
+      "type":"addr",
+      "title":"adress temp",
       "name":"mqtt_t",
       "default":"/room1/temp"
     },
     {
-      "type":"input",
-      "title":"MQTT adress analog",
+      "type":"addr",
+      "title":"adress analog",
       "name":"mqtt_v",
       "default":"/room1/analog"
     },{

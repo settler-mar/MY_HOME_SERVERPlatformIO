@@ -2,33 +2,18 @@
    "type":"form",
    "title":"CCS811",
    "url":"/ccs811",
-   "types":{
-        "resurce":[
-        {
-            "type":"select",
-            "name":"type",
-            "variant":{
-            "m":"MQTT",
-            "l":"Local"
-            }
-        },
-        {
-            "type":"parent"
-        }
-        ]
-    },
    "data":[  
            {
       "name":"addr_temp",
       "title":"Адрес входной температуры",
       "type":"input",
-      "subtype":"resurce"
+      "subtype":"addr"
     },
         {
       "name":"addr_hum",
       "title":"Адрес входной влажности",
       "type":"input",
-      "subtype":"resurce"
+      "subtype":"addr"
     },
       {  
          "type":"text",
@@ -51,13 +36,13 @@
          "name":"local_name_tvoc"
       },
       {  
-         "type":"input",
-         "title":"MQTT for eCO2",
+         "type":"addr",
+         "title":"Out for eCO2",
          "name":"mqtt_eco2"
       },
       {  
-         "type":"input",
-         "title":"MQTT fot VOC",
+         "type":"addr",
+         "title":"OUT fot VOC",
          "name":"mqtt_tvoc"
       },
       {  

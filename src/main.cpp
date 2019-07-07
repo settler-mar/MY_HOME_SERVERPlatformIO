@@ -169,11 +169,6 @@
   #include "module/bh1750.h"
 #endif
 
-#ifdef MCP23017
-  #include "Adafruit_MCP23017.h"
-  #include "module/mcp23017.h"
-#endif 
-
 #ifdef GPIO_EXP
   #include "module/gpio_exp.h"
 #endif 
@@ -247,10 +242,6 @@ void initModel(){
   #ifdef ADS1115_ADDR
     ADS1115_init();
   #endif 
-
-  #ifdef MCP23017
-    MCP23017Model_init();
-  #endif
 
   #ifdef GPIO_EXP
     GPIO_EXP_Model_init();

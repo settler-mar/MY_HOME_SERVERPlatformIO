@@ -15,10 +15,8 @@ class GPIO_EXP_Model : public BaseModule {
     void menuItem(JsonVariant root);
     bool config_http(String url);
     void val(JsonVariant root);
-    #ifdef MQTT_CLIENT
-      void mqttIn(String,String,byte,String);
-    #endif
-    void addrIn(String,String,String,byte);
+
+    void dataIn(String ,String ,String ,byte);
 
   private:
     void configJson();
@@ -53,9 +51,7 @@ class GPIO_EXP_Model : public BaseModule {
       byte last_satate_dreb_cnt=0;
     #endif
 
-    #ifdef MQTT_CLIENT
-      String mqtt;
-    #endif
+    String mqtt;
 };
 
 void GPIO_EXP_Model::configJson(){
@@ -75,9 +71,7 @@ void GPIO_EXP_Model::configJson(){
   JSON["title"]=name;
   JSON["url"]="/"+url;
 
-  #ifndef MQTT_CLIENT
-    removeItemByName(JSON["data"],"mqtt");
-  #endif
+  addProtocolList(JSON);
 
   configFile = SPIFFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
@@ -90,12 +84,9 @@ void GPIO_EXP_Model::configJson(){
 
 void GPIO_EXP_Model::init(){
 
-  #ifdef MQTT_CLIENT
-    if((~role)!=0){
-      mqtt_add_out(mqtt+"/#");
-    }
-  #endif
-
+  if((~role)!=0){
+    subscribe_value(mqtt+"/#");
+  }
   update_role();
 }
 
@@ -126,10 +117,7 @@ void GPIO_EXP_Model::save(){
   DynamicJsonBuffer jsonBuffer;
   JsonObject& root = jsonBuffer.createObject();
   
-  #ifdef MQTT_CLIENT
-      root["mqtt"]=mqtt;
-  #endif
-
+  root["mqtt"]=mqtt;
   root["invert"]=invert;
   root["role"]=role;
   root["mode"]=mode;
@@ -143,9 +131,7 @@ void GPIO_EXP_Model::save(){
 GPIO_EXP_Model::GPIO_EXP_Model(GPIO_EXP_STRUCT data){
   url="gpio-"+PrintBytes(data.addr);
 
-  #ifdef MQTT_CLIENT
-    mqtt = "/didgital/"+url;
-  #endif
+  mqtt = "/didgital/"+url;
 
   addr = data.addr;
   name = data.name;
@@ -198,9 +184,7 @@ void GPIO_EXP_Model::load(){
    return;
   }
 
-  #ifdef MQTT_CLIENT
-    mqtt = root["mqtt"].as<String>();
-  #endif
+  mqtt = root["mqtt"].as<String>();
 
   role = StringToWord(root["role"].as<String>());
   invert = StringToWord(root["invert"].as<String>());
@@ -215,12 +199,10 @@ bool GPIO_EXP_Model::config_http(String url_){
 
   if (server.hasArg("id")){
 
-    #ifdef MQTT_CLIENT     
-      mqtt =server.arg("mqtt");
-      if(role!=65535){
-        mqtt_add_out(mqtt+"/#");
-      }
-    #endif
+    mqtt =server.arg("mqtt");
+    if(role!=65535){
+      mqtt_add_out(mqtt+"/#");
+    }
 
     role=0;
     invert=0;
@@ -279,10 +261,7 @@ bool GPIO_EXP_Model::config_http(String url_){
     val=val*2;
   }
 
-  #ifdef MQTT_CLIENT
-    root["mqtt"]=mqtt;
-  #endif
-
+  root["mqtt"]=mqtt;
   root["id"]="gpio";
   root["local_name"]=url;
 
@@ -311,7 +290,7 @@ void GPIO_EXP_Model::loop(){
           timer[j]=0;
           //mcp.digitalWrite(j, LOW);
           write(last_satate^invert);
-          local_pub(url+"."+String(j),0);
+          ModelSetLocalStart(url+"."+String(j),0);
           if(j>0){
             last_satate=last_satate&(65535-(1<<j));
           }else{
@@ -361,11 +340,9 @@ void GPIO_EXP_Model::loop(){
     if(role & val ){
         if(val & t_buf){
         out = (val & last_satate)?255:0;
-        #ifdef MQTT_CLIENT
-            mqtt_pub(mqtt+"/"+String(j), String(out));
-        #endif
+        pub_value(mqtt+"/"+String(j), String(out));
 
-        local_pub(url+"."+String(j),out);
+        ModelSetLocalStart(url+"."+String(j),out);
         }
     }
     val=val*2;
@@ -396,7 +373,7 @@ void GPIO_EXP_Model::updateOutPin(byte j,String val_s,byte inv,byte is_local){
   val=val^inv;
   write(last_satate^invert); 
   if(!is_local){
-    local_pub(url+"."+String(j),(val&1)==0?0:255);
+    ModelSetLocalStart(url+"."+String(j),(val&1)==0?0:255);
   }
 
   val=((val&1)==0?LOW:HIGH);
@@ -413,22 +390,22 @@ void GPIO_EXP_Model::updateOutPin(byte j,String val_s,byte inv,byte is_local){
   }
 }
 
-#ifdef MQTT_CLIENT
-  void GPIO_EXP_Model::mqttIn(String mqtt_full,String mqtt08,byte j,String val_s){
-    if(mqtt08!=mqtt)return;
+void GPIO_EXP_Model::dataIn(String addr,String val,String addr08,byte j){
+    if(addr08!=url && addr08!=mqtt)return;
+    
+    byte local = (addr.substring(1)=='l'?1:0);
 
     word inv = invert;
-    if(j>0){
-        inv=inv>>j;
+    if(local){
+      if(j>0){
+          inv=inv>>j;
+      }
+      inv = inv & 1;
+    }else{
+      inv=0;
     }
-    inv = inv & 1;
-    updateOutPin(j,val_s,(inv==1?1:0),0);
-  }
-#endif
-
-void GPIO_EXP_Model::addrIn(String addr,String val,String addr08,byte j){
-    if(addr08!=url)return;
-    updateOutPin(j,val,0,1);
+    
+    updateOutPin(j,val,(inv==1?1:0),local);
 }
 
 void GPIO_EXP_Model::menuItem(JsonVariant root){
@@ -459,9 +436,7 @@ void GPIO_EXP_Model::val(JsonVariant root){
     }else{
       data["val"]=0; 
     }
-    #ifdef MQTT_CLIENT
-      data["mqtt"]=mqtt+"/"+String(j);
-    #endif
+    data["mqtt"]=mqtt+"/"+String(j);
 
     val=val*2;
   }

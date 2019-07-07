@@ -16,9 +16,7 @@ class ADS1115Model : public BaseModule {
 
     Adafruit_ADS1115 ads;
 
-    #ifdef MQTT_CLIENT
-      String mqtt;
-    #endif
+    String mqtt;
     boolean active;
     int intrval;
 };
@@ -44,9 +42,7 @@ void ADS1115Model::configJson(){
   removeItemByName(JSON["data"],"code");
   removeItemByName(JSON["data"],"id");
   removeItemByName(JSON["data"],"pin");
-  #ifndef MQTT_CLIENT
-    removeItemByName(JSON["data"],"mqtt");
-  #endif
+  addProtocolList(JSON);
 
   configFile = SPIFFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
@@ -63,9 +59,7 @@ ADS1115Model::ADS1115Model(uint8_t p,String name_){
   url="ads1115-"+PrintBytes(addr);
 
   intrval=3;
-  #ifdef MQTT_CLIENT
-    mqtt="/home/room1/analog_test";
-  #endif
+  mqtt="/home/room1/analog_test";
   configJson();
 
 
@@ -88,9 +82,7 @@ ADS1115Model::ADS1115Model(uint8_t p,String name_){
   if (!root.success()) {
     to_debug(3,"ADS1115 read cofig","parseObject() failed");
   }else{
-    #ifdef MQTT_CLIENT
-      mqtt = root["mqtt"].as<String>();
-    #endif
+    mqtt = root["mqtt"].as<String>();
     intrval=StringToInt(root["intrval"].as<String>());
     if(intrval<3)intrval=3;
     active = true;
@@ -106,17 +98,13 @@ bool ADS1115Model::config_http(String url_){
   JsonObject& root = jsonBuffer.createObject();
 
   if (server.hasArg("intrval")){
-    #ifdef MQTT_CLIENT
-      mqtt = server.arg("mqtt");
-    #endif
+    mqtt = server.arg("mqtt");
     intrval = StringToInt(server.arg("intrval"));
     if(intrval<3)intrval=3;
     active = true;
   }
 
-  #ifdef MQTT_CLIENT
-    root["mqtt"] = mqtt;
-  #endif
+  root["mqtt"] = mqtt;
   root["intrval"]=intrval;
 
   if (server.hasArg("intrval")){
@@ -153,11 +141,9 @@ void ADS1115Model::loop(){
     adc0=ads.readADC_SingleEnded(i);
     level[i]=(adc0 * 0.1875)/1000;   //пересчитываем в привычные вольты
     if(active){
-      #ifdef MQTT_CLIENT
-        mqtt_pub(mqtt+"/"+String(i),String(level[i]));
-      #endif
+      pub_value(mqtt+"/"+String(i),String(level[i]));
     }
-    local_pub(url+"."+String(i),level[i]);
+    ModelSetLocalStart(url+"."+String(i),level[i]);
   }
 }
 
@@ -183,9 +169,7 @@ void ADS1115Model::val(JsonVariant root){
     data["min"]=0;
     data["max"]=5.1;
     data["units"]="V";
-    #ifdef MQTT_CLIENT
-      data["mqtt"]=mqtt+"/"+String(i);
-    #endif
+    data["mqtt"]=mqtt+"/"+String(i);
   }
 }
 

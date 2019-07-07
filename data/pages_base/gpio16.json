@@ -1,7 +1,5 @@
 {
    "type":"form",
-   "title":"mcp23017",
-   "url":"mcp23017",
    "data":[
       {
          "type":"hidden",
@@ -127,8 +125,8 @@
          "name":"mode"
       },
       {
-         "type":"input",
-         "title":"MQTT adress",
+         "type":"addr",
+         "title":"adress",
          "name":"mqtt"
       }
    ]

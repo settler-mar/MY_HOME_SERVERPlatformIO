@@ -136,11 +136,11 @@ void oneWireModel::configJson(String file,String url){
   JSON["title"]=name;
   JSON["url"]="/"+url;
 
-  #ifndef MQTT_CLIENT
-    removeItemByName(JSON["data"],"mqtt");
-    removeItemByName(JSON["data"],"mqtt_temp");
-    removeItemByName(JSON["data"],"mqtt_hum");
-  #endif
+  addProtocolList(JSON);
+
+  removeItemByName(JSON["data"],"mqtt");
+  removeItemByName(JSON["data"],"mqtt_temp");
+  removeItemByName(JSON["data"],"mqtt_hum");
 
   configFile = SPIFFS.open("/pages/"+url+".json", "w");
   if (!configFile) {

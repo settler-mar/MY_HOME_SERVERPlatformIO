@@ -1,7 +1,6 @@
 {
   "type":"form",
   "title":"DHT",
-  "url":"/dht11",
   "data":[
     {
       "type":"text",
@@ -24,11 +23,11 @@
       "name":"local_name_hum"
     },
     {
-      "type":"input",
+      "type":"addr",
       "title":"MQTT for tem",
       "name":"mqtt_temp"
     },{
-      "type":"input",
+      "type":"addr",
       "title":"MQTT fot humidity",
       "name":"mqtt_hum"
     },{

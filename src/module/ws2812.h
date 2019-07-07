@@ -13,10 +13,7 @@ class WS2812Model : public BaseModule {
     void menuItem(JsonVariant root);
     bool config_http(String url);
     void val(JsonVariant root);
-    void addrIn(String,String,String,byte);
-    #ifdef MQTT_CLIENT
-      void mqttIn(String,String,byte,String);
-    #endif
+    void dataIn(String,String,String,byte);
 
   private:
     Adafruit_NeoPixel pixels = Adafruit_NeoPixel(100, 0, NEO_GRB + NEO_KHZ800);
@@ -231,11 +228,11 @@ void WS2812Model::init(){
   DK = 255/cnt;
   led_d = led_d % cnt;
 
-  mqtt_add_out_mode(mqtt_control);
-  mqtt_add_out_mode(mqtt_in_line);
-  mqtt_add_out_mode(mqtt_in_revers);
-  mqtt_add_out_mode(mqtt_out);
-  mqtt_add_out_mode(mqtt_br);
+  subscribe_value(mqtt_control);
+  subscribe_value(mqtt_in_line);
+  subscribe_value(mqtt_in_revers);
+  subscribe_value(mqtt_out);
+  subscribe_value(mqtt_br);
 
   pixels.updateLength(led_cnt);
   //pixels.updateType(NEO_GRB + NEO_KHZ800);
@@ -300,9 +297,7 @@ void WS2812Model::configJson(){
   JSON["title"]=name;
   JSON["url"]="/"+url;
 
-  #ifndef MQTT_CLIENT
-    removeItemByValue(JSON["types"]["resurce"]["variant"],"mqtt");
-  #endif
+  addProtocolList(JSON);
 
   configFile = SPIFFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
@@ -373,11 +368,11 @@ bool WS2812Model::config_http(String url_){
   JsonObject& root = jsonBuffer.createObject();
 
   if (server.hasArg("mqtt_control")){
-    mqtt_control = server.arg("mqtt_control_type")+server.arg("mqtt_control");
-    mqtt_in_line = server.arg("mqtt_in_line_type")+server.arg("mqtt_in_line");
-    mqtt_in_revers = server.arg("mqtt_in_revers_type")+server.arg("mqtt_in_revers");
-    mqtt_out = server.arg("mqtt_out_type")+server.arg("mqtt_out");
-    mqtt_br = server.arg("mqtt_br_type")+server.arg("mqtt_br");
+    mqtt_control = server.arg("mqtt_control");
+    mqtt_in_line = server.arg("mqtt_in_line");
+    mqtt_in_revers = server.arg("mqtt_in_revers");
+    mqtt_out = server.arg("mqtt_out");
+    mqtt_br = server.arg("mqtt_br");
 
     led_cnt=StringToInt(server.arg("led_cnt"));
     led_z=StringToInt(server.arg("led_z"));
@@ -399,16 +394,11 @@ bool WS2812Model::config_http(String url_){
     on();
   }
 
-  root["mqtt_control"]=mqtt_control.substring(1);
-  root["mqtt_control_type"]=mqtt_control.substring(0,1);
-  root["mqtt_in_line"]=mqtt_in_line.substring(1);
-  root["mqtt_in_line_type"]=mqtt_in_line.substring(0,1);
-  root["mqtt_in_revers"]=mqtt_in_revers.substring(1);
-  root["mqtt_in_revers_type"]=mqtt_in_revers.substring(0,1);
-  root["mqtt_out"]=mqtt_out.substring(1);
-  root["mqtt_out_type"]=mqtt_out.substring(0,1);
-  root["mqtt_br"]=mqtt_br.substring(1);
-  root["mqtt_br_type"]=mqtt_br.substring(0,1);
+  root["mqtt_control"]=mqtt_control;
+  root["mqtt_in_line"]=mqtt_in_line;
+  root["mqtt_in_revers"]=mqtt_in_revers;
+  root["mqtt_out"]=mqtt_out;
+  root["mqtt_br"]=mqtt_br;
 
   root["led_cnt"] =  led_cnt;
   root["led_z"] =  led_z;
@@ -510,15 +500,8 @@ void WS2812Model::ws_efect(boolean is_big){
   }*/
 }
 
-
-#ifdef MQTT_CLIENT
-  void WS2812Model::mqttIn(String mqtt_full,String mqtt08,byte j,String val_s){
-      testInData("m"+mqtt_full,val_s);
-  }
-#endif
-
-void WS2812Model::addrIn(String addr,String val,String addr08,byte j){
-    testInData("l"+addr,val);
+void WS2812Model::dataIn(String addr,String val,String addr08,byte j){
+    testInData(addr,val);
 }
 
 void WS2812Model::testInData(String addr,String val){

@@ -7,10 +7,7 @@ class ServoModel : public BaseModule {
     void menuItem(JsonVariant root);
     bool config_http(String url);
     void val(JsonVariant root);
-    void addrIn(String,String,String,byte);
-    #ifdef MQTT_CLIENT
-      void mqttIn(String,String,byte,String);
-    #endif
+    void dataIn(String,String);
 
   private:
     void configJson();
@@ -36,9 +33,7 @@ class ServoModel : public BaseModule {
 
     Servo servo;
 
-    #ifdef MQTT_CLIENT
-      String mqtt;
-    #endif
+    String mqtt;
 
     #ifdef UN_drebizg
       word last_satate_dreb[UN_drebizg];
@@ -62,6 +57,7 @@ void ServoModel::configJson(){
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
+  addProtocolList(JSON);
 
   #ifndef MQTT_CLIENT
     removeItemByName(JSON["data"],"mqtt_analog");
@@ -85,10 +81,8 @@ ServoModel::ServoModel(uint8_t p,String name_){
   mode=0;
   invert=0;
 
-  #ifdef MQTT_CLIENT
-    mqtt_analog="/servo_test/analog-"+String(pin);
-    mqtt_d="/servo_test/didgital-"+String(pin);
-  #endif
+  mqtt_analog="/servo_test/analog-"+String(pin);
+  mqtt_d="/servo_test/didgital-"+String(pin);
   configJson();
 
   DynamicJsonBuffer jsonBuffer;
@@ -104,12 +98,13 @@ ServoModel::ServoModel(uint8_t p,String name_){
   if (!root.success()) {
     to_debug(3,"Servo read cofig","parseObject() failed");
   }else{
-    #ifdef MQTT_CLIENT
-      mqtt_analog = root["mqtt_analog"].as<String>();
-      mqtt_d = root["mqtt_d"].as<String>();
-    #endif
+    mqtt_analog = root["mqtt_analog"].as<String>();
+    mqtt_d = root["mqtt_d"].as<String>();
     mode=StringToInt(root["mode"].as<String>());
     invert=StringToInt(root["invert"].as<String>());
+
+    subscribe_value(mqtt_analog);
+    subscribe_value(mqtt_d);
   }
 
   servo.attach(pin);
@@ -132,12 +127,11 @@ void ServoModel::updateOutSt(String val_s){
 void ServoModel::updateOut(){
   if(!st){
     servo.detach();
-    //local_pub(url+".analog",0);
-    local_pub(url+".d",0);
+    ModelSetLocalStart(url+".d",0);
   }else{
     servo.attach(pin);
-    local_pub(url+".analog",value);
-    local_pub(url+".d",255);
+    ModelSetLocalStart(url+".analog",value);
+    ModelSetLocalStart(url+".d",255);
     timer = 0;
     if(invert){
       servo.write (180-value);
@@ -154,10 +148,8 @@ bool ServoModel::config_http(String url_){
   JsonObject& root = jsonBuffer.createObject();
 
   if (server.hasArg("id")){
-    #ifdef MQTT_CLIENT
-      mqtt_analog = server.arg("mqtt_analog");
-      mqtt_d = server.arg("mqtt_d");
-    #endif
+    mqtt_analog = server.arg("mqtt_analog");
+    mqtt_d = server.arg("mqtt_d");
 
     mode=0;
     if (server.hasArg("mode")){
@@ -170,11 +162,9 @@ bool ServoModel::config_http(String url_){
     }
   }
 
-  #ifdef MQTT_CLIENT
-    root["mqtt_analog"] = mqtt_analog;
-    root["mqtt_d"] = mqtt_d;
-  #endif
-  
+  root["mqtt_analog"] = mqtt_analog;
+  root["mqtt_d"] = mqtt_d;
+    
   root["invert"]=invert;
   root["mode"]=mode;
 
@@ -188,6 +178,9 @@ bool ServoModel::config_http(String url_){
       configFile.close();
       root["msg"]="Data updated.";      
     }
+
+    subscribe_value(mqtt_analog);
+    subscribe_value(mqtt_d);
   }
 
   //root["val"]=value;
@@ -206,26 +199,23 @@ void ServoModel::loop(){
       timer++;
       if(timer>=pulse_perion){
         timer=0;
-        local_pub(url+".d",0);
+        ModelSetLocalStart(url+".d",0);
       }
     }    
 }
 
-#ifdef MQTT_CLIENT
-  void ServoModel::mqttIn(String mqtt_full,String mqtt08,byte j,String val_s){
-    if(mqtt_full!=mqtt_analog && mqtt_full!=mqtt_d)return;
-    to_debug(3,"Set servo val "+mqtt_full,val_s);
-    if(mqtt_full==mqtt_analog){
-      updateOutPin(val_s);
-    }else{
-      updateOutSt(val_s);
-    }
-  }
-#endif
 
-void ServoModel::addrIn(String addr,String val,String addr08,byte j){
-  if(addr==url+".analog")updateOutPin(val);
-  if(addr==url+".d")updateOutSt(val);
+void ServoModel::dataIn(String addr,String val_s){
+  if(addr=="l"+url+".analog")updateOutPin(val_s);
+  if(addr=="l"+url+".d")updateOutSt(val_s);
+
+  if(addr!=mqtt_analog && addr!=mqtt_d)return;
+  to_debug(3,"Set servo val "+addr,val_s);
+  if(addr==mqtt_analog){
+    updateOutPin(val_s);
+  }else{
+    updateOutSt(val_s);
+  }
 }
 
 void ServoModel::menuItem(JsonVariant root){
@@ -252,9 +242,7 @@ void ServoModel::val(JsonVariant root){
     }else{
       data["val"]=0; 
     }
-    #ifdef MQTT_CLIENT
-      data["mqtt"]=mqtt_d;
-    #endif
+    data["mqtt"]=mqtt_d;
   }
   {
     JsonObject& data = array2.createNestedObject();
@@ -270,9 +258,7 @@ void ServoModel::val(JsonVariant root){
     data["min"]=0;
     data["max"]=180;
 
-    #ifdef MQTT_CLIENT
-      data["mqtt"]=mqtt_analog;
-    #endif
+    data["mqtt"]=mqtt_analog;
   }
 }
 

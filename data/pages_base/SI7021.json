@@ -1,7 +1,5 @@
 {
   "type":"form",
-  "title":"BMP180",
-  "url":"/bmp180",
   "data":[
     {
         "type":"text",
@@ -34,15 +32,14 @@
       "name":"local_name_hum"
     },
     {
-      "type":"input",
-      "title":"MQTT for tem",
+      "type":"addr",
+      "title":"addr for tem",
       "name":"mqtt_temp"
     },{
-      "type":"input",
-      "title":"MQTT fot humssure",
+      "type":"addr",
+      "title":"addr fot humssure",
       "name":"mqtt_hum"
     },{
-
       "type":"input",
       "title":"Интервал обновления (в секундах. Минимум 3.)",
       "name":"intrval"

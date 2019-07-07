@@ -1,7 +1,5 @@
 {
     "type":"form",
-    "title":"BMP180",
-    "url":"/bmp180",
     "data":[
       {
         "type":"text",
@@ -14,8 +12,8 @@
         "name":"local_name"
       },
       {
-        "type":"input",
-        "title":"MQTT",
+        "type":"addr",
+        "title":"Out address",
         "name":"mqtt"
       },{
   

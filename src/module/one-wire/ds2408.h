@@ -36,10 +36,9 @@ class ds2408 : public OWModule {
 			virtual void saveParams(File);
 			virtual void loop();
 			virtual void val(JsonVariant/*,JsonVariant*/);
-			virtual void addrIn(String ,String ,String ,byte );
-            #ifdef MQTT_CLIENT
-    		  virtual void mqttIn(String,String,byte,String);
-            #endif
+
+      virtual void dataIn(String ,String ,String ,byte);
+
 		private:
 			void updateOutPin(byte,String,byte inv=0);
 			void setPortVal(byte);
@@ -47,9 +46,7 @@ class ds2408 : public OWModule {
 				byte last_satate_dreb[UN_drebizg];
 			#endif
 
-			#ifdef MQTT_CLIENT
-				String mqtt="/home/room1/ds_didgi";
-			#endif
+  		String mqtt="/home/room1/ds_didgi";
 
 			byte a0=0;
 			String local_name;
@@ -97,9 +94,7 @@ void ds2408::setParamsServer(){
 		}
 	}
 
-	#ifdef MQTT_CLIENT
-		mqtt = server.arg("mqtt");
-	#endif
+	mqtt = server.arg("mqtt");
 }
 
 void ds2408::configParams(JsonVariant conf,byte is_local){
@@ -139,9 +134,8 @@ void ds2408::configParams(JsonVariant conf,byte is_local){
 		c["mode"]= mode;
 	}
 
-	#ifdef MQTT_CLIENT
-		c["mqtt"]= mqtt;
-	#endif
+  c["mqtt"]= mqtt;
+
 	if(is_local){
 		c["local_name"] = local_name;
 	}
@@ -159,13 +153,11 @@ void ds2408::saveParams(File configFile){
 	root.printTo(configFile);
 	configFile.println();
 
-	#ifdef MQTT_CLIENT
-		if(role!=255){
-			mqtt_add_out(mqtt+"/#");
-		}
-	#endif
-}
+  if(role!=255){
+    mqtt_add_out(mqtt+"/#");
+  }
 
+}
 
 void ds2408::loop(){
 	if(mode>0){ 
@@ -221,15 +213,11 @@ void ds2408::loop(){
 				buf=!buf;
 			}
 			if(buf){
-				#ifdef MQTT_CLIENT
-					mqtt_pub(mqtt,"255");//значение выкл
-				#endif
-				local_pub(local_name,255);  
+  			pub_value(mqtt,"255");//значение выкл
+				ModelSetLocalStart(local_name,255);  
 			}else{
-				#ifdef MQTT_CLIENT
-					mqtt_pub(mqtt,"0"); //значение вкл    
-				#endif
-				local_pub(local_name,0);
+				pub_value(mqtt,"0"); //значение вкл    
+				ModelSetLocalStart(local_name,0);
 			} ;
 		};
 		if(a0==0x29 || a0==0x85){
@@ -242,15 +230,11 @@ void ds2408::loop(){
 					if(mask&j){
 						byte val=mask&inv;
 						if(val){
-							#ifdef MQTT_CLIENT
-								mqtt_pub(mqtt+"/"+String(q),"255");
-							#endif
-							local_pub(local_name+"."+String(q),255);  
+							pub_value(mqtt+"/"+String(q),"255");
+							ModelSetLocalStart(local_name+"."+String(q),255);  
 						}else{
-							#ifdef MQTT_CLIENT
-								mqtt_pub(mqtt+"/"+String(q),"0");
-							#endif
-							local_pub(local_name+"."+String(q),0);  
+							pub_value(mqtt+"/"+String(q),"0");
+							ModelSetLocalStart(local_name+"."+String(q),0);  
 						}
 					}
 				}
@@ -283,12 +267,12 @@ void ds2408::updateOutPin(byte j,String val_s,byte inv){
 	if (a0==0x12 && role==2){
 		if(val^invert_){
 			if(inv){
-				local_pub(local_name,255);
+				ModelSetLocalStart(local_name,255);
 			}
 			setPortVal(0xFF);//значение выкл
 		}else{
 			if(inv){
-				local_pub(local_name,0);
+				ModelSetLocalStart(local_name,0);
 			}
 			setPortVal(0x00); //значение вкл    
 			timer[0]=0;
@@ -302,12 +286,12 @@ void ds2408::updateOutPin(byte j,String val_s,byte inv){
 	if((~role)&n){
 		if(val){
 			last_out=(last_out|n); //зажечь
-			local_pub(local_name+"."+String(j),255);
+			ModelSetLocalStart(local_name+"."+String(j),255);
 			timer[j]=0;
 		}else{
 			n=~n;
 			last_out=(last_out&n);//погасить
-			local_pub(local_name+"."+String(j),0);
+			ModelSetLocalStart(local_name+"."+String(j),0);
 		}
 		val=last_out^invert_;
 		val=val&(~role);
@@ -317,17 +301,9 @@ void ds2408::updateOutPin(byte j,String val_s,byte inv){
 	}
 }
 
-#ifdef MQTT_CLIENT
-  void ds2408::mqttIn(String mqtt_full,String mqtt08,byte j,String val_s){
-	if(a0==0x12 && mqtt!=mqtt_full) return;
-	if(a0!=0x12 && mqtt!=mqtt08) return;
-	updateOutPin(j,val_s);
-  }
-#endif
-
-void ds2408::addrIn(String addr,String val,String addr08,byte j){
-	if(a0==0x12 && local_name!=addr) return;
-	if(a0!=0x12 && local_name!=addr08) return;
+void ds2408::dataIn(String addr,String val,String addr08,byte j){
+	if(a0==0x12 && 'l'+local_name!=addr) return;
+	if(a0!=0x12 && 'l'+local_name!=addr08) return;
 	updateOutPin(j,val,0);
 }
 
@@ -357,7 +333,7 @@ void ds2408::val(JsonVariant root/*,JsonVariant base_*/){
 		return;
 	}
 
-    JsonArray& array=data.createNestedArray("data");
+  JsonArray& array=data.createNestedArray("data");
 	byte val=1;
 	int j=0;
 

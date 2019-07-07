@@ -5,10 +5,7 @@ class DidgiModel : public BaseModule {
     void menuItem(JsonVariant root);
     bool config_http(String url);
     void val(JsonVariant root);
-    void addrIn(String,String,String,byte);
-    #ifdef MQTT_CLIENT
-      void mqttIn(String,String,byte,String);
-    #endif
+    void dataIn(String,String);
 
   private:
     void configJson();
@@ -23,9 +20,7 @@ class DidgiModel : public BaseModule {
     byte role=0;
     word timer=0;
 
-    #ifdef MQTT_CLIENT
-      String mqtt;
-    #endif
+    String mqtt;
 
     #ifdef UN_drebizg
       word last_satate_dreb[UN_drebizg];
@@ -49,10 +44,7 @@ void DidgiModel::configJson(){
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
-
-  #ifndef MQTT_CLIENT
-    removeItemByName(JSON["data"],"mqtt");
-  #endif
+  addProtocolList(JSON);
 
   configFile = SPIFFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
@@ -68,11 +60,8 @@ DidgiModel::DidgiModel(uint8_t p,String name_){
   pin=p;
   url="didgi-"+String(pin);
 
-  #ifdef MQTT_CLIENT
-    mqtt="/home/room1/Didgi_test";
-  #endif
+  mqtt="m/home/room1/Didgi_test";
   configJson();
-
 
   DynamicJsonBuffer jsonBuffer;
 
@@ -90,15 +79,15 @@ DidgiModel::DidgiModel(uint8_t p,String name_){
   if (!root.success()) {
   to_debug(3,"Didgi read cofig","parseObject() failed");
   }else{
-    #ifdef MQTT_CLIENT
-      mqtt = root["mqtt"].as<String>();
-    #endif
+    mqtt = root["mqtt"].as<String>();
     role=StringToInt(root["role"].as<String>());
     mode=StringToInt(root["mode"].as<String>());
     invert=StringToInt(root["invert"].as<String>());
   }
 
+  
   if(role){
+    subscribe_value(mqtt);
     pinMode(pin, OUTPUT);
   }else{
     pinMode(pin, INPUT);
@@ -113,9 +102,7 @@ bool DidgiModel::config_http(String url_){
   JsonObject& root = jsonBuffer.createObject();
 
   if (server.hasArg("pin")){
-    #ifdef MQTT_CLIENT
-      mqtt = server.arg("mqtt");
-    #endif
+    mqtt = server.arg("mqtt");
 
     invert=0;
     mode=0;
@@ -132,15 +119,14 @@ bool DidgiModel::config_http(String url_){
 
     if(role){
       pinMode(pin, OUTPUT);
+      subscribe_value(mqtt);
     }else{
       pinMode(pin, INPUT);
     }
   }
 
-  #ifdef MQTT_CLIENT
-    root["mqtt"] = mqtt;
-  #endif
-  
+  root["mqtt"] = mqtt;
+ 
   root["invert"]=invert;
   root["mode"]=mode;
   root["role"]=role;
@@ -174,7 +160,7 @@ void DidgiModel::loop(){
       if(timer>=pulse_perion){
          timer=0;
          digitalWrite(pin, LOW);
-         local_pub(url,0);
+         ModelSetLocalStart(url,0);
       }
     }    
     return;
@@ -209,14 +195,14 @@ void DidgiModel::loop(){
   value=buf?1:0;
   if(invert)value=1-value;
 
-  local_pub(url,value);
-  #ifdef MQTT_CLIENT
-    if(value){
-        mqtt_pub(mqtt, "255");
-    }else{
-        mqtt_pub(mqtt, "0");
-    }
-  #endif
+  ModelSetLocalStart(url,value);
+
+  if(value){
+      pub_value(mqtt, "255");
+  }else{
+      pub_value(mqtt, "0");
+  }
+
   //byte temp_period=(t_sec % (intrval*T_PERIOD));
   //if(temp_period!=0) return;
 
@@ -226,37 +212,26 @@ void DidgiModel::loop(){
       mqtt_pub(mqtt,String(level));
     #endif
   }
-  local_pub(url,level);*/  
+  ModelSetLocalStart(url,level);*/  
 }
 
-#ifdef MQTT_CLIENT
-  void DidgiModel::mqttIn(String mqtt_full,String mqtt08,byte j,String val_s){
-    if(mqtt_full!=mqtt)return;
-    if(role==0) return;
 
-    value = isTrue(val_s);
+void DidgiModel::dataIn(String mqtt_full,String val){
+  if(mqtt_full!=mqtt && addr!="l"+url)return;
+  if(role==0) return;
 
+  value = isTrue(val);
+  if(addr!="l"+url){
+
+  }else{
     if(value==1)timer=0;
     if(invert){
-       value=value?0:1;
+        value=value?0:1;
     }
-
-    digitalWrite(pin, value?HIGH:LOW);
-    local_pub(url,value);
   }
-#endif
 
-void DidgiModel::addrIn(String addr,String val,String addr08,byte j){
-    if(addr!=url)return;
-    if(role==0) return;
-    value = isTrue(val);
-    if(value){
-        digitalWrite(pin, LOW);
-    }else{
-        digitalWrite(pin, HIGH);
-    }
-    if(value==1)timer=0;
-    local_pub(url,value);
+  digitalWrite(pin, value?HIGH:LOW);
+  ModelSetLocalStart(url,value);
 }
 
 void DidgiModel::menuItem(JsonVariant root){
@@ -279,9 +254,7 @@ void DidgiModel::val(JsonVariant root){
     data["type"]="out.didgi";
   };
   
-  #ifdef MQTT_CLIENT
-    data["mqtt"]=mqtt;
-  #endif
+  data["mqtt"]=mqtt;
 }
 
 void DidgiModel_init(){

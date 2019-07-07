@@ -1,7 +1,5 @@
 {
   "type":"form",
-  "title":"RDM6300",
-  "url":"rdm6300",
   "data":[
        {
           "type":"text",
@@ -14,8 +12,8 @@
           "name":"local_name"
        },
        {
-          "type":"input",
-          "title":"MQTT",
+          "type":"addr",
+          "title":"OUT",
           "name":"mqtt"
        },
        {

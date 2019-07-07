@@ -19,10 +19,7 @@ class BH1750Model : public BaseModule {
 
     BH1750 bme;
 
-    #ifdef MQTT_CLIENT
-        String mqtt;
-    #endif
-
+    String mqtt;
     boolean active;
     int intrval;
 };
@@ -44,9 +41,7 @@ void BH1750Model::configJson(){
   JSON["title"]=name;
   JSON["url"]="/"+url;
 
-  #ifndef MQTT_CLIENT
-    removeItemByName(JSON["data"],"mqtt");
-  #endif
+  addProtocolList(JSON);
 
   configFile = SPIFFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
@@ -70,9 +65,7 @@ void BH1750Model::init(){
   }
 
   intrval=3;
-  #ifdef MQTT_CLIENT
-    mqtt = "/home/"+url;
-  #endif
+  mqtt = "/home/"+url;
 
   configJson();
 
@@ -89,9 +82,7 @@ void BH1750Model::init(){
   if (!root.success()) {
     to_debug(3,"BH1750 read cofig","parseObject() failed");
   }else{
-    #ifdef MQTT_CLIENT
-      mqtt = root["mqtt"].as<String>();
-    #endif
+    mqtt = root["mqtt"].as<String>();
     intrval=StringToInt(root["intrval"].as<String>());
     if(intrval<3)intrval=3;
     active = true;
@@ -120,17 +111,13 @@ bool BH1750Model::config_http(String url_){
   JsonObject& root = jsonBuffer.createObject();
 
   if (server.hasArg("intrval")){
-    #ifdef MQTT_CLIENT
-      mqtt = server.arg("mqtt");
-    #endif
+    mqtt = server.arg("mqtt");
     intrval = StringToInt(server.arg("intrval"));
     if(intrval<3)intrval=3;
     active = true;
   }
 
-  #ifdef MQTT_CLIENT
-    root["mqtt"] = mqtt;
-  #endif
+  root["mqtt"] = mqtt;
   root["intrval"]=intrval;
 
 
@@ -162,11 +149,9 @@ void BH1750Model::loop(){
   lux = bme.readLightLevel();
 
   if(active){
-    #ifdef MQTT_CLIENT
-        mqtt_pub(mqtt,String(lux));
-    #endif
+    pub_value(mqtt,String(lux));
   }
-  local_pub(url,lux);
+  ModelSetLocalStart(url,lux);
 }
 
 void BH1750Model::menuItem(JsonVariant root){
@@ -187,10 +172,7 @@ void BH1750Model::val(JsonVariant root){
   data["units"]="lux";
   data["min"]=0;
   data["max"]=65535;
-  #ifdef MQTT_CLIENT
-    data["mqtt"]=mqtt;
-  #endif
-
+  data["mqtt"]=mqtt;
 }
 
 void BH1750Model_init()  {
