@@ -32,13 +32,15 @@ function ws_start(){
   ws.onmessage = function (e) {
     console.log('Server: ', e.data);
     var t=e.data.split('#');
-    val=parseFloat(t[1]);
+    var command = t.shift();
+    t = t.join('#');
+    var val=parseFloat(t);
     if(isNaN(val)){
-      val=t[1];  
+      val=t;  
     }
-    t=t[0];
     
-    if(t=="console"){
+    
+    if(command=="console"){
       var console_=document.getElementById('console');
       if(!console_){
         console_wrap = document.createElement('div');
@@ -80,7 +82,7 @@ function ws_start(){
       return;
     }
     
-    var els=document.querySelectorAll('[update="'+t+'"]');
+    var els=document.querySelectorAll('[update="'+command+'"]');
     for(var i=0;i<els.length;i++){
       el=els[i];
       if(el.tagName=="SPAN"){

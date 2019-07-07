@@ -16,5 +16,8 @@ void handle_wifi_scan();
   void mqtt_add_out(String);
 #endif
 
+String GetNmName();
+String GetMacAddress();
+String GetMacAddressL();
 void to_debug(int, String, String);
 void to_debug(int,String, unsigned char);

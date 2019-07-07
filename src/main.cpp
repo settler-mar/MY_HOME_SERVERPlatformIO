@@ -50,6 +50,10 @@
   #include "base/mqtt_client.h"
 #endif
 
+#ifdef NARODMON_CLIENT
+  #include "base/narodmon.h"
+#endif
+
 #ifdef ESP_auth_def
   #include "base/auth_pre.h"
 #endif
@@ -336,6 +340,11 @@ void setup() {
     OTA_init();
   #endif
 
+  to_debug(3);
+  to_debug(3,"webSocket init");
+  webSocket.begin();
+  webSocket.onEvent(webSocketEvent);
+  
   if(debug_mode){
     WiFi_AP_begin();
     return;
@@ -343,10 +352,7 @@ void setup() {
 
   WiFi_STA_begin ();
 
-  to_debug(3);
-  to_debug(3,"webSocket init");
-  webSocket.begin();
-  webSocket.onEvent(webSocketEvent);
+
 
   #ifdef Multicast
     mDNS_init();
@@ -419,12 +425,12 @@ void loop() {
     }
     loopModelFast(_firstModel);
 
-    webSocket.loop();
     #ifdef Multicast
       mDNS_update();
     #endif
   }
 
+  webSocket.loop();
   server.handleClient();
   #ifdef wifi_ota
     OTA_loop();

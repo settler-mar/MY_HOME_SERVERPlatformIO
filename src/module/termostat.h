@@ -5,16 +5,15 @@ class TERMOSTATModel : public BaseModule {
     void menuItem(JsonVariant root);
     bool config_http(String url);
     void val(JsonVariant root);
-
-    void mqttIn(String,String,byte,String);
-    void addrIn(String,String,String,byte);
+    void dataIn(String,String);
+  
   private:
     void configJson();
     void load();
     bool save();
     void upd();
     void recalc();
-    void dataIn(String,String);
+    
     String baseJson="/pages_base/termost.json";
     
     String temp_mqtt;
@@ -49,9 +48,7 @@ void TERMOSTATModel::configJson(){
   JSON["title"]=name;
   JSON["url"]="/"+url;
 
-  #ifndef MQTT_CLIENT
-    removeItemByName(JSON["data"],"mqtt");
-  #endif
+  addProtocolList(JSON);
 
   configFile = SPIFFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
@@ -83,8 +80,8 @@ TERMOSTATModel::TERMOSTATModel(uint8_t p,String name_){
 }
 
 void TERMOSTATModel::upd(){
-    mqtt_add_out_mode(temp_mqtt);
-    mqtt_add_out_mode(z_mqtt);
+    subscribe_value(temp_mqtt);
+    subscribe_value(z_mqtt);
 } 
 
 void TERMOSTATModel::load(){
@@ -114,16 +111,6 @@ void TERMOSTATModel::load(){
     if(interval_<3)interval_=3;
     upd();
   }
-}
-
-void TERMOSTATModel::mqttIn(String mqtt_str,String mqtt08,byte index,String val_s){
-    mqtt_str="m"+mqtt_str;
-    dataIn(mqtt_str,val_s);
-}
-
-void TERMOSTATModel::addrIn(String addr,String val,String addr08,byte j){
-    addr="l"+addr;
-    dataIn(addr,val);
 }
 
 void TERMOSTATModel::dataIn(String mqtt_str,String val_s){
@@ -182,13 +169,13 @@ bool TERMOSTATModel::config_http(String url_){
   DynamicJsonBuffer jsonBuffer;
   JsonObject& root = jsonBuffer.createObject();
 
-  if (server.hasArg("temp_mqtt_type")){
-    temp_mqtt=server.arg("temp_mqtt_type")+server.arg("temp_mqtt");
-    z_mqtt=server.arg("z_mqtt_type")+server.arg("z_mqtt");
+  if (server.hasArg("temp_mqtt")){
+    temp_mqtt=server.arg("temp_mqtt");
+    z_mqtt=server.arg("z_mqtt");
     temp_z=StringToFloat(server.arg("temp_z"));
     type=StringToInt(server.arg("type"));
     out_d=StringToFloat(server.arg("out_d"));
-    out_relay_mqtt=server.arg("out_relay_mqtt_type")+server.arg("out_relay_mqtt");
+    out_relay_mqtt=server.arg("out_relay_mqtt");
     interval_=StringToInt(server.arg("interval_"));
     if(interval_<3)interval_=3;
   }
@@ -206,12 +193,9 @@ bool TERMOSTATModel::config_http(String url_){
     }
   }
   
-  root["temp_mqtt"]=temp_mqtt.substring(1);
-  root["temp_mqtt_type"]=temp_mqtt.substring(0,1);
-  root["z_mqtt"]=z_mqtt.substring(1);
-  root["z_mqtt_type"]=z_mqtt.substring(0,1);
-  root["out_relay_mqtt"]=out_relay_mqtt.substring(1);
-  root["out_relay_mqtt_type"]=out_relay_mqtt.substring(0,1);
+  root["temp_mqtt"]=temp_mqtt;
+  root["z_mqtt"]=z_mqtt;
+  root["out_relay_mqtt"]=out_relay_mqtt;
 
   String out;
   root.printTo(out);

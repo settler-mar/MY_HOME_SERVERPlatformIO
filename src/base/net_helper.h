@@ -32,6 +32,21 @@ String GetMacAddress()
 
   return  result;
 }
+String GetMacAddressL()
+{
+  uint8_t mac[6];
+    //char macStr[18] = {0};
+  WiFi.macAddress(mac);
+  String result;
+  for (int i = 0; i < 6; ++i) {
+    result += String(mac[i], HEX);
+  }
+  return  result;
+}
+
+String GetNmName(){
+  return String(FR_NAME)+GetMacAddressL();
+}
 
 // ---------------- сканирование сети на доступные точки доступа
 void handle_wifi_scan() {
@@ -118,7 +133,7 @@ boolean WiFi_AP_begin(){
     to_debug(3,"Failed stert WIFI");
   }
 
-
+  config.my_ip = IpAddress2String(WiFi.softAPIP());
   to_debug( 2,"SSID ",wifi_ssid);
   to_debug( 1,"Password",wifi_password);
   to_debug( 1,"IP", WiFi.softAPIP());

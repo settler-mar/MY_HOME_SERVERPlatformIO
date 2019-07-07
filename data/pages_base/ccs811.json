@@ -1,19 +1,15 @@
 {  
    "type":"form",
-   "title":"CCS811",
-   "url":"/ccs811",
    "data":[  
            {
       "name":"addr_temp",
       "title":"Адрес входной температуры",
-      "type":"input",
-      "subtype":"addr"
+      "type":"addr_in"
     },
         {
       "name":"addr_hum",
       "title":"Адрес входной влажности",
-      "type":"input",
-      "subtype":"addr"
+      "type":"addr_in"
     },
       {  
          "type":"text",
@@ -36,12 +32,12 @@
          "name":"local_name_tvoc"
       },
       {  
-         "type":"addr",
+         "type":"addr_out",
          "title":"Out for eCO2",
          "name":"mqtt_eco2"
       },
       {  
-         "type":"addr",
+         "type":"addr_out",
          "title":"OUT fot VOC",
          "name":"mqtt_tvoc"
       },

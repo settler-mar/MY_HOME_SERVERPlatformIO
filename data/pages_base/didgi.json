@@ -1,7 +1,5 @@
 {
     "type":"form",
-    "title":"Didgi",
-    "url":"didgi",
     "data":[
        {
           "type":"radio",
@@ -46,7 +44,7 @@
           "name":"pin"
        },
        {
-          "type":"addr",
+          "type":"addr_all",
           "title":"adress",
           "name":"mqtt",
           "default":"m/room1/didgi"

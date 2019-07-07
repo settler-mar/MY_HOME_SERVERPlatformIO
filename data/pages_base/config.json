@@ -5,6 +5,21 @@
   "sub-menu":"/nav_config.json",
   "data":[
     {
+      "type":"text",
+      "title":"MAC",
+      "name":"mac"
+    },
+    {
+      "type":"text",
+      "title":"IP",
+      "name":"ip"
+    },
+    {
+      "type":"text",
+      "title":"narodmon name",
+      "name":"nm_name"
+    },
+    {
       "type":"input",
       "title":"Название",
       "name":"name"

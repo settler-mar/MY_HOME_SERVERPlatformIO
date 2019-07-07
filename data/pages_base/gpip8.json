@@ -93,7 +93,7 @@
          "name":"mode"
       },
       {
-         "type":"addr",
+         "type":"addr_all",
          "title":"adress",
          "name":"mqtt"
       }

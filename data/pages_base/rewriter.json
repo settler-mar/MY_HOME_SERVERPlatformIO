@@ -12,12 +12,12 @@
         }
       },
       {
-        "type": "addr",
+        "type": "addr_in",
         "title":"addr from",
         "name": "@parent"
       },
       {
-        "type":"addr",
+        "type":"addr_out",
         "title":"addr to",
         "name":"addr_to"
       },

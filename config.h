@@ -24,9 +24,13 @@
 //#define PRESSURE_TYPE 2 //единица имерения давления 1-Pa 2-mm.rt.st
 
 //#define ESP_auth_def
-#define MQTT_CLIENT //+
+
+//Протаколы
+//#define MQTT_CLIENT //+
+#define NARODMON_CLIENT //+
 
 //#define PID_NAME {"Kotel PID"}
+//#define TERMOSTAT_NAME {"test"}
 
 //#define MODES_NAME {"MODES"}
 
@@ -34,9 +38,8 @@
 //#define PROGRESS_BAR_NAME {"Progressbar"}
 
 //#define RESENDER {"Resender"}
-//#define TERMOSTAT_NAME {"test"}
 
-//#define ANALOG  { A0 }
+#define ANALOG  { A0 }
 //#define ANALOG_NAME {"А1"}/**/
 
 //#define DIDGI_PINS  { 2 }
@@ -117,5 +120,5 @@
 //#define RDM6300_ 
 //#define RDM6300_NAME "RDM6300*"/**/
 
-#define WS2812_PINS {D3}
+//#define WS2812_PINS {D3}
 //#define WS2812_NAME "WS2812*"

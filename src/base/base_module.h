@@ -84,40 +84,38 @@ void pub_value(String addr,byte j,String val){
   String type=addr.substring(0,1); 
   addr=addr.substring(1);
   if(addr=="")return;
+  String addrF = addr;
+  if(j!=255){
+    addrF=addrF+"/"+String(j);
+  }
 
   #ifdef MQTT_CLIENT
     if(type=="m"){
-      addr=addr+"/"+String(j);
-      mqtt_pub(addr,val);
+      mqtt_pub(addrF,val);
+      return;
+    }
+  #endif
+
+  #ifdef NARODMON_CLIENT
+    if(type=="n"){
+      narodmon_pub(addrF,val);
       return;
     }
   #endif
 
   if(type=="l"){
-    String str_p08 = addr+"."+String(j);
-    ModelSetLocalStart(addr,val,str_p08, j);
+    if(j!=255){
+      String str_p08 = addr+"."+String(j);
+      ModelSetLocalStart(addr,val,str_p08, j);
+    }else{
+      ModelSetLocalStart(addr,val);
+    }
     return;
   }
 }
 
 void pub_value(String addr,String val){
-  //to_debug(3,"pub value:    "+addr,val);
-  
-  String type=addr.substring(0,1);    
-  addr=addr.substring(1);
-  if(addr=="")return;
-  
-  #ifdef MQTT_CLIENT
-    if(type=="m"){
-      mqtt_pub(addr,val);
-      return;
-    }
-  #endif
-
-  if(type=="l"){
-    ModelSetLocalStart(addr,val);
-    return;
-  }
+  pub_value(addr,255,val);
 }
 
 void subscribe_value(String addr){   

@@ -14,7 +14,7 @@
       "name":"local_name"
     },
     {
-      "type":"addr",
+      "type":"addr_out",
       "title":"addr",
       "name":"mqtt"
     },{

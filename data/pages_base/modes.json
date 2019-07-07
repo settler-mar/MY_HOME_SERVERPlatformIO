@@ -1,7 +1,5 @@
 {
   "type":"form",
-  "title":"modes",
-  "url":"modes",
   "types":{
     "mode":[
       {
@@ -13,7 +11,7 @@
         }
       },
       {
-        "type": "addr",
+        "type": "addr_out",
         "title":"addr from",
         "name": "@parent"
       },
@@ -47,27 +45,27 @@
       "subtype":"mode"
     },
     {
-      "type":"addr",
+      "type":"addr_in",
       "title":"Следующий режим",
       "name":"mqtt_next"
     },
     {
-      "type":"addr",
+      "type":"addr_all",
       "title":"Текущий режим",
       "name":"mqtt_status"
     },
     {
-      "type":"addr",
+      "type":"addr_out",
       "title":"Отправить значение",
       "name":"mqtt_send"
     },
     {
-      "type":"addr",
+      "type":"addr_in",
       "title":"Увеличить значение",
       "name":"mqtt_up"
     },
     {
-      "type":"addr",
+      "type":"addr_in",
       "title":"Уменьшить значение",
       "name":"mqtt_down"
     }

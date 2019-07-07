@@ -39,21 +39,62 @@ void addProtocolList(JsonVariant root){
     array1.createNestedObject("types");
   }
   JsonObject& array2 = array1["types"];
-
-  JsonArray& resurce = array2.createNestedArray("resurce");
   {
-    JsonObject& data = resurce.createNestedObject();
-    data["type"] = "select";
-    data["name"] = "mode";
-    JsonObject& variant = data.createNestedObject("variant");
-    variant["l"] = "Local";
-    #ifdef MQTT_CLIENT
-      variant["m"] = "MQTT";
-    #endif
+    JsonArray& resurce = array2.createNestedArray("addr_all");
+    {
+      JsonObject& data = resurce.createNestedObject();
+      data["type"] = "select";
+      data["name"] = "mode";
+      JsonObject& variant = data.createNestedObject("variant");
+      variant["l"] = "Local";
+      #ifdef MQTT_CLIENT
+        variant["m"] = "MQTT";
+      #endif
+      #ifdef NARODMON_CLIENT
+        variant["n"] = "narodmon";
+      #endif
+    }
+    {
+      JsonObject& data = resurce.createNestedObject();
+      data["type"] = "parent";
+    }
   }
   {
-    JsonObject& data = resurce.createNestedObject();
-    data["type"] = "parent";
+    JsonArray& resurce = array2.createNestedArray("addr_out");
+    {
+      JsonObject& data = resurce.createNestedObject();
+      data["type"] = "select";
+      data["name"] = "mode";
+      JsonObject& variant = data.createNestedObject("variant");
+      variant["l"] = "Local";
+      #ifdef MQTT_CLIENT
+        variant["m"] = "MQTT";
+      #endif
+      #ifdef NARODMON_CLIENT
+        variant["n"] = "narodmon";
+      #endif
+    }
+    {
+      JsonObject& data = resurce.createNestedObject();
+      data["type"] = "parent";
+    }
+  }
+  {
+    JsonArray& resurce = array2.createNestedArray("addr_in");
+    {
+      JsonObject& data = resurce.createNestedObject();
+      data["type"] = "select";
+      data["name"] = "mode";
+      JsonObject& variant = data.createNestedObject("variant");
+      variant["l"] = "Local";
+      #ifdef MQTT_CLIENT
+        variant["m"] = "MQTT";
+      #endif
+    }
+    {
+      JsonObject& data = resurce.createNestedObject();
+      data["type"] = "parent";
+    }
   }
   return ;
 }

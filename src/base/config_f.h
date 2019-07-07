@@ -386,7 +386,6 @@ void main_config(){
     configJSON["mqtt_user"] = config.mqtt_user;
     configJSON["mqtt_pass"] = config.mqtt_pass;
     configJSON["mqtt_server"] = config.mqtt_server;
-    
   #endif
 
   configJSON["update_dir"] = config.update_dir;
@@ -396,6 +395,10 @@ void main_config(){
     configJSON["www_login"] = config.www_login;
     configJSON["www_password"] = config.www_password;
   #endif
+
+  configJSON["ip"] = config.my_ip;
+  configJSON["mac"] = GetMacAddress();
+  configJSON["nm_name"] = GetNmName();
 
   String out;
   configJSON.printTo(out);

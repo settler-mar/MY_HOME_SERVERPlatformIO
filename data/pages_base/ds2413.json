@@ -1,7 +1,5 @@
 {
   "type":"form",
-  "title":"DS2413",
-  "url":"ds2408",
   "data":[
     {
       "type":"text",
@@ -94,7 +92,7 @@
         "name":"pin"
       },
     {
-      "type":"addr",
+      "type":"addr_all",
       "title":"adress",
       "name":"mqtt",
       "default":"/room1/didgi"

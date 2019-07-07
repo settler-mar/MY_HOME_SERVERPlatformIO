@@ -1,34 +1,16 @@
 {
   "type":"form",
-  "title":"PID temperature",
-  "url":"pid_temp",
   "types":{
-    "resurce":[
-      {
-        "type":"select",
-        "name":"type",
-        "variant":{
-          "m":"MQTT",
-          "l":"Local"
-        }
-      },
-      {
-        "type":"parent"
-      }
-    ]
-  },
   "data":[
     {
-      "type":"input",
+      "type":"addr_in",
       "title":"Адрес температуры регулируемая",
-      "name":"temp_mqtt",
-      "subtype":"resurce"
+      "name":"temp_mqtt"
     },
     {
-      "type":"input",
+      "type":"addr_in",
       "title":"Адрес задания температуры",
-      "name":"z_mqtt",
-      "subtype":"resurce"
+      "name":"z_mqtt"
     },
     {
       "type":"input",
@@ -50,10 +32,9 @@
       "name":"out_d"
     },
     {
-      "type":"input",
+      "type":"addr_out",
       "title":"Адрес реле включения нагрева насителя(управоение воздействием)",
-      "name":"out_relay_mqtt",
-      "subtype":"resurce"
+      "name":"out_relay_mqtt"
     },
     {
       "type":"input",

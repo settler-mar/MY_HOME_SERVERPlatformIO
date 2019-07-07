@@ -13,7 +13,7 @@
         }
       },
       {
-        "type": "addr",
+        "type": "addr_in",
         "title":"addr from",
         "name": "@parent"
       },
@@ -57,7 +57,7 @@
       "subtype":"mode"
     },
     {
-      "type":"addr",
+      "type":"addr_in",
       "title":"Текущий режим",
       "name":"mqtt_status"
     },

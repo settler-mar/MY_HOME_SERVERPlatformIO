@@ -35,7 +35,7 @@
         "name":"addr_analog"
       },      
       {
-        "type":"addr",
+        "type":"addr_in",
         "title":"adress analog",
         "name":"mqtt_analog"
       },
@@ -45,7 +45,7 @@
           "name":"addr_d"
       },    
       {
-        "type":"addr",
+        "type":"addr_in",
         "title":"addr логического состояния на выходе",
         "name":"mqtt_d"
       },{

@@ -1,7 +1,5 @@
 {
     "type":"form",
-    "title":"DS18B20 family",
-    "url":"/ds1820",
     "data":[
       {
         "type":"text",
@@ -23,7 +21,7 @@
           "default":"-"
         },
       {
-        "type":"addr",
+        "type":"addr_out",
         "title":"Output adress",
         "name":"mqtt",
         "default":"/room1/temp"

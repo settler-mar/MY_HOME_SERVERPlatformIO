@@ -1,27 +1,17 @@
 {
     "type":"form",
-    "url":"encoder",
-    "types":{
-      "resurce":[
-        {
-          "type": "addr",
-          "title":"addr from",
-          "name": "@parent"
-        }
-      ]
-    },
     "data":[
       {
         "type":"hidden",
         "name":"id"
       },
       {
-        "type":"addr",
+        "type":"addr_out",
         "title":"Step left",
         "name":"mqtt_left"
       },
       {
-        "type":"addr",
+        "type":"addr_out",
         "title":"Step right",
         "name":"mqtt_right"
       }

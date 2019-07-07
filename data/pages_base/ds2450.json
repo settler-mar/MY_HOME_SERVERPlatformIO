@@ -1,7 +1,5 @@
 {
   "type":"form",
-  "title":"DS2450",
-  "url":"/ds2450",
   "data":[
     {
       "type":"text",
@@ -10,7 +8,7 @@
       "prefix":"Code: "
     }, 
     {
-      "type":"addr",
+      "type":"addr_out",
       "title":"adress",
       "name":"mqtt",
       "default":"/room1/temp"

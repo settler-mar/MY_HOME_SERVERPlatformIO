@@ -1,7 +1,5 @@
 {
   "type":"table",
-  "title":"One wire",
-  "url":"/one-wire",
   "data":[
     {
       "type":"counter",

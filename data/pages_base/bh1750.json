@@ -12,7 +12,7 @@
         "name":"local_name"
       },
       {
-        "type":"addr",
+        "type":"addr_out",
         "title":"Out address",
         "name":"mqtt"
       },{

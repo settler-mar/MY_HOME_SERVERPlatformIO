@@ -32,11 +32,11 @@
       "name":"local_name_hum"
     },
     {
-      "type":"addr",
+      "type":"addr_out",
       "title":"addr for tem",
       "name":"mqtt_temp"
     },{
-      "type":"addr",
+      "type":"addr_out",
       "title":"addr fot humssure",
       "name":"mqtt_hum"
     },{

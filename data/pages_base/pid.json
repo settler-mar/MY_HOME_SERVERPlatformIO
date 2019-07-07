@@ -1,11 +1,9 @@
 {
   "type":"form",
-  "title":"PID temperature",
-  "url":"pid_temp",
   "types":{
     "addr_list":[
       {
-        "type": "addr",
+        "type": "addr_in",
         "title":"addr from",
         "name": "@parent"
       }
@@ -20,12 +18,12 @@
       "subtype":"addr_list"
     },
     {
-      "type":"addr",
+      "type":"addr_out",
       "title":"Вывод в параметр средней расчетной температуры",
       "name":"pid_temp_in_v"
     },
     {
-      "type":"addr",
+      "type":"addr_in",
       "title":"Адрес задания температуры",
       "name":"pid_z_mqtt"
     },
@@ -35,17 +33,17 @@
       "name":"pid_z"
     },
     {
-      "type":"addr",
+      "type":"addr_in",
       "title":"Температуры насителя(воздействия)(измерение)",
       "name":"pid_out_mqtt"
     },
     {
-      "type":"addr",
+      "type":"addr_in",
       "title":"Температура насителя(воздействия)(задание)",
       "name":"pid_out_mqtt_z"
     },
     {
-      "type":"addr",
+      "type":"addr_out",
       "title":"Адрес реле включения нагрева насителя(управоение воздействием)",
       "name":"pid_out_relay_mqtt"
     },

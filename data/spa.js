@@ -728,7 +728,7 @@ function genControl(data_, json, source) {
     }
     out += "</select>";
   }
-  if (data.type == "addr") {
+  if (data.type.substr(0,4) == "addr") {
     var value = json[data.name];
     if (!value) {
       value = "";
@@ -750,7 +750,7 @@ function genControl(data_, json, source) {
       ];
     }
 
-    data = Object.assign({}, types.resurce[0]);
+    data = Object.assign({}, types[data.type][0]);
     data.name = data_['name'] + "_mode";
     if (data_.event) {
       data.event = data_.event;

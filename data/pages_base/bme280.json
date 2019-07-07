@@ -32,15 +32,15 @@
       "name":"local_name_hum"
     },
     {
-      "type":"addr",
+      "type":"addr_out",
       "title":"addr for tem",
       "name":"mqtt_temp"
     },{
-      "type":"addr",
+      "type":"addr_out",
       "title":"addr fot Pressure",
       "name":"mqtt_pre"
     },{
-      "type":"addr",
+      "type":"addr_out",
       "title":"addr fot humidity",
       "name":"mqtt_hum"
     },{
