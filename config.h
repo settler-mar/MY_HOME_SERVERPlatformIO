@@ -32,12 +32,16 @@
 //#define PID_NAME {"Kotel PID"}
 //#define TERMOSTAT_NAME {"test"}
 
-//#define MODES_NAME {"MODES"}
+#define MODES_NAME {"MODES"}
 
-//#define PROGRESS_BAR {D3}
+#define PROGRESS_BAR {D3}
 //#define PROGRESS_BAR_NAME {"Progressbar"}
 
 //#define RESENDER {"Resender"}
+
+#define TM1637_PINS {{12,14}}
+#define TM1637_NAME {"TM1637"}/**/
+
 
 #define ANALOG  { A0 }
 //#define ANALOG_NAME {"А1"}/**/

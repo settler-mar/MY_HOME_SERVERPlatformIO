@@ -536,7 +536,7 @@ void WS2812Model::val(JsonVariant root){
 void WS2812Model_init(){
   constexpr uint8_t  PINS_[] = WS2812_PINS;
   #ifdef WS2812_NAME
-    const String NAME_[] = PROGRESS_BAR;
+    const String NAME_[] = WS2812_NAME;
   #endif
 
   int cnt=COUNT(PINS_);

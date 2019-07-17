@@ -90,6 +90,11 @@
   #include "module/resender.h"
 #endif
 
+
+#ifdef TM1637_PINS
+  #include "module/tm1637.h"
+#endif
+
 #ifdef ANALOG
   #include "module/analog.h"
 #endif
@@ -203,6 +208,10 @@ void initModel(){
     EncoderMY_Model_init();
   #endif
 
+  #ifdef TM1637_PINS
+    TM1637_Model_init();
+  #endif
+
   #ifdef CCS811
     CCS811Model_init();
   #endif
@@ -288,7 +297,6 @@ void setup() {
   Serial.begin(UART_SPEAD);
   WiFi.mode(WIFI_OFF);
   delay(1000);
-
 
   #ifdef SDA
     Wire.begin(SDA, SCL);
@@ -399,7 +407,7 @@ void loop() {
   if(!debug_mode){
     t_sec = millis() / (1000 / T_PERIOD);
     local_pub_reset();
-
+    
     #ifdef MQTT_CLIENT
       mqtt.loop();
       mqtt_connect=mqtt.connected();

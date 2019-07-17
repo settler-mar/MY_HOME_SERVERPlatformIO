@@ -750,7 +750,7 @@ function genControl(data_, json, source) {
       ];
     }
 
-    data = Object.assign({}, types[data.type][0]);
+    data = Object.assign({}, types[data_.type][0]);
     data.name = data_['name'] + "_mode";
     if (data_.event) {
       data.event = data_.event;

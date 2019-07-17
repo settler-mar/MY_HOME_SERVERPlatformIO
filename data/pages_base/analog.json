@@ -1,7 +1,5 @@
 {
   "type":"form",
-  "title":"Analog input",
-  "url":"/analog",
   "data":[
     {
       "type":"text",
