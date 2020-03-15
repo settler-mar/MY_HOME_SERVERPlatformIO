@@ -2,7 +2,7 @@
 //#define wifi_update
 #define WEB_REBOOT 
 #define WEB_DEBUG
-//#define Multicast
+#define Multicast
 //#define NetBios
 //#define LLMNR //не работает ((
 //#define SSDP_MODE
@@ -43,7 +43,7 @@
 #define TM1637_NAME {"TM1637"}/**/
 
 
-#define ANALOG  { A0 }
+//#define ANALOG  { A0 }
 //#define ANALOG_NAME {"А1"}/**/
 
 //#define DIDGI_PINS  { 2 }
@@ -52,8 +52,8 @@
 //#define SERVO_PINS {0}
 //#define SERVO_NAME {"D0"}
 
-//#define ENCODER {{14,12}}
-//#define ENCODER_NAME {"энкодер"}
+#define ENCODER {{D7,D4}}
+#define ENCODER_NAME {"энкодер"}
 
 //*
 //датчик температуры, влажности, давления. питание 3.3В(платки 6 пинов); питание 5В(платки 4 пинов)

@@ -149,7 +149,7 @@ void TM1637::val(JsonVariant root){
 }
 
 void TM1637::dataIn(String addr_,String val,String addr08,byte j){
-  if(addr_!=addr && addr!="l"+url)return;
+  if(addr_!=addr && addr_!="l"+url)return;
   float val_ = StringToFloat(val);
   tm1637.showNumberDec(val_,false);
   ModelSetLocalStart(url,val); 
