@@ -2,7 +2,7 @@
 //#define wifi_update
 #define WEB_REBOOT 
 #define WEB_DEBUG
-#define Multicast
+//#define Multicast
 //#define NetBios
 //#define LLMNR //не работает ((
 //#define SSDP_MODE
@@ -27,20 +27,20 @@
 
 //Протаколы
 //#define MQTT_CLIENT //+
-#define NARODMON_CLIENT //+
+//#define NARODMON_CLIENT //+
 
 //#define PID_NAME {"Kotel PID"}
 //#define TERMOSTAT_NAME {"test"}
 
-#define MODES_NAME {"MODES"}
+//#define MODES_NAME {"MODES"}
 
-#define PROGRESS_BAR {D3}
+//#define PROGRESS_BAR {D3}
 //#define PROGRESS_BAR_NAME {"Progressbar"}
 
 //#define RESENDER {"Resender"}
 
-#define TM1637_PINS {{12,14}}
-#define TM1637_NAME {"TM1637"}/**/
+//#define TM1637_PINS {{12,14}}
+//#define TM1637_NAME {"TM1637"}/**/
 
 
 //#define ANALOG  { A0 }
@@ -52,8 +52,8 @@
 //#define SERVO_PINS {0}
 //#define SERVO_NAME {"D0"}
 
-#define ENCODER {{D7,D4}}
-#define ENCODER_NAME {"энкодер"}
+//#define ENCODER {{D7,D4}}
+//#define ENCODER_NAME {"энкодер"}
 
 //*
 //датчик температуры, влажности, давления. питание 3.3В(платки 6 пинов); питание 5В(платки 4 пинов)

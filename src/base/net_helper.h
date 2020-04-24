@@ -2,6 +2,7 @@
 #define NET_HELPER
 
 byte WIFI_conetcion_error = 0;
+bool wifiFirstConnected = false;
 
 String printEncryptionType(int thisType) {
   // read the encryption type and print out the name:
@@ -69,46 +70,51 @@ void handle_wifi_scan() {
   server.send(200, "application/json", root);
 }
 
-void WiFi_STA_test(){
-  if(WiFi.status() == WL_CONNECTED){
-    return;
-  }
 
-  to_debug(2,"Connected WIFI");
-    
-  int cnt = WIFI_MAX_TRY;
-  if (wifiMulti.run() == WL_CONNECTED) {
-    to_debug( 2,"Connection error");
-  }else{
-    return;
-  }
-  /*while (cnt!=0 && WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    cnt--;
-    to_debug_process(2);
-  }
-  if(cnt==0){
-    to_debug(2,"ERROR");
-    to_debug(3,"Connection error to WIFI");
-    return false;
-  }*/
-  
+void onSTAConnected (WiFiEventStationModeConnected ipInfo) {
   to_debug( 2,"Connected to ",WiFi.SSID());
-  //to_debug( 1,"Password",pass);
+}
+
+// Start NTP only after IP network is connected
+void onSTAGotIP (WiFiEventStationModeGotIP ipInfo) {
+  //config.my_ip = IpAddress2String(WiFi.localIP());
   config.mac=GetMacAddress();
-  
-  config.my_ip = IpAddress2String(WiFi.localIP());
+
   to_debug( 3,"IP address:",config.my_ip);
   to_debug( 2,"MAC address:",config.mac);
-  return;
+
+  //digitalWrite (ONBOARDLED, LOW); // Turn on LED
+  wifiFirstConnected = true;
+
+  //timeClient.begin();
+  //timer3.start();
+  //timeSync();
+  //timer3.interval(2000);
+}
+
+// Manage network disconnection
+void onSTADisconnected (WiFiEventStationModeDisconnected event_info) {
+    to_debug(3, "Disconnected from SSID: ", event_info.ssid.c_str ());
+    to_debug(3, "Reason: ", event_info.reason);
+    //digitalWrite (ONBOARDLED, HIGH); // Turn off LED
+
+    wifiFirstConnected = false;
+    //NTP.stop(); // NTP sync can be disabled to avoid sync errors
+    //WiFi.reconnect ();
+    //timer3.stop();
 }
 
 boolean WiFi_STA_begin(){
   WiFi.mode(WIFI_STA);
-  // Wait for connection
   to_debug(1);
+
+  static WiFiEventHandler e1, e2, e3;
+  e1 = WiFi.onStationModeGotIP (onSTAGotIP);// As soon WiFi is connected, start NTP Client
+  e2 = WiFi.onStationModeDisconnected (onSTADisconnected);
+  e3 = WiFi.onStationModeConnected (onSTAConnected);
+
   //WiFi.begin ( StringToChar(ssid), StringToChar(pass));
-  WiFi_STA_test();
+  //WiFi_STA_test();
 
   //to_debug( 2,"Connected to ",ssid);
   //to_debug( 1,"Password",pass);

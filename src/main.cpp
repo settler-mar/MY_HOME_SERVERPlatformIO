@@ -8,7 +8,7 @@
 #include <ESP8266WiFi.h>
 #include <ESP8266WiFiMulti.h>
 
-#include <WiFiClient.h>
+//#include <WiFiClient.h>
 #include <ESP8266mDNS.h>
 #include <ESP8266HTTPClient.h>
 #include <WebSocketsServer.h>
@@ -191,6 +191,15 @@
   #include "module/ws2812.h"
 #endif
 
+#include "Ticker.h"
+void loopDo();
+TickerM timerLoop(loopDo, 1000 / T_PERIOD);
+
+#ifdef MQTT_CLIENT
+  void loopMQTT();
+  TickerM timerMQTT(loopDo, 10000);
+#endif
+
 void initModel(){
   #ifdef ANALOG
     AnalogModel_init();
@@ -296,14 +305,13 @@ void initModel(){
 void setup() {
   Serial.begin(UART_SPEAD);
   WiFi.mode(WIFI_OFF);
-  delay(1000);
+  delay(500);
 
   #ifdef SDA
     Wire.begin(SDA, SCL);
   #else
     //Wire.begin();
   #endif
-
 
   to_debug();
   to_debug();
@@ -337,9 +345,12 @@ void setup() {
   init_global();
   
   if(!debug_mode){
+    timerLoop.start();
+    
     initModel();
     #ifdef MQTT_CLIENT
-        mqtt_init();
+      timerMQTT.start();
+      mqtt_init();
     #endif
   }
   
@@ -359,8 +370,6 @@ void setup() {
   }
 
   WiFi_STA_begin ();
-
-
 
   #ifdef Multicast
     mDNS_init();
@@ -397,40 +406,46 @@ void setup() {
 
   #endif
   
-
   to_debug(3);
-
 }
 
+void loopDo(){
+  loopModel(_firstModel);
+
+  if(start_init){
+    start_init=start_init-1;
+  }
+
+  wifiMulti.run();
+}
+
+#ifdef MQTT_CLIENT
+  void mqttLoop(){
+    mqtt.loop();
+    mqtt_connect=mqtt.connected();
+
+    if (!mqtt_connect) {
+      mqtt_init();
+    }else{
+      if(subsribe==0){
+        mqtt_subscribe();
+      }
+    }
+  }
+#endif
 
 void loop() {
   if(!debug_mode){
-    t_sec = millis() / (1000 / T_PERIOD);
+    //t_sec = millis() / (1000 / T_PERIOD);
     local_pub_reset();
     
     #ifdef MQTT_CLIENT
-      mqtt.loop();
-      mqtt_connect=mqtt.connected();
-
-      if ((t_sec % T_PERIOD == 0) && !mqtt_connect) {
-        mqtt_init();
-      }else{
-        if(mqtt_connect && subsribe==0){
-          mqtt_subscribe();
-        }
+      if(wifiFirstConnected){
+        timerMQTT.update();
       }
     #endif
 
-    if(t_sec!=last_sec){
-      last_sec=t_sec;
-      loopModel(_firstModel);
-
-      if(start_init){
-        start_init=start_init-1;
-      }
-
-      WiFi_STA_test();
-    }
+    timerLoop.update();  
     loopModelFast(_firstModel);
 
     #ifdef Multicast
