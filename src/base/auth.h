@@ -1,4 +1,3 @@
-String auth_ip ="";
 //Check if header is present and correct
 bool is_authentified(){
 

@@ -217,17 +217,14 @@ void DidgiModel::loop(){
 
 
 void DidgiModel::dataIn(String mqtt_full,String val){
-  if(mqtt_full!=mqtt && addr!="l"+url)return;
+  if(mqtt_full!=mqtt)return;
   if(role==0) return;
 
   value = isTrue(val);
-  if(addr!="l"+url){
-
-  }else{
-    if(value==1)timer=0;
-    if(invert){
-        value=value?0:1;
-    }
+  
+  if(value==1)timer=0;
+  if(invert){
+      value=value?0:1;
   }
 
   digitalWrite(pin, value?HIGH:LOW);

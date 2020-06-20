@@ -56,7 +56,7 @@ void mqtt_init(){
     n=StringToChar(config.name);
     to_debug(3,"MQTT cient name: ",config.name);
   }else{
-    String n1=String(WiFi.localIP());
+    String n1=String(config.my_ip);
     n=StringToChar(n1);
     to_debug(3,"MQTT cient name: ",n1);
   }

@@ -23,8 +23,6 @@ class WS2812Model : public BaseModule {
     void load();
     bool save();
 
-    uint32_t color_wheel_br(int,byte);
-    uint32_t color_wheel(int);
     uint32_t wave_color(byte);
     void ADDCounter();
     void setPixelColor(int,uint32_t);
@@ -105,42 +103,6 @@ WS2812Model::WS2812Model(uint8_t p,String name_){
   pixels.setPin(pin);
   //pixels.begin();
   init();
-}  
-
-uint32_t WS2812Model::color_wheel_br(int pos,byte br) {
-  byte r = 0;
-  byte g = 0;
-  byte b = 0;
-  if(pos==256){
-    r=255;
-    g=255;
-    b=255;
-  }else{
-    pos=pos % 255;
-    pos = pos * 3;
-    if (pos<=255){
-      b=pos;
-      r=255-pos;
-    }else if(pos<510){
-      pos=pos-255;
-      g=pos;
-      b=255-pos;
-    }else{
-      pos=pos-510;
-      r=pos;
-      g=255-pos;
-    }
-  }
-  if(br<255){
-    r=br*r/255;
-    g=br*g/255;
-    b=br*b/255;
-  }
-  return pixels.Color(r,g,b);
-}
-
-uint32_t WS2812Model::color_wheel(int pos) {
- return color_wheel_br(pos,255);
 }
 
 uint32_t  WS2812Model::wave_color(byte i){

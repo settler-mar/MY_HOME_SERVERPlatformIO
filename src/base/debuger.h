@@ -12,7 +12,7 @@ void to_debug(int lavel,String txt, String param){
 
 void to_debug(int lavel,String txt, IPAddress param){
   #ifdef WEB_DEBUG
-    webSocket.broadcastTXT("console#"+txt+"    "+param);
+    webSocket.broadcastTXT("console#"+txt+"    "+param.toString());
   #endif
 
   if(lavel<=debug_lavel)return;

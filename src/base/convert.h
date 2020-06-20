@@ -205,4 +205,51 @@ String IpAddress2String(const IPAddress& ipAddress)
   String(ipAddress[3])  ; 
 }
 
+uint32_t color_wheel_br(int pos,byte br) {
+  byte r = 0;
+  byte g = 0;
+  byte b = 0;
+  if(pos==256){
+    r=255;
+    g=255;
+    b=255;
+  }else{
+    pos=pos % 255;
+    pos = pos * 6;
+    if (pos<=255){
+      b=pos;
+      r=255;
+    }else if(pos<510){
+      pos=510-pos;
+      r=pos;
+      b=255;
+    }else if(pos<765){
+      pos=pos-510;
+      g=pos;
+      b=255;
+    }else if(pos<1020){
+      pos=1020-pos;
+      b=pos;
+      g=255;
+    }else if(pos<1275){
+      pos=pos-1020;
+      r=pos;
+      g=255;
+    }else {
+      pos=1530-pos;
+      g=pos;
+      r=255;
+    }
+  }
+  if(br<255){
+    r=br*r/255;
+    g=br*g/255;
+    b=br*b/255;
+  }
+  return ((uint32_t)r << 16) | ((uint32_t)g <<  8) | b;;
+}
+
+uint32_t color_wheel(int pos) {
+ return color_wheel_br(pos,255);
+}
 #endif

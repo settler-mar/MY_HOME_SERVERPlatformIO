@@ -6,19 +6,6 @@ ESP8266WebServer server(80);
 
 File fsUploadFile;
 
-
-boolean isStatic(String filename) {
-  if (filename.endsWith(".css")) return  true;
-  else if (filename.endsWith(".js")) return  true;
-  else if (filename.endsWith(".png")) return true;
-  else if (filename.endsWith(".gif")) return true;
-  else if (filename.endsWith(".jpg")) return true;
-  else if (filename.endsWith(".jpeg")) return true;
-  else if (filename.endsWith(".ico")) return true;
-  else if (filename.endsWith(".html")) return  true;
-  return false;
-}
-
 String getContentType(String filename) {
   if (server.hasArg("download")) return "application/octet-stream";
   else if (filename.endsWith(".htm")) return "text/html";
@@ -43,12 +30,25 @@ bool handleFileRead(String path) {
   String pathWithGz = path + ".gz";
   if (SPIFFS.exists(pathWithGz) || SPIFFS.exists(path)) {
     if (SPIFFS.exists(pathWithGz))
-      path += ".gz";
+      path = pathWithGz;
     File file = SPIFFS.open(path, "r");
     size_t sent = server.streamFile(file, contentType);
-    file.close();
     return true;
   }
+  return false;
+}
+
+
+boolean isStatic(String filename) {
+  if (filename.endsWith(".css")) return  true;
+  else if (filename.endsWith(".js")) return  true;
+  else if (filename.endsWith(".png")) return true;
+  else if (filename.endsWith(".gif")) return true;
+  else if (filename.endsWith(".jpg")) return true;
+  else if (filename.endsWith(".jpeg")) return true;
+  else if (filename.endsWith(".ico")) return true;
+  else if (filename.endsWith(".html")) return  true;
+  else if (filename.endsWith(".json") && handleFileRead(filename)) return  true;
   return false;
 }
 
@@ -161,8 +161,38 @@ void handleFileList() {
 }
 
 void main_values(){
+  Serial.println("Generate values json");
+
   DynamicJsonBuffer jsonBuffer;
   JsonArray& root = jsonBuffer.createArray();
+
+  {
+    JsonArray& array = root;
+    JsonObject& data = array.createNestedObject();
+    data["title"]="ip";
+    data["href"]="";
+    data["code"]="ip";
+    data["type"]="in.text";
+    data["val"]=config.my_ip;
+  }
+  {
+    JsonArray& array = root;
+    JsonObject& data = array.createNestedObject();
+    data["title"]="ssid";
+    data["href"]="";
+    data["code"]="wifi";
+    data["type"]="in.text";
+    data["val"]=config.ssid;
+  }
+  {
+    JsonArray& array = root;
+    JsonObject& data = array.createNestedObject();
+    data["title"]="rssi";
+    data["href"]="";
+    data["code"]="rssi";
+    data["type"]="in.text";
+    data["val"]=config.rssi;
+  }
 
   valModel(_firstModel,root);
 
@@ -268,7 +298,7 @@ void HTTP_route(){
     handleNotFound ();
     return;
   }
-  //to_debug(2,(String)method,uri);
+
   #ifdef ESP_auth_def
     if (!is_authentified()){
       loginRoute();
@@ -298,8 +328,6 @@ void HTTP_route(){
     if(uri == "/restart")return softRestart();
   #endif
 
-  if(httpModel(_firstModel,uri))return;
-
   #ifdef FILE_EDIT
     //list directory
     if(uri == "/list" && method==HTTP_GET)return handleFileList();
@@ -320,6 +348,10 @@ void HTTP_route(){
       return;
     }*/
   #endif
+
+  Serial.print('httpModel  ');
+  Serial.println(uri);
+  if(httpModel(_firstModel,uri))return;
 
   handleNotFound ();
 }
@@ -428,7 +460,14 @@ void nav_menu(){
     return;
   }
 
-  root.printTo(configFile);
+  int bytesWritten = root.printTo(configFile);
+
+  if (bytesWritten > 0) {
+    to_debug(3,"File was written", bytesWritten); 
+  } else {
+    to_debug(3,"File write failed");
+  }
+
   to_debug(3,"Create new menu (nav.json)");
 }
 

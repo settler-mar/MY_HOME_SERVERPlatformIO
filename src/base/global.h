@@ -18,7 +18,7 @@ byte start_init=3*T_PERIOD; //Что б первые 3 секунды после
 void init_main_json(){
     File configFile = SPIFFS.open("/pages_base/main.json", "r");
     if (!configFile) {
-        Serial.println("err 1");
+      //Serial.println("err 1");
       return;
     }
 
@@ -36,7 +36,7 @@ void init_main_json(){
 
     configFile = SPIFFS.open("/pages/main.json", "w");
     if (!configFile) {
-        Serial.println("err w");
+      //Serial.println("err w");
       return;
     }
     JSON.printTo(configFile);  
@@ -44,7 +44,7 @@ void init_main_json(){
 void init_config_json(){
     File configFile = SPIFFS.open("/pages_base/config.json", "r");
     if (!configFile) {
-        Serial.println("err 1");
+      //Serial.println("err 1");
       return;
     }
 
@@ -62,7 +62,7 @@ void init_config_json(){
 
     configFile = SPIFFS.open("/pages/config.json", "w");
     if (!configFile) {
-        Serial.println("err w");
+      //Serial.println("err w");
       return;
     }
     JSON.printTo(configFile);

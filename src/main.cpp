@@ -17,6 +17,8 @@
 //#include <SoftwareSerial.h>
 //#include <Wire.h>
 
+#include "Ticker.h"
+
 #include "../config.h"
 
 #include "base/pre.h"
@@ -191,14 +193,24 @@
   #include "module/ws2812.h"
 #endif
 
-#include "Ticker.h"
+#ifdef WS_DIDGI_PINS
+  #include "module/ws_didgi.h"
+#endif
+
+#ifdef TIME_C
+  #include "module/time.h"
+#endif
+
 void loopDo();
 TickerM timerLoop(loopDo, 1000 / T_PERIOD);
 
 #ifdef MQTT_CLIENT
   void loopMQTT();
-  TickerM timerMQTT(loopDo, 10000);
+  TickerM timerMQTT(loopMQTT, 10000);
 #endif
+
+boolean start_s;
+byte longInterval;
 
 void initModel(){
   #ifdef ANALOG
@@ -296,10 +308,28 @@ void initModel(){
   #ifdef WS2812_PINS
     WS2812Model_init();
   #endif
+
+  #ifdef WS_DIDGI_PINS
+    WS_DIDGI_Model_init();
+  #endif
+
+  #ifdef TIME_C
+    TIME_Model_init();
+  #endif
     //addModel(new TestModel("1"));
   /*addModel(new TestModel("2"));
   addModel(new TestModel("3"));*/
   //addModel(new AnalogModel("1"));
+}
+
+void printFiles() {
+  Serial.println(__FUNCTION__);
+  Dir dir = SPIFFS.openDir("");
+  while (dir.next()) {
+    Serial.print(dir.fileName());
+    Serial.print(" - ");
+    Serial.println(formatBytes(dir.fileSize()));
+  }
 }
 
 void setup() {
@@ -344,17 +374,23 @@ void setup() {
   
   init_global();
   
-  if(!debug_mode){
+  start_s = !debug_mode;
+  #ifndef NOT_DEVISE_ON_DEBUG
+    start_s = true;
+  #endif
+
+  if(start_s){
     timerLoop.start();
     
     initModel();
     #ifdef MQTT_CLIENT
       timerMQTT.start();
       mqtt_init();
-    #endif
+    #endif 
   }
-  
+
   server_init();
+
   #ifdef wifi_ota
     OTA_init();
   #endif
@@ -363,13 +399,18 @@ void setup() {
   to_debug(3,"webSocket init");
   webSocket.begin();
   webSocket.onEvent(webSocketEvent);
-  
+
   if(debug_mode){
     WiFi_AP_begin();
-    return;
-  }
 
-  WiFi_STA_begin ();
+    printFiles();
+
+    #ifdef NOT_DEVISE_ON_DEBUG
+      return;
+    #endif  
+  }else{
+    WiFi_STA_begin ();
+  }
 
   #ifdef Multicast
     mDNS_init();
@@ -402,8 +443,6 @@ void setup() {
     strcat (str1, FR_NAME);
     SSDP.setDeviceType(str1);
     SSDP.begin();
-
-
   #endif
   
   to_debug(3);
@@ -412,15 +451,22 @@ void setup() {
 void loopDo(){
   loopModel(_firstModel);
 
+  longInterval++;
+  if(longInterval>100){
+    config.rssi = (String)WiFi.RSSI();
+    pub_value("lrssi", config.rssi);
+    longInterval = 0;
+  }
+
   if(start_init){
     start_init=start_init-1;
   }
 
-  wifiMulti.run();
+  WiFi_STA_test();
 }
 
 #ifdef MQTT_CLIENT
-  void mqttLoop(){
+  void loopMQTT(){
     mqtt.loop();
     mqtt_connect=mqtt.connected();
 
@@ -435,12 +481,12 @@ void loopDo(){
 #endif
 
 void loop() {
-  if(!debug_mode){
+  if(start_s)  {
     //t_sec = millis() / (1000 / T_PERIOD);
     local_pub_reset();
     
     #ifdef MQTT_CLIENT
-      if(wifiFirstConnected){
+      if(wifiIsConnected){
         timerMQTT.update();
       }
     #endif
@@ -455,6 +501,7 @@ void loop() {
 
   webSocket.loop();
   server.handleClient();
+
   #ifdef wifi_ota
     OTA_loop();
   #endif

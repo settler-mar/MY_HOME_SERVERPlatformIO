@@ -1,6 +1,7 @@
 var ws=false;
 var ws_timer = false;
 var animationEnd = 'webkitAnimationEnd mozAnimationEnd MSAnimationEnd oanimationend animationend';
+var ws_error = 0
 
 function ws_start(){
   if(ws){
@@ -9,10 +10,12 @@ function ws_start(){
     ws.onopen = function () {};
     ws.onerror = function () {};
     ws.onmessage = function () {};
+    ws.terminate()
+    console.log('kill ws')
   }
   
   ws=new WebSocket('ws://'+location.hostname+':81');
-  ws_timer=setInterval(ws_start,2000);
+  //ws_timer=setInterval(ws_start,2000);
   
   ws.onopen = function () {
     console.log('WebSocket Connect');
@@ -21,12 +24,18 @@ function ws_start(){
   
   ws.onerror = function (error) {
     console.log('WebSocket Error ', error);
-    setTimeout(ws_start,1000);
+    ws_error++
+    if(ws_error>600)ws_error=600
+    clearInterval(ws_timer);
+    //ws_timer=setInterval(ws_start,1000+ws_error*100);
   };
   
   ws.onclose = function () {
     console.log('WebSocket connection closed');
-    setTimeout(ws_start,1000);
+    ws_error++
+    if(ws_error>600)ws_error=600
+    clearInterval(ws_timer);
+    //ws_timer=setInterval(ws_start,1000+ws_error*100);
   };
   
   ws.onmessage = function (e) {
@@ -35,10 +44,11 @@ function ws_start(){
     var command = t.shift();
     t = t.join('#');
     var val=parseFloat(t);
-    if(isNaN(val)){
+    if(!isFinite(t) || isNaN(val)){
       val=t;  
     }
     
+    ws_error = 0
     
     if(command=="console"){
       var console_=document.getElementById('console');
@@ -104,6 +114,8 @@ function ws_start(){
           }
           span.addEventListener(animationEnd, removeEl, false);
           el.append(span);
+        }else if(el.hasClass('color_box')){
+          el.style.background = colFromNum(val)
         }else{
           el.innerText=val;
         }

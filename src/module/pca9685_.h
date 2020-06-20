@@ -79,8 +79,8 @@ void PCA9685Model::init(){
 
   load();
 
-  mqtt_add_out(mqtt_analog+"/#");
-  mqtt_add_out(mqtt_d+"/#");
+  subscribe_value(mqtt_analog+"/#");
+  subscribe_value(mqtt_d+"/#");
 
   for (byte i = 0;i<16;i++){
     servoSet(i,type[i]);
@@ -274,8 +274,8 @@ bool PCA9685Model::config_http(String url_){
     mqtt_analog = server.arg("mqtt_analog");
     mqtt_d = server.arg("mqtt_d");
 
-    mqtt_add_out(mqtt_analog+"/#");
-    mqtt_add_out(mqtt_d+"/#");
+    subscribe_value(mqtt_analog+"/#");
+    subscribe_value(mqtt_d+"/#");
 
     byte temp_cnt=0;
     mode=0;

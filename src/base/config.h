@@ -1,4 +1,4 @@
-#define VERSION "3.3.0"
+#define VERSION "3.3.2"
 #define FR_NAME "MHOME"
 
  //период кратности для опроса датчиков (раз в секунду)
@@ -21,6 +21,9 @@
 struct Config_srtuct {
   String mac;
   String my_ip;
+  String ssid;
+  String rssi;
+  
   int temp_interval;
   #ifdef MQTT_CLIENT
     String mqtt_server;
@@ -36,6 +39,10 @@ struct Config_srtuct {
     char* www_password;
   #endif
 } config;
+
+#ifdef ESP_auth_def 
+  String auth_ip ="";
+#endif
 
 struct Config_wifi {
   String ssid;

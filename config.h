@@ -1,10 +1,11 @@
-#define wifi_ota
+//#define wifi_ota
 //#define wifi_update
 #define WEB_REBOOT 
 #define WEB_DEBUG
 //#define Multicast
 //#define NetBios
 //#define LLMNR //не работает ((
+//#define NOT_DEVISE_ON_DEBUG
 //#define SSDP_MODE
 
 #define wifi_ssid "MHOME-AP"
@@ -46,13 +47,13 @@
 //#define ANALOG  { A0 }
 //#define ANALOG_NAME {"А1"}/**/
 
-//#define DIDGI_PINS  { 2 }
+//#define DIDGI_PINS  { 16,0,2 }
 //#define DIDGI_NAME {"D0","D2"}/**/
 
 //#define SERVO_PINS {0}
 //#define SERVO_NAME {"D0"}
 
-//#define ENCODER {{D7,D4}}
+//#define ENCODER {{10,13}}
 //#define ENCODER_NAME {"энкодер"}
 
 //*
@@ -126,3 +127,8 @@
 
 //#define WS2812_PINS {D3}
 //#define WS2812_NAME "WS2812*"
+
+#define WS_DIDGI_PINS D3
+//#define WS_DIDGI_NAME "Clock"
+
+#define TIME_C 2

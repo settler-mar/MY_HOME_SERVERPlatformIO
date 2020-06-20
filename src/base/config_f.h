@@ -16,6 +16,7 @@ void defaultConfig(){
   config.temp_interval=10;
   config.update_dir = "http://192.168.0.108:1881/update";
   config.update_file="base";
+  config.rssi = "0";
 
   #ifdef ESP_auth_def
     config.www_login="admin";
@@ -359,8 +360,8 @@ void main_config(){
   
   #ifdef ESP_auth_def
     if (server.hasArg("www_login")){
-      config.ssid = server.arg("www_login");
-      config.password = server.arg("www_password");
+      config.www_login = StringToCharH(server.arg("www_login"));
+      config.www_password = StringToCharH(server.arg("www_password"));
       saveConfig();
     }
   #endif

@@ -891,3 +891,43 @@ label .multiinput_wrap:first-child [title]:before{
 }
 
 #console_wrap{position: fixed;top: 0;z-index: 999;display: flex;flex-direction: column;}
+
+.colorLine{
+  display: flex;
+  width: 100%;
+  min-height: 20px;
+  position:relative;
+  border: 1px solid #000;
+  margin-top: -1px;
+}
+.colorLine>*{
+  transition: margin 0.1s;
+  cursor: pointer;
+  z-index: 3;
+}
+.colorLine>:hover{
+  margin-top: -7px;
+  margin-bottom: 0px;
+  box-shadow: 0 0 4px 2px #000;
+  z-index: 4;
+  margin-left: -1px;
+  margin-right: -1px;
+  padding: 0  1px;
+}
+.colorLine>:hover:before{
+    content: '';
+    position: absolute;
+    left: 1px;
+    top: -20px;
+    bottom: 22px;
+    right: 1px;
+    background: inherit;
+}
+
+.color_box{
+  display: block;
+  height: 20px;
+  width: 100% !important;
+  border: 1px solid #000;
+  box-shadow: 0 0 0 1px #fff inset;
+}

@@ -1,0 +1,59 @@
+{
+  "type":"form",
+  "data":[
+    {
+      "type":"text",
+      "title":"time",
+      "name":"time"
+    },
+    {
+      "type":"addr_out",
+      "title":"time addres",
+      "name":"time_addr"
+    },
+    {
+      "type":"text",
+      "title":"date",
+      "name":"date"
+    },
+    {
+      "type":"addr_out",
+      "title":"date addres",
+      "name":"date_addr"
+    },
+    {
+      "type":"input",
+      "title":"set time and/or date",
+      "name":"set"
+    },
+    {
+      "type":"addr_in",
+      "title":"dateset addres",
+      "name":"set_addr"
+    },
+    {
+      "type":"select",
+      "title":"Летнее время",
+      "name":"summer_time",
+      "variant":{
+        "0":"Не переходить",
+        "1":"переходить"
+      }
+    },
+    {
+      "type":"input",
+      "title":"time zone",
+      "name":"time_zone"
+    },
+    {
+      "type":"input",
+      "title":"time server",
+      "name":"server"
+    },
+    {
+      "type":"input",
+      "title":"time server update interval",
+      "name":"updateInterval"
+    }
+  ]
+}

@@ -10,7 +10,7 @@ struct local_h  {
 byte local_history_cnt;
 
 void webSocketEvent(uint8_t num, WStype_t type, uint8_t * payload, size_t length) {
-    Serial.println("webSocketEvent");
+    //Serial.println("webSocketEvent");
     switch(type) {
         case WStype_DISCONNECTED:
             to_debug(1,"webSocket",String(num)+" Disconnected!");
@@ -34,20 +34,20 @@ void webSocketEvent(uint8_t num, WStype_t type, uint8_t * payload, size_t length
                     return;
                   }
                 #endif
-                to_debug( 1, "webSocket", "new connect"+ip);
+                to_debug( 1, "webSocket", "new connect "+ip);
 				// send message to client
 				webSocket.sendTXT(num, "Connected");
             }
             break;
         case WStype_TEXT:
             String str_p = uint_8_toString(payload);
-            to_debug( 1, "webSocket", String(num)+") get Text:"+ str_p);
+            to_debug( 1, "webSocket", String(num)+") get Text: "+ str_p);
 
             byte j = str_p.lastIndexOf("#");
 
             String v = str_p.substring(j+1);
             str_p = str_p.substring(0, j);
-            //Serial.println("webSocketEvent local start");
+            Serial.println("webSocketEvent local start");
             ModelSetLocalStart(str_p,v);
             //j = str_p.lastIndexOf(".");
             //String str_p08="";
@@ -102,6 +102,7 @@ void ModelSetLocalStart(String adress,String val){
     //to_debug(2,"local_history_cnt",local_history_cnt);
     //to_debug(2,adress,val);
 
+    
     local_history[local_history_cnt].addr=adress;
     local_history[local_history_cnt].val=val;
     local_history_cnt++;
@@ -134,3 +135,4 @@ void ModelSetLocalStart(String adress,float val){
     //Serial.println("webSocketEvent local pub float");
   ModelSetLocalStart(adress,String(val));
 }
+

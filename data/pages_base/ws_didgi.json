@@ -1,0 +1,65 @@
+{
+  "type":"form",
+  "data":[
+
+    {
+      "type":"input",
+      "title":"Value",
+      "name":"value"
+    },
+    {
+      "type":"addr_in",
+      "title":"value addres",
+      "name":"val_addr"
+    },
+    {
+      "type":"select",
+      "title":"Точки",
+      "name":"dot",
+      "variant":{
+        "0":"OFF",
+        "1":"UP",
+        "2":"DOWN",
+        "3":"All",
+        "4":"2 dot 0.25s",
+        "5":"1(up) dot 0.25s",
+        "6":"1(down) dot 0.25s",
+        "7":"1 jump dot 0.25s",
+        "8":"2 dot 0.5s",
+        "9":"1(up) dot 0.5s",
+        "10":"1(down) dot 0.5s",
+        "11":"1 jump dot 0.5s",
+        "12":"2 dot 1s",
+        "13":"1(up) dot 1s",
+        "14":"1(down) dot 1s",
+        "15":"1 jump dot 1s"
+      }
+    },
+    {
+      "type":"addr_in",
+      "title":"Dot type addr",
+      "name":"dot_addr"
+    },
+    {
+      "type":"color",
+      "title":"Color",
+      "name":"color"
+    },
+    {
+      "type":"addr_in",
+      "title":"Color addres",
+      "name":"color_addr"
+    },
+    {
+      "name":"br",
+      "title":"Яркость",
+      "type":"input"
+    },
+    {
+      "name":"addr_br",
+      "title":"Удаленная установка яркости",
+      "type":"input",
+      "subtype":"addr"
+    }
+  ]
+}

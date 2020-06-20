@@ -236,6 +236,7 @@ function getPost(url, data, callback, type) {
 function arrayToQueryString(array_in) {
   var out = new Array();
   for (var key in array_in) {
+    if(key.length<2)continue;
     if (typeof(array_in[key]) == "object") {
       for (var k in array_in[key]) {
         out.push(key + '[]=' + encodeURIComponent(array_in[key][k]));
@@ -432,7 +433,7 @@ function genControl(data_, json, source) {
     var value = 0;
     var dop = "";
     if (!dop_attr) {
-      value = (json[data.name] || "");
+      value = (typeof(json[data.name])!='undefined'?json[data.name]: "");
       if (data.event) {
         dop += " " + data.event
       }
@@ -473,7 +474,7 @@ function genControl(data_, json, source) {
           if (is_multi) {
             val = (typeof(val) == "object") && typeof(val[dop_attr.index]) != "undefined" ? val[dop_attr.index] : "";
           };
-          
+
           if (tt[j].type == "checkbox") {
             tt[j].title = Math.pow(2, dop_attr.index);
             var v = 0;
@@ -543,7 +544,20 @@ function genControl(data_, json, source) {
       data.type = "flash";
       data.title = type[0];
     }
+    if (type[1] == "color") {
+      data.type = "color";
+      data.title = type[0];
+    }
 
+    if(!data.type){
+      data.type = type[1];
+      if(!data.name){
+        data.name=json.code
+      }
+      if(!json[data.name]){
+        json[data.name] = json.val
+      }
+    }
     data.update = json.code;
     data.value = json.val;
   } else {
@@ -554,11 +568,25 @@ function genControl(data_, json, source) {
     data = data_;
   }
 
+  var value = typeof(json[data.name])!='undefined'?json[data.name]:data.value
+
   if (data.update) data.update_name = data.update;
   if (data.type == "flash") {
     var dop_attr = "update=" + data.update
     out += "<span class='flash' update='" + data.update + "'>";
     out += "</span>";
+  }
+  
+  if (data.type == "color") {
+    var dop_attr = "update=" + data.update
+    if(data.name){
+      out+='<input type=hidden value="'+value+'" name='+data.name+'>'  
+    }
+    out += "<span class='color_box' update='" + data.update + "' style='background:"+colFromNum(value)+"'>";
+    out += "</span>";
+    if(data.enabled  !== false){
+      out+=getColorLine()
+    }
   }
   if (data.type == "text") {
     if (data.update_name && !data.update) {
@@ -568,10 +596,10 @@ function genControl(data_, json, source) {
     if (data.update) {
       var dop_attr = "update=" + data.update + " onchange=ws_test(this)"
       out += "<span " + dop_attr + ">";
-      out += json[data.name];
+      out += value;
       out += "</span>";
     } else {
-      out += json[data.name];
+      out += value;
     }
   }
   if (data.type == "progressbar") {
@@ -582,10 +610,10 @@ function genControl(data_, json, source) {
     if (data.update) {
       var dop_attr = "update=" + data.update + " onchange=ws_test(this)"
       out += "<span " + dop_attr + ">";
-      out += json[data.name];
+      out += value;
       out += "</span>";
       out += "<span " + dop_attr + " class='progressbar' min=" + data.min + " max=" + data.max + ">";
-      v = parseFloat(json[data.name] ? json[data.name] : 0);
+      v = parseFloat(value ? value : 0);
       min = parseFloat(data.min ? data.min : 0);
       max = parseFloat(data.max ? data.max : 0);
       if (min == max) max += 100;
@@ -607,7 +635,7 @@ function genControl(data_, json, source) {
       out += "<span style='width:" + v.toFixed(2) + "%'></span>";
       out += "</span>";
     } else {
-      out += json[data.name];
+      out += value;
     }
   }
   if (data.type == "input") {
@@ -617,7 +645,7 @@ function genControl(data_, json, source) {
     out += genInput(data_, json)
   }
   if (data.type == "multiinput") {
-    var value = json[data.name] || "";
+    var value = value || "";
     if (typeof(value) != "object") {
       value = [value];
     }
@@ -669,7 +697,7 @@ function genControl(data_, json, source) {
       dop_to_span += "on='" + data.state.on + "' "
       dop_to_span += "off='" + data.state.off + "' "
     }
-    val = json[data.name];
+    val = value;
     k = 0;
 
     function gen_ch(j, ch, txt) {
@@ -688,8 +716,8 @@ function genControl(data_, json, source) {
       out += "<span " + dop_to_span + ">" + txt + "</span>"
       out += "</label>"
     }
-    if (typeof(data.value) == "object") {
-      for (var j in data.value) {
+    if (typeof(value) == "object") {
+      for (var j in value) {
         j = parseInt(j);
         if (typeof(val) == "object") {
           ch = val.indexOf(j) >= 0;
@@ -697,14 +725,14 @@ function genControl(data_, json, source) {
           ch = val == j;
         }
 
-        gen_ch(j, ch, data.value[j]);
+        gen_ch(j, ch, value[j]);
       }
     } else {
-      gen_ch(data.title || "", data.value != 0, "");
+      gen_ch(data.title || "", value != 0, "");
     }
   }
   if (data.type == "href") {
-    href = json[data.name]
+    href = value
     txt = json[data.description] || href
 
     if (href) out += '<a href="' + href + '">'
@@ -721,15 +749,15 @@ function genControl(data_, json, source) {
     if (href) out += '</a>'
   }
   if (data.type == "select") {
-    var value = json[data.name];
+    var value = value;
     out += "<select name=" + data.name + ">";
     for (var prop in data.variant) {
       out += "<option value=" + prop + (value == prop ? " selected" : "") + ">" + data.variant[prop] + "</option>";
     }
     out += "</select>";
   }
-  if (data.type.substr(0,4) == "addr") {
-    var value = json[data.name];
+  if (data.type && data.type.substr(0,4) == "addr") {
+    var value = value;
     if (!value) {
       value = "";
     }
@@ -900,6 +928,7 @@ HTMLElement.prototype.hasClass = function(cls) {
 
 function ws_test(el) {
   if (!ws) return;
+  par = false;
   if (el.tagName == "INPUT") {
     if (el.type == "checkbox" || el.type == "radio") {
       val = el.checked ? 255 : 0;
@@ -907,14 +936,32 @@ function ws_test(el) {
       val = el.value;
     }
     addr = el.attributes['update'].value;
-  } else if (el.tagName == "SPAN") {
+  } else if (el.tagName == "SPAN" || el.tagName == "DIV") {
     if (el.parentElement.parentElement.classList.value == "progressbar") {
+      par = el.parentElement.parentElement
       val = el.attributes['value'].value
-      addr = el.parentElement.parentElement.attributes['update'].value;
+      addr = par.attributes['update'].value;
+    }
+    if (el.parentElement.classList.value == "colorLine") {
+      par = el.parentElement.parentElement
+      val = el.attributes['value'].value
+      
+      var box = el.parentElement.parentElement.getElementsByClassName('color_box')[0]
+      addr = box.attributes['update'].value;
+      box.style.backgroundColor =  colFromNum(val)
     }
   } else {
     return;
   }
+  
+  if(par){
+    inputs = par.getElementsByTagName('input')
+    for(input of inputs){
+      input.value = val
+    }
+  }
+  
+  if(addr=='undefined')return false;
 
   str = addr + "#" + val;
   ws.send(str);
@@ -966,4 +1013,60 @@ document.body.onchange = function(event) {
   var parent = event.srcElement.parentElement;
   var els = parent.querySelectorAll('input,select');
   els[0].value = els[1].value + els[2].value
+}
+
+function colFromNum(pos){
+  function toHex(a){
+    return (a<16?'0':'')+a.toString(16)
+  }
+  var r=0;
+  var g=0;
+  var b=0;
+  if(pos==256){
+    r=255;
+    g=255;
+    b=255;
+  }else{
+    pos=pos % 255;
+    pos = pos * 6;
+    if (pos<=255){
+      b=pos;
+      r=255;
+    }else if(pos<510){
+      pos=510-pos;
+      r=pos;
+      b=255;
+    }else if(pos<765){
+      pos=pos-510;
+      g=pos;
+      b=255;
+    }else if(pos<1020){
+      pos=1020-pos
+      b=pos
+      g=255
+    }else if(pos<1275){
+      pos=pos-1020
+      r=pos
+      g=255
+    }else {
+      pos=1530-pos
+      g=pos
+      r=255
+    }
+  }
+
+  return ('#' + toHex(r)+toHex(g)+toHex(b)).toUpperCase()
+}
+
+function getColorLine(){
+  out='<div class="colorLine">'
+  w=98/257;
+  for(i=0;i<257;i++){
+    style='';
+    style+= (i<256)?'width:'+w.toFixed(3)+'%;':'flex-grow: 2;'
+    style+='background:'+colFromNum(i)+';';
+    out+='<div style="'+style+'" onclick=\"ws_test(this)\" value='+i+'></div>';
+  }
+  out+='</div>'
+  return out;
 }

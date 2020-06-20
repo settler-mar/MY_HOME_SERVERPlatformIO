@@ -1,0 +1,386 @@
+#include <Adafruit_NeoPixel.h>
+#include "Ticker.h"
+
+class WS_DIDGI : public BaseModule { 
+  public:  
+    WS_DIDGI(String _name = "ws didgi");  
+    void loop();
+    void menuItem(JsonVariant root);
+    bool config_http(String url);
+    void val(JsonVariant root);
+    void dataIn(String,String);
+
+  private:
+    void dotUpdate();
+
+    Adafruit_NeoPixel pixels = Adafruit_NeoPixel(100, 0, NEO_GRB + NEO_KHZ800);
+
+    void configJson();
+    void load();
+    void init();
+    boolean save();
+    void redraw();
+
+    void displaySegments(int startindex, int number);
+  
+    String url="ws-didgi";
+    String name;
+
+    int color = 0;
+    String value = "----";
+    byte dot = 11;
+    byte br = 200;
+    byte dot_time;
+
+    boolean dot_stat = false;
+
+    String addr_val = "m/ws_didgi/val";
+    String addr_color = "m/ws_didgi/color";
+    String addr_dot = "m/ws_didgi/dot";
+    String addr_br = "m/ws_didgi/br";
+
+    uint32_t colorRGB = 0x1111FF;           // Change this if you want another default color, for example CRGB::Blue
+    uint32_t colorOFF  = 0x000000;      // Color of the segments that are 'disabled'. You can also set it to CRGB::Black
+};
+
+WS_DIDGI::WS_DIDGI(String _name){
+  name = _name;
+
+  configJson();
+  load();
+  init();
+
+  redraw();
+}
+
+void WS_DIDGI::configJson(){
+  File configFile = SPIFFS.open("/pages_base/ws_didgi.json", "r");
+  if (!configFile) {
+    to_debug(3,"Failed to open json file");
+    return;
+  }
+
+  size_t size = configFile.size();
+  std::unique_ptr<char[]> buf(new char[size]);
+  configFile.readBytes(buf.get(), size);
+
+  DynamicJsonBuffer jsonBuffer;
+  JsonObject& JSON = jsonBuffer.parseObject(buf.get());
+
+  JSON["title"]=name;
+  JSON["url"]="/"+url;
+
+  addProtocolList(JSON);
+
+  configFile = SPIFFS.open("/pages/"+url+".json", "w");
+  if (!configFile) {
+    to_debug(3,"Failed to open JSON file for writing");
+    return;
+  }
+  JSON.printTo(configFile);
+  return;
+}
+
+void WS_DIDGI::dotUpdate(){
+  if(dot<4){
+    dot_stat = false;
+    ModelSetLocalStart(url+".dot_st",dot>0);
+    pixels.setPixelColor(14, dot % 2?colorRGB:0);
+    pixels.setPixelColor(15, dot>1?colorRGB:0);
+    pixels.show();  
+    return;
+  }
+  
+  byte t = dot;
+  t = (t - (t % 4))/4;
+  dot_time = T_PERIOD*t/4;
+
+  t = dot - 1;
+  t = t % 4;
+
+  if(dot_stat){
+    if(t == 3){
+      pixels.setPixelColor(14, colorRGB);
+      pixels.setPixelColor(15, 0);
+    }else{
+      pixels.setPixelColor(14, 0);
+      pixels.setPixelColor(15, 0);
+    }
+  }else{
+    if(t == 0){
+      pixels.setPixelColor(14, colorRGB);
+      pixels.setPixelColor(15, colorRGB);
+    }else if(t == 1){
+      pixels.setPixelColor(14, 0);
+      pixels.setPixelColor(15, colorRGB);
+    }else if(t == 2){
+      pixels.setPixelColor(14, colorRGB);
+      pixels.setPixelColor(15, 0);
+    }else{
+      pixels.setPixelColor(14, 0);
+      pixels.setPixelColor(15, colorRGB);
+    }
+  }
+  
+  dot_stat = not dot_stat;
+  ModelSetLocalStart(url+".dot_st",dot_stat);
+  pixels.show();
+}
+
+void WS_DIDGI::redraw(){
+  displaySegments(0, 3); 
+  displaySegments(7, 2);
+  displaySegments(16, 1);    
+  displaySegments(23, 0);
+  pixels.show();
+}
+
+void WS_DIDGI::load(){
+  File configFile = SPIFFS.open("/config/"+url+".json", "r");
+  if (!configFile) {
+    to_debug(3,"Failed to open WS-DIDGI config file for reding");
+    return;
+  }
+  
+  DynamicJsonBuffer jsonBuffer;
+
+  String line = configFile.readStringUntil('\n');
+  JsonObject& root = jsonBuffer.parseObject(line);
+  if (!root.success()) {
+    to_debug(3,"WS didgi read cofig","parseObject() failed");
+    return;
+  }
+
+  value = root["value"].as<String>();
+  addr_val = root["val_addr"].as<String>();
+  addr_color = root["color_addr"].as<String>();
+  addr_dot = root["dot_addr"].as<String>();
+  addr_br = root["addr_br"].as<String>();
+  color = StringToInt(root["color"].as<String>());
+  if(color>257)color=256;
+  dot = StringToInt(root["dot"].as<String>());
+  br = StringToInt(root["br"].as<String>());
+}
+
+bool WS_DIDGI::save(){
+  DynamicJsonBuffer jsonBuffer;
+  JsonObject& root = jsonBuffer.createObject();
+
+  //генерируем массив
+  root["color"] = color;
+  root["value"] = value;
+  root["dot"] = dot;
+  root["val_addr"] = addr_val;
+  root["color_addr"] = addr_color;
+  root["dot_addr"] = addr_dot;
+  root["br"] = br;
+  root["addr_br"] = addr_br;
+
+  File configFile = SPIFFS.open("/config/"+url+".json", "w");
+  if (!configFile) {
+    to_debug(3,"Failed to open config file for writing"); 
+    return false;
+  }else{
+    root.printTo(configFile);
+    configFile.close();
+  }
+
+  init();
+  redraw();
+  return true;
+}
+
+void WS_DIDGI::displaySegments(int startindex, int number) {
+  if(number == 32){
+    number = 12;
+  }else if(number == 95){
+    number = 13;
+  }else if(number == 45){
+    number = 14;
+  }else if(number > 96){
+    number = 15 + number - 97;
+  }else if(number > 64){
+    number = 15 + number - 65;
+  }else{
+    number = number - 48;
+  }
+  if(number>20){
+    number = 12;
+  }
+
+  byte numbers[] = {
+    0b00111111, // 0    
+    0b00000110, // 1
+    0b01011011, // 2
+    0b01001111, // 3
+    0b01100110, // 4
+    0b01101101, // 5
+    0b01111101, // 6
+    0b00000111, // 7
+    0b01111111, // 8
+    0b01101111, // 9   
+    0b01100011, // º              10
+    0b01011100, // º lower        11
+    0b00000000, // Empty          12
+    0b00001000, // _   13
+    0b01000000, // -   14
+    0b01110111, // a 15
+    0b01111100, // b 16
+    0b00111001, // C(elcius)      17
+    0b01011110, //D 18
+    0b01111001,// e 19
+    0b01110001, // F(ahrenheit)   20
+  };
+
+  for (int i = 0; i < 7; i++) {
+    pixels.setPixelColor(i + startindex, ((numbers[number] & 1 << i) == 1 << i) ? colorRGB : 0);
+  } 
+}
+
+void WS_DIDGI::init(){
+  subscribe_value(addr_val);
+  subscribe_value(addr_br);
+  subscribe_value(addr_color);
+  subscribe_value(addr_dot);
+
+  pixels.setPin(WS_DIDGI_PINS);
+  pixels.updateLength(7*4+2);
+  //pixels.updateType(NEO_GRB + NEO_KHZ800);
+  //pixels.setPin(pin);
+  pixels.begin();
+  pixels.setBrightness(255);
+
+  colorRGB = color_wheel_br(color ,br);
+  dotUpdate();
+}
+
+void WS_DIDGI::loop(){
+  if(dot>0){
+    dot_time--;
+    if(dot_time==0){
+      dotUpdate();
+    }
+  }
+}
+
+void WS_DIDGI::menuItem(JsonVariant root){
+  JsonArray& array = root;
+  JsonObject& data = array.createNestedObject();
+  data["title"]=name;
+  data["url"]="/#"+url;
+}
+
+bool WS_DIDGI::config_http(String url_){
+  if(url_!="/"+url) return false;
+
+  DynamicJsonBuffer jsonBuffer;
+  JsonObject& root = jsonBuffer.createObject();
+
+  if (server.hasArg("color")){
+    value = server.arg("value");
+    addr_val = server.arg("val_addr");
+    addr_color = server.arg("color_addr");
+    addr_dot = server.arg("dot_addr");
+    addr_br = server.arg("addr_br");
+    color = StringToInt(server.arg("color"));
+    if(color>257)color=256;
+    dot = StringToInt(server.arg("dot"));
+    br = StringToInt(server.arg("br"));
+  }
+
+  root["color"] = color;
+  root["value"] = value;
+  root["dot"] = dot;
+  root["val_addr"] = addr_val;
+  root["color_addr"] = addr_color;
+  root["dot_addr"] = addr_dot;
+  root["br"] = br;
+  root["addr_br"] = addr_br;
+
+  if (server.hasArg("color")){
+    if(save()){
+      root["msg"]="Data updated.";   
+    }else{
+      root["err"]="Data updated error.";
+    }
+  }
+
+  String out;
+  root.printTo(out);
+  server.send ( 200, "text/html", out );
+  return true;
+}
+
+void WS_DIDGI::val(JsonVariant root){
+  JsonArray& array = root;
+  JsonObject& data = array.createNestedObject();
+  data["title"]=name;
+  data["href"]="/#"+url;
+
+  JsonArray& array2=data.createNestedArray("data");
+  {
+    JsonObject& data = array2.createNestedObject();
+    data["code"]=url+".color";
+    data["type"]="out.color";
+    data["val"]=color;
+    data["mqtt"]=addr_color;
+  }
+  {
+    JsonObject& data = array2.createNestedObject();
+    data["code"]=url+".br";
+    data["type"]="in.analog";
+    data["val"]=br;  
+    data["mqtt"]=addr_br;
+  }
+  {
+    JsonObject& data = array2.createNestedObject();
+    data["code"]=url+".txt";
+    data["type"]="in.text";
+    data["val"]=value;
+    data["mqtt"]=addr_val;
+  }
+  {
+    JsonObject& data = array2.createNestedObject();
+    data["code"]=url+".dot_st";
+    data["type"]="in.didgi";
+    data["val"]=dot_stat;
+  }
+}
+
+void WS_DIDGI::dataIn(String addr,String val){
+  if(addr=="l"+url+".color" or addr == addr_color){
+    color = StringToInt(val);
+    colorRGB = color_wheel_br(color ,br);
+    redraw();
+    return;
+  }
+
+  if(addr=="l"+url+".br" or addr == addr_br){
+    br = StringToInt(val);
+    colorRGB = color_wheel_br(color ,br);
+    redraw();
+    return;
+  }
+
+  if(addr=="l"+url+".dot" or addr == addr_dot){
+    dot =  StringToInt(val);
+    dotUpdate();
+    redraw();
+    return;
+  }
+
+  if(addr=="l"+url+".txt" or addr == addr_val){
+    val.replace(":", "");
+    value = val.substring(0,4);
+    redraw();
+    return;
+  }
+}
+
+void WS_DIDGI_Model_init() {
+  #ifdef WS_DIDGI_NAME
+    addModel(new WS_DIDGI(WS_DIDGI_NAME));
+  #else
+    addModel(new WS_DIDGI());
+  #endif
+}

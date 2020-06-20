@@ -2,7 +2,7 @@
 #define NET_HELPER
 
 byte WIFI_conetcion_error = 0;
-bool wifiFirstConnected = false;
+bool wifiIsConnected = false;
 
 String printEncryptionType(int thisType) {
   // read the encryption type and print out the name:
@@ -33,6 +33,7 @@ String GetMacAddress()
 
   return  result;
 }
+
 String GetMacAddressL()
 {
   uint8_t mac[6];
@@ -70,21 +71,24 @@ void handle_wifi_scan() {
   server.send(200, "application/json", root);
 }
 
-
-void onSTAConnected (WiFiEventStationModeConnected ipInfo) {
+void onSTAConnected () {
   to_debug( 2,"Connected to ",WiFi.SSID());
+  pub_value("lwifi", WiFi.SSID());
+  config.ssid = WiFi.SSID();
 }
 
 // Start NTP only after IP network is connected
-void onSTAGotIP (WiFiEventStationModeGotIP ipInfo) {
-  //config.my_ip = IpAddress2String(WiFi.localIP());
+void onSTAGotIP () {
+  config.my_ip = IpAddress2String(WiFi.localIP());
   config.mac=GetMacAddress();
 
   to_debug( 3,"IP address:",config.my_ip);
   to_debug( 2,"MAC address:",config.mac);
 
+  pub_value("lip",config.my_ip);
+
   //digitalWrite (ONBOARDLED, LOW); // Turn on LED
-  wifiFirstConnected = true;
+  wifiIsConnected = true;
 
   //timeClient.begin();
   //timer3.start();
@@ -93,28 +97,46 @@ void onSTAGotIP (WiFiEventStationModeGotIP ipInfo) {
 }
 
 // Manage network disconnection
-void onSTADisconnected (WiFiEventStationModeDisconnected event_info) {
-    to_debug(3, "Disconnected from SSID: ", event_info.ssid.c_str ());
-    to_debug(3, "Reason: ", event_info.reason);
+void onSTADisconnected () {
+    //to_debug(3, "Disconnected from SSID: ", event_info.ssid.c_str ());
+    //to_debug(3, "Reason: ", event_info.reason);
     //digitalWrite (ONBOARDLED, HIGH); // Turn off LED
 
-    wifiFirstConnected = false;
+    wifiIsConnected = false;
+    pub_value("lwifi"," ");
+    pub_value("lip"," ");
+
+    config.my_ip = "";
+    config.ssid = "";
     //NTP.stop(); // NTP sync can be disabled to avoid sync errors
     //WiFi.reconnect ();
     //timer3.stop();
 }
 
+void WiFi_STA_test(){
+  boolean st = (wifiMulti.run()== WL_CONNECTED);
+  if(st != wifiIsConnected){
+    if(st){
+      onSTAConnected();
+      onSTAGotIP();
+    }else{
+      onSTADisconnected();
+    }
+    wifiIsConnected = st;
+  };
+}
+
 boolean WiFi_STA_begin(){
+  to_debug(2,"WiFi","STA begin");
   WiFi.mode(WIFI_STA);
   to_debug(1);
 
-  static WiFiEventHandler e1, e2, e3;
-  e1 = WiFi.onStationModeGotIP (onSTAGotIP);// As soon WiFi is connected, start NTP Client
-  e2 = WiFi.onStationModeDisconnected (onSTADisconnected);
-  e3 = WiFi.onStationModeConnected (onSTAConnected);
+  //WiFi.onStationModeGotIP (onSTAGotIP);// As soon WiFi is connected, start NTP Client
+  //WiFi.onStationModeDisconnected (onSTADisconnected);
+  //WiFi.onStationModeConnected (onSTAConnected);
 
   //WiFi.begin ( StringToChar(ssid), StringToChar(pass));
-  //WiFi_STA_test();
+  WiFi_STA_test();
 
   //to_debug( 2,"Connected to ",ssid);
   //to_debug( 1,"Password",pass);
@@ -140,54 +162,57 @@ boolean WiFi_AP_begin(){
   }
 
   config.my_ip = IpAddress2String(WiFi.softAPIP());
+  config.ssid = wifi_ssid;
   to_debug( 2,"SSID ",wifi_ssid);
   to_debug( 1,"Password",wifi_password);
   to_debug( 1,"IP", WiFi.softAPIP());
+  pub_value("lwifi",wifi_ssid);
+  pub_value("lip",config.my_ip);
 }
 
 bool downloadFile(String url,String save_to){
   //Serial.println("[HTTP] Start download " + url + " >> " + save_to);
   bool out;
   out=false;
-      HTTPClient http;
+  HTTPClient http;
 
-      // configure traged server and url
-      //http.begin("https://192.168.1.12/test.html", "7a 9c f4 db 40 d3 62 5a 6e 21 bc 5c cc 66 c8 3e a1 45 59 38"); //HTTPS
-      //http.begin("http://192.168.1.12/test.html"); //HTTP
-      http.begin(url);
+  // configure traged server and url
+  //http.begin("https://192.168.1.12/test.html", "7a 9c f4 db 40 d3 62 5a 6e 21 bc 5c cc 66 c8 3e a1 45 59 38"); //HTTPS
+  //http.begin("http://192.168.1.12/test.html"); //HTTP
+  http.begin(url);
 
-      // start connection and send HTTP header
-      int httpCode = http.GET();
+  // start connection and send HTTP header
+  int httpCode = http.GET();
 
-      // httpCode will be negative on error
-      if(httpCode > 0) {
-          // HTTP header has been send and Server response header has been handled
-          //Serial.printf("[HTTP] GET... code: %d\n", httpCode);
+  // httpCode will be negative on error
+  if(httpCode > 0) {
+      // HTTP header has been send and Server response header has been handled
+      //Serial.printf("[HTTP] GET... code: %d\n", httpCode);
 
-          // file found at server
-          if(httpCode == HTTP_CODE_OK) {
-              String payload = http.getString();
-              //Serial.println(payload);
-              //Serial.println("[HTTP] load - ok");
-              to_debug(2,payload,"- load");
-              File f = SPIFFS.open("/"+save_to, "w");
-              if (!f) {
-                to_debug(2,"[HTTP] Failed to open file for writing");
-                //Serial.println("[HTTP] Failed to open file for writing");
-              }else{
-                //Serial.println("[HTTP] Save - ok");
-                //f.print(payload);
-                http.writeToStream(&f);
-                f.close();
-                out=true;
-              }
+      // file found at server
+      if(httpCode == HTTP_CODE_OK) {
+          String payload = http.getString();
+          //Serial.println(payload);
+          //Serial.println("[HTTP] load - ok");
+          to_debug(2,payload,"- load");
+          File f = SPIFFS.open("/"+save_to, "w");
+          if (!f) {
+            to_debug(2,"[HTTP] Failed to open file for writing");
+            //Serial.println("[HTTP] Failed to open file for writing");
+          }else{
+            //Serial.println("[HTTP] Save - ok");
+            //f.print(payload);
+            http.writeToStream(&f);
+            f.close();
+            out=true;
           }
-      } else {
-          to_debug(2,"[HTTP] GET... failed",http.errorToString(httpCode).c_str());
-          //Serial.printf("[HTTP] GET... failed, error: %s\n", http.errorToString(httpCode).c_str());
       }
-      http.end();
-      return out;
+  } else {
+      to_debug(2,"[HTTP] GET... failed",http.errorToString(httpCode).c_str());
+      //Serial.printf("[HTTP] GET... failed, error: %s\n", http.errorToString(httpCode).c_str());
+  }
+  http.end();
+  return out;
 }
 
 void listNetworks() {

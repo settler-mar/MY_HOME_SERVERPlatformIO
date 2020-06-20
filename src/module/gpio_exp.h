@@ -201,7 +201,7 @@ bool GPIO_EXP_Model::config_http(String url_){
 
     mqtt =server.arg("mqtt");
     if(role!=65535){
-      mqtt_add_out(mqtt+"/#");
+        subscribe_value(mqtt+"/#");
     }
 
     role=0;

@@ -22,10 +22,8 @@ class SI7021Model : public BaseModule {
     //SI7021 sensor;
     Adafruit_Si7021 sensor = Adafruit_Si7021();
 
-    #ifdef MQTT_CLIENT
-        String mqtt_temp;
-        String mqtt_hum;
-    #endif
+    String mqtt_temp;
+    String mqtt_hum;
 
     boolean active;
     int intrval;
@@ -117,10 +115,8 @@ bool SI7021Model::config_http(String url_){
     active = true;
   }
 
-  #ifdef MQTT_CLIENT
-    root["mqtt_temp"] = mqtt_temp;
-    root["mqtt_hum"] = mqtt_hum;
-  #endif
+  root["mqtt_temp"] = mqtt_temp;
+  root["mqtt_hum"] = mqtt_hum;
   root["intrval"]=intrval;
 
   if (server.hasArg("intrval")){

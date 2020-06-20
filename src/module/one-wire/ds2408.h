@@ -25,7 +25,7 @@ class ds2408 : public OWModule {
 						mqtt = conf["mqtt"].as<String>();
 					}
 					if(role!=255){
-						mqtt_add_out(mqtt+"/#");
+						subscribe_value(mqtt+"/#");
 					}
 				#endif
 				setPortVal(start^invert_);
@@ -154,7 +154,7 @@ void ds2408::saveParams(File configFile){
 	configFile.println();
 
   if(role!=255){
-    mqtt_add_out(mqtt+"/#");
+    subscribe_value(mqtt+"/#");
   }
 
 }
