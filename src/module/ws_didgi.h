@@ -95,8 +95,7 @@ void WS_DIDGI::dotUpdate(){
   t = (t - (t % 4))/4;
   dot_time = T_PERIOD*t/4;
 
-  t = dot - 1;
-  t = t % 4;
+  t = dot % 4;
 
   if(dot_stat){
     if(t == 3){
@@ -151,7 +150,6 @@ void WS_DIDGI::load(){
     return;
   }
 
-  value = root["value"].as<String>();
   addr_val = root["val_addr"].as<String>();
   addr_color = root["color_addr"].as<String>();
   addr_dot = root["dot_addr"].as<String>();
@@ -168,7 +166,6 @@ bool WS_DIDGI::save(){
 
   //генерируем массив
   root["color"] = color;
-  root["value"] = value;
   root["dot"] = dot;
   root["val_addr"] = addr_val;
   root["color_addr"] = addr_color;
@@ -191,6 +188,7 @@ bool WS_DIDGI::save(){
 }
 
 void WS_DIDGI::displaySegments(int startindex, int number) {
+  number = value.charAt(number);
   if(number == 32){
     number = 12;
   }else if(number == 95){

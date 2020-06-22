@@ -13,8 +13,8 @@
 
 #define FILE_EDIT //+
 
-//#define SDA 0
-//#define SCL 2
+#define SDA D2
+#define SCL D1
 
 //#define DEBUG_ENABLE
 #define UN_drebizg 2 //
@@ -132,3 +132,10 @@
 //#define WS_DIDGI_NAME "Clock"
 
 #define TIME_C 2
+// 0 - NO RTC
+// URTCLIB_MODEL_DS1307 1
+// URTCLIB_MODEL_DS3231 2
+// URTCLIB_MODEL_DS3232 3
+//#define TIME_C_ADDR 0x68
+
+//#define DEBUG_NTPClient

@@ -54,6 +54,16 @@
       "type":"input",
       "title":"time server update interval",
       "name":"updateInterval"
+    },
+    {
+      "type":"text",
+      "title":"temperature",
+      "name":"temp_val"
+    },
+    {
+      "type":"addr_out",
+      "title":"temperature addr",
+      "name":"temp_addr"
     }
   ]
 }

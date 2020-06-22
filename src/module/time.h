@@ -1,6 +1,10 @@
 #include <WiFiUdp.h>
 #include <NTPClient.h>
 
+#if(TIME_C > 0)
+  #include "uRTCLib.h"
+#endif
+
 class TIME_Module : public BaseModule { 
   public:  
     TIME_Module();  
@@ -18,7 +22,10 @@ class TIME_Module : public BaseModule {
     void parseDateTime(String);
     unsigned int parseTime(String,unsigned int);
     unsigned int parseDate(String,unsigned int);
-  
+    unsigned int TimeToTs(byte,byte,byte);
+    unsigned int DateToTs(byte,byte,int);
+
+    //void printRTC();
     String url="clock";
     String name = "clock";
 
@@ -28,6 +35,7 @@ class TIME_Module : public BaseModule {
     String time_addr = "m/clock/time";
     String date_addr = "m/clock/date";
     String set_addr = "m/clock/set";
+    String temp_addr = "m/clock/temp";
     String server_url = "ntp.time.in.ua";
 
     WiFiUDP ntpUDP;
@@ -35,6 +43,14 @@ class TIME_Module : public BaseModule {
 
     unsigned long updateInterval = 60000;
     byte upd = 0;
+
+    boolean first_init = true;
+
+    #if(TIME_C > 0)
+      byte upd_t = 0;
+      uRTCLib rtc;
+      void updateRTC();
+    #endif
 };
 
 TIME_Module::TIME_Module(){
@@ -42,6 +58,17 @@ TIME_Module::TIME_Module(){
   load();
   init();
 }
+
+
+#if(TIME_C > 0)
+  void TIME_Module::updateRTC(){
+    to_debug(3,"set RTC");
+    timeClient.fixedTime(false);
+    timeClient.getFormattedDate();
+    //printRTC();
+    rtc.set(timeClient.getSeconds(), timeClient.getMinutes(), timeClient.getHours(), timeClient.Wday+1, timeClient.date, timeClient.month, timeClient.year-2000);
+  }
+#endif
 
 void TIME_Module::configJson(){
   File configFile = SPIFFS.open("/pages_base/time.json", "r");
@@ -62,6 +89,12 @@ void TIME_Module::configJson(){
 
   addProtocolList(JSON);
 
+  #if(TIME_C < 2 )
+    JsonArray& root = JSON["data"];
+    removeItemByName(root,"temp_val");
+    removeItemByName(root,"temp_addr");
+  #endif
+
   configFile = SPIFFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open JSON file for writing");
@@ -69,6 +102,24 @@ void TIME_Module::configJson(){
   }
   JSON.printTo(configFile);
   return;
+}
+
+unsigned int TIME_Module::TimeToTs(byte h,byte m,byte s){
+  return (h*60+m)*60+s;
+}
+
+unsigned int TIME_Module::DateToTs(byte d,byte m,int y){
+  if(y<100)y+=2000;
+  y-=1970;
+  m-=1;
+  d-=1;
+  byte leap = y%4;
+  unsigned int  d_ = y/4*(365*4+1)+(y%4)*365+(leap>2?1:0)+d;
+  for(;m>0;m--){
+    d_+=timeClient.getDayInMonth(m-1,leap==2);
+  }
+
+  return d_;
 }
 
 unsigned int TIME_Module::parseTime(String str,unsigned int t){
@@ -86,8 +137,8 @@ unsigned int TIME_Module::parseTime(String str,unsigned int t){
     if(it!=5)return t;
     s = StringToInt(str.substring(6,7));
   }
-  t = (h*60+m)*60+s;
-  return t;
+
+  return TimeToTs(h,m,s);
 }
 
 unsigned int TIME_Module::parseDate(String str,unsigned int d_){
@@ -104,18 +155,7 @@ unsigned int TIME_Module::parseDate(String str,unsigned int d_){
   d = StringToInt(str.substring(0,2));
   m = StringToInt(str.substring(3,5));
   y = StringToInt(str.substring(6));
-  if(y<100)y+=2000;
-  y-=1970;
-  m-=1;
-  d-=1;
-
-  byte leap = y%4;
-  d_ = y/4*(365*4+1)+(y%4)*365+(leap>2?1:0)+d;
-  for(;m>0;m--){
-    d_+=timeClient.getDayInMonth(m-1,leap==2);
-  }
-
-  return d_;
+  return DateToTs(d,m,y);
 }
 
 void TIME_Module::parseDateTime(String str){
@@ -139,20 +179,32 @@ void TIME_Module::parseDateTime(String str){
     }
     d = d*86400+ t;
     timeClient.setLocalTimeStamp(d);
+    #if(TIME_C > 0)
+      updateRTC();
+    #endif
     return;
   }else if( it > 0){
     t = parseTime(str,t);
     d = d*86400 + t;
     timeClient.setLocalTimeStamp(d);
+    #if(TIME_C > 0)
+      updateRTC();
+    #endif
     return;
   }else if(id > 0){
     d = parseDate(str,d);
     d = d*86400+ t;
     timeClient.setLocalTimeStamp(d);
+    #if(TIME_C > 0)
+      updateRTC();
+    #endif
     return;
   }else{
     d = strtoul(StringToChar(str), 0, 10);
     timeClient.setTimeStamp(d);
+    #if(TIME_C > 0)
+      updateRTC();
+    #endif
     return;
   }
 }
@@ -177,6 +229,7 @@ void TIME_Module::load(){
   date_addr = root["date_addr"].as<String>();
   set_addr = root["set_addr"].as<String>();
   server_url = root["server"].as<String>();
+  temp_addr = root["temp_addr"].as<String>();
   summer_time = StringToInt(root["summer_time"].as<String>()); 
   if(summer_time>2 or summer_time<0)summer_time = 1;
   zone = StringToInt(root["time_zone"].as<String>());
@@ -193,8 +246,11 @@ bool TIME_Module::save(){
   root["summer_time"] = summer_time;
   root["time_zone"] = zone;
   root["server"] = server_url;
-  root["updateInterval"]=updateInterval;  
-
+  root["updateInterval"]=updateInterval;
+  #if(TIME_C > 0)
+    root["temp_addr"] = temp_addr;
+  #endif
+  
   File configFile = SPIFFS.open("/config/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open config file for writing"); 
@@ -207,6 +263,29 @@ bool TIME_Module::save(){
   init();
   return true;
 }
+/*
+void TIME_Module::printRTC(){
+	Serial.print("RTC DateTime: ");
+
+	Serial.print(rtc.year());
+	Serial.print('/');
+	Serial.print(rtc.month());
+	Serial.print('/');
+	Serial.print(rtc.day());
+
+	Serial.print(' ');
+
+	Serial.print(rtc.hour());
+	Serial.print(':');
+	Serial.print(rtc.minute());
+	Serial.print(':');
+	Serial.print(rtc.second());
+
+	Serial.print(" - Temp: ");
+	Serial.print((float) rtc.temp() / 100);
+
+	Serial.println();
+}*/
 
 void TIME_Module::init(){
   timeClient.setPoolServerName(StringToCharH(server_url));
@@ -214,16 +293,36 @@ void TIME_Module::init(){
   timeClient.hasSammerTime = summer_time;
   timeClient.setTimeOffset(zone);
 
-  if(wifiMulti.run()== WL_CONNECTED){
-    timeClient.forceUpdate();
+  if(first_init){
+    #if(TIME_C > 0)
+      #ifdef TIME_C_ADDR
+        rtc.set_addr(TIME_C_ADDR);
+      #endif
+      rtc.set_model(TIME_C);
+      rtc.refresh();
+
+      unsigned int t = TimeToTs(rtc.hour(),rtc.minute(),rtc.second());
+      unsigned int d = DateToTs(rtc.day(),rtc.month(),rtc.year());
+      d = d*86400 + t;
+      if(	rtc.month()<13 && rtc.day()<32){
+        to_debug(3,"load RTC",d);
+        //printRTC();
+        timeClient.setTimeStamp(d);
+      }
+    #endif
+
+    if(wifiMulti.run()== WL_CONNECTED){
+      #if(TIME_C > 0)
+        if(timeClient.forceUpdate())updateRTC();
+      #else
+        timeClient.forceUpdate();
+      #endif
+    }
+    first_init = false;
   }
 }
 
 void TIME_Module::loop(){
-  if(wifiMulti.run()== WL_CONNECTED){
-    timeClient.update();
-  }
-
   upd++;
   if(upd>=T_PERIOD){
     upd=0;
@@ -237,7 +336,24 @@ void TIME_Module::loop(){
     ModelSetLocalStart(url+".date",d);
     pub_value(date_addr,d);
 
-    timeClient.update();
+    if(wifiMulti.run()== WL_CONNECTED){
+      #if(TIME_C > 0)
+        if(timeClient.update())updateRTC();
+      #else
+        timeClient.update();
+      #endif
+    }
+
+    #if(TIME_C > 0)
+      upd_t++;
+      if(upd_t>=10){
+        upd_t = 0;
+
+        float d = rtc.temp() / 100;
+        ModelSetLocalStart(url+".temp",d);
+        pub_value(temp_addr,d);
+      }
+    #endif
   }
 }
 
@@ -259,6 +375,9 @@ bool TIME_Module::config_http(String url_){
     date_addr = server.arg("date_addr");
     set_addr = server.arg("set_addr");
     server_url = server.arg("server");
+    #if(TIME_C > 0)
+      temp_addr  = server.arg("temp_addr");
+    #endif
     summer_time = StringToInt(server.arg("summer_time"));
     if(summer_time>2 or summer_time<0)summer_time = 1;
     zone = StringToInt(server.arg("time_zone"));
@@ -280,6 +399,10 @@ bool TIME_Module::config_http(String url_){
   root["time_zone"] = zone;
   root["server"] = server_url;
   root["updateInterval"]=updateInterval;
+  #if(TIME_C > 0)
+    root["temp_addr"]=temp_addr;
+    root["temp_val"]=rtc.temp() / 100;  
+  #endif
 
   if (server.hasArg("summer_time")){
     if(save()){
@@ -318,6 +441,15 @@ void TIME_Module::val(JsonVariant root){
     data["val"]=timeClient.getFormattedDate();  
     data["mqtt"]=date_addr;
   }
+  #if(TIME_C > 1)
+  {
+    JsonObject& data = array2.createNestedObject();
+    data["code"]=url+".temp";
+    data["type"]="in.text";
+    data["val"]=rtc.temp() / 100;  
+    data["mqtt"]=temp_addr;
+  }
+  #endif
 }
 
 void TIME_Module::dataIn(String addr,String val,String addr08,byte j){
