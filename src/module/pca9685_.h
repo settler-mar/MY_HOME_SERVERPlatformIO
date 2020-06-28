@@ -101,8 +101,9 @@ void PCA9685Model::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& JSON = jsonBuffer.parseObject(buf.get());
+  DynamicJsonDocument JSON;
+  deserializeJson(JSON, buf.get());
+
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
@@ -114,27 +115,27 @@ void PCA9685Model::configJson(){
     to_debug(3,"Failed to open JSON file for writing");
     return;
   }
-  JSON.printTo(configFile);
+  serializeJson(JSON, configFile);
   return;
 }
 
 void PCA9685Model::menuItem(JsonVariant root){
-  JsonArray& array = root;
-  JsonObject& data = array.createNestedObject();
+  JsonArray array = root;
+  JsonObject data = array.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
 
 void PCA9685Model::val(JsonVariant root){
-  JsonArray& array = root;
-  JsonObject& data = array.createNestedObject();
+  JsonArray array = root;
+  JsonObject data = array.createNestedObject();
   data["href"]="/#"+url;
   data["title"]=name;
-  JsonArray& array2=data.createNestedArray("data");
+  JsonArray array2=data.createNestedArray("data");
 
   word val=1;
   for (int j=0;j<16;j++){
-    JsonObject& data = array2.createNestedObject();
+    JsonObject data = array2.createNestedObject();
     data["code"]=url+".d."+String(j);
     data["type"]="out.didgi";
 
@@ -149,7 +150,7 @@ void PCA9685Model::val(JsonVariant root){
 
   val=1;
   for (int j=0;j<16;j++){
-    JsonObject& data = array2.createNestedObject();
+    JsonObject data = array2.createNestedObject();
     data["code"]=url+".analog."+String(j);
     data["type"]="out.analog";
 
@@ -267,8 +268,8 @@ void PCA9685Model::dataIn(String addr,String val,String addr08,byte j){
 bool PCA9685Model::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& root = jsonBuffer.createObject();
+  DynamicJsonDocument doc;
+  JsonObject root = doc.createObject();
 
   if (server.hasArg("id")){
     mqtt_analog = server.arg("mqtt_analog");
@@ -299,7 +300,7 @@ bool PCA9685Model::config_http(String url_){
   root["mqtt_analog"] = mqtt_analog;
   root["mqtt_d"] = mqtt_d;
 
-  JsonArray& data_t = root.createNestedArray("type");
+  JsonArray data_t = root.createNestedArray("type");
   word val=1;
   for (int j=0;j<16;j++){
     data_t.add(type[j]);
@@ -312,13 +313,13 @@ bool PCA9685Model::config_http(String url_){
       to_debug(3,"Failed to open config file for writing");
       root["err"]="Data updated error.";   
     }else{
-      root.printTo(configFile);
+      serializeJson(root, configFile);
       configFile.close();
       root["msg"]="Data updated.";      
     }
   }
  
-  JsonArray& data_tp = root.createNestedArray("type_type");
+  JsonArray data_tp = root.createNestedArray("type_type");
   val=1;
   for (int j=0;j<16;j++){
     data_tp.add(type[j]);
@@ -328,7 +329,7 @@ bool PCA9685Model::config_http(String url_){
   root["addr_d"] = url+".d";
   root["id"] = addr;
   
-  JsonArray& data3 = root.createNestedArray("type_mode");
+  JsonArray data3 = root.createNestedArray("type_mode");
   val=1;
   for (int j=0;j<16;j++){
     if(val & mode){
@@ -338,13 +339,13 @@ bool PCA9685Model::config_http(String url_){
   }
 
   String out;
-  root.printTo(out);
+  serializeJson(root, out);
   server.send ( 200, "text/html", out );
   return true;
 }
 
 void PCA9685Model::load(){
-  DynamicJsonBuffer jsonBuffer;
+  DynamicJsonDocument root;
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -353,8 +354,8 @@ void PCA9685Model::load(){
   }
 
   String line = configFile.readStringUntil('\n');
-  JsonObject& root = jsonBuffer.parseObject(line);
-  if (!root.success()) {
+  deserializeJson(root, line);
+  if (root.isNull()) {
     to_debug(3,"PCA9685 read cofig","parseObject() failed");
     return;
   }

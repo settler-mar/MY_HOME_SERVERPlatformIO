@@ -40,22 +40,22 @@ void defaultConfig(){
 
 void saveConfigWiFi() {
     File configFile = SPIFFS.open("/config/wifi.json", "w");
-    DynamicJsonBuffer jsonBuffer;
+    DynamicJsonDocument doc;
     for(int i=0;i<wifi_cnt;i++){
-        JsonObject& root = jsonBuffer.createObject();
+        JsonObject root = doc.createObject();
         
         root["ssid"] = wifi_cfg[i].ssid;
         root["password"] = wifi_cfg[i].password;
 
-        root.printTo(configFile);
+        serializeJson(root, configFile);
         configFile.println();
     }
 }
 
 void saveConfig() {
-  DynamicJsonBuffer jsonBuffer;
+  DynamicJsonDocument doc;
   {
-    JsonObject& configJSON = jsonBuffer.createObject();
+    JsonObject configJSON = doc.createObject();
     configJSON["name"] = config.name;
     configJSON["temp_interval"] = config.temp_interval;
     configJSON["update_dir"] = config.update_dir;
@@ -66,11 +66,11 @@ void saveConfig() {
       to_debug(3,"Failed to open config file for writing");
       return;
     }
-    configJSON.printTo(configFile);
+    serializeJson(configJSON, configFile);
   }
 
   /*{
-    JsonObject& configJSON = jsonBuffer.createObject();
+    JsonObject configJSON = doc.createObject();
     //configJSON["ssid"] = config.ssid;
     //configJSON["password"] = config.password;
 
@@ -79,12 +79,12 @@ void saveConfig() {
       to_debug(3,"Failed to open config file for writing");
       return;
     }
-    configJSON.printTo(configFile);
+    serializeJson(configJSON, configFile);
   }*/
 
   #ifdef MQTT_CLIENT
     {
-      JsonObject& configJSON = jsonBuffer.createObject();
+      JsonObject configJSON = doc.createObject();
       configJSON["mqtt_server"] = config.mqtt_server;
       configJSON["mqtt_user"] = config.mqtt_user;
       configJSON["mqtt_pass"] = config.mqtt_pass;
@@ -94,13 +94,13 @@ void saveConfig() {
         to_debug(3,"Failed to open config file for writing");
         return;
       }
-      configJSON.printTo(configFile);
+      serializeJson(configJSON, configFile);
     }
   #endif
 
   #ifdef ESP_auth_def
     {
-      JsonObject& configJSON = jsonBuffer.createObject();
+      JsonObject configJSON = doc.createObject();
       configJSON["www_login"] = config.www_login;
       configJSON["www_password"] = config.www_password;
       
@@ -109,7 +109,7 @@ void saveConfig() {
         to_debug(3,"Failed to open config file for writing");
         return;
       }
-      configJSON.printTo(configFile);
+      serializeJson(configJSON, configFile);
     }
   #endif
 
@@ -137,10 +137,10 @@ bool loadConfigOld() {
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& configJSON = jsonBuffer.parseObject(buf.get());
+  DynamicJsonDocument configJSON;
+  deserializeJson(configJSON, buf.get());
 
-  if (!configJSON.success()) {
+  if (configJSON.isNull()) {
     to_debug(3,"Failed to parse config file");
     return false;
   }
@@ -188,7 +188,7 @@ bool loadConfigOld() {
   to_debug();
   if(config.temp_interval<3)config.temp_interval=5;
   
-  configJSON.prettyPrintTo(out);
+  serializeJsonPretty(configJSON,out);
   to_debug(3,out);
   to_debug(3,"Config old load");
 
@@ -212,10 +212,10 @@ bool loadConfig() {
     std::unique_ptr<char[]> buf(new char[size]);
     configFile.readBytes(buf.get(), size);
 
-    DynamicJsonBuffer jsonBuffer;
-    JsonObject& configJSON = jsonBuffer.parseObject(buf.get());
+    DynamicJsonDocument configJSON;
+    deserializeJson(configJSON, buf.get());
 
-    if (!configJSON.success()) {
+    if (configJSON.isNull()) {
       to_debug(3,"Failed to parse config file");
       return false;
     }
@@ -236,10 +236,10 @@ bool loadConfig() {
         std::unique_ptr<char[]> buf(new char[size]);
         configFile.readBytes(buf.get(), size);
 
-        DynamicJsonBuffer jsonBuffer;
-        JsonObject& configJSON = jsonBuffer.parseObject(buf.get());
+        DynamicJsonDocument configJSON;
+        deserializeJson(configJSON, buf.get());
 
-        if (!configJSON.success()) {
+        if (configJSON.isNull()) {
           to_debug(3,"Failed to parse mqtt config file");
         }else{
           config.mqtt_user = clearString(configJSON["mqtt_user"]);
@@ -261,10 +261,10 @@ bool loadConfig() {
         std::unique_ptr<char[]> buf(new char[size]);
         configFile.readBytes(buf.get(), size);
 
-        DynamicJsonBuffer jsonBuffer;
-        JsonObject& configJSON = jsonBuffer.parseObject(buf.get());
+        DynamicJsonDocument configJSON;
+        deserializeJson(configJSON, buf.get());
 
-        if (!configJSON.success()) {
+        if (configJSON.isNull()) {
           to_debug(3,"Failed to parse user config file");
         }else{
           config.www_login = StringToCharH(configJSON["www_login"].as<String>());
@@ -291,13 +291,13 @@ bool loadConfig() {
       debug_mode = true;
       to_debug(3,"Failed to open wifi config file");
     }else{
-      DynamicJsonBuffer jsonBuffer;
+      DynamicJsonDocument configFile;
 
       while(configFile.available()) {
         String line = configFile.readStringUntil('\n');
-        JsonObject& configJSON = jsonBuffer.parseObject(line); 
+        deserializeJson(configFile, line); 
         
-        if (!configJSON.success()) {
+        if (configJSON.isNull()) {
             to_debug(3,"Failed to parse wifi config line file");
         }else{
             wifi_cfg[wifi_cnt].ssid = configJSON["ssid"].as<String>();
@@ -366,14 +366,14 @@ void main_config(){
     }
   #endif
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& configJSON = jsonBuffer.createObject();
+  DynamicJsonDocument doc;
+  JsonObject configJSON = doc.createObject();
   
   //configJSON["ssid"] = config.ssid;
   //configJSON["password"] = config.password;
 
-  JsonArray& data_ssid = configJSON.createNestedArray("network");
-  JsonArray& data_pass = configJSON.createNestedArray("network_pass");
+  JsonArray data_ssid = configJSON.createNestedArray("network");
+  JsonArray data_pass = configJSON.createNestedArray("network_pass");
 
   for(int i=0;i<wifi_cnt;i++){
     data_ssid.add(wifi_cfg[i].ssid);
@@ -402,7 +402,7 @@ void main_config(){
   configJSON["nm_name"] = GetNmName();
 
   String out;
-  configJSON.printTo(out);
+  serializeJson(configJSON, out);
   server.send ( 200, "text/html", out );
   
   return;

@@ -31,7 +31,7 @@ ReSender::ReSender(int i,String name_){
 }
 
 void ReSender::load(){
-  DynamicJsonBuffer jsonBuffer;
+  DynamicJsonDocument root;
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -40,8 +40,8 @@ void ReSender::load(){
   }
 
   String line = configFile.readStringUntil('\n');
-  JsonObject& root = jsonBuffer.parseObject(line);
-  if (!root.success()) {
+  deserializeJson(root, line);
+  if (root.isNull()) {
     to_debug(3,"parseObject() failed");
     return;
   }
@@ -59,8 +59,8 @@ void ReSender::load(){
 }
 
 void ReSender::menuItem(JsonVariant root){
-  JsonArray& array = root;
-  JsonObject& data = array.createNestedObject();
+  JsonArray array = root;
+  JsonObject data = array.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
@@ -68,8 +68,8 @@ void ReSender::menuItem(JsonVariant root){
 bool ReSender::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& root = jsonBuffer.createObject();
+  DynamicJsonDocument doc;
+  JsonObject root = doc.createObject();
 
   if (server.hasArg("id")){
     mode_cnt=0;
@@ -110,11 +110,11 @@ bool ReSender::config_http(String url_){
       }
     }
 
-    JsonArray& mode_to = root.createNestedArray("to");
-    JsonArray& mode_from = root.createNestedArray("from");
-    JsonArray& mode_mo = root.createNestedArray("mode");
-    JsonArray& mode_ch = root.createNestedArray("check");
-    JsonArray& mode_val = root.createNestedArray("val");
+    JsonArray mode_to = root.createNestedArray("to");
+    JsonArray mode_from = root.createNestedArray("from");
+    JsonArray mode_mo = root.createNestedArray("mode");
+    JsonArray mode_ch = root.createNestedArray("check");
+    JsonArray mode_val = root.createNestedArray("val");
 
     for ( i = 0; i < mode_cnt; i++ ) {
       mode_to.add(to_[i]);
@@ -128,17 +128,17 @@ bool ReSender::config_http(String url_){
       to_debug(3,"Failed to open config file for writing"); 
       return false;
     }else{
-      root.printTo(configFile);
+      serializeJson(root, configFile);
       configFile.close();
       reSubscribe();
     }
   }
 
-  JsonArray& data = root.createNestedArray("mode");
-  JsonArray& data_m = root.createNestedArray("mode_mode");
-  JsonArray& data_a = root.createNestedArray("mode_addr_to");
-  JsonArray& data_c = root.createNestedArray("mode_check");
-  JsonArray& data_v = root.createNestedArray("mode_val");
+  JsonArray data = root.createNestedArray("mode");
+  JsonArray data_m = root.createNestedArray("mode_mode");
+  JsonArray data_a = root.createNestedArray("mode_addr_to");
+  JsonArray data_c = root.createNestedArray("mode_check");
+  JsonArray data_v = root.createNestedArray("mode_val");
   for (int j=0;j<mode_cnt;j++){
     data.add(from_[j]);
     data_a.add(to_[j]);
@@ -149,7 +149,7 @@ bool ReSender::config_http(String url_){
 
   root["id"] = url;
   String out;
-  root.printTo(out);
+  serializeJson(root, out);
   server.send ( 200, "text/html", out );
   return true;
 }
@@ -165,8 +165,9 @@ void ReSender::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& JSON = jsonBuffer.parseObject(buf.get());
+  DynamicJsonDocument JSON;
+  deserializeJson(JSON, buf.get());
+
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
@@ -178,7 +179,7 @@ void ReSender::configJson(){
     to_debug(3,"Failed to open JSON file for writing");
     return;
   }
-  JSON.printTo(configFile);
+  serializeJson(JSON, configFile);
   return;
 };
 /*void ReSender::val(JsonVariant root){

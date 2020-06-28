@@ -53,11 +53,11 @@ String GetNmName(){
 // ---------------- сканирование сети на доступные точки доступа
 void handle_wifi_scan() {
   int n = WiFi.scanNetworks();
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& json = jsonBuffer.createObject();
-  JsonArray& networks = json.createNestedArray("networks");
+  DynamicJsonDocument doc;
+  JsonObject json = doc.createObject();
+  JsonArray networks = json.createNestedArray("networks");
   for (int i = 0; i < n; i++) {
-    JsonObject& data = networks.createNestedObject();
+    JsonObject data = networks.createNestedObject();
     String enc=printEncryptionType(WiFi.encryptionType(i));
     data["ssid"] = WiFi.SSID(i);
     data["pass"] = (WiFi.encryptionType(i) == ENC_TYPE_NONE) ? "" : "*";
@@ -67,7 +67,7 @@ void handle_wifi_scan() {
     data["enc"] = enc;
   }
   String root;
-  json.printTo(root);
+  serializeJson(json,root);
   server.send(200, "application/json", root);
 }
 

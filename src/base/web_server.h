@@ -163,12 +163,12 @@ void handleFileList() {
 void main_values(){
   Serial.println("Generate values json");
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonArray& root = jsonBuffer.createArray();
+  DynamicJsonDocument doc;
+  JsonArray root = doc.createArray();
 
   {
-    JsonArray& array = root;
-    JsonObject& data = array.createNestedObject();
+    JsonArray array = root;
+    JsonObject data = array.createNestedObject();
     data["title"]="ip";
     data["href"]="";
     data["code"]="ip";
@@ -176,8 +176,8 @@ void main_values(){
     data["val"]=config.my_ip;
   }
   {
-    JsonArray& array = root;
-    JsonObject& data = array.createNestedObject();
+    JsonArray array = root;
+    JsonObject data = array.createNestedObject();
     data["title"]="ssid";
     data["href"]="";
     data["code"]="wifi";
@@ -185,8 +185,8 @@ void main_values(){
     data["val"]=config.ssid;
   }
   {
-    JsonArray& array = root;
-    JsonObject& data = array.createNestedObject();
+    JsonArray array = root;
+    JsonObject data = array.createNestedObject();
     data["title"]="rssi";
     data["href"]="";
     data["code"]="rssi";
@@ -197,7 +197,7 @@ void main_values(){
   valModel(_firstModel,root);
 
   String out;
-  root.printTo(out);
+  serializeJson(root, out);
   server.send ( 200, "text/html", out );
 }
 
@@ -254,8 +254,8 @@ void firmware_config(){
 }
 
 void main_i2c(){
-  DynamicJsonBuffer jsonBuffer;
-  JsonArray& root = jsonBuffer.createArray();
+  DynamicJsonDocument doc;
+  JsonArray root = doc.createArray();
 
   byte error, address;
   int nDevices;
@@ -271,7 +271,7 @@ void main_i2c(){
  
     if (error == 0)
     {
-      JsonObject& data = root.createNestedObject();
+      JsonObject data = root.createNestedObject();
       data["addr"]="0x"+PrintBytes(address);
       data["status"]="ok";
  
@@ -279,14 +279,14 @@ void main_i2c(){
     }
     else if (error==4)
     {
-      JsonObject& data = root.createNestedObject();
+      JsonObject data = root.createNestedObject();
       data["addr"]="0x"+PrintBytes(address);
       data["status"]="err";
     }    
   }
 
   String out;
-  root.printTo(out);
+  serializeJson(root, out);
   server.send ( 200, "text/html", out );
 }
 
@@ -362,22 +362,22 @@ void indexPage(){
 }
 
 void nav_menu_config(){
-  DynamicJsonBuffer jsonBuffer;
-  JsonArray& root = jsonBuffer.createArray();
+  DynamicJsonDocument doc;
+  JsonArray root = doc.createArray();
 
   {
-    JsonObject& data = root.createNestedObject();
+    JsonObject data = root.createNestedObject();
     data["title"]="Base";
     data["url"]="/#config";
   }
   {
-    JsonObject& data = root.createNestedObject();
+    JsonObject data = root.createNestedObject();
     data["title"]="WI-FI";
     data["url"]="/#config-wifi";
   }
   #ifdef MQTT_CLIENT
     {
-      JsonObject& data = root.createNestedObject();
+      JsonObject data = root.createNestedObject();
       data["title"]="Mqtt";
       data["url"]="/#config-mqtt";
     }
@@ -385,7 +385,7 @@ void nav_menu_config(){
 
   #ifdef ESP_auth_def
     {
-      JsonObject& data = root.createNestedObject();
+      JsonObject data = root.createNestedObject();
       data["title"]="User";
       data["url"]="/#config-user";
     }
@@ -397,21 +397,21 @@ void nav_menu_config(){
     return;
   }
 
-  root.printTo(configFile);
+  serializeJson(root, configFile);
   to_debug(3,"Create new menu (nav_config.json)");
 }
 
 void nav_menu(){
-  DynamicJsonBuffer jsonBuffer;
-  JsonArray& root = jsonBuffer.createArray();
+  DynamicJsonDocument doc;
+  JsonArray root = doc.createArray();
   {
-    JsonObject& data = root.createNestedObject();
+    JsonObject data = root.createNestedObject();
     data["title"]="Status";
     data["url"]="/";
   }
 
   {
-    JsonObject& data = root.createNestedObject();
+    JsonObject data = root.createNestedObject();
     data["title"]="Configuration";
     data["url"]="/#config";
   }
@@ -420,7 +420,7 @@ void nav_menu(){
 
   #ifdef FILE_EDIT
   {
-    JsonObject& data = root.createNestedObject();
+    JsonObject data = root.createNestedObject();
     data["title"]="File manager";
     data["url"]="/edit";
   }
@@ -428,19 +428,19 @@ void nav_menu(){
 
   #ifdef wifi_ota
     {
-      JsonObject& data = root.createNestedObject();
+      JsonObject data = root.createNestedObject();
       data["title"]="ON OTA";
       data["url"]="/wifi_ota";
     }
    #endif
    #ifdef wifi_update
     {
-      JsonObject& data = root.createNestedObject();
+      JsonObject data = root.createNestedObject();
       data["title"]="UPDATE FROM NET";
       data["url"]="/auto_update";
     }
     {
-      JsonObject& data = root.createNestedObject();
+      JsonObject data = root.createNestedObject();
       data["title"]="UPDATE spiffs";
       data["url"]="/auto_update_spiffs";
     }
@@ -448,7 +448,7 @@ void nav_menu(){
 
   #ifdef WEB_REBOOT
   {
-    JsonObject& data = root.createNestedObject();
+    JsonObject data = root.createNestedObject();
     data["title"]="restart";
     data["url"]="/restart";
   }
@@ -460,7 +460,7 @@ void nav_menu(){
     return;
   }
 
-  int bytesWritten = root.printTo(configFile);
+  int bytesWritten = serializeJson(root, configFile);
 
   if (bytesWritten > 0) {
     to_debug(3,"File was written", bytesWritten); 

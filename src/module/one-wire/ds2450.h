@@ -1,7 +1,7 @@
 class ds2450 : public OWModule { 
     public:
       ds2450(OneWire  ds_,byte* addr_,JsonVariant config_): OWModule( ds_,addr_,config_){
-        JsonObject& conf = config_;
+        JsonObject conf = config_;
         
         if(conf.containsKey("mqtt")){
           mqtt = conf["mqtt"].as<String>();
@@ -59,14 +59,14 @@ void ds2450::setParamsServer(){
 }
 
 void ds2450::configParams(JsonVariant conf,byte is_local){
-  JsonObject& c = conf;
+  JsonObject c = conf;
 
   c["mqtt"]= mqtt;
 
   if(is_local){
     c["local_name"] = local_name;
 
-    JsonArray& data = c.createNestedArray("val");
+    JsonArray data = c.createNestedArray("val");
     for(byte i=0;i<4;i++){
         data.add(value[i]);
     }
@@ -74,15 +74,15 @@ void ds2450::configParams(JsonVariant conf,byte is_local){
 }
 
 void ds2450::saveParams(File configFile){
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& root = jsonBuffer.createObject();
+  DynamicJsonDocument doc;
+  JsonObject root = doc.createObject();
 
-  JsonArray& data = root.createNestedArray("addr");
+  JsonArray data = root.createNestedArray("addr");
   getAddr(data);
 
   configParams(root,0);
 
-  root.printTo(configFile);
+  serializeJson(root, configFile);
   configFile.println();
 }
 
@@ -130,11 +130,11 @@ void ds2450::loop(){
 }
 
 void ds2450::val(JsonVariant root){
-  JsonObject& data = root;
-  JsonArray& array=data.createNestedArray("data");
+  JsonObject data = root;
+  JsonArray array=data.createNestedArray("data");
 
   for(byte i=0;i<4;i++){
-    JsonObject& data = array.createNestedObject();
+    JsonObject data = array.createNestedObject();
     data["code"]=local_name+"."+String(i);
     data["type"]="in.analog";
     data["val"]=value[i];

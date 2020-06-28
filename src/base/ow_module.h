@@ -20,7 +20,7 @@ void OWModule::selectThis(){
 }
 
 void OWModule::getAddr(JsonVariant d){
-  JsonArray& data = d;
+  JsonArray data = d;
   for (int j=0;j<8;j++){
     data.add(addr[j]);
   }

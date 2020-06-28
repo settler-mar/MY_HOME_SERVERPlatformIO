@@ -26,9 +26,8 @@ void init_main_json(){
     std::unique_ptr<char[]> buf(new char[size]);
     configFile.readBytes(buf.get(), size);
 
-    DynamicJsonBuffer jsonBuffer;
-    JsonObject& JSON = jsonBuffer.parseObject(buf.get());
-
+    DynamicJsonDocument JSON;
+    deserializeJson(JSON, buf.get());
 
     #ifndef MQTT_CLIENT
       removeItemByName(JSON["data"],"mqtt");
@@ -39,7 +38,7 @@ void init_main_json(){
       //Serial.println("err w");
       return;
     }
-    JSON.printTo(configFile);  
+    serializeJson(JSON, configFile);  
 }
 void init_config_json(){
     File configFile = SPIFFS.open("/pages_base/config.json", "r");
@@ -52,9 +51,8 @@ void init_config_json(){
     std::unique_ptr<char[]> buf(new char[size]);
     configFile.readBytes(buf.get(), size);
 
-    DynamicJsonBuffer jsonBuffer;
-    JsonObject& JSON = jsonBuffer.parseObject(buf.get());
-
+    DynamicJsonDocument JSON;
+    deserializeJson(JSON, buf.get());
 
     #ifndef NARODMON_CLIENT
       removeItemByName(JSON["data"],"nm_name");
@@ -65,7 +63,7 @@ void init_config_json(){
       //Serial.println("err w");
       return;
     }
-    JSON.printTo(configFile);
+    serializeJson(JSON, configFile);
 }
 
 void init_global(){

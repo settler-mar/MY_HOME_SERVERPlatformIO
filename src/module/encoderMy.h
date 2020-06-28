@@ -33,8 +33,9 @@ void EncoderMY::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& JSON = jsonBuffer.parseObject(buf.get());
+  DynamicJsonDocument JSON;
+  deserializeJson(JSON, buf.get());
+
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
@@ -45,12 +46,12 @@ void EncoderMY::configJson(){
     to_debug(3,"Failed to open JSON file for writing");
     return;
   }
-  JSON.printTo(configFile);
+  serializeJson(JSON, configFile);
   return;
 }
 
 void EncoderMY::loadData(){
-  DynamicJsonBuffer jsonBuffer;
+  DynamicJsonDocument root;
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -59,8 +60,8 @@ void EncoderMY::loadData(){
   }
 
   String line = configFile.readStringUntil('\n');
-  JsonObject& root = jsonBuffer.parseObject(line);
-  if (!root.success()) {
+  deserializeJson(root, line);
+  if (root.isNull()) {
     to_debug(3,"parseObject() failed");
     return;
   }
@@ -85,14 +86,14 @@ void EncoderMY::loopFast(){
   unsigned char result = enc.process();
   if (result) {
     pub_value(result == DIR_CW?mqtt_right:mqtt_left,"255");
-    to_debug(2,url,result == DIR_CW ? "Right" : "Left");
+    //to_debug(2,url,result == DIR_CW ? "Right" : "Left");
     ModelSetLocalStart(url+(result == DIR_CW ? ".right" : ".left"),255);
   }
 }
 
 void EncoderMY::menuItem(JsonVariant root){
-  JsonArray& array = root;
-  JsonObject& data = array.createNestedObject();
+  JsonArray array = root;
+  JsonObject data = array.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
@@ -102,8 +103,8 @@ bool EncoderMY::config_http(String url_){
 
   if(url_!="/"+url) return false;
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& root = jsonBuffer.createObject();
+  DynamicJsonDocument doc;
+  JsonObject root = doc.createObject();
 
   if (server.hasArg("id")){
     mqtt_right = (String)server.arg("mqtt_right");
@@ -118,7 +119,7 @@ bool EncoderMY::config_http(String url_){
       to_debug(3,"Failed to open config file for writing"); 
       return false;
     }else{
-      root.printTo(configFile);
+      serializeJson(root, configFile);
       configFile.close();
     }
   } 
@@ -128,27 +129,27 @@ bool EncoderMY::config_http(String url_){
   root["id"]="encoder";
   
   String out;
-  root.printTo(out);
+  serializeJson(root, out);
   server.send ( 200, "text/html", out );
   return true;
 }
 
 void EncoderMY::val(JsonVariant root){
-  JsonArray& array = root;
-  JsonObject& data = array.createNestedObject();
+  JsonArray array = root;
+  JsonObject data = array.createNestedObject();
   data["href"]="/#"+url;
   data["title"]=name;
-  JsonArray& array2=data.createNestedArray("data");
+  JsonArray array2=data.createNestedArray("data");
 
   {
-    JsonObject& data = array2.createNestedObject();
+    JsonObject data = array2.createNestedObject();
     data["code"]=url+".left";
     data["type"]="out.flash";
     data["val"]=0; 
     data["mqtt"]=mqtt_left.substring(1);
   }
   {
-    JsonObject& data = array2.createNestedObject();
+    JsonObject data = array2.createNestedObject();
     data["code"]=url+".right";
     data["type"]="out.flash";
     data["val"]=0; 

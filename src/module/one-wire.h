@@ -111,8 +111,8 @@ void oneWireModel::addOW(byte* addr,JsonVariant config_){
 }
 
 void oneWireModel::addOW(byte* addr){
-    DynamicJsonBuffer jsonBuffer;
-    JsonObject& config = jsonBuffer.createObject();
+    DynamicJsonDocument doc;
+    JsonObject config = doc.createObject();
     return addOW(addr,config);
 }
 
@@ -130,8 +130,9 @@ void oneWireModel::configJson(String file,String url){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& JSON = jsonBuffer.parseObject(buf.get());
+  DynamicJsonDocument JSON;
+  deserializeJson(JSON, buf.get());
+
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
@@ -147,7 +148,7 @@ void oneWireModel::configJson(String file,String url){
     to_debug(3,"Failed to open JSON file for writing");
     return;
   }
-  JSON.printTo(configFile);
+  serializeJson(JSON, configFile);
   return;
 }
 void oneWireModel::configJson(String file){
@@ -163,7 +164,7 @@ void oneWireModel::init(){
   configJson("ds2438");
   configJson("ds2450");   
 
-  DynamicJsonBuffer jsonBuffer;
+  DynamicJsonDocument root;
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
     File configFile = SPIFFS.open("/ds.json", "r");
@@ -175,8 +176,8 @@ void oneWireModel::init(){
 
   while(configFile.available()) {
     String line = configFile.readStringUntil('\n');
-    JsonObject& root = jsonBuffer.parseObject(line);
-    if (!root.success()) {
+    deserializeJson(root, line);
+    if (root.isNull()) {
         to_debug(3,"parseObject() failed",line);
         continue;
     }
@@ -199,7 +200,7 @@ ds(pin_)
 }
 
 void oneWireModel::dsItem(byte* addr,JsonVariant item_){
-  JsonObject& itemJson = item_;
+  JsonObject itemJson = item_;
   String code=PrintBytes(addr, 8);
   String href;
   itemJson["code"]=code;
@@ -268,8 +269,8 @@ void oneWireModel::config_http_main(){
   byte addr[8];
   String href;
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonArray& outArray = jsonBuffer.createArray();
+  DynamicJsonDocument doc;
+  JsonArray outArray = doc.createArray();
   
   ds.reset_search();
   while (ds.search(addr)) {
@@ -278,12 +279,12 @@ void oneWireModel::config_http_main(){
     }else{
       String t=String(PrintBytes(addr, 8));
       //to_debug(3,t);
-      JsonObject& itemJson = outArray.createNestedObject();
+      JsonObject itemJson = outArray.createNestedObject();
       dsItem(addr,itemJson);
     }
   }
   String out;
-  outArray.printTo(out);
+  serializeJson(outArray,out);
   server.send ( 200, "text/html", out );
 }
 
@@ -302,8 +303,8 @@ bool oneWireModel::config_http(String url_){
   String option=server.arg("code");
   string_to_addr(option, addr);
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& root = jsonBuffer.createObject();
+  DynamicJsonDocument doc;
+  JsonObject root = doc.createObject();
 
   OWModule* el=find(addr,_firstOWModel);
 
@@ -338,8 +339,8 @@ bool oneWireModel::config_http(String url_){
   }
 
   String out;
-  //params.printTo(out);
-  root.printTo(out);
+  //serializeJson(params,out);
+  serializeJson(root, out);
   server.send ( 200, "text/html", out );
   return true;
 }
@@ -385,8 +386,8 @@ void oneWireModel::loop(){
 }
 
 void oneWireModel::menuItem(JsonVariant root){
-  JsonArray& array = root;
-  JsonObject& data = array.createNestedObject();
+  JsonArray array = root;
+  JsonObject data = array.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
@@ -394,10 +395,10 @@ void oneWireModel::menuItem(JsonVariant root){
 void oneWireModel::val(JsonVariant root,OWModule* ow){
   if(!ow)return;
   
-  DynamicJsonBuffer jsonBuffer;
+  DynamicJsonDocument doc;
   
-  JsonArray& array = root;
-  JsonObject& data = array.createNestedObject();
+  JsonArray array = root;
+  JsonObject data = array.createNestedObject();
   dsItem(ow->getAddr(),data);
 
   data["title"]=data["type"].as<String>()+" ("+data["code_sm"].as<String>()+")";

@@ -1,7 +1,7 @@
 class ds18b20 : public OWModule { 
     public:
       ds18b20(OneWire  ds_,byte* addr_,JsonVariant config_): OWModule( ds_,addr_,config_){
-        JsonObject& conf = config_;
+        JsonObject conf = config_;
       
         if(conf.containsKey("mqtt")){
           mqtt = conf["mqtt"].as<String>();
@@ -45,7 +45,7 @@ void ds18b20::setParamsServer(){
 }
 
 void ds18b20::configParams(JsonVariant conf,byte is_local){
-  JsonObject& c = conf;
+  JsonObject c = conf;
 
   c["mqtt"]= mqtt;
 
@@ -56,15 +56,15 @@ void ds18b20::configParams(JsonVariant conf,byte is_local){
 }
 
 void ds18b20::saveParams(File configFile){
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& root = jsonBuffer.createObject();
+  DynamicJsonDocument doc;
+  JsonObject root = doc.createObject();
 
-  JsonArray& data = root.createNestedArray("addr");
+  JsonArray data = root.createNestedArray("addr");
   getAddr(data);
 
   configParams(root,0);
 
-  root.printTo(configFile);
+  serializeJson(root, configFile);
   configFile.println();
 }
 
@@ -137,7 +137,7 @@ void ds18b20::loop(){
 }
 
 void ds18b20::val(JsonVariant root){
-  JsonObject& data = root;
+  JsonObject data = root;
 
   data["code"]=local_name;
   data["type"]="in.analog";

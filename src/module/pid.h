@@ -56,8 +56,9 @@ void PIDModel::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& JSON = jsonBuffer.parseObject(buf.get());
+  DynamicJsonDocument JSON;
+  deserializeJson(JSON, buf.get());
+
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
@@ -68,7 +69,7 @@ void PIDModel::configJson(){
     to_debug(3,"Failed to open JSON file for writing");
     return;
   }
-  JSON.printTo(configFile);
+  serializeJson(JSON, configFile);
   return;
 }
 
@@ -119,7 +120,7 @@ void PIDModel::upd(){
 } 
 
 void PIDModel::load(){
-  DynamicJsonBuffer jsonBuffer;
+  DynamicJsonDocument root;
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -129,8 +130,8 @@ void PIDModel::load(){
 
   String line = configFile.readStringUntil('\n');
     //Serial.println(line);
-  JsonObject& root = jsonBuffer.parseObject(line);
-  if (!root.success()) {
+  deserializeJson(root, line);
+  if (root.isNull()) {
     to_debug(3,"parseObject() failed");
   }else{
     for( const auto& value : root["pid_temp_in_mqtt"].as<JsonArray>() ) {
@@ -186,8 +187,8 @@ void PIDModel::dataIn(String mqtt_str,String val_s){
 }
 
 bool PIDModel::save(){
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& root = jsonBuffer.createObject();
+  DynamicJsonDocument doc;
+  JsonObject root = doc.createObject();
 
   root["pid_z"]=pid_z;
   root["pid_temp_in_v"]=pid_temp_in_v;
@@ -203,7 +204,7 @@ bool PIDModel::save(){
   root["pid_out_mqtt"]=pid_out_mqtt;
   root["pid_out_mqtt_z"]=pid_out_mqtt_z;
 
-  JsonArray& data = root.createNestedArray("pid_temp_in_mqtt");
+  JsonArray data = root.createNestedArray("pid_temp_in_mqtt");
   for (int j=0;j<pid_temp_in_cnt;j++){
     data.add(pid_temp_in_mqtt[j]);
   }
@@ -213,7 +214,7 @@ bool PIDModel::save(){
     to_debug(3,"Failed to open config file for writing"); 
     return false;
   }else{
-    root.printTo(configFile);
+    serializeJson(root, configFile);
     configFile.close();
   }
 
@@ -224,8 +225,8 @@ bool PIDModel::save(){
 bool PIDModel::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& root = jsonBuffer.createObject();
+  DynamicJsonDocument doc;
+  JsonObject root = doc.createObject();
 
   if (server.hasArg("pid_z_mqtt")){
     pid_temp_in_cnt=0;
@@ -273,7 +274,7 @@ bool PIDModel::config_http(String url_){
     }
   }
   
-  JsonArray& data = root.createNestedArray("pid_temp_in_mqtt");
+  JsonArray data = root.createNestedArray("pid_temp_in_mqtt");
 
   for (int j=0;j<pid_temp_in_cnt;j++){
     //to_debug(3,pid_temp_in_mqtt[j]);
@@ -286,7 +287,7 @@ bool PIDModel::config_http(String url_){
   root["pid_out_relay_mqtt"]=pid_out_relay_mqtt;
 
   String out;
-  root.printTo(out);
+  serializeJson(root, out);
   server.send ( 200, "text/html", out );
   return true;
 }
@@ -340,21 +341,21 @@ void PIDModel::loop(){
 }
 
 void PIDModel::menuItem(JsonVariant root){
-  JsonArray& array = root;
-  JsonObject& data = array.createNestedObject();
+  JsonArray array = root;
+  JsonObject data = array.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
 
 void PIDModel::val(JsonVariant root){
-  JsonArray& array = root;
-  JsonObject& data = array.createNestedObject();
+  JsonArray array = root;
+  JsonObject data = array.createNestedObject();
   data["title"]=name;
   data["href"]="/#"+url;
 
-  JsonArray& array2=data.createNestedArray("data");
+  JsonArray array2=data.createNestedArray("data");
   {
-    JsonObject& data = array2.createNestedObject();
+    JsonObject data = array2.createNestedObject();
     data["code"]=url+".temp_sr";
     data["type"]="in.analog";
     data["min"]="-40";
@@ -363,7 +364,7 @@ void PIDModel::val(JsonVariant root){
     data["mqtt"]=pid_temp_in_v;
   }
   {
-    JsonObject& data = array2.createNestedObject();
+    JsonObject data = array2.createNestedObject();
     data["code"]=url+".temp_z";
     data["type"]="out.analog";
     data["min"]="-40";
@@ -372,7 +373,7 @@ void PIDModel::val(JsonVariant root){
     data["mqtt"]=pid_z_mqtt;
   }
   {
-    JsonObject& data = array2.createNestedObject();
+    JsonObject data = array2.createNestedObject();
     data["code"]=url+".temp_out";
     data["type"]="in.analog";
     data["min"]="-10";
@@ -381,7 +382,7 @@ void PIDModel::val(JsonVariant root){
     data["mqtt"]=pid_out_mqtt_z;
   }
   {
-    JsonObject& data = array2.createNestedObject();
+    JsonObject data = array2.createNestedObject();
     data["code"]=url+".relay";
     data["type"]="in.didgi";
     data["val"]=pid_relay_status;

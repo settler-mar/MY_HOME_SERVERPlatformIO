@@ -40,8 +40,9 @@ void HDC1080Model::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& JSON = jsonBuffer.parseObject(buf.get());
+  DynamicJsonDocument JSON;
+  deserializeJson(JSON, buf.get());
+
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
@@ -52,7 +53,7 @@ void HDC1080Model::configJson(){
     to_debug(3,"Failed to open JSON file for writing");
     return;
   }
-  JSON.printTo(configFile);
+  serializeJson(JSON, configFile);
   return;
 }
 
@@ -71,7 +72,7 @@ void HDC1080Model::init(){
 
   configJson();
 
-  DynamicJsonBuffer jsonBuffer;
+  DynamicJsonDocument root;
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -80,8 +81,8 @@ void HDC1080Model::init(){
   }
 
   String line = configFile.readStringUntil('\n');
-  JsonObject& root = jsonBuffer.parseObject(line);
-  if (!root.success()) {
+  deserializeJson(root, line);
+  if (root.isNull()) {
   to_debug(3,"HDC1080 read cofig","parseObject() failed");
   }else{
     mqtt_temp = root["mqtt_temp"].as<String>();
@@ -104,8 +105,8 @@ HDC1080Model::HDC1080Model(uint8_t addr_,String name_){
 bool HDC1080Model::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& root = jsonBuffer.createObject();
+  DynamicJsonDocument doc;
+  JsonObject root = doc.createObject();
 
   if (server.hasArg("intrval")){
     mqtt_temp = server.arg("mqtt_temp");
@@ -126,7 +127,7 @@ bool HDC1080Model::config_http(String url_){
       to_debug(3,"Failed to open config file for writing");
       root["err"]="Data updated error.";   
     }else{
-      root.printTo(configFile);
+      serializeJson(root, configFile);
       configFile.close();
       root["msg"]="Data updated.";      
     }
@@ -144,7 +145,7 @@ bool HDC1080Model::config_http(String url_){
 
   
   String out;
-  root.printTo(out);
+  serializeJson(root, out);
   server.send ( 200, "text/html", out );
   return true;
 }
@@ -166,27 +167,27 @@ void HDC1080Model::loop(){
 }
 
 void HDC1080Model::menuItem(JsonVariant root){
-  JsonArray& array = root;
-  JsonObject& data = array.createNestedObject();
+  JsonArray array = root;
+  JsonObject data = array.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
 
 void HDC1080Model::val(JsonVariant root){
-  JsonArray& array = root;
-  JsonObject& data = array.createNestedObject();
+  JsonArray array = root;
+  JsonObject data = array.createNestedObject();
   data["href"]="/#"+url;
   data["title"]=name;
-  JsonArray& array2=data.createNestedArray("data");
+  JsonArray array2=data.createNestedArray("data");
   {
-    JsonObject& data = array2.createNestedObject();
+    JsonObject data = array2.createNestedObject();
     data["code"]=url+".temp";
     data["type"]="in.analog";
     data["val"]=temp;  
     data["mqtt"]=mqtt_temp;
   }
   {
-    JsonObject& data = array2.createNestedObject();
+    JsonObject data = array2.createNestedObject();
     data["code"]=url+".hum";
     data["type"]="in.analog";
     data["val"]=hum;  

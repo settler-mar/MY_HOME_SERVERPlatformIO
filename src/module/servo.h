@@ -52,8 +52,9 @@ void ServoModel::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& JSON = jsonBuffer.parseObject(buf.get());
+  DynamicJsonDocument JSON;
+  deserializeJson(JSON, buf.get());
+
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
@@ -69,7 +70,7 @@ void ServoModel::configJson(){
     to_debug(3,"Failed to open JSON file for writing");
     return;
   }
-  JSON.printTo(configFile);
+  serializeJson(JSON, configFile);
   return;
 }
 
@@ -85,7 +86,7 @@ ServoModel::ServoModel(uint8_t p,String name_){
   mqtt_d="/servo_test/didgital-"+String(pin);
   configJson();
 
-  DynamicJsonBuffer jsonBuffer;
+  DynamicJsonDocument root;
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -94,8 +95,8 @@ ServoModel::ServoModel(uint8_t p,String name_){
   }
   
   String line = configFile.readStringUntil('\n');
-  JsonObject& root = jsonBuffer.parseObject(line);
-  if (!root.success()) {
+  deserializeJson(root, line);
+  if (root.isNull()) {
     to_debug(3,"Servo read cofig","parseObject() failed");
   }else{
     mqtt_analog = root["mqtt_analog"].as<String>();
@@ -144,8 +145,8 @@ void ServoModel::updateOut(){
 bool ServoModel::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& root = jsonBuffer.createObject();
+  DynamicJsonDocument doc;
+  JsonObject root = doc.createObject();
 
   if (server.hasArg("id")){
     mqtt_analog = server.arg("mqtt_analog");
@@ -174,7 +175,7 @@ bool ServoModel::config_http(String url_){
       to_debug(3,"Failed to open config file for writing");
       root["err"]="Data updated error.";   
     }else{
-      root.printTo(configFile);
+      serializeJson(root, configFile);
       configFile.close();
       root["msg"]="Data updated.";      
     }
@@ -189,7 +190,7 @@ bool ServoModel::config_http(String url_){
   root["id"]="pin";
 
   String out;
-  root.printTo(out);
+  serializeJson(root, out);
   server.send ( 200, "text/html", out );
   return true;
 }
@@ -219,21 +220,21 @@ void ServoModel::dataIn(String addr,String val_s){
 }
 
 void ServoModel::menuItem(JsonVariant root){
-  JsonArray& array = root;
-  JsonObject& data = array.createNestedObject();
+  JsonArray array = root;
+  JsonObject data = array.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
 
 void ServoModel::val(JsonVariant root){
-  JsonArray& array = root;
-  JsonObject& data = array.createNestedObject();
+  JsonArray array = root;
+  JsonObject data = array.createNestedObject();
   data["href"]="/#"+url;
   data["title"]=name;
-  JsonArray& array2=data.createNestedArray("data");
+  JsonArray array2=data.createNestedArray("data");
 
   {
-    JsonObject& data = array2.createNestedObject();
+    JsonObject data = array2.createNestedObject();
     data["code"]=url+".d";
     data["type"]="out.didgi";
 
@@ -245,7 +246,7 @@ void ServoModel::val(JsonVariant root){
     data["mqtt"]=mqtt_d;
   }
   {
-    JsonObject& data = array2.createNestedObject();
+    JsonObject data = array2.createNestedObject();
     data["code"]=url+".analog";
     data["type"]="out.analog";
 

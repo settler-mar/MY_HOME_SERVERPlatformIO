@@ -30,8 +30,9 @@ void AnalogModel::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& JSON = jsonBuffer.parseObject(buf.get());
+  DynamicJsonDocument JSON;
+  deserializeJson(JSON, buf.get());
+
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
@@ -42,7 +43,7 @@ void AnalogModel::configJson(){
     to_debug(3,"Failed to open JSON file for writing");
     return;
   }
-  JSON.printTo(configFile);
+  serializeJson(JSON, configFile);
   return;
 }
 
@@ -57,7 +58,7 @@ AnalogModel::AnalogModel(uint8_t p,String name_){
   configJson();
 
   pinMode(pin, INPUT);
-  DynamicJsonBuffer jsonBuffer;
+  DynamicJsonDocument root;
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -69,8 +70,9 @@ AnalogModel::AnalogModel(uint8_t p,String name_){
   }
   
   String line = configFile.readStringUntil('\n');
-  JsonObject& root = jsonBuffer.parseObject(line);
-  if (!root.success()) {
+  deserializeJson(root, line);
+
+  if (root.isNull()) {
   to_debug(3,"Analog read cofig","parseObject() failed");
   }else{
     mqtt = root["mqtt"].as<String>();
@@ -86,8 +88,8 @@ AnalogModel::AnalogModel(uint8_t p,String name_){
 bool AnalogModel::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& root = jsonBuffer.createObject();
+  DynamicJsonDocument doc;
+  JsonObject root = doc.createObject();
 
   if (server.hasArg("interval")){
     mqtt = server.arg("mqtt");
@@ -105,7 +107,7 @@ bool AnalogModel::config_http(String url_){
       to_debug(3,"Failed to open config file for writing");
       root["err"]="Data updated error.";   
     }else{
-      root.printTo(configFile);
+      serializeJson(root, configFile);
       configFile.close();
       root["msg"]="Data updated.";      
     }
@@ -116,7 +118,7 @@ bool AnalogModel::config_http(String url_){
   root["local_name"] = url;
   
   String out;
-  root.printTo(out);
+  serializeJson(root, out);
   server.send ( 200, "text/html", out );
   return true;
 }
@@ -133,15 +135,15 @@ void AnalogModel::loop(){
 }
 
 void AnalogModel::menuItem(JsonVariant root){
-  JsonArray& array = root;
-  JsonObject& data = array.createNestedObject();
+  JsonArray array = root;
+  JsonObject data = array.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
 
 void AnalogModel::val(JsonVariant root){
-  JsonArray& array = root;
-  JsonObject& data = array.createNestedObject();
+  JsonArray array = root;
+  JsonObject data = array.createNestedObject();
   data["title"]=name;
   data["href"]="/#"+url;
   data["code"]=url;

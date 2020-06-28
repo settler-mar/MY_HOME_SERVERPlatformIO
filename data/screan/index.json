@@ -1,0 +1,12 @@
+{
+  "type":"menu",
+  "menu":{
+    "items":[
+      {"title":"Время","addr":"lclock.time"},
+      {"title":"Дата","addr":"lclock.date"},
+      {"title":"Ip","addr":"lip"},
+      {"title":"test4"},
+      {"title":"test5"}
+    ]
+  }
+}

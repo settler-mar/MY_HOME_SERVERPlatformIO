@@ -65,8 +65,9 @@ void GPIO_EXP_Model::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& JSON = jsonBuffer.parseObject(buf.get());
+  DynamicJsonDocument JSON;
+  deserializeJson(JSON, buf.get());
+
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
@@ -78,7 +79,7 @@ void GPIO_EXP_Model::configJson(){
     to_debug(3,"Failed to open JSON file for writing");
     return;
   }
-  JSON.printTo(configFile);
+  serializeJson(JSON, configFile);
   return;
 }
 
@@ -114,15 +115,15 @@ void GPIO_EXP_Model::save(){
     return;
   }
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& root = jsonBuffer.createObject();
+  DynamicJsonDocument doc;
+  JsonObject root = doc.createObject();
   
   root["mqtt"]=mqtt;
   root["invert"]=invert;
   root["role"]=role;
   root["mode"]=mode;
 
-  root.printTo(configFile);
+  serializeJson(root, configFile);
   configFile.close();
 
   init();
@@ -168,7 +169,7 @@ GPIO_EXP_Model::GPIO_EXP_Model(GPIO_EXP_STRUCT data){
 }
 
 void GPIO_EXP_Model::load(){
-  DynamicJsonBuffer jsonBuffer;
+  DynamicJsonDocument root;
   
   File configFile = SPIFFS.open("/config/gpio"+PrintBytes(addr)+".json", "r");
   if (!configFile) {
@@ -178,8 +179,8 @@ void GPIO_EXP_Model::load(){
   
   String line = configFile.readStringUntil('\n');
       //Serial.println(line);
-  JsonObject& root = jsonBuffer.parseObject(line);
-  if (!root.success()) {
+  deserializeJson(root, line);
+  if (root.isNull()) {
    Serial.println("parseObject() failed");
    return;
   }
@@ -194,8 +195,8 @@ void GPIO_EXP_Model::load(){
 bool GPIO_EXP_Model::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& root = jsonBuffer.createObject();
+  DynamicJsonDocument doc;
+  JsonObject root = doc.createObject();
 
   if (server.hasArg("id")){
 
@@ -230,8 +231,8 @@ bool GPIO_EXP_Model::config_http(String url_){
     }
   }
   
-  JsonArray& data = root.createNestedArray("role");
-  JsonArray& data_v = root.createNestedArray("val");
+  JsonArray data = root.createNestedArray("role");
+  JsonArray data_v = root.createNestedArray("val");
   word val=1;
   for (int j=0;j<pin_cnt;j++){
     if(val & role){
@@ -243,7 +244,7 @@ bool GPIO_EXP_Model::config_http(String url_){
     val=val*2;
   }
   
-  JsonArray& data2 = root.createNestedArray("invert_");
+  JsonArray data2 = root.createNestedArray("invert_");
   val=1;
   for (int j=0;j<pin_cnt;j++){
     if(val & invert){
@@ -252,7 +253,7 @@ bool GPIO_EXP_Model::config_http(String url_){
     val=val*2;
   }
 
-  JsonArray& data3 = root.createNestedArray("mode");
+  JsonArray data3 = root.createNestedArray("mode");
   val=1;
   for (int j=0;j<pin_cnt;j++){
     if(val & mode){
@@ -271,7 +272,7 @@ bool GPIO_EXP_Model::config_http(String url_){
   }
 
   String out;
-  root.printTo(out);
+  serializeJson(root, out);
   server.send ( 200, "text/html", out );
   return true;
 }
@@ -409,22 +410,22 @@ void GPIO_EXP_Model::dataIn(String addr,String val,String addr08,byte j){
 }
 
 void GPIO_EXP_Model::menuItem(JsonVariant root){
-  JsonArray& array = root;
-  JsonObject& data = array.createNestedObject();
+  JsonArray array = root;
+  JsonObject data = array.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
 
 void GPIO_EXP_Model::val(JsonVariant root){
-  JsonArray& array = root;
-  JsonObject& data = array.createNestedObject();
+  JsonArray array = root;
+  JsonObject data = array.createNestedObject();
   data["href"]="/#"+url;
   data["title"]=name;
-  JsonArray& array2=data.createNestedArray("data");
+  JsonArray array2=data.createNestedArray("data");
 
   word val=1;
   for (int j=0;j<pin_cnt;j++){
-    JsonObject& data = array2.createNestedObject();
+    JsonObject data = array2.createNestedObject();
     data["code"]=url+"."+String(j);
     if(val & role){
       data["type"]="in.didgi";

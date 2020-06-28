@@ -35,8 +35,9 @@ void TM1637::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& JSON = jsonBuffer.parseObject(buf.get());
+  DynamicJsonDocument JSON;
+  deserializeJson(JSON, buf.get());
+
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
@@ -48,7 +49,7 @@ void TM1637::configJson(){
     to_debug(3,"Failed to open JSON file for writing");
     return;
   }
-  JSON.printTo(configFile);
+  serializeJson(JSON, configFile);
   return;
 }
 
@@ -57,7 +58,7 @@ void TM1637::load(){
   addr = 'ltest';
   level = 0;
 
-  DynamicJsonBuffer jsonBuffer;
+  DynamicJsonDocument root;
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -69,8 +70,8 @@ void TM1637::load(){
   }
   
   String line = configFile.readStringUntil('\n');
-  JsonObject& root = jsonBuffer.parseObject(line);
-  if (!root.success()) {
+  deserializeJson(root, line);
+  if (root.isNull()) {
   to_debug(3,"Analog read cofig","parseObject() failed");
   }else{
     addr = root["addr"].as<String>();
@@ -95,8 +96,8 @@ TM1637::TM1637(uint8_t pinClk, uint8_t pinDIO, String name_){
 }
 
 void TM1637::menuItem(JsonVariant root){
-  JsonArray& array = root;
-  JsonObject& data = array.createNestedObject();
+  JsonArray array = root;
+  JsonObject data = array.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url; 
 }
@@ -104,8 +105,8 @@ void TM1637::menuItem(JsonVariant root){
 bool TM1637::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& root = jsonBuffer.createObject();
+  DynamicJsonDocument doc;
+  JsonObject root = doc.createObject();
 
   if (server.hasArg("addr")){
     addr = server.arg("addr");
@@ -121,7 +122,7 @@ bool TM1637::config_http(String url_){
       to_debug(3,"Failed to open config file for writing");
       root["err"]="Data updated error.";   
     }else{
-      root.printTo(configFile);
+      serializeJson(root, configFile);
       configFile.close();
       root["msg"]="Data updated.";      
     }
@@ -132,14 +133,14 @@ bool TM1637::config_http(String url_){
   root["local_name"] = url;
   
   String out;
-  root.printTo(out);
+  serializeJson(root, out);
   server.send ( 200, "text/html", out );
   return true;
 }
 
 void TM1637::val(JsonVariant root){
-  JsonArray& array = root;
-  JsonObject& data = array.createNestedObject();
+  JsonArray array = root;
+  JsonObject data = array.createNestedObject();
   data["title"]=name;
   data["href"]="/#"+url;
   data["code"]=url;

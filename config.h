@@ -47,14 +47,14 @@
 //#define ANALOG  { A0 }
 //#define ANALOG_NAME {"А1"}/**/
 
-//#define DIDGI_PINS  { 16,0,2 }
+#define DIDGI_PINS  { 16,D3,D4,14 }
 //#define DIDGI_NAME {"D0","D2"}/**/
 
 //#define SERVO_PINS {0}
 //#define SERVO_NAME {"D0"}
 
-//#define ENCODER {{10,13}}
-//#define ENCODER_NAME {"энкодер"}
+#define ENCODER {{13,10}}
+#define ENCODER_NAME {"энкодер"}
 
 //*
 //датчик температуры, влажности, давления. питание 3.3В(платки 6 пинов); питание 5В(платки 4 пинов)
@@ -131,11 +131,13 @@
 #define WS_DIDGI_PINS D3
 //#define WS_DIDGI_NAME "Clock"
 
-#define TIME_C 2
+#define TIME_C 0
 // 0 - NO RTC
 // URTCLIB_MODEL_DS1307 1
 // URTCLIB_MODEL_DS3231 2
 // URTCLIB_MODEL_DS3232 3
 //#define TIME_C_ADDR 0x68
 
-//#define DEBUG_NTPClient
+#define SCREAN_NAME "OLED"
+#define SCREAN_TYPE U8G2_SSD1306_128X32_UNIVISION_F_SW_I2C
+#define SCREAN_ROTATE U8G2_R0

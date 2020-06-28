@@ -1,7 +1,7 @@
 class ds2408 : public OWModule { 
 		public:
 			ds2408(OneWire  ds_,byte* addr_,JsonVariant config_): OWModule( ds_,addr_,config_){
-				JsonObject& conf = config_;
+				JsonObject conf = config_;
 				
 				local_name="ds_d."+String(getAddr(1))+":"+String(getAddr(6))+":"+String(getAddr(7));
 				
@@ -98,17 +98,17 @@ void ds2408::setParamsServer(){
 }
 
 void ds2408::configParams(JsonVariant conf,byte is_local){
-	JsonObject& c = conf;
+	JsonObject c = conf;
 
 	byte val=1;
 	if(is_local){
 		byte val_ = (last_satate | last_out);
 
-		JsonArray& data = c.createNestedArray("role");
-		JsonArray& data2 = c.createNestedArray("invert_");   
-		JsonArray& data3 = c.createNestedArray("start");
-		JsonArray& data4 = c.createNestedArray("mode"); 
-		JsonArray& data5 = c.createNestedArray("val");
+		JsonArray data = c.createNestedArray("role");
+		JsonArray data2 = c.createNestedArray("invert_");   
+		JsonArray data3 = c.createNestedArray("start");
+		JsonArray data4 = c.createNestedArray("mode"); 
+		JsonArray data5 = c.createNestedArray("val");
 		for (int j=0;j<8;j++){
 			if(val & role){
 				data.add(val);
@@ -142,15 +142,15 @@ void ds2408::configParams(JsonVariant conf,byte is_local){
 }
 
 void ds2408::saveParams(File configFile){
-	DynamicJsonBuffer jsonBuffer;
-	JsonObject& root = jsonBuffer.createObject();
+	DynamicJsonDocument doc;
+	JsonObject root = doc.createObject();
 
-	JsonArray& data = root.createNestedArray("addr");
+	JsonArray data = root.createNestedArray("addr");
 	getAddr(data);
 
 	configParams(root,0);
 
-	root.printTo(configFile);
+	serializeJson(root, configFile);
 	configFile.println();
 
   if(role!=255){
@@ -308,14 +308,14 @@ void ds2408::dataIn(String addr,String val,String addr08,byte j){
 }
 
 void ds2408::val(JsonVariant root/*,JsonVariant base_*/){
-    JsonObject& data = root;
+    JsonObject data = root;
 
-	/*JsonArray& array = root;
+	/*JsonArray array = root;
 
-	JsonObject& base=base_;*/
+	JsonObject base=base_;*/
 
 	if(a0==0x12){ //для однопортового ds2406
-		//JsonObject& data = array.createNestedObject();
+		//JsonObject data = array.createNestedObject();
 
 		//data["title"]=base["type"].as<String>()+" ("+base["code"].as<String>()+")";
 		//data["url"]=base["href"];
@@ -333,7 +333,7 @@ void ds2408::val(JsonVariant root/*,JsonVariant base_*/){
 		return;
 	}
 
-  JsonArray& array=data.createNestedArray("data");
+  JsonArray array=data.createNestedArray("data");
 	byte val=1;
 	int j=0;
 
@@ -342,7 +342,7 @@ void ds2408::val(JsonVariant root/*,JsonVariant base_*/){
 	}
 	byte val_ = (last_satate | last_out);
 	for (;j<8;){
-		JsonObject& data = array.createNestedObject();
+		JsonObject data = array.createNestedObject();
 		//data["title"]=base["type"].as<String>()+" ("+base["code_sm"].as<String>()+")"+" ["+String(j)+"]";
 		//data["url"]=base["href"];
 		data["code"]=local_name+"."+String(j);

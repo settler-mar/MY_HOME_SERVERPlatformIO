@@ -13,10 +13,6 @@
 #include <ESP8266HTTPClient.h>
 #include <WebSocketsServer.h>
 
-//#include <ESP8266WebServerSecure.h>
-//#include <SoftwareSerial.h>
-//#include <Wire.h>
-
 #include "Ticker.h"
 
 #include "../config.h"
@@ -201,6 +197,10 @@
   #include "module/time.h"
 #endif
 
+#ifdef SCREAN_TYPE
+  #include "module/screan.h"
+#endif
+
 void loopDo();
 TickerM timerLoop(loopDo, 1000 / T_PERIOD);
 
@@ -316,6 +316,10 @@ void initModel(){
   #ifdef TIME_C
     TIME_Model_init();
   #endif
+
+  #ifdef SCREAN_TYPE
+    SCREAN_Model_init();
+  #endif  
     //addModel(new TestModel("1"));
   /*addModel(new TestModel("2"));
   addModel(new TestModel("3"));*/
@@ -383,6 +387,7 @@ void setup() {
     timerLoop.start();
     
     initModel();
+    startInitAddrArhive();
     #ifdef MQTT_CLIENT
       timerMQTT.start();
       mqtt_init();

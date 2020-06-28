@@ -74,8 +74,9 @@ void Progressbar::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& JSON = jsonBuffer.parseObject(buf.get());
+  DynamicJsonDocument JSON;
+  deserializeJson(JSON, buf.get());
+
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
@@ -86,12 +87,12 @@ void Progressbar::configJson(){
     to_debug(3,"Failed to open JSON file for writing");
     return;
   }
-  JSON.printTo(configFile);
+  serializeJson(JSON, configFile);
   return;
 };
 
 void Progressbar::load(){
-  DynamicJsonBuffer jsonBuffer;
+  DynamicJsonDocument root;
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -100,8 +101,8 @@ void Progressbar::load(){
   }
 
   String line = configFile.readStringUntil('\n');
-  JsonObject& root = jsonBuffer.parseObject(line);
-  if (!root.success()) {
+  deserializeJson(root, line);
+  if (root.isNull()) {
     to_debug(3,"parseObject() failed");
     return;
   }
@@ -141,8 +142,8 @@ void Progressbar::init(){
 };
 
 void Progressbar::menuItem(JsonVariant root){
-  JsonArray& array = root;
-  JsonObject& data = array.createNestedObject();
+  JsonArray array = root;
+  JsonObject data = array.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
@@ -151,8 +152,8 @@ bool Progressbar::config_http(String url_){
   if(url_!="/"+url) return false;
   uint8_t i;
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& root = jsonBuffer.createObject();
+  DynamicJsonDocument doc;
+  JsonObject root = doc.createObject();
 
   if (server.hasArg("id")){
     mode_cnt=0;
@@ -234,13 +235,13 @@ bool Progressbar::config_http(String url_){
   root["mqtt_status"]=mqtt_status;
   root["br"]=br;
 
-  JsonArray& mode_min = root.createNestedArray("mode_min");
-  JsonArray& mode_max = root.createNestedArray("mode_max");
-  JsonArray& mode_s = root.createNestedArray("mode");
-  JsonArray& mode_a = root.createNestedArray("addr");
-  JsonArray& color1 = root.createNestedArray("color_min");
-  JsonArray& color2 = root.createNestedArray("color_max");
-  JsonArray& color3 = root.createNestedArray("color_val");
+  JsonArray mode_min = root.createNestedArray("mode_min");
+  JsonArray mode_max = root.createNestedArray("mode_max");
+  JsonArray mode_s = root.createNestedArray("mode");
+  JsonArray mode_a = root.createNestedArray("addr");
+  JsonArray color1 = root.createNestedArray("color_min");
+  JsonArray color2 = root.createNestedArray("color_max");
+  JsonArray color3 = root.createNestedArray("color_val");
   for ( i = 0; i < mode_cnt; i++ ) {
     mode_min.add(val_min[i]);
     mode_max.add(val_max[i]);
@@ -257,7 +258,7 @@ bool Progressbar::config_http(String url_){
       to_debug(3,"Failed to open config file for writing"); 
       return false;
     }else{
-      root.printTo(configFile);
+      serializeJson(root, configFile);
       configFile.close();
     }
 
@@ -267,11 +268,11 @@ bool Progressbar::config_http(String url_){
     }
   }
 
-  JsonArray& data = root.createNestedArray("mode");
-  JsonArray& data_m = root.createNestedArray("mode_mode");
-  JsonArray& mode_color1 = root.createNestedArray("mode_cmin");
-  JsonArray& mode_color2 = root.createNestedArray("mode_cmax");
-  JsonArray& mode_color3 = root.createNestedArray("mode_cval");
+  JsonArray data = root.createNestedArray("mode");
+  JsonArray data_m = root.createNestedArray("mode_mode");
+  JsonArray mode_color1 = root.createNestedArray("mode_cmin");
+  JsonArray mode_color2 = root.createNestedArray("mode_cmax");
+  JsonArray mode_color3 = root.createNestedArray("mode_cval");
   for (int j=0;j<mode_cnt;j++){
     data.add(addr[j]);
     data_m.add(mode[j]);
@@ -284,7 +285,7 @@ bool Progressbar::config_http(String url_){
   root["id"]="progressbar";
   
   String out;
-  root.printTo(out);
+  serializeJson(root, out);
   server.send ( 200, "text/html", out );
   return true;
 }

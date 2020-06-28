@@ -22,8 +22,8 @@ void handleLogin(String uri){
     int method = server.method();
     if(method == HTTP_POST && server.hasArg("user") && server.hasArg("password")){
 
-      DynamicJsonBuffer jsonBuffer;
-      JsonObject& root = jsonBuffer.createObject();
+      DynamicJsonDocument doc;
+      JsonObject root = doc.createObject();
   
       if(
         (server.arg ("user")==config.www_login || config.www_login=="") && 
@@ -37,7 +37,7 @@ void handleLogin(String uri){
       }
 
       String out;
-      root.printTo(out);
+      serializeJson(root, out);
       server.send ( 200, "text/html", out );
     }
   }

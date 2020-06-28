@@ -32,20 +32,18 @@ String formatBytes(size_t bytes){
   }
 }
 
-void addProtocolList(JsonVariant root){
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& array1 = root;
+void addProtocolList(DynamicJsonDocument array1){
   if(!array1.containsKey("types")){
     array1.createNestedObject("types");
   }
-  JsonObject& array2 = array1["types"];
+  JsonObject array2 = array1["types"];
   {
-    JsonArray& resurce = array2.createNestedArray("addr_all");
+    JsonArray resurce = array2.createNestedArray("addr_all");
     {
-      JsonObject& data = resurce.createNestedObject();
+      JsonObject data = resurce.createNestedObject();
       data["type"] = "select";
       data["name"] = "mode";
-      JsonObject& variant = data.createNestedObject("variant");
+      JsonObject variant = data.createNestedObject("variant");
       variant["l"] = "Local";
       #ifdef MQTT_CLIENT
         variant["m"] = "MQTT";
@@ -55,17 +53,17 @@ void addProtocolList(JsonVariant root){
       #endif
     }
     {
-      JsonObject& data = resurce.createNestedObject();
+      JsonObject data = resurce.createNestedObject();
       data["type"] = "parent";
     }
   }
   {
-    JsonArray& resurce = array2.createNestedArray("addr_out");
+    JsonArray resurce = array2.createNestedArray("addr_out");
     {
-      JsonObject& data = resurce.createNestedObject();
+      JsonObject data = resurce.createNestedObject();
       data["type"] = "select";
       data["name"] = "mode";
-      JsonObject& variant = data.createNestedObject("variant");
+      JsonObject variant = data.createNestedObject("variant");
       variant["l"] = "Local";
       #ifdef MQTT_CLIENT
         variant["m"] = "MQTT";
@@ -75,24 +73,24 @@ void addProtocolList(JsonVariant root){
       #endif
     }
     {
-      JsonObject& data = resurce.createNestedObject();
+      JsonObject data = resurce.createNestedObject();
       data["type"] = "parent";
     }
   }
   {
-    JsonArray& resurce = array2.createNestedArray("addr_in");
+    JsonArray resurce = array2.createNestedArray("addr_in");
     {
-      JsonObject& data = resurce.createNestedObject();
+      JsonObject data = resurce.createNestedObject();
       data["type"] = "select";
       data["name"] = "mode";
-      JsonObject& variant = data.createNestedObject("variant");
+      JsonObject variant = data.createNestedObject("variant");
       variant["l"] = "Local";
       #ifdef MQTT_CLIENT
         variant["m"] = "MQTT";
       #endif
     }
     {
-      JsonObject& data = resurce.createNestedObject();
+      JsonObject data = resurce.createNestedObject();
       data["type"] = "parent";
     }
   }
@@ -100,7 +98,7 @@ void addProtocolList(JsonVariant root){
 }
 
 void removeItemByName(JsonVariant root,String name){
-  JsonArray& array = root;
+  JsonArray array = root;
   int arraySize =  array.size();
   for (int i = 0; i< arraySize; i++){
     String name_=array[i]["name"];
@@ -112,7 +110,7 @@ void removeItemByName(JsonVariant root,String name){
 }
 
 void removeItemByValue(JsonVariant root,String name){
-  JsonArray& array = root;
+  JsonArray array = root;
   int arraySize =  array.size();
   for (int i = 0; i< arraySize; i++){
     String name_=array[i];
