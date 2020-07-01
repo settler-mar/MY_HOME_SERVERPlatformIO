@@ -349,8 +349,8 @@ void HTTP_route(){
     }*/
   #endif
 
-  Serial.print('httpModel  ');
-  Serial.println(uri);
+  //Serial.print("httpModel  ");
+  //Serial.println(uri);
   if(httpModel(_firstModel,uri))return;
 
   handleNotFound ();

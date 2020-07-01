@@ -85,7 +85,7 @@ void EncoderMY::loopFast(){
   unsigned char result = enc.process();
   if (result) {
     pub_value(result == DIR_CW?mqtt_right:mqtt_left,"255");
-    to_debug(2,url,result == DIR_CW ? "Right" : "Left");
+    //to_debug(2,url,result == DIR_CW ? "Right" : "Left");
     ModelSetLocalStart(url+(result == DIR_CW ? ".right" : ".left"),255);
   }
 }

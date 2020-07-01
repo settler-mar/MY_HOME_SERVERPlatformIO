@@ -47,14 +47,14 @@
 //#define ANALOG  { A0 }
 //#define ANALOG_NAME {"А1"}/**/
 
-//#define DIDGI_PINS  { 16,0,2 }
+#define DIDGI_PINS  { 16,14,2 }
 //#define DIDGI_NAME {"D0","D2"}/**/
 
 //#define SERVO_PINS {0}
 //#define SERVO_NAME {"D0"}
 
-//#define ENCODER {{10,13}}
-//#define ENCODER_NAME {"энкодер"}
+#define ENCODER {{13,10}}
+#define ENCODER_NAME {"энкодер"}
 
 //*
 //датчик температуры, влажности, давления. питание 3.3В(платки 6 пинов); питание 5В(платки 4 пинов)
@@ -128,14 +128,17 @@
 //#define WS2812_PINS {D3}
 //#define WS2812_NAME "WS2812*"
 
-#define WS_DIDGI_PINS D3
+//#define WS_DIDGI_PINS D3
 //#define WS_DIDGI_NAME "Clock"
 
-#define TIME_C 2
+#define TIME_C 0
 // 0 - NO RTC
 // URTCLIB_MODEL_DS1307 1
 // URTCLIB_MODEL_DS3231 2
 // URTCLIB_MODEL_DS3232 3
 //#define TIME_C_ADDR 0x68
 
-//#define DEBUG_NTPClient
+#define SCREEN_NAME "OLED"
+#define SCREEN_TYPE U8G2_SSD1306_128X32_UNIVISION_F_SW_I2C
+#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0, /* clock=*/ SCL, /* data=*/ SDA, /* reset=*/ U8X8_PIN_NONE)
+//#define SCREEN_ROTATE U8G2_R0

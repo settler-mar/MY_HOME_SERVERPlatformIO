@@ -1,6 +1,10 @@
 #ifndef CONF_CPP
 #define CONF_CPP
 
+#ifndef PI
+  #define PI 3.141592
+#endif
+
 void defaultConfig(){
   //config.ssid = "Settler";
   //config.password = "332018334";

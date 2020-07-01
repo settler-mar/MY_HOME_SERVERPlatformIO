@@ -14,6 +14,7 @@ class BaseModule   // название класса
     BaseModule* next() { return _next;}
     void next(BaseModule* r) { _next = r; }
     
+    virtual void initAddrArhive(){};
   private:
     BaseModule* _next = nullptr;
 };
@@ -80,6 +81,16 @@ void DataSet(BaseModule* model,String addr,String val_s,String addr08,byte j){
     DataSet(model->next(), addr, val_s, addr08, j);
 }
 
+void DataSetStart(String addr,String val_s, String  addr_str08,byte j){
+  if(SPIFFS.exists("/addr/"+addr)){
+    File file = SPIFFS.open("/addr/"+addr, "w");
+    file.print(val_s);
+    file.close();
+  }  
+
+  DataSet(_firstModel,addr,val_s, addr_str08, j);
+}
+
 void pub_value(String addr,byte j,String val){
   String type=addr.substring(0,1); 
   addr=addr.substring(1);
@@ -133,4 +144,62 @@ void subscribe_value(String addr){
   if(type=="l"){
     return;
   }
+}
+
+void loopInitAddrArhive(BaseModule* model){
+    if(!model)return;
+    model->initAddrArhive();
+    loopInitAddrArhive(model->next());
+}
+
+void startInitAddrArhive(){
+  Dir dir = SPIFFS.openDir("/tmp/");
+  while (dir.next()) {
+    SPIFFS.remove(dir.fileName());
+  }
+
+  loopInitAddrArhive(_firstModel);
+
+  dir = SPIFFS.openDir("/addr/");
+  while (dir.next()) {
+    SPIFFS.remove(dir.fileName());
+  }
+
+  Serial.println("Saved addr:");
+  dir = SPIFFS.openDir("/tmp/");
+  while (dir.next()) {
+    String filename = dir.fileName();
+    filename.replace("/tmp/","/addr/");
+    SPIFFS.rename(dir.fileName(), filename);
+    Serial.print("* ");
+    Serial.println(filename);
+  }
+}
+
+void addAddrArhive(String addr){
+  if(SPIFFS.exists("/addr/"+addr)){
+    SPIFFS.rename("/addr/"+addr, "/tmp/"+addr);
+  }else if(!SPIFFS.exists("/tmp/"+addr)){
+    File file = SPIFFS.open("/tmp/"+addr, "w");
+    file.print("-");
+    file.close();
+  }
+}
+
+String getAddrArhive(String addr){
+  if(!SPIFFS.exists("/addr/"+addr)){
+    return "-";
+  }
+  String data="";
+  File f = SPIFFS.open("/addr/"+addr, "r");
+  while (f.available()){
+    data += char(f.read());
+  }
+  f.close();
+  return data;
+}
+
+float getAddrArhiveF(String addr){
+  String v = getAddrArhive(addr);
+  return StringToFloat(v);
 }

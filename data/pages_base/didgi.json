@@ -2,7 +2,7 @@
     "type":"form",
     "data":[
        {
-          "type":"radio",
+          "type":"checkbox",
           "title":"Value",
           "value":{
              "0":"Off",
@@ -13,7 +13,7 @@
           "update_name":"local_name"
        },
        {
-          "type":"radio",
+          "type":"checkbox",
           "title":"Role",
           "value":{
              "0":"Input",
@@ -22,7 +22,7 @@
           "name":"role"
        },
        {
-          "type":"radio",
+          "type":"checkbox",
           "title":"Mode",
           "value":{
             "0":"Triger",
@@ -31,7 +31,7 @@
           "name":"mode"
        },
        {
-          "type":"radio",
+          "type":"checkbox",
           "title":"Invert",
           "value":{
              "0":"Off",
