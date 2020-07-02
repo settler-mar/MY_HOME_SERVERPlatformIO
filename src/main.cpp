@@ -389,6 +389,10 @@ void setup() {
 
   if(start_s){
     timerLoop.start();
+
+    #ifdef NARODMON_CLIENT
+      timerNarodmon.start();
+    #endif
     
     initModel();
     startInitAddrArhive();
@@ -502,6 +506,10 @@ void loop() {
 
     timerLoop.update();  
     loopModelFast(_firstModel);
+    
+    #ifdef NARODMON_CLIENT
+      timerNarodmon.update();
+    #endif
 
     #ifdef Multicast
       mDNS_update();

@@ -21,7 +21,7 @@ void DataSet(BaseModule*, String, String, String, byte);
 
 void loopInitAddrArhive(BaseModule* );
 void startInitAddrArhive();
-void addAddrArhive(String addr);
+void addAddrArhive(String addr,bool onLoad = true, String value = "-");
 String getAddrArhive(String addr);
 float getAddrArhiveF(String addr);
 

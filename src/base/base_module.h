@@ -176,12 +176,18 @@ void startInitAddrArhive(){
   }
 }
 
-void addAddrArhive(String addr){
-  if(SPIFFS.exists("/addr/"+addr)){
-    SPIFFS.rename("/addr/"+addr, "/tmp/"+addr);
-  }else if(!SPIFFS.exists("/tmp/"+addr)){
-    File file = SPIFFS.open("/tmp/"+addr, "w");
-    file.print("-");
+void addAddrArhive(String addr,bool onLoad, String value){
+  String p = "/addr/";
+  if(onLoad){
+    if(SPIFFS.exists("/addr/"+addr)){
+      SPIFFS.rename("/addr/"+addr, "/tmp/"+addr);
+      return;
+    }  
+    p = "/tmp/";
+  }
+  if(!SPIFFS.exists(p+addr)){
+    File file = SPIFFS.open(p+addr, "w");
+    file.print(value);
     file.close();
   }
 }
