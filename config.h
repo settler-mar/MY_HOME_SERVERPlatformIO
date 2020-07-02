@@ -28,7 +28,7 @@
 
 //Протаколы
 //#define MQTT_CLIENT //+
-//#define NARODMON_CLIENT //+
+#define NARODMON_CLIENT //+
 
 //#define PID_NAME {"Kotel PID"}
 //#define TERMOSTAT_NAME {"test"}

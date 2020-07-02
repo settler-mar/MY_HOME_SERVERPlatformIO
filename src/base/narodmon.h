@@ -12,13 +12,6 @@ void narodmon_pub(String addr,String val){
   addAddrArhive(addr,false, val);
 }
 
-void narodmon_send(){}
-  for(byte i = 0;i<narodmon_cnt; i++){
-    String val = getAddrArhive(narodmon_list[i]);
-    narodmon_send(narodmon_list[i], val);
-  }
-}
-
 void narodmon_send(String addr,String val){
  WiFiClient client;
   String buf = "#" + GetNmName()+ "\r\n"; // заголовок
@@ -39,5 +32,12 @@ void narodmon_send(String addr,String val){
           to_debug(2,"narodmon",line);   
         }
       }
+  }
+}
+
+void narodmon_send(){
+  for(byte i = 0;i<narodmon_cnt; i++){
+    String val = getAddrArhive(narodmon_list[i]);
+    narodmon_send(narodmon_list[i], val);
   }
 }
