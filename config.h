@@ -142,3 +142,7 @@
 #define SCREEN_TYPE U8G2_SSD1306_128X32_UNIVISION_F_SW_I2C
 #define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0, /* clock=*/ SCL, /* data=*/ SDA, /* reset=*/ U8X8_PIN_NONE)
 //#define SCREEN_ROTATE U8G2_R0
+
+
+//интересные идеи
+//https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-guides/mesh.html
