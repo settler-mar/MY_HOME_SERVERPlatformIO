@@ -4,9 +4,9 @@ class WS_DIDGI : public BaseModule {
   public:  
     WS_DIDGI(String _name = "ws didgi");  
     void loop();
-    void menuItem(JsonVariant root);
+    void menuItem(JsonDocument& root);
     bool config_http(String url);
-    void val(JsonVariant root);
+    void val(JsonDocument& root);
     void dataIn(String,String,String,byte);
 
   private:
@@ -45,7 +45,7 @@ void WS_DIDGI::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON;
+  DynamicJsonDocument JSON(1024);
   deserializeJson(JSON, buf.get());
 
 
@@ -70,7 +70,7 @@ void WS_DIDGI::load(){
     return;
   }
   
-  DynamicJsonDocument root;
+  DynamicJsonDocument root(1024);
 
   String line = configFile.readStringUntil('\n');
   deserializeJson(root, line);
@@ -82,8 +82,7 @@ void WS_DIDGI::load(){
 }
 
 bool WS_DIDGI::save(){
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   //генерируем массив
   
@@ -109,9 +108,8 @@ void WS_DIDGI::loop(){
 }
 
 
-void WS_DIDGI::menuItem(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void WS_DIDGI::menuItem(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
@@ -119,8 +117,7 @@ void WS_DIDGI::menuItem(JsonVariant root){
 bool WS_DIDGI::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   if (server.hasArg("temp_mqtt")){
 
@@ -142,9 +139,8 @@ bool WS_DIDGI::config_http(String url_){
   return true;
 }
 
-void WS_DIDGI::val(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void WS_DIDGI::val(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["href"]="/#"+url;
   data["code"]=url+".color";

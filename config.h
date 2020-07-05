@@ -1,4 +1,4 @@
-//#define wifi_ota
+//#define wifi_ota //Не файла
 //#define wifi_update
 #define WEB_REBOOT 
 #define WEB_DEBUG
@@ -13,8 +13,8 @@
 
 #define FILE_EDIT //+
 
-#define SDA D2
-#define SCL D1
+//#define SDA D2
+//#define SCL D1
 
 //#define DEBUG_ENABLE
 #define UN_drebizg 2 //
@@ -33,13 +33,16 @@
 //#define PID_NAME {"Kotel PID"}
 //#define TERMOSTAT_NAME {"test"}
 
+//постраничная настройка параметров
 //#define MODES_NAME {"MODES"}
 
 //#define PROGRESS_BAR {D3}
 //#define PROGRESS_BAR_NAME {"Progressbar"}
 
+//Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия
 //#define RESENDER {"Resender"}
 
+//4-digit 7-Segment
 //#define TM1637_PINS {{12,14}}
 //#define TM1637_NAME {"TM1637"}/**/
 
@@ -47,14 +50,14 @@
 //#define ANALOG  { A0 }
 //#define ANALOG_NAME {"А1"}/**/
 
-#define DIDGI_PINS  { 16,D3,D4,14 }
+//#define DIDGI_PINS  { 16,14,2 }
 //#define DIDGI_NAME {"D0","D2"}/**/
 
 //#define SERVO_PINS {0}
 //#define SERVO_NAME {"D0"}
 
-#define ENCODER {{13,10}}
-#define ENCODER_NAME {"энкодер"}
+//#define ENCODER {{13,10}}
+//#define ENCODER_NAME {"энкодер"}
 
 //*
 //датчик температуры, влажности, давления. питание 3.3В(платки 6 пинов); питание 5В(платки 4 пинов)
@@ -75,7 +78,6 @@
 //влажности и температуры
 //#define SI7021_ADDR 
 //#define SI7021_NAME "SI7021*"/**/
-
 
 /*
 //влажности и температуры
@@ -107,7 +109,7 @@
 //#define CCS811 {0x5a}
 //#define CCS811_NAME {"CCS811*"}
 
-//Модуль АЦП
+//Модуль АЦП - не раотает
 /*#define ADS1115_ADDR {0}
 #define ADS1115_NAME {"ADS1115*"}/**/
 
@@ -120,24 +122,30 @@
 //#define PCA9685_NAME {"PCA9685"}/**/
 
 //#define RC433_PINS {D7}
-//#define RC433_NAME {"RC433**"}/**/
+//#define RC433_NAME {"RC433"}/**/
 
+//RFID считыватель 
 //#define RDM6300_ 
 //#define RDM6300_NAME "RDM6300*"/**/
 
 //#define WS2812_PINS {D3}
 //#define WS2812_NAME "WS2812*"
 
-#define WS_DIDGI_PINS D3
+//Семсигметный вывод на основе WS2812
+//#define WS_DIDGI_PINS D3
 //#define WS_DIDGI_NAME "Clock"
 
-#define TIME_C 0
+//#define TIME_C 0
 // 0 - NO RTC
 // URTCLIB_MODEL_DS1307 1
 // URTCLIB_MODEL_DS3231 2
 // URTCLIB_MODEL_DS3232 3
 //#define TIME_C_ADDR 0x68
 
-#define SCREAN_NAME "OLED"
-#define SCREAN_TYPE U8G2_SSD1306_128X32_UNIVISION_F_SW_I2C
-#define SCREAN_ROTATE U8G2_R0
+//#define SCREEN_NAME "OLED"
+//#define SCREEN_TYPE U8G2_SSD1306_128X32_UNIVISION_F_SW_I2C
+//#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0, /* clock=*/ SCL, /* data=*/ SDA, /* reset=*/ U8X8_PIN_NONE)
+
+
+//интересные идеи
+//https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-guides/mesh.html

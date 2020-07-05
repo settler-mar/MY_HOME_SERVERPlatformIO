@@ -4,9 +4,9 @@ class HDC1080Model : public BaseModule {
   public:  
     HDC1080Model(uint8_t addr_,String name_="HDC1080");  
     void loop();
-    void menuItem(JsonVariant root);
+    void menuItem(JsonDocument& root);
     bool config_http(String url);
-    void val(JsonVariant root);
+    void val(JsonDocument& root);
 
   private:
     void configJson();
@@ -40,7 +40,7 @@ void HDC1080Model::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON;
+  DynamicJsonDocument JSON(1024);
   deserializeJson(JSON, buf.get());
 
 
@@ -72,7 +72,7 @@ void HDC1080Model::init(){
 
   configJson();
 
-  DynamicJsonDocument root;
+  DynamicJsonDocument root(1024);
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -105,8 +105,7 @@ HDC1080Model::HDC1080Model(uint8_t addr_,String name_){
 bool HDC1080Model::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   if (server.hasArg("intrval")){
     mqtt_temp = server.arg("mqtt_temp");
@@ -166,16 +165,14 @@ void HDC1080Model::loop(){
   ModelSetLocalStart(url+".hum",hum);
 }
 
-void HDC1080Model::menuItem(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void HDC1080Model::menuItem(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
 
-void HDC1080Model::val(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void HDC1080Model::val(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["href"]="/#"+url;
   data["title"]=name;
   JsonArray array2=data.createNestedArray("data");

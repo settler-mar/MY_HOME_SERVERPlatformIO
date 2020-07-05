@@ -6,9 +6,9 @@ class PCA9685Model : public BaseModule {
   public:  
     PCA9685Model(uint8_t addr_,String name_="PCA9685");
     PCA9685Model(String name_="PCA9685");   
-    void menuItem(JsonVariant root);
+    void menuItem(JsonDocument& root);
     bool config_http(String url);
-    void val(JsonVariant root);
+    void val(JsonDocument& root);
     void dataIn(String,String,String,byte);
     void loop();
   private:
@@ -101,7 +101,7 @@ void PCA9685Model::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON;
+  DynamicJsonDocument JSON(1024);
   deserializeJson(JSON, buf.get());
 
 
@@ -119,16 +119,14 @@ void PCA9685Model::configJson(){
   return;
 }
 
-void PCA9685Model::menuItem(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void PCA9685Model::menuItem(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
 
-void PCA9685Model::val(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void PCA9685Model::val(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["href"]="/#"+url;
   data["title"]=name;
   JsonArray array2=data.createNestedArray("data");
@@ -268,8 +266,7 @@ void PCA9685Model::dataIn(String addr,String val,String addr08,byte j){
 bool PCA9685Model::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   if (server.hasArg("id")){
     mqtt_analog = server.arg("mqtt_analog");
@@ -345,7 +342,7 @@ bool PCA9685Model::config_http(String url_){
 }
 
 void PCA9685Model::load(){
-  DynamicJsonDocument root;
+  DynamicJsonDocument root(1024);
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {

@@ -4,9 +4,9 @@ class PIDModel : public BaseModule {
   public:  
     PIDModel(uint8_t p,String name_="PID");  
     void loop();
-    void menuItem(JsonVariant root);
+    void menuItem(JsonDocument& root);
     bool config_http(String url);
-    void val(JsonVariant root);
+    void val(JsonDocument& root);
     void dataIn(String,String);
   private:
     void configJson();
@@ -56,7 +56,7 @@ void PIDModel::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON;
+  DynamicJsonDocument JSON(1024);
   deserializeJson(JSON, buf.get());
 
 
@@ -120,7 +120,7 @@ void PIDModel::upd(){
 } 
 
 void PIDModel::load(){
-  DynamicJsonDocument root;
+  DynamicJsonDocument root(1024);
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -187,8 +187,7 @@ void PIDModel::dataIn(String mqtt_str,String val_s){
 }
 
 bool PIDModel::save(){
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   root["pid_z"]=pid_z;
   root["pid_temp_in_v"]=pid_temp_in_v;
@@ -225,8 +224,7 @@ bool PIDModel::save(){
 bool PIDModel::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   if (server.hasArg("pid_z_mqtt")){
     pid_temp_in_cnt=0;
@@ -340,16 +338,14 @@ void PIDModel::loop(){
     }
 }
 
-void PIDModel::menuItem(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void PIDModel::menuItem(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
 
-void PIDModel::val(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void PIDModel::val(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["href"]="/#"+url;
 

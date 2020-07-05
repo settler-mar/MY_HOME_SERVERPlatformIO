@@ -2,9 +2,9 @@ class TERMOSTATModel : public BaseModule {
   public:  
     TERMOSTATModel(uint8_t p,String name_="TERMOSTAT");  
     void loop();
-    void menuItem(JsonVariant root);
+    void menuItem(JsonDocument& root);
     bool config_http(String url);
-    void val(JsonVariant root);
+    void val(JsonDocument& root);
     void dataIn(String,String);
   
   private:
@@ -42,7 +42,7 @@ void TERMOSTATModel::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON;
+  DynamicJsonDocument JSON(1024);
   deserializeJson(JSON, buf.get());
 
 
@@ -86,7 +86,7 @@ void TERMOSTATModel::upd(){
 } 
 
 void TERMOSTATModel::load(){
-  DynamicJsonDocument root;
+  DynamicJsonDocument root(1024);
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -140,8 +140,7 @@ void TERMOSTATModel::recalc(){
 }
 
 bool TERMOSTATModel::save(){
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   root["temp_mqtt"]=temp_mqtt;
   root["z_mqtt"]=z_mqtt;
@@ -167,8 +166,7 @@ bool TERMOSTATModel::save(){
 bool TERMOSTATModel::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   if (server.hasArg("temp_mqtt")){
     temp_mqtt=server.arg("temp_mqtt");
@@ -211,16 +209,14 @@ void TERMOSTATModel::loop(){
   recalc();
 }
 
-void TERMOSTATModel::menuItem(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void TERMOSTATModel::menuItem(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
 
-void TERMOSTATModel::val(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void TERMOSTATModel::val(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["href"]="/#"+url;
   data["code"]=url+".relay";

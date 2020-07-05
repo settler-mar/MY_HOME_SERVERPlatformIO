@@ -2,9 +2,9 @@ class AnalogModel : public BaseModule {
   public:  
     AnalogModel(uint8_t p,String name_="Analog pin");  
     void loop();
-    void menuItem(JsonVariant root);
+    void menuItem(JsonDocument& root);
     bool config_http(String url);
-    void val(JsonVariant root);
+    void val(JsonDocument& root);
 
   private:
     void configJson();
@@ -30,7 +30,7 @@ void AnalogModel::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON;
+  DynamicJsonDocument JSON(1024);
   deserializeJson(JSON, buf.get());
 
 
@@ -58,7 +58,7 @@ AnalogModel::AnalogModel(uint8_t p,String name_){
   configJson();
 
   pinMode(pin, INPUT);
-  DynamicJsonDocument root;
+  DynamicJsonDocument root(1024);
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -88,8 +88,7 @@ AnalogModel::AnalogModel(uint8_t p,String name_){
 bool AnalogModel::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   if (server.hasArg("interval")){
     mqtt = server.arg("mqtt");
@@ -134,16 +133,14 @@ void AnalogModel::loop(){
   ModelSetLocalStart(url,level);  
 }
 
-void AnalogModel::menuItem(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void AnalogModel::menuItem(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
 
-void AnalogModel::val(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void AnalogModel::val(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["href"]="/#"+url;
   data["code"]=url;

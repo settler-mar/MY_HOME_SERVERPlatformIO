@@ -751,6 +751,9 @@ function genControl(data_, json, source) {
   if (data.type == "select") {
     var value = value;
     out += "<select name=" + data.name + ">";
+    if(data.variant_list && source.variant_list && source.variant_list[data.variant_list]){
+      data.variant = source.variant_list[data.variant_list]
+    }
     for (var prop in data.variant) {
       out += "<option value=" + prop + (value == prop ? " selected" : "") + ">" + data.variant[prop] + "</option>";
     }

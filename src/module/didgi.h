@@ -2,9 +2,9 @@ class DidgiModel : public BaseModule {
   public:  
     DidgiModel(uint8_t p,String name_="Didgi pin");  
     void loop();
-    void menuItem(JsonVariant root);
+    void menuItem(JsonDocument& root);
     bool config_http(String url);
-    void val(JsonVariant root);
+    void val(JsonDocument& root);
     void dataIn(String,String);
 
   private:
@@ -39,7 +39,7 @@ void DidgiModel::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON;
+  DynamicJsonDocument JSON(1024);
   deserializeJson(JSON, buf.get());
 
 
@@ -64,7 +64,7 @@ DidgiModel::DidgiModel(uint8_t p,String name_){
   mqtt="m/home/room1/Didgi_test";
   configJson();
 
-  DynamicJsonDocument root;
+  DynamicJsonDocument root(1024);
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -86,12 +86,12 @@ DidgiModel::DidgiModel(uint8_t p,String name_){
     invert=StringToInt(root["invert"].as<String>());
   }
 
-  
   if(role){
     subscribe_value(mqtt);
     pinMode(pin, OUTPUT);
   }else{
     pinMode(pin, INPUT);
+    //digitalWrite(pin, LOW);
   }
   to_debug(2,"Didgi init",name_);
 }
@@ -99,8 +99,7 @@ DidgiModel::DidgiModel(uint8_t p,String name_){
 bool DidgiModel::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   if (server.hasArg("pin")){
     mqtt = server.arg("mqtt");
@@ -109,13 +108,13 @@ bool DidgiModel::config_http(String url_){
     mode=0;
     role=0;
     if (server.hasArg("role")){
-        role=StringToInt(server.arg("role"));
+        role=server.arg("role")=="0"?0:1;
     }
     if (server.hasArg("mode")){
-        mode=StringToInt(server.arg("mode"));
+        mode=server.arg("mode")=="0"?0:1;
     }
     if (server.hasArg("invert")){
-        invert=StringToInt(server.arg("invert"));
+        invert=server.arg("invert")=="0"?0:1;
     }
 
     if(role){
@@ -123,6 +122,7 @@ bool DidgiModel::config_http(String url_){
       subscribe_value(mqtt);
     }else{
       pinMode(pin, INPUT);
+      //digitalWrite(pin, LOW);
     }
   }
 
@@ -172,29 +172,22 @@ void DidgiModel::loop(){
   //Serial.print(" - ");
   //Serial.println(buf);
 
-  int t_buf;
   int val=1;
 
   #ifdef UN_drebizg
-    t_buf=buf;
-    uint8_t t_buf_n=buf;
-    for (int j=0;j<UN_drebizg;j++){
-      t_buf=t_buf & last_satate_dreb[j];
-      t_buf_n=t_buf_n | last_satate_dreb[j];
-    }
     last_satate_dreb[last_satate_dreb_cnt]=buf;
     last_satate_dreb_cnt++;
     if(last_satate_dreb_cnt>=UN_drebizg)last_satate_dreb_cnt=0;
-    
-    buf=t_buf^t_buf_n;
-    t_buf=1^buf;
-    buf = (value & buf) | (t_buf & t_buf_n);
+
+    for (int j=0;j<UN_drebizg;j++){
+      if(last_satate_dreb[j]!=buf) return;
+    }
   #endif
   
-  t_buf=buf ^ value;
-  if(t_buf==0)return;
-  value=buf?1:0;
-  if(invert)value=1-value;
+  if(invert)buf=1-buf;
+  buf=buf?1:0;
+  if(value==buf) return;
+  value=buf;
 
   ModelSetLocalStart(url,value);
 
@@ -232,16 +225,14 @@ void DidgiModel::dataIn(String mqtt_full,String val){
   ModelSetLocalStart(url,value);
 }
 
-void DidgiModel::menuItem(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void DidgiModel::menuItem(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
 
-void DidgiModel::val(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void DidgiModel::val(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["href"]="/#"+url;
   data["code"]=url;

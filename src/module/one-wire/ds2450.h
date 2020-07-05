@@ -1,8 +1,6 @@
 class ds2450 : public OWModule { 
     public:
-      ds2450(OneWire  ds_,byte* addr_,JsonVariant config_): OWModule( ds_,addr_,config_){
-        JsonObject conf = config_;
-        
+      ds2450(OneWire  ds_,byte* addr_,JsonVariant& conf): OWModule( ds_,addr_,conf){
         if(conf.containsKey("mqtt")){
           mqtt = conf["mqtt"].as<String>();
         }
@@ -35,19 +33,17 @@ class ds2450 : public OWModule {
       }
 
       virtual void setParamsServer();
-      virtual void configParams(JsonVariant,byte is_local = 255);
+      virtual void configParams(JsonVariant&,byte is_local = 255);
       virtual void saveParams(File);
       virtual void loop();
-      virtual void val(JsonVariant/*,JsonVariant*/);
+      virtual void val(JsonVariant&/*,JsonDocument&*/);
     private:
       void getAnalog();
       void convertAnalog();
       float value[4];
       int intrval;
 
-      #ifdef MQTT_CLIENT
-        String mqtt;
-      #endif
+      String mqtt;
       String local_name;
 };
 
@@ -58,9 +54,7 @@ void ds2450::setParamsServer(){
   if(intrval<3)intrval=3;
 }
 
-void ds2450::configParams(JsonVariant conf,byte is_local){
-  JsonObject c = conf;
-
+void ds2450::configParams(JsonVariant& c,byte is_local){
   c["mqtt"]= mqtt;
 
   if(is_local){
@@ -74,8 +68,7 @@ void ds2450::configParams(JsonVariant conf,byte is_local){
 }
 
 void ds2450::saveParams(File configFile){
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  JsonVariant root;
 
   JsonArray data = root.createNestedArray("addr");
   getAddr(data);
@@ -129,7 +122,7 @@ void ds2450::loop(){
   }
 }
 
-void ds2450::val(JsonVariant root){
+void ds2450::val(JsonVariant& root){
   JsonObject data = root;
   JsonArray array=data.createNestedArray("data");
 
@@ -141,9 +134,7 @@ void ds2450::val(JsonVariant root){
     data["min"]=0;
     data["max"]=5.1;
     data["units"]="V";
-    #ifdef MQTT_CLIENT
-        data["mqtt"]=mqtt+"."+String(i);
-    #endif
+    data["mqtt"]=mqtt+"."+String(i);
   }
 
 }

@@ -1,8 +1,6 @@
 class ds18b20 : public OWModule { 
     public:
-      ds18b20(OneWire  ds_,byte* addr_,JsonVariant config_): OWModule( ds_,addr_,config_){
-        JsonObject conf = config_;
-      
+      ds18b20(OneWire  ds_,byte* addr_,JsonVariant& conf): OWModule( ds_,addr_,conf){
         if(conf.containsKey("mqtt")){
           mqtt = conf["mqtt"].as<String>();
         }
@@ -23,10 +21,10 @@ class ds18b20 : public OWModule {
       }
 
       virtual void setParamsServer();
-      virtual void configParams(JsonVariant,byte is_local = 255);
+      virtual void configParams(JsonVariant&,byte is_local = 255);
       virtual void saveParams(File);
       virtual void loop();
-      virtual void val(JsonVariant);
+      virtual void val(JsonVariant&);
     private:
       void getTemp();
       float celsius;
@@ -44,9 +42,7 @@ void ds18b20::setParamsServer(){
   if(intrval<3)intrval=3;
 }
 
-void ds18b20::configParams(JsonVariant conf,byte is_local){
-  JsonObject c = conf;
-
+void ds18b20::configParams(JsonVariant& c,byte is_local){
   c["mqtt"]= mqtt;
 
   if(is_local){
@@ -56,11 +52,8 @@ void ds18b20::configParams(JsonVariant conf,byte is_local){
 }
 
 void ds18b20::saveParams(File configFile){
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
-
-  JsonArray data = root.createNestedArray("addr");
-  getAddr(data);
+  JsonVariant root;
+  getAddr(root);
 
   configParams(root,0);
 
@@ -136,7 +129,7 @@ void ds18b20::loop(){
   
 }
 
-void ds18b20::val(JsonVariant root){
+void ds18b20::val(JsonVariant& root){
   JsonObject data = root;
 
   data["code"]=local_name;

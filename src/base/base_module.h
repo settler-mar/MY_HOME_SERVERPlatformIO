@@ -3,9 +3,9 @@ class BaseModule   // название класса
   public:
     virtual void loop(){}
     virtual void loopFast(){}
-    virtual void menuItem(JsonVariant root);
+    virtual void menuItem(JsonDocument& root);
     virtual bool config_http(String url);
-    virtual void val(JsonVariant root);
+    virtual void val(JsonDocument& root);
     virtual void mqttIn(String,String,byte,String);
 
     virtual void dataIn(String,String){};
@@ -25,7 +25,7 @@ bool BaseModule::config_http(String url){
 void BaseModule::mqttIn(String mqtt,String mqtt08,byte index,String val){
   return;
 }
-void BaseModule::val(JsonVariant root){
+void BaseModule::val(JsonDocument& root){
   return ;
 }
 
@@ -54,7 +54,7 @@ void loopModelFast(BaseModule* model){
     loopModelFast(model->next());
 }
 
-void navModel(BaseModule* model,JsonVariant root){
+void navModel(BaseModule* model,JsonDocument& root){
     if(!model)return;
     model->menuItem(root);
     navModel(model->next(),root);
@@ -67,7 +67,7 @@ bool httpModel(BaseModule* model,String url){
     httpModel(model->next(),url);
 }
 
-void valModel(BaseModule* model,JsonVariant root){
+void valModel(BaseModule* model,JsonDocument& root){
     if(!model)return;
 
     model->val(root);
@@ -176,12 +176,18 @@ void startInitAddrArhive(){
   }
 }
 
-void addAddrArhive(String addr){
-  if(SPIFFS.exists("/addr/"+addr)){
-    SPIFFS.rename("/addr/"+addr, "/tmp/"+addr);
-  }else if(!SPIFFS.exists("/tmp/"+addr)){
-    File file = SPIFFS.open("/tmp/"+addr, "w");
-    file.print("-");
+void addAddrArhive(String addr,bool onLoad, String value){
+  String p = "/addr/";
+  if(onLoad){
+    if(SPIFFS.exists("/addr/"+addr)){
+      SPIFFS.rename("/addr/"+addr, "/tmp/"+addr);
+      return;
+    }  
+    p = "/tmp/";
+  }
+  if(!SPIFFS.exists(p+addr)){
+    File file = SPIFFS.open(p+addr, "w");
+    file.print(value);
     file.close();
   }
 }
@@ -197,4 +203,9 @@ String getAddrArhive(String addr){
   }
   f.close();
   return data;
+}
+
+float getAddrArhiveF(String addr){
+  String v = getAddrArhive(addr);
+  return StringToFloat(v);
 }

@@ -1,7 +1,7 @@
 class ReSender : public BaseModule { 
   public:  
     ReSender(int, String);  
-    void menuItem(JsonVariant root);
+    void menuItem(JsonDocument& root);
     bool config_http(String url);
     void dataIn(String addr,String val_s);
 
@@ -31,7 +31,7 @@ ReSender::ReSender(int i,String name_){
 }
 
 void ReSender::load(){
-  DynamicJsonDocument root;
+  DynamicJsonDocument root(1024);
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -58,9 +58,8 @@ void ReSender::load(){
   reSubscribe();
 }
 
-void ReSender::menuItem(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void ReSender::menuItem(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
@@ -68,8 +67,7 @@ void ReSender::menuItem(JsonVariant root){
 bool ReSender::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   if (server.hasArg("id")){
     mode_cnt=0;
@@ -165,7 +163,7 @@ void ReSender::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON;
+  DynamicJsonDocument JSON(1024);
   deserializeJson(JSON, buf.get());
 
 
@@ -182,7 +180,7 @@ void ReSender::configJson(){
   serializeJson(JSON, configFile);
   return;
 };
-/*void ReSender::val(JsonVariant root){
+/*void ReSender::val(JsonDocument& root){
 }*/
 
 void ReSender::reSubscribe(){

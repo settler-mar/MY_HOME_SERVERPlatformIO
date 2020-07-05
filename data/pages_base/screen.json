@@ -1,0 +1,46 @@
+{
+  "type":"form",
+  "data":[
+    {
+      "type":"input",
+      "title":"active screen",
+      "name":"lastScreen"
+    },
+    {
+      "type":"select",
+      "variant_list":"screens",
+      "title":"standby screen",
+      "name":"standby_screen"
+    },
+    {
+      "name":"standby_time",
+      "title":"standby time",
+      "type":"input"
+    },
+    {
+      "type":"addr_in",
+      "title":"Button 0",
+      "name":"btn_0"
+    },
+    {
+      "type":"addr_in",
+      "title":"Button 1",
+      "name":"btn_1"
+    },
+    {
+      "type":"addr_in",
+      "title":"Button 2",
+      "name":"btn_2"
+    },
+    {
+      "type":"addr_in",
+      "title":"Button 3",
+      "name":"btn_3"
+    },
+    {
+      "type":"addr_in",
+      "title":"Button 4",
+      "name":"btn_4"
+    }    
+  ]
+}

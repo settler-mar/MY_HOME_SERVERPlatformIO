@@ -40,9 +40,9 @@ void defaultConfig(){
 
 void saveConfigWiFi() {
     File configFile = SPIFFS.open("/config/wifi.json", "w");
-    DynamicJsonDocument doc;
+
     for(int i=0;i<wifi_cnt;i++){
-        JsonObject root = doc.createObject();
+        DynamicJsonDocument root(128);
         
         root["ssid"] = wifi_cfg[i].ssid;
         root["password"] = wifi_cfg[i].password;
@@ -53,9 +53,8 @@ void saveConfigWiFi() {
 }
 
 void saveConfig() {
-  DynamicJsonDocument doc;
   {
-    JsonObject configJSON = doc.createObject();
+    DynamicJsonDocument configJSON(256);
     configJSON["name"] = config.name;
     configJSON["temp_interval"] = config.temp_interval;
     configJSON["update_dir"] = config.update_dir;
@@ -69,22 +68,9 @@ void saveConfig() {
     serializeJson(configJSON, configFile);
   }
 
-  /*{
-    JsonObject configJSON = doc.createObject();
-    //configJSON["ssid"] = config.ssid;
-    //configJSON["password"] = config.password;
-
-    File configFile = SPIFFS.open("/config/wifi.json", "w");
-    if (!configFile) {
-      to_debug(3,"Failed to open config file for writing");
-      return;
-    }
-    serializeJson(configJSON, configFile);
-  }*/
-
   #ifdef MQTT_CLIENT
     {
-      JsonObject configJSON = doc.createObject();
+      DynamicJsonDocument configJSON(256);
       configJSON["mqtt_server"] = config.mqtt_server;
       configJSON["mqtt_user"] = config.mqtt_user;
       configJSON["mqtt_pass"] = config.mqtt_pass;
@@ -100,7 +86,7 @@ void saveConfig() {
 
   #ifdef ESP_auth_def
     {
-      JsonObject configJSON = doc.createObject();
+      DynamicJsonDocument configJSON(256);
       configJSON["www_login"] = config.www_login;
       configJSON["www_password"] = config.www_password;
       
@@ -116,87 +102,6 @@ void saveConfig() {
   to_debug(3,"Save config fo file");
 }
 
-bool loadConfigOld() { 
-  to_debug(3,"Load old config file");
-  String out;
-  String path = "/config.json";
-  File configFile = SPIFFS.open(path, "r");
-  if (!configFile) {
-    to_debug(3,"Failed to open config file");
-    return false;
-  }
-
-  size_t size = configFile.size();
-  if (size > 1024) {
-    to_debug(3,"Config file size is too large");
-    SPIFFS.remove(path);
-    return false;
-  }
-
-  // Allocate a buffer to store contents of the file.
-  std::unique_ptr<char[]> buf(new char[size]);
-  configFile.readBytes(buf.get(), size);
-
-  DynamicJsonDocument configJSON;
-  deserializeJson(configJSON, buf.get());
-
-  if (configJSON.isNull()) {
-    to_debug(3,"Failed to parse config file");
-    return false;
-  }
-
-  
- /* const char *ssid=configJSON["ssid"];
-  const char *password=configJSON["password"];*/
-  
-  //config.mqtt_server=StringToChar(configJSON["mqtt_server"]);
-  //const char* serverName = configJSON["mqtt_server"];
-  config.name = clearString(configJSON["name"]);
-  
-  //config.ssid = StringToChar(configJSON["ssid"].as<String>());
-  //config.password = StringToChar(configJSON["password"].as<String>());
-  
-  config.temp_interval=StringToInt(configJSON["temp_interval"]);
-
-  #ifdef MQTT_CLIENT
-    config.mqtt_user = clearString(configJSON["mqtt_user"]);
-    config.mqtt_pass = clearString(configJSON["mqtt_pass"]);
-    
-    config.mqtt_server=clearString(configJSON["mqtt_server"]);
-  #endif
-
-  config.update_dir = clearString(configJSON["update_dir"]);
-  config.update_file = clearString(configJSON["update_file"]);
-
-  #ifdef ESP_auth_def
-    if (configJSON.containsKey("www_login")) {
-      config.www_login = StringToCharH(configJSON["www_login"].as<String>());
-    }
-    if (configJSON.containsKey("www_password")) {
-      config.www_password = StringToCharH(configJSON["www_password"].as<String>());
-    }
-
-    if(String(config.www_login).length()<3)config.www_login="admin";
-    if(String(config.www_password).length()<3)config.www_password="admin";
-
-    to_debug();
-    to_debug(3,"WWW login:");
-    to_debug(3,"user: ",config.www_login);
-    to_debug(3,"password: ",config.www_password );
-  #endif
-  
-  to_debug();
-  if(config.temp_interval<3)config.temp_interval=5;
-  
-  serializeJsonPretty(configJSON,out);
-  to_debug(3,out);
-  to_debug(3,"Config old load");
-
-  SPIFFS.remove(path);
-  saveConfig();
-  return true;
-}
-
 bool loadConfig() { 
   to_debug(3,"Load config file");
   defaultConfig();
@@ -206,13 +111,13 @@ bool loadConfig() {
     File configFile = SPIFFS.open(path, "r");
     if (!configFile) {
       to_debug(3,"Failed to open config file");
-      return loadConfigOld();;
+      return false;
     }
     size_t size = configFile.size();
     std::unique_ptr<char[]> buf(new char[size]);
     configFile.readBytes(buf.get(), size);
 
-    DynamicJsonDocument configJSON;
+    DynamicJsonDocument configJSON(1024);
     deserializeJson(configJSON, buf.get());
 
     if (configJSON.isNull()) {
@@ -236,7 +141,7 @@ bool loadConfig() {
         std::unique_ptr<char[]> buf(new char[size]);
         configFile.readBytes(buf.get(), size);
 
-        DynamicJsonDocument configJSON;
+        DynamicJsonDocument configJSON(256);
         deserializeJson(configJSON, buf.get());
 
         if (configJSON.isNull()) {
@@ -261,7 +166,7 @@ bool loadConfig() {
         std::unique_ptr<char[]> buf(new char[size]);
         configFile.readBytes(buf.get(), size);
 
-        DynamicJsonDocument configJSON;
+        DynamicJsonDocument configJSON(256);
         deserializeJson(configJSON, buf.get());
 
         if (configJSON.isNull()) {
@@ -291,11 +196,10 @@ bool loadConfig() {
       debug_mode = true;
       to_debug(3,"Failed to open wifi config file");
     }else{
-      DynamicJsonDocument configFile;
-
       while(configFile.available()) {
         String line = configFile.readStringUntil('\n');
-        deserializeJson(configFile, line); 
+        DynamicJsonDocument configJSON(256);
+        deserializeJson(configJSON, line); 
         
         if (configJSON.isNull()) {
             to_debug(3,"Failed to parse wifi config line file");
@@ -366,8 +270,7 @@ void main_config(){
     }
   #endif
 
-  DynamicJsonDocument doc;
-  JsonObject configJSON = doc.createObject();
+  DynamicJsonDocument configJSON(2048);
   
   //configJSON["ssid"] = config.ssid;
   //configJSON["password"] = config.password;
@@ -407,5 +310,4 @@ void main_config(){
   
   return;
 }
-
 #endif

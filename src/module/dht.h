@@ -2,9 +2,9 @@ class DHTModel : public BaseModule {
   public:  
     DHTModel(uint8_t pin_,uint8_t type_,String name_="DHT");   
     void loop();
-    void menuItem(JsonVariant root);
+    void menuItem(JsonDocument& root);
     bool config_http(String url);
-    void val(JsonVariant root);
+    void val(JsonDocument& root);
 
   private:
     void configJson();
@@ -38,7 +38,7 @@ void DHTModel::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON;
+  DynamicJsonDocument JSON(1024);
   deserializeJson(JSON, buf.get());
 
 
@@ -87,7 +87,7 @@ void DHTModel::init(){
   to_debug(2,"Resolution, %:",sensor.resolution);  
   to_debug(2);
 
-  DynamicJsonDocument root;
+  DynamicJsonDocument root(1024);
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -126,8 +126,7 @@ DHTModel::DHTModel(uint8_t pin_,uint8_t type_,String name_):
 bool DHTModel::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   if (server.hasArg("intrval")){
     mqtt_temp = server.arg("mqtt_temp");
@@ -194,16 +193,14 @@ void DHTModel::loop(){
   }
 }
 
-void DHTModel::menuItem(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void DHTModel::menuItem(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
 
-void DHTModel::val(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void DHTModel::val(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["href"]="/#"+url;
   data["title"]=name;
   JsonArray array2=data.createNestedArray("data");

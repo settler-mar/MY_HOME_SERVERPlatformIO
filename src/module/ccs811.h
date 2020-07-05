@@ -4,9 +4,9 @@ class CCS811Model : public BaseModule {
   public:  
     CCS811Model(uint8_t addr_,String name_="CCS811");  
     void loop();
-    void menuItem(JsonVariant root);
+    void menuItem(JsonDocument& root);
     bool config_http(String url);
-    void val(JsonVariant root);
+    void val(JsonDocument& root);
 
     void dataIn(String,String,String,byte);
 
@@ -50,7 +50,7 @@ void CCS811Model::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON;
+  DynamicJsonDocument JSON(1024);
   deserializeJson(JSON, buf.get());
 
 
@@ -86,7 +86,7 @@ void CCS811Model::init(){
   mqtt_eco2 = "/home/"+url+"/eco2";
   mqtt_tvoc = "/home/"+url+"/tvoc";
 
-  DynamicJsonDocument root;
+  DynamicJsonDocument root(1024);
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -123,8 +123,7 @@ CCS811Model::CCS811Model(uint8_t addr_,String name_){
 bool CCS811Model::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   if (server.hasArg("intrval")){
     mqtt_tvoc = server.arg("mqtt_tvoc");
@@ -201,16 +200,14 @@ void CCS811Model::loop(){
   }
 }
 
-void CCS811Model::menuItem(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void CCS811Model::menuItem(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
 
-void CCS811Model::val(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void CCS811Model::val(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["href"]="/#"+url;
   data["title"]=name;
   JsonArray array2=data.createNestedArray("data");

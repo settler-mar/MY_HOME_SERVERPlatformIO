@@ -12,9 +12,9 @@ class GPIO_EXP_Model : public BaseModule {
   public:  
     GPIO_EXP_Model(GPIO_EXP_STRUCT);  
     void loop();
-    void menuItem(JsonVariant root);
+    void menuItem(JsonDocument& root);
     bool config_http(String url);
-    void val(JsonVariant root);
+    void val(JsonDocument& root);
 
     void dataIn(String ,String ,String ,byte);
 
@@ -65,7 +65,7 @@ void GPIO_EXP_Model::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON;
+  DynamicJsonDocument JSON(1024);
   deserializeJson(JSON, buf.get());
 
 
@@ -115,8 +115,7 @@ void GPIO_EXP_Model::save(){
     return;
   }
 
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
   
   root["mqtt"]=mqtt;
   root["invert"]=invert;
@@ -169,7 +168,7 @@ GPIO_EXP_Model::GPIO_EXP_Model(GPIO_EXP_STRUCT data){
 }
 
 void GPIO_EXP_Model::load(){
-  DynamicJsonDocument root;
+  DynamicJsonDocument root(1024);
   
   File configFile = SPIFFS.open("/config/gpio"+PrintBytes(addr)+".json", "r");
   if (!configFile) {
@@ -195,8 +194,7 @@ void GPIO_EXP_Model::load(){
 bool GPIO_EXP_Model::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   if (server.hasArg("id")){
 
@@ -394,7 +392,7 @@ void GPIO_EXP_Model::updateOutPin(byte j,String val_s,byte inv,byte is_local){
 void GPIO_EXP_Model::dataIn(String addr,String val,String addr08,byte j){
     if(addr08!=url && addr08!=mqtt)return;
     
-    byte local = (addr.substring(1)=='l'?1:0);
+    byte local = (addr[0]=='l'?1:0);
 
     word inv = invert;
     if(local){
@@ -409,16 +407,14 @@ void GPIO_EXP_Model::dataIn(String addr,String val,String addr08,byte j){
     updateOutPin(j,val,(inv==1?1:0),local);
 }
 
-void GPIO_EXP_Model::menuItem(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void GPIO_EXP_Model::menuItem(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
 
-void GPIO_EXP_Model::val(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void GPIO_EXP_Model::val(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["href"]="/#"+url;
   data["title"]=name;
   JsonArray array2=data.createNestedArray("data");

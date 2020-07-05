@@ -2,9 +2,9 @@ class ADS1115Model : public BaseModule {
   public:  
     ADS1115Model(uint8_t ,String name_="ADS1115");  
     void loop();
-    void menuItem(JsonVariant);
+    void menuItem(JsonDocument&);
     bool config_http(String);
-    void val(JsonVariant);
+    void val(JsonDocument&);
 
   private:
     void configJson();
@@ -33,7 +33,7 @@ void ADS1115Model::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON;
+  DynamicJsonDocument JSON(1024);
   deserializeJson(JSON, buf.get());
 
   JSON["title"]=name;
@@ -69,7 +69,7 @@ ADS1115Model::ADS1115Model(uint8_t p,String name_){
     ads.begin();
   }
 
-  DynamicJsonDocument root;
+  DynamicJsonDocument root(1024);
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -95,8 +95,7 @@ ADS1115Model::ADS1115Model(uint8_t p,String name_){
 bool ADS1115Model::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   if (server.hasArg("intrval")){
     mqtt = server.arg("mqtt");
@@ -148,14 +147,13 @@ void ADS1115Model::loop(){
   }
 }
 
-void ADS1115Model::menuItem(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void ADS1115Model::menuItem(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
 
-void ADS1115Model::val(JsonVariant root){
+void ADS1115Model::val(JsonDocument& root){
   JsonArray array_ = root;
   JsonObject data = array_.createNestedObject();
   data["title"]=name;

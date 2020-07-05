@@ -22,8 +22,7 @@ void handleLogin(String uri){
     int method = server.method();
     if(method == HTTP_POST && server.hasArg("user") && server.hasArg("password")){
 
-      DynamicJsonDocument doc;
-      JsonObject root = doc.createObject();
+      DynamicJsonDocument root(512);
   
       if(
         (server.arg ("user")==config.www_login || config.www_login=="") && 

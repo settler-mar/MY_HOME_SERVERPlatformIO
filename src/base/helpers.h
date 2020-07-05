@@ -179,6 +179,16 @@ void string_to_addr(String txt,byte * addr){
 #undef mapW
 #define mapW(x,in_min, in_max, out_min, out_max) ((x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min)
 
+String Sfloat(String x, byte n = 2){
+  if(x == "-") return "-";
+  if(x == "*") return "*";
+  float v = StringToFloat(x);
+  return String(v ,n);;
+}
+String Sfloat(float x, byte n = 2){
+  return String(x ,n);
+}
+
 /*word mapW(word x, word in_min, word in_max, word out_min, word out_max)
 {
   return (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min;

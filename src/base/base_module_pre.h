@@ -2,11 +2,14 @@ class BaseModule;
 
 void loopModel(BaseModule* );
 void loopModelFast(BaseModule* );
-void navModel(BaseModule* ,JsonVariant );
+void navModel(BaseModule* ,JsonDocument& );
 bool httpModel(BaseModule* , String );
-void valModel(BaseModule* ,JsonVariant );
+void valModel(BaseModule* ,JsonDocument& );
 void pub_value(String,String);
 void pub_value(String,byte,String);
+void pub_value(String addr,double val){
+  pub_value(addr,String(val));
+};
 void pub_value(String addr,float val){
   pub_value(addr,String(val));
 };
@@ -21,8 +24,9 @@ void DataSet(BaseModule*, String, String, String, byte);
 
 void loopInitAddrArhive(BaseModule* );
 void startInitAddrArhive();
-void addAddrArhive(String addr);
+void addAddrArhive(String addr,bool onLoad = true, String value = "-");
 String getAddrArhive(String addr);
+float getAddrArhiveF(String addr);
 
 BaseModule*  _firstModel=nullptr;
 BaseModule*  _lastModel=nullptr;

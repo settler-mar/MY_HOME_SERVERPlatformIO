@@ -1,8 +1,6 @@
 class ds2408 : public OWModule { 
 		public:
-			ds2408(OneWire  ds_,byte* addr_,JsonVariant config_): OWModule( ds_,addr_,config_){
-				JsonObject conf = config_;
-				
+			ds2408(OneWire  ds_,byte* addr_,JsonVariant& conf): OWModule( ds_,addr_,conf){
 				local_name="ds_d."+String(getAddr(1))+":"+String(getAddr(6))+":"+String(getAddr(7));
 				
 				a0=addr_[0];
@@ -20,22 +18,20 @@ class ds2408 : public OWModule {
 						mode = StringToInt(conf["mode"].as<String>());
 				}
 
-				#ifdef MQTT_CLIENT
-					if(conf.containsKey("mqtt")){
-						mqtt = conf["mqtt"].as<String>();
-					}
-					if(role!=255){
-						subscribe_value(mqtt+"/#");
-					}
-				#endif
+        if(conf.containsKey("mqtt")){
+          mqtt = conf["mqtt"].as<String>();
+        }
+        if(role!=255){
+          subscribe_value(mqtt+"/#");
+        }
 				setPortVal(start^invert_);
 			}
 
 			virtual void setParamsServer();
-			virtual void configParams(JsonVariant,byte is_local = 255);
+			virtual void configParams(JsonVariant&,byte is_local = 255);
 			virtual void saveParams(File);
 			virtual void loop();
-			virtual void val(JsonVariant/*,JsonVariant*/);
+			virtual void val(JsonVariant&);
 
       virtual void dataIn(String ,String ,String ,byte);
 
@@ -97,8 +93,7 @@ void ds2408::setParamsServer(){
 	mqtt = server.arg("mqtt");
 }
 
-void ds2408::configParams(JsonVariant conf,byte is_local){
-	JsonObject c = conf;
+void ds2408::configParams(JsonVariant& c,byte is_local){
 
 	byte val=1;
 	if(is_local){
@@ -142,8 +137,7 @@ void ds2408::configParams(JsonVariant conf,byte is_local){
 }
 
 void ds2408::saveParams(File configFile){
-	DynamicJsonDocument doc;
-	JsonObject root = doc.createObject();
+	JsonVariant root;
 
 	JsonArray data = root.createNestedArray("addr");
 	getAddr(data);
@@ -156,7 +150,6 @@ void ds2408::saveParams(File configFile){
   if(role!=255){
     subscribe_value(mqtt+"/#");
   }
-
 }
 
 void ds2408::loop(){
@@ -307,7 +300,7 @@ void ds2408::dataIn(String addr,String val,String addr08,byte j){
 	updateOutPin(j,val,0);
 }
 
-void ds2408::val(JsonVariant root/*,JsonVariant base_*/){
+void ds2408::val(JsonVariant& root/*,JsonDocument& base_*/){
     JsonObject data = root;
 
 	/*JsonArray array = root;
@@ -327,9 +320,7 @@ void ds2408::val(JsonVariant root/*,JsonVariant base_*/){
 			data["type"]="out.didgi";
 		}
 		data["val"]=last_satate;
-		#ifdef MQTT_CLIENT
-			data["mqtt"]=mqtt;
-		#endif
+    data["mqtt"]=mqtt;
 		return;
 	}
 
@@ -356,9 +347,7 @@ void ds2408::val(JsonVariant root/*,JsonVariant base_*/){
 		}else{
 			data["val"]=0; 
 		}
-		#ifdef MQTT_CLIENT
-			data["mqtt"]=mqtt+"/"+String(j);
-		#endif
+    data["mqtt"]=mqtt+"/"+String(j);
 
 		val=val*2;
 		if(a0==0x85){ //для 2-х портов

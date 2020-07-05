@@ -1,0 +1,18 @@
+{
+  "type":"menu",
+  "cmd0":"inc",
+  "cmd1":"up",
+  "cmd2":"enter",
+  "cmd3":"down",
+  "cmd4":"dec",
+  "menu":{
+    "items":[
+      {"title":"Время","addr":"lclock.time"},
+      {"title":"Дата","addr":"lclock.date"},
+      {"title":"Ip","addr":"lip"},
+      {"title":"cnt","addr":"ltest","min":0,"max":100,"step":2,"numAfterDecimal":0},
+      {"title":"screen","screen":"clock"},
+      {"title":"send","addres":"ltest","val":"255"}
+    ]
+  }
+}

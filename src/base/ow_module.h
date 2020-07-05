@@ -1,4 +1,4 @@
-OWModule::OWModule(OneWire  ds_,byte* addr_,JsonVariant config_):
+OWModule::OWModule(OneWire  ds_,byte* addr_,JsonVariant conf):
   ds(ds_)
 {
   for (int i = 0; i < 8; i++){
@@ -19,8 +19,7 @@ void OWModule::selectThis(){
   ds.select(addr);
 }
 
-void OWModule::getAddr(JsonVariant d){
-  JsonArray data = d;
+void OWModule::getAddr(DynamicJsonDocument& data){
   for (int j=0;j<8;j++){
     data.add(addr[j]);
   }

@@ -10,9 +10,9 @@ class WS2812Model : public BaseModule {
   public:  
     WS2812Model(uint8_t p,String name_="WS2812");  
     void loopFast();
-    void menuItem(JsonVariant root);
+    void menuItem(JsonDocument& root);
     bool config_http(String url);
-    void val(JsonVariant root);
+    void val(JsonDocument& root);
     void dataIn(String,String,String,byte);
 
   private:
@@ -208,7 +208,7 @@ void WS2812Model::init(){
 }
 
 void WS2812Model::load(){
-  DynamicJsonDocument root;
+  DynamicJsonDocument root(1024);
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -253,7 +253,7 @@ void WS2812Model::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON;
+  DynamicJsonDocument JSON(1024);
   deserializeJson(JSON, buf.get());
 
 
@@ -272,8 +272,7 @@ void WS2812Model::configJson(){
 }
 
 bool WS2812Model::save(){
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   root["mqtt_control"] = mqtt_control;
   root["mqtt_in_line"] = mqtt_in_line;
@@ -327,8 +326,7 @@ void WS2812Model::on(){
 bool WS2812Model::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   if (server.hasArg("mqtt_control")){
     mqtt_control = server.arg("mqtt_control");
@@ -471,14 +469,13 @@ void WS2812Model::testInData(String addr,String val){
     //дописать обработчик входящих данных
 }
 
-void WS2812Model::menuItem(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void WS2812Model::menuItem(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
 
-void WS2812Model::val(JsonVariant root){
+void WS2812Model::val(JsonDocument& root){
   /*JsonArray array = root;
   JsonObject data = array.createNestedObject();
   data["title"]=name;

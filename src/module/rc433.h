@@ -4,9 +4,9 @@ class RC433Model : public BaseModule {
   public:  
     RC433Model(uint8_t p,String name_="RC433");  
     void loop();
-    void menuItem(JsonVariant root);
+    void menuItem(JsonDocument& root);
     bool config_http(String url);
-    void val(JsonVariant root);
+    void val(JsonDocument& root);
    
   private:
     RCSwitch rc433 = RCSwitch();
@@ -34,7 +34,7 @@ void RC433Model::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON;
+  DynamicJsonDocument JSON(1024);
   deserializeJson(JSON, buf.get());
 
 
@@ -61,7 +61,7 @@ RC433Model::RC433Model(uint8_t p,String name_){
 
   rc433.enableReceive(pin);
 
-  DynamicJsonDocument root;
+  DynamicJsonDocument root(1024);
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -90,8 +90,7 @@ bool RC433Model::config_http(String url_){
     Serial.println(url);
   if(url_!="/"+url) return false;
 
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   if (server.hasArg("id")){
     mqtt = server.arg("mqtt");
@@ -153,16 +152,14 @@ void RC433Model::loop(){
   if(time<pulse_perion*interval)time++;
 }
 
-void RC433Model::menuItem(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void RC433Model::menuItem(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
 
-void RC433Model::val(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void RC433Model::val(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["href"]="/#"+url;
   data["code"]=url;

@@ -4,9 +4,9 @@
 class TM1637 : public BaseModule { 
   public:  
     TM1637(uint8_t pinClk, uint8_t pinDIO, String name_="tm1637");  
-    void menuItem(JsonVariant root);
+    void menuItem(JsonDocument& root);
     bool config_http(String url);
-    void val(JsonVariant root);
+    void val(JsonDocument& root);
     void dataIn(String,String,String,byte);
 
   private:
@@ -35,7 +35,7 @@ void TM1637::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON;
+  DynamicJsonDocument JSON(1024);
   deserializeJson(JSON, buf.get());
 
 
@@ -58,7 +58,7 @@ void TM1637::load(){
   addr = 'ltest';
   level = 0;
 
-  DynamicJsonDocument root;
+  DynamicJsonDocument root(1024);
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -95,9 +95,8 @@ TM1637::TM1637(uint8_t pinClk, uint8_t pinDIO, String name_){
   init();
 }
 
-void TM1637::menuItem(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void TM1637::menuItem(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url; 
 }
@@ -105,8 +104,7 @@ void TM1637::menuItem(JsonVariant root){
 bool TM1637::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   if (server.hasArg("addr")){
     addr = server.arg("addr");
@@ -138,9 +136,8 @@ bool TM1637::config_http(String url_){
   return true;
 }
 
-void TM1637::val(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void TM1637::val(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["href"]="/#"+url;
   data["code"]=url;

@@ -53,8 +53,7 @@ String GetNmName(){
 // ---------------- сканирование сети на доступные точки доступа
 void handle_wifi_scan() {
   int n = WiFi.scanNetworks();
-  DynamicJsonDocument doc;
-  JsonObject json = doc.createObject();
+  DynamicJsonDocument json(1024);
   JsonArray networks = json.createNestedArray("networks");
   for (int i = 0; i < n; i++) {
     JsonObject data = networks.createNestedObject();
@@ -153,7 +152,7 @@ boolean WiFi_AP_begin(){
   IPAddress subnet(255,255,255,0);
   WiFi.softAPConfig(local_IP,local_IP,subnet);
 
-  /* Set these to your desired credentials. */
+  // Set these to your desired credentials. 
   const char *ssid = wifi_ssid;
   const char *password = wifi_password;
 

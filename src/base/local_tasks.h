@@ -20,7 +20,7 @@ void webSocketEvent(uint8_t num, WStype_t type, uint8_t * payload, size_t length
                 String ip = stringIP(webSocket.remoteIP(num));
                 to_debug(3,"webSocket conected",ip);
                 #ifdef ESP_auth_def
-                byte disconnect = 255;
+                  byte disconnect = 255;
                   #ifdef MQTT_CLIENT
                     if(ip==config.mqtt_server){
                         disconnect=0;

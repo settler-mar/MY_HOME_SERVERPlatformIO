@@ -3,9 +3,9 @@ class Bme280Model : public BaseModule {
     Bme280Model(uint8_t addr_,String name_="BME280");  
     Bme280Model(String name_="BME280");  
     void loop();
-    void menuItem(JsonVariant root);
+    void menuItem(JsonDocument& root);
     bool config_http(String url);
-    void val(JsonVariant root);
+    void val(JsonDocument& root);
 
   private:
     void configJson();
@@ -40,7 +40,7 @@ void Bme280Model::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON;
+  DynamicJsonDocument JSON(1024);
   deserializeJson(JSON, buf.get());
 
 
@@ -73,7 +73,7 @@ void Bme280Model::init(){
 
   configJson();
 
-  DynamicJsonDocument root;
+  DynamicJsonDocument root(1024);
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -117,8 +117,7 @@ Bme280Model::Bme280Model(uint8_t addr_,String name_){
 bool Bme280Model::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   if (server.hasArg("intrval")){
     mqtt_temp = server.arg("mqtt_temp");
@@ -186,16 +185,14 @@ void Bme280Model::loop(){
   ModelSetLocalStart(url+".pre",pre);
 }
 
-void Bme280Model::menuItem(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void Bme280Model::menuItem(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
 
-void Bme280Model::val(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void Bme280Model::val(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["href"]="/#"+url;
   data["title"]=name;
   JsonArray array2=data.createNestedArray("data");

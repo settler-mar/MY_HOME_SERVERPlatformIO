@@ -26,7 +26,7 @@ void init_main_json(){
     std::unique_ptr<char[]> buf(new char[size]);
     configFile.readBytes(buf.get(), size);
 
-    DynamicJsonDocument JSON;
+    DynamicJsonDocument JSON(1024);
     deserializeJson(JSON, buf.get());
 
     #ifndef MQTT_CLIENT
@@ -51,7 +51,7 @@ void init_config_json(){
     std::unique_ptr<char[]> buf(new char[size]);
     configFile.readBytes(buf.get(), size);
 
-    DynamicJsonDocument JSON;
+    DynamicJsonDocument JSON(1024);
     deserializeJson(JSON, buf.get());
 
     #ifndef NARODMON_CLIENT

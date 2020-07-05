@@ -88,7 +88,6 @@
   #include "module/resender.h"
 #endif
 
-
 #ifdef TM1637_PINS
   #include "module/tm1637.h"
 #endif
@@ -197,8 +196,8 @@
   #include "module/time.h"
 #endif
 
-#ifdef SCREAN_TYPE
-  #include "module/screan.h"
+#ifdef SCREEN_DISPLAY
+  #include "module/screen.h"
 #endif
 
 void loopDo();
@@ -317,13 +316,10 @@ void initModel(){
     TIME_Model_init();
   #endif
 
-  #ifdef SCREAN_TYPE
-    SCREAN_Model_init();
+  #ifdef SCREEN_DISPLAY
+    SCREEN_Model_init();
   #endif  
-    //addModel(new TestModel("1"));
-  /*addModel(new TestModel("2"));
-  addModel(new TestModel("3"));*/
-  //addModel(new AnalogModel("1"));
+
 }
 
 void printFiles() {
@@ -344,7 +340,7 @@ void setup() {
   #ifdef SDA
     Wire.begin(SDA, SCL);
   #else
-    //Wire.begin();
+    Wire.begin();
   #endif
 
   to_debug();
@@ -385,6 +381,10 @@ void setup() {
 
   if(start_s){
     timerLoop.start();
+
+    #ifdef NARODMON_CLIENT
+      timerNarodmon.start();
+    #endif
     
     initModel();
     startInitAddrArhive();
@@ -498,6 +498,10 @@ void loop() {
 
     timerLoop.update();  
     loopModelFast(_firstModel);
+    
+    #ifdef NARODMON_CLIENT
+      timerNarodmon.update();
+    #endif
 
     #ifdef Multicast
       mDNS_update();

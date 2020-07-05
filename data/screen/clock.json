@@ -1,0 +1,16 @@
+{
+  "fullscreen":true,
+  "type":"custom",
+  "data":[
+    {
+      "type":"wifi",
+      "addr":"lrssi" 
+    },{
+      "type":"text",
+      "addr":"lclock.time",
+      "font-size": 24,
+      "x":8,
+      "y":30
+    }
+  ]
+}

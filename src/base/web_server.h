@@ -163,35 +163,35 @@ void handleFileList() {
 void main_values(){
   Serial.println("Generate values json");
 
-  DynamicJsonDocument doc;
-  JsonArray root = doc.createArray();
+  DynamicJsonDocument root(2048);
+  //JsonArray root = doc.createArray();
 
   {
-    JsonArray array = root;
-    JsonObject data = array.createNestedObject();
+    DynamicJsonDocument data(1024);
     data["title"]="ip";
     data["href"]="";
     data["code"]="ip";
     data["type"]="in.text";
     data["val"]=config.my_ip;
+    root.add(data);
   }
   {
-    JsonArray array = root;
-    JsonObject data = array.createNestedObject();
+    DynamicJsonDocument data(1024);
     data["title"]="ssid";
     data["href"]="";
     data["code"]="wifi";
     data["type"]="in.text";
     data["val"]=config.ssid;
+    root.add(data);
   }
   {
-    JsonArray array = root;
-    JsonObject data = array.createNestedObject();
+    DynamicJsonDocument data(1024);
     data["title"]="rssi";
     data["href"]="";
     data["code"]="rssi";
     data["type"]="in.text";
     data["val"]=config.rssi;
+    root.add(data);
   }
 
   valModel(_firstModel,root);
@@ -254,8 +254,7 @@ void firmware_config(){
 }
 
 void main_i2c(){
-  DynamicJsonDocument doc;
-  JsonArray root = doc.createArray();
+  DynamicJsonDocument root(1024);
 
   byte error, address;
   int nDevices;
@@ -271,17 +270,19 @@ void main_i2c(){
  
     if (error == 0)
     {
-      JsonObject data = root.createNestedObject();
+      DynamicJsonDocument data(128);
       data["addr"]="0x"+PrintBytes(address);
       data["status"]="ok";
- 
+      root.add(data);
+
       nDevices++;
     }
     else if (error==4)
     {
-      JsonObject data = root.createNestedObject();
+      DynamicJsonDocument data(128);
       data["addr"]="0x"+PrintBytes(address);
       data["status"]="err";
+      root.add(data);
     }    
   }
 
@@ -342,15 +343,15 @@ void HTTP_route(){
     if(uri == "/edit" && method==HTTP_DELETE) return handleFileDelete();
     //first callback is called after the request has ended with all parsed arguments
     //second callback handles file uploads at that location
-    /*if(uri == "/edit" && method==HTTP_POST){ 
-      handleFileUpload();
-      server.send(200, "text/plain", ""); 
-      return;
-    }*/
+    //if(uri == "/edit" && method==HTTP_POST){ 
+    //  handleFileUpload();
+    //  server.send(200, "text/plain", ""); 
+    //  return;
+    //}
   #endif
 
-  Serial.print('httpModel  ');
-  Serial.println(uri);
+  //Serial.print("httpModel  ");
+  //Serial.println(uri);
   if(httpModel(_firstModel,uri))return;
 
   handleNotFound ();
@@ -362,32 +363,35 @@ void indexPage(){
 }
 
 void nav_menu_config(){
-  DynamicJsonDocument doc;
-  JsonArray root = doc.createArray();
+  DynamicJsonDocument root(1024);
 
   {
-    JsonObject data = root.createNestedObject();
+    DynamicJsonDocument data(128);
     data["title"]="Base";
     data["url"]="/#config";
+    root.add(data);
   }
   {
-    JsonObject data = root.createNestedObject();
+    DynamicJsonDocument data(128);
     data["title"]="WI-FI";
     data["url"]="/#config-wifi";
+    root.add(data);
   }
   #ifdef MQTT_CLIENT
     {
-      JsonObject data = root.createNestedObject();
+      DynamicJsonDocument data(128);
       data["title"]="Mqtt";
       data["url"]="/#config-mqtt";
+      root.add(data);
     }
   #endif
 
   #ifdef ESP_auth_def
     {
-      JsonObject data = root.createNestedObject();
+      DynamicJsonDocument data(128);
       data["title"]="User";
       data["url"]="/#config-user";
+      root.add(data);
     }
   #endif
 
@@ -402,55 +406,61 @@ void nav_menu_config(){
 }
 
 void nav_menu(){
-  DynamicJsonDocument doc;
-  JsonArray root = doc.createArray();
+  DynamicJsonDocument root(2048);
   {
-    JsonObject data = root.createNestedObject();
+    DynamicJsonDocument data(128);
     data["title"]="Status";
     data["url"]="/";
+    root.add(data);
   }
 
   {
-    JsonObject data = root.createNestedObject();
+    DynamicJsonDocument data(128);
     data["title"]="Configuration";
     data["url"]="/#config";
+    root.add(data);
   }
 
   navModel(_firstModel,root);
 
   #ifdef FILE_EDIT
   {
-    JsonObject data = root.createNestedObject();
+    DynamicJsonDocument data(128);
     data["title"]="File manager";
     data["url"]="/edit";
+    root.add(data);
   }
   #endif
 
   #ifdef wifi_ota
     {
-      JsonObject data = root.createNestedObject();
+      DynamicJsonDocument data(128);
       data["title"]="ON OTA";
       data["url"]="/wifi_ota";
+      root.add(data);
     }
    #endif
    #ifdef wifi_update
     {
-      JsonObject data = root.createNestedObject();
+      DynamicJsonDocument data(128);
       data["title"]="UPDATE FROM NET";
       data["url"]="/auto_update";
+      root.add(data);
     }
     {
-      JsonObject data = root.createNestedObject();
+      DynamicJsonDocument data(128);
       data["title"]="UPDATE spiffs";
       data["url"]="/auto_update_spiffs";
+      root.add(data);
     }
   #endif
 
   #ifdef WEB_REBOOT
   {
-    JsonObject data = root.createNestedObject();
+    DynamicJsonDocument data(128);
     data["title"]="restart";
     data["url"]="/restart";
+    root.add(data);
   }
   #endif
 
@@ -487,6 +497,4 @@ void server_init(){
   server.onNotFound ( HTTP_route );
   server.begin();
 }
-
-
 #endif

@@ -5,9 +5,9 @@ class Progressbar : public BaseModule {
     Progressbar(uint8_t p,String name_="Progress bar");  
     void loop();
     //void loopFast();
-    void menuItem(JsonVariant root);
+    void menuItem(JsonDocument& root);
     bool config_http(String url);
-    void val(JsonVariant root);
+    void val(JsonDocument& root);
     void addrIn(String,String,String,byte);
     #ifdef MQTT_CLIENT
       void mqttIn(String,String,byte,String);
@@ -74,7 +74,7 @@ void Progressbar::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON;
+  DynamicJsonDocument JSON(1024);
   deserializeJson(JSON, buf.get());
 
 
@@ -92,7 +92,7 @@ void Progressbar::configJson(){
 };
 
 void Progressbar::load(){
-  DynamicJsonDocument root;
+  DynamicJsonDocument root(1024);
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -141,9 +141,8 @@ void Progressbar::init(){
   pixels->show();
 };
 
-void Progressbar::menuItem(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void Progressbar::menuItem(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
@@ -152,8 +151,7 @@ bool Progressbar::config_http(String url_){
   if(url_!="/"+url) return false;
   uint8_t i;
 
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   if (server.hasArg("id")){
     mode_cnt=0;
@@ -290,7 +288,7 @@ bool Progressbar::config_http(String url_){
   return true;
 }
 
-void Progressbar::val(JsonVariant root){
+void Progressbar::val(JsonDocument& root){
 }
 
 void Progressbar::renderMode(){

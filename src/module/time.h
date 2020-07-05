@@ -9,9 +9,9 @@ class TIME_Module : public BaseModule {
   public:  
     TIME_Module();  
     void loop();
-    void menuItem(JsonVariant root);
+    void menuItem(JsonDocument& root);
     bool config_http(String url);
-    void val(JsonVariant root);
+    void val(JsonDocument& root);
     void dataIn(String,String,String,byte);
 
   private:
@@ -81,7 +81,7 @@ void TIME_Module::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON;
+  DynamicJsonDocument JSON(1024);
   deserializeJson(JSON, buf.get());
 
 
@@ -217,7 +217,7 @@ void TIME_Module::load(){
     return;
   }
   
-  DynamicJsonDocument root;
+  DynamicJsonDocument root(1024);
 
   String line = configFile.readStringUntil('\n');
   deserializeJson(root, line);
@@ -238,8 +238,7 @@ void TIME_Module::load(){
 }
 
 bool TIME_Module::save(){
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   root["time_addr"] = time_addr;
   root["date_addr"] = date_addr;
@@ -358,9 +357,8 @@ void TIME_Module::loop(){
   }
 }
 
-void TIME_Module::menuItem(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void TIME_Module::menuItem(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
@@ -368,8 +366,7 @@ void TIME_Module::menuItem(JsonVariant root){
 bool TIME_Module::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   if (server.hasArg("summer_time")){
     time_addr = server.arg("time_addr");
@@ -419,9 +416,8 @@ bool TIME_Module::config_http(String url_){
   return true;
 }
 
-void TIME_Module::val(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void TIME_Module::val(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["href"]="/#"+url;
 

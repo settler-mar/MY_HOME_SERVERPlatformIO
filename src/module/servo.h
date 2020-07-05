@@ -4,9 +4,9 @@ class ServoModel : public BaseModule {
   public:  
     ServoModel(uint8_t p,String name_="Servo pin");  
     void loop();
-    void menuItem(JsonVariant root);
+    void menuItem(JsonDocument& root);
     bool config_http(String url);
-    void val(JsonVariant root);
+    void val(JsonDocument& root);
     void dataIn(String,String);
 
   private:
@@ -52,7 +52,7 @@ void ServoModel::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON;
+  DynamicJsonDocument JSON(1024);
   deserializeJson(JSON, buf.get());
 
 
@@ -86,7 +86,7 @@ ServoModel::ServoModel(uint8_t p,String name_){
   mqtt_d="/servo_test/didgital-"+String(pin);
   configJson();
 
-  DynamicJsonDocument root;
+  DynamicJsonDocument root(1024);
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -145,8 +145,7 @@ void ServoModel::updateOut(){
 bool ServoModel::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonDocument doc;
-  JsonObject root = doc.createObject();
+  DynamicJsonDocument root(1024);
 
   if (server.hasArg("id")){
     mqtt_analog = server.arg("mqtt_analog");
@@ -219,16 +218,14 @@ void ServoModel::dataIn(String addr,String val_s){
   }
 }
 
-void ServoModel::menuItem(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void ServoModel::menuItem(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
 
-void ServoModel::val(JsonVariant root){
-  JsonArray array = root;
-  JsonObject data = array.createNestedObject();
+void ServoModel::val(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
   data["href"]="/#"+url;
   data["title"]=name;
   JsonArray array2=data.createNestedArray("data");
