@@ -170,6 +170,10 @@
   #include "module/ads1115.h"
 #endif
 
+#ifdef MCP4017_INIT
+  #include "module/MCP4017.h"
+#endif
+
 #ifdef BH1750_ADDR
   #include <BH1750.h>
   #include "module/bh1750.h"
@@ -275,6 +279,10 @@ void initModel(){
   #ifdef ADS1115_ADDR
     ADS1115_init();
   #endif 
+
+  #ifdef MCP4017_INIT
+    MCP4017_init();
+  #endif
 
   #ifdef GPIO_EXP
     GPIO_EXP_Model_init();

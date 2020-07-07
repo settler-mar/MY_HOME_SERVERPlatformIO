@@ -113,6 +113,9 @@
 /*#define ADS1115_ADDR {0}
 #define ADS1115_NAME {"ADS1115*"}/**/
 
+#define MCP4017_INIT
+#define MCP4017_NAME "Resist"
+
 //Датчик освещенности
 //#define BH1750_ADDR {0}
 //#define BH1750_NAME {"BH1750*"}/**/

@@ -32,7 +32,7 @@ String formatBytes(size_t bytes){
   }
 }
 
-void addProtocolList(DynamicJsonDocument array1){
+void addProtocolList(DynamicJsonDocument& array1){
   if(!array1.containsKey("types")){
     array1.createNestedObject("types");
   }

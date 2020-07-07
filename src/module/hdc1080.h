@@ -83,7 +83,7 @@ void HDC1080Model::init(){
   String line = configFile.readStringUntil('\n');
   deserializeJson(root, line);
   if (root.isNull()) {
-  to_debug(3,"HDC1080 read cofig","parseObject() failed");
+    to_debug(3,"HDC1080 read cofig","parseObject() failed");
   }else{
     mqtt_temp = root["mqtt_temp"].as<String>();
     mqtt_hum = root["mqtt_hum"].as<String>();
