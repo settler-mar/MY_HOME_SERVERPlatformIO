@@ -20,6 +20,8 @@ class EncoderMY : public BaseModule {
 
     String mqtt_left = "m/encoder/left";
     String mqtt_right = "m/encoder/right";
+
+    byte prewVal = 255;
 };
 
 void EncoderMY::configJson(){
@@ -85,9 +87,11 @@ EncoderMY::EncoderMY(const uint8_t pins[3],String name_){
 void EncoderMY::loopFast(){
   unsigned char result = enc.process();
   if (result) {
-    pub_value(result == DIR_CW?mqtt_right:mqtt_left,"255");
+    pub_value(result == DIR_CW?mqtt_right:mqtt_left,String(prewVal));
     //to_debug(2,url,result == DIR_CW ? "Right" : "Left");
-    ModelSetLocalStart(url+(result == DIR_CW ? ".right" : ".left"),255);
+    ModelSetLocalStart(url+(result == DIR_CW ? ".right" : ".left"),String(prewVal));
+    prewVal--;
+    if(prewVal<200)prewVal=255;
   }
 }
 

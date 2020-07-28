@@ -1,10 +1,10 @@
 {
   "type":"menu",
-  "cmd0":"inc",
+  "cmd0":"dec",
   "cmd1":"up",
   "cmd2":"enter",
   "cmd3":"down",
-  "cmd4":"dec",
+  "cmd4":"inc",
   "menu":{
     "items":[
       {"title":"Время","addr":"lclock.time"},
@@ -12,7 +12,8 @@
       {"title":"Ip","addr":"lip"},
       {"title":"cnt","addr":"ltest","min":0,"max":100,"step":2,"numAfterDecimal":0},
       {"title":"screen","screen":"clock"},
-      {"title":"send","addres":"ltest","val":"255"}
+      {"title":"send","addres":"ltest","val":"150"},
+      {"title":"Подсвeтка","addr":"lled","type":"switch"}
     ]
   }
 }

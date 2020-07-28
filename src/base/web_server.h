@@ -163,7 +163,7 @@ void handleFileList() {
 void main_values(){
   Serial.println("Generate values json");
 
-  DynamicJsonDocument root(2048);
+  DynamicJsonDocument root(10240);
   //JsonArray root = doc.createArray();
 
   {

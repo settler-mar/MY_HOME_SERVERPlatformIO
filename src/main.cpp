@@ -1,4 +1,5 @@
 //#include <Arduino.h> //Увеличивает объем памяти на 12% для esp12 и замедляет скорость работы
+
 #include <FS.h>
 
 #include <ArduinoJson.h>          //https://github.com/bblanchon/ArduinoJson
@@ -100,9 +101,10 @@
   #include "module/servo.h"
 #endif
 
-#ifdef DIDGI_PINS
+/* #ifdef DIDGI_PINS
   #include "module/didgi.h"
 #endif
+*/
 
 #ifdef CCS811
   #include "module/ccs811.h"
@@ -179,7 +181,7 @@
   #include "module/bh1750.h"
 #endif
 
-#ifdef GPIO_EXP
+#if defined(GPIO_EXP) || defined(DIDGI_PINS)
   #include "module/gpio_exp.h"
 #endif 
 
@@ -200,7 +202,7 @@
   #include "module/time.h"
 #endif
 
-#ifdef SCREEN_DISPLAY
+#ifdef SCREEN_TYPE
   #include "module/screen.h"
 #endif
 
@@ -218,10 +220,6 @@ byte longInterval;
 void initModel(){
   #ifdef ANALOG
     AnalogModel_init();
-  #endif
-
-  #ifdef DIDGI_PINS
-    DidgiModel_init();
   #endif
 
   #ifdef SERVO_PINS
@@ -284,7 +282,7 @@ void initModel(){
     MCP4017_init();
   #endif
 
-  #ifdef GPIO_EXP
+  #if defined(GPIO_EXP) || defined(DIDGI_PINS)
     GPIO_EXP_Model_init();
   #endif
 
@@ -324,7 +322,7 @@ void initModel(){
     TIME_Model_init();
   #endif
 
-  #ifdef SCREEN_DISPLAY
+  #ifdef SCREEN_TYPE
     SCREEN_Model_init();
   #endif  
 

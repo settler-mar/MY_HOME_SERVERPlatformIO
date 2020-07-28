@@ -1,3 +1,4 @@
+#define TYPE_DIDGI 0
 #define TYPE_PCF8574 1
 #define TYPE_MCP23017 2
 #define TYPE_PCA9555 3
@@ -10,7 +11,8 @@ struct GPIO_EXP_STRUCT {
 
 class GPIO_EXP_Model : public BaseModule { 
   public:  
-    GPIO_EXP_Model(GPIO_EXP_STRUCT);  
+    GPIO_EXP_Model(GPIO_EXP_STRUCT);
+    GPIO_EXP_Model();  
     void loop();
     void menuItem(JsonDocument& root);
     bool config_http(String url);
@@ -19,21 +21,22 @@ class GPIO_EXP_Model : public BaseModule {
     void dataIn(String ,String ,String ,byte);
 
   private:
+    void startupInit();
     void configJson();
     void init();
     void save();
     void load();
     void update_role();
     void updateOutPin(byte,String,byte,byte);
-    byte type;
     
     uint16_t readGPIO();
     void writeByte(byte, byte);	
-	void writeWord(byte, uint16_t);
+	  void writeWord(byte, uint16_t);
     void writeWordA(byte, uint16_t);
     void write(uint16_t);
 
-    String baseJson;
+    byte type;
+    String baseJson = "/pages_base/gpio.json";
     uint8_t addr;
     String name;
     String url;
@@ -45,13 +48,16 @@ class GPIO_EXP_Model : public BaseModule {
     word timer[16];
 
     word last_satate=0;
+    String mqtt;
 
     #ifdef UN_drebizg
       word last_satate_dreb[UN_drebizg];
       byte last_satate_dreb_cnt=0;
     #endif
 
-    String mqtt;
+    #ifdef DIDGI_PINS
+      byte pins_list[10];
+    #endif
 };
 
 void GPIO_EXP_Model::configJson(){
@@ -65,14 +71,24 @@ void GPIO_EXP_Model::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON(1024);
+  DynamicJsonDocument JSON(4096);
   deserializeJson(JSON, buf.get());
-
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
 
   addProtocolList(JSON);
+
+  for(byte i = 0;i<JSON["data"].size();i++){
+    if(JSON["data"][i]["type"]=="checkbox"){
+      JsonObject d = JSON["data"][i].createNestedObject("value");
+      uint32_t b = 1;
+      for(byte i = 0;i<pin_cnt;i++){
+        d[String(b)]="";
+        b=b*2;
+      }
+    }
+  }
 
   configFile = SPIFFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
@@ -101,11 +117,13 @@ void GPIO_EXP_Model::update_role(){
     writeWordA(0x04,0); //invert
   }
 
-  /*write(0);delay(200);
-  write(0xffff);delay(200);
-  write(0);delay(200);
-  write(0xffff);delay(200);
-  write(0);*/
+  if(type == TYPE_DIDGI){
+    word j = 1;
+    for(byte i =0;i<pin_cnt;i++){
+      pinMode(pins_list[i], (role & j) ? INPUT : OUTPUT);
+      j = j*2;
+    }
+  }
 }
 
 void GPIO_EXP_Model::save(){
@@ -147,12 +165,38 @@ GPIO_EXP_Model::GPIO_EXP_Model(GPIO_EXP_STRUCT data){
   // TYPE_MCP23017 - 16
   // TYPE_PCA9555  - 16
 
-  baseJson = "/pages_base/gpio"+String(pin_cnt)+".json";
-
   if (data.type == TYPE_PCA9555){
     writeWord(0x02,0); // clear bits
   }
 
+  startupInit();
+}
+
+GPIO_EXP_Model::GPIO_EXP_Model(){
+  url="gpio";
+
+  mqtt = "/didgital/"+url;
+
+  addr = 0;
+
+  #ifdef DIDGI_NAME
+    name = DIDGI_NAME;
+  #else
+    name = "didgi pin";
+  #endif
+  
+  type = TYPE_DIDGI;
+
+  constexpr byte PINS[] = DIDGI_PINS;
+  pin_cnt = COUNT(PINS);
+  for(byte i =0;i<pin_cnt;i++){
+    pins_list[i] = PINS[i];
+  }
+
+  startupInit();
+}
+
+void GPIO_EXP_Model::startupInit(){
   role=0;
   word val=1;
   for (int j = 0;j<pin_cnt/2;j++){
@@ -166,6 +210,7 @@ GPIO_EXP_Model::GPIO_EXP_Model(GPIO_EXP_STRUCT data){
 
   //last_satate=mcp.readGPIOAB();
 }
+
 
 void GPIO_EXP_Model::load(){
   DynamicJsonDocument root(1024);
@@ -390,7 +435,7 @@ void GPIO_EXP_Model::updateOutPin(byte j,String val_s,byte inv,byte is_local){
 }
 
 void GPIO_EXP_Model::dataIn(String addr,String val,String addr08,byte j){
-    if(addr08!=url && addr08!=mqtt)return;
+    if(addr08!="l"+url && addr08!=mqtt)return;
     
     byte local = (addr[0]=='l'?1:0);
 
@@ -440,6 +485,19 @@ void GPIO_EXP_Model::val(JsonDocument& root){
 }
 
 void GPIO_EXP_Model::write(uint16_t data){
+    if(type == TYPE_DIDGI){
+      word j = 1;
+      for(byte i =0;i<pin_cnt;i++){
+        if(not(role & j)){
+          digitalWrite(pins_list[i],(data & j)?HIGH:LOW);
+          Serial.print(pins_list[i]);
+          Serial.print(" ");
+          Serial.println((data & j)?"HIGH":"LOW");
+        }
+        j = j*2;
+      }
+      return;
+    }
     //data = data & (0xffff ^ role);
 
     //to_debug(3,"set to mcp",data);
@@ -491,47 +549,57 @@ void GPIO_EXP_Model::writeWordA(byte _addr, uint16_t data){
 }
 
 uint16_t GPIO_EXP_Model::readGPIO() {
-    uint16_t d;
+    uint16_t d=0;
     
     if(type == TYPE_MCP23017){
-	  Wire.beginTransmission(addr);
+	    Wire.beginTransmission(addr);
       Wire.write(0x12);
       Wire.endTransmission();
     }
     
     if(type == TYPE_PCA9555){
-	  Wire.beginTransmission(addr);
+	    Wire.beginTransmission(addr);
       Wire.write(0x0);
       Wire.endTransmission();
     }
 
-    if(pin_cnt==16){ //тут было 8???!!!
-      Wire.requestFrom(addr,2);
-      byte low_byte = 0;
-	  byte high_byte = 0;
-
-      if(type == TYPE_PCA9555){
-        low_byte = Wire.read();
-
-        /*Wire.beginTransmission(addr);
-        Wire.write(0x01);
-        Wire.endTransmission();
-        Wire.requestFrom(addr,1);*/
-
-        high_byte = Wire.read();
-        //low_byte = Wire.read();
-        //write(last_satate & (role ^ 0xffff));
+    if(type == TYPE_DIDGI){
+      word j = 1;
+      for(byte i =0;i<pin_cnt;i++){
+        if((role & j) and digitalRead(pins_list[i])){
+          d+=j;
+        }
+        j = j*2;
       }
-
-      if(type == TYPE_MCP23017){
-        low_byte = Wire.read();
-        high_byte = Wire.read();
-      }
-
-      d = byte2word(high_byte,low_byte);
     }else{
-      Wire.requestFrom(addr,(uint8_t)2);
-      d = Wire.read();
+      if(pin_cnt==16){ //тут было 8???!!!
+        Wire.requestFrom(addr,2);
+        byte low_byte = 0;
+        byte high_byte = 0;
+
+        if(type == TYPE_PCA9555){
+          low_byte = Wire.read();
+
+          /*Wire.beginTransmission(addr);
+          Wire.write(0x01);
+          Wire.endTransmission();
+          Wire.requestFrom(addr,1);*/
+
+          high_byte = Wire.read();
+          //low_byte = Wire.read();
+          //write(last_satate & (role ^ 0xffff));
+        }
+
+        if(type == TYPE_MCP23017){
+          low_byte = Wire.read();
+          high_byte = Wire.read();
+        }
+
+        d = byte2word(high_byte,low_byte);
+      }else{
+        Wire.requestFrom(addr,(uint8_t)2);
+        d = Wire.read();
+      }
     }
 
     //d = d & role;
@@ -545,16 +613,17 @@ uint16_t GPIO_EXP_Model::readGPIO() {
 }
 
 void GPIO_EXP_Model_init()  {
+
+  #ifdef GPIO_EXP
     GPIO_EXP_STRUCT data[] = GPIO_EXP;
 
     int cnt=COUNT(data);
     for(int i=0;i<cnt;i++){
-        addModel(new GPIO_EXP_Model(data[i]));
-      //  addModel(new GPIO_EXP_Model(ADDR[i],NAME_[i]));
-      //#ifdef GPIO_EXP_NAME
-      //  addModel(new GPIO_EXP_Model(ADDR[i],NAME_[i]));
-      //#else
-      //  addModel(new GPIO_EXP_Model(ADDR[i]));
-      //#endif
+      addModel(new GPIO_EXP_Model(data[i]));
     }
+  #endif
+
+  #ifdef DIDGI_PINS
+    addModel(new GPIO_EXP_Model());
+  #endif
 }

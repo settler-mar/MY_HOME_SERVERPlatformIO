@@ -717,7 +717,7 @@ function genControl(data_, json, source) {
       out += "</label>"
     }
     if (typeof(value) == "object") {
-      for (var j in value) {
+      for (var j in data.value) {
         j = parseInt(j);
         if (typeof(val) == "object") {
           ch = val.indexOf(j) >= 0;
@@ -725,7 +725,7 @@ function genControl(data_, json, source) {
           ch = val == j;
         }
 
-        gen_ch(j, ch, value[j]);
+        gen_ch(j, ch, data.value[j]);
       }
     } else {
       gen_ch(data.title || "", value != 0, "");

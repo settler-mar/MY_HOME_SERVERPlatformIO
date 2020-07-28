@@ -325,7 +325,7 @@ input{
     background: #323232;
     margin: 3px;
     padding: 5px 5px;
-    transition: all linear 0.2s;
+    transition: all linear 0.1s;
     min-height: 1em;
     text-align: center;
     cursor: pointer;

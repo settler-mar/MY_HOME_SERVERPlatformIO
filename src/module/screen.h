@@ -22,9 +22,9 @@ class SCREEN : public BaseModule {
     boolean save();
   
     void loadScreen(String name = "index");
-    void renderJson(JsonDocument&);
+    void renderJson(JsonVariant&);
     void drowWIFI(int x, int y);
-    void drowMenu(JsonDocument& root,bool isMenu = true);
+    void drowMenu(JsonVariant& root,bool isMenu = true);
     void addAddr(String);
     void setFont(int size = 5);
     void setFont(String);
@@ -37,6 +37,7 @@ class SCREEN : public BaseModule {
     void gauge(uint8_t x, uint8_t y, uint8_t r, float minVal,float maxVal,float value);
 
     void button(int x, int y, int w, String str);
+    void switch_(int x, int y, int w, int h, boolean val);
 
     void progressbar(int x, int y, int w, int h, float value);
     void progressbar(int x, int y, int w, int h, float minVal,float maxVal,float value);
@@ -83,7 +84,7 @@ SCREEN::SCREEN(String _name){
 
   u8g2.setFont(u8g2_font_6x12_tr);
   u8g2.setDrawColor(1);
-  u8g2.drawUTF8(1,10,"Loading...");
+  u8g2.drawUTF8(2,10,"Loading...");
   u8g2.sendBuffer();
 
   Width = u8g2.getDisplayWidth();
@@ -115,17 +116,17 @@ void SCREEN::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& JSON = jsonBuffer.parseObject(buf.get());
+  DynamicJsonDocument JSON(1024);
+  deserializeJson(JSON, buf.get());
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
 
   addProtocolList(JSON);
 
-  JsonObject& variant = JSON.createNestedObject("variant_list");
+  JsonObject variant = JSON.createNestedObject("variant_list");
   {
-    JsonObject& var = variant.createNestedObject("screens");
+    JsonObject var = variant.createNestedObject("screens");
     Dir dir = SPIFFS.openDir("/screen/");
     while (dir.next()) {
       String name = dir.fileName();
@@ -140,7 +141,9 @@ void SCREEN::configJson(){
     to_debug(3,"Failed to open JSON file for writing");
     return;
   }
-  JSON.printTo(configFile);
+  
+  serializeJson(JSON, configFile);
+  configFile.close();
   return;
 }
 
@@ -155,11 +158,12 @@ void SCREEN::load(){
     return;
   }
   
-  DynamicJsonBuffer jsonBuffer;
+  DynamicJsonDocument root(1024);
+
   String line = configFile.readStringUntil('\n');
-  JsonObject& root = jsonBuffer.parseObject(line);
-  if (!root.success()) {
-    to_debug(3,"SCREEN read cofig","parseObject() failed");
+  deserializeJson(root, line);
+  if (root.isNull()) {
+    to_debug(3,"WS didgi read cofig","parseObject() failed");
     return;
   }
 
@@ -172,8 +176,7 @@ void SCREEN::load(){
 }
 
 bool SCREEN::save(){
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& root = jsonBuffer.createObject();
+  DynamicJsonDocument root(1024);
 
   for(byte i = 0; i<5; i++){
     root["btn_"+String(i)] = btn[i];
@@ -186,7 +189,7 @@ bool SCREEN::save(){
     to_debug(3,"Failed to open config file for writing"); 
     return false;
   }else{
-    root.printTo(configFile);
+    serializeJson(root, configFile);
     configFile.close();
   }
 
@@ -231,6 +234,11 @@ void SCREEN::runCMD(String cmd){
       Serial.println(cmdStr);
       loadScreen(cmdStr);
     }
+    if(cmdHere == 4){
+      float val = getAddrArhiveF(cmdStr);
+      Serial.println(cmdStr+" "+String(val));
+      pub_value(cmdStr,val==0?"255":"0");
+    }
     return;
   }
 
@@ -264,9 +272,9 @@ void SCREEN::loadScreen(String name){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& JSON = jsonBuffer.parseObject(buf.get());
-  
+  DynamicJsonDocument JSON(1024);
+  deserializeJson(JSON, buf.get());
+
   u8g2.clearBuffer();
   addr_count = 0;
 
@@ -287,30 +295,44 @@ void SCREEN::loadScreen(String name){
       std::unique_ptr<char[]> buf(new char[size]);
       configFile.readBytes(buf.get(), size);
 
-      DynamicJsonBuffer jsonBuffer;
-      JsonObject& JSON = jsonBuffer.parseObject(buf.get());
+      DynamicJsonDocument JSON(1024);
+      deserializeJson(JSON, buf.get());
 
       if(inNewScreen){
         titleH = JSON.containsKey("titleH")?StringToInt(JSON["titleH"]):16;
       }
 
-      renderJson(JSON["data"]);
+      JsonVariant data = JSON["data"];
+      renderJson(data);
     }
   }else{
     titleH = 0;
   }
 
   if(JSON["type"]=="menu"){
-    drowMenu(JSON["menu"]);
+    JsonVariant menu = JSON["menu"];
+    drowMenu(menu);
   }
   if(JSON["type"]=="list"){
-    drowMenu(JSON["menu"]);
+    JsonVariant menu = JSON["menu"];
+    drowMenu(menu, false);
   }
   if(JSON["type"]=="custom"){
-    renderJson(JSON["data"]);
+    JsonVariant data = JSON["data"];
+    renderJson(data);
   }
 
   u8g2.sendBuffer();
+}
+
+void SCREEN::switch_(int x, int y, int w, int h, boolean val){
+  int r = h/2;
+  u8g2.drawRFrame(x,y,w,h,r);
+  if(val){
+    u8g2.drawDisc(x+w-r-1,y+r,r-2);
+  }else{
+    u8g2.drawDisc(x+r+1,y+r,r-2);
+  }
 }
 
 void SCREEN::button(int x, int y, int w, String str) {
@@ -333,11 +355,9 @@ void SCREEN::progressbar(int x, int y, int w, int h, float value) {
     u8g2.drawBox(x + 2, y + 2, (w - 4) * value,  h - 3);
 }
 
-void SCREEN::renderJson(JsonDocument& root){
-  JsonArray& array = root;
-  
+void SCREEN::renderJson(JsonVariant& array){
   for (byte i = 0; i < array.size(); i++) {
-    JsonObject& item = array[i];
+    JsonVariant item = array[i];
     String value = "";
     if(item.containsKey("addr")){
       value = getAddrArhive(item["addr"]);
@@ -403,8 +423,46 @@ void SCREEN::renderJson(JsonDocument& root){
       continue;
     }
 
+    if(item["type"]=="rframe"){
+      uint8_t x = item.containsKey("x")?StringToInt(item["x"]):0;
+      uint8_t y = item.containsKey("y")?StringToInt(item["y"]):Height;
+      uint8_t w = item.containsKey("w")?StringToInt(item["w"]):Width;
+      uint8_t h = item.containsKey("h")?StringToInt(item["h"]):10;
+      uint8_t r = item.containsKey("r")?StringToInt(item["r"]):4;
+      u8g2.drawRFrame(x,y,w,h,r);
+      continue;
+    }
+
+    if(item["type"]=="circle"){
+      uint8_t x = item.containsKey("x")?StringToInt(item["x"]):0;
+      uint8_t y = item.containsKey("y")?StringToInt(item["y"]):Height;
+      uint8_t r = item.containsKey("r")?StringToInt(item["r"]):20;
+      uint8_t mode = item.containsKey("mode")?StringToInt(item["mode"]):U8G2_DRAW_ALL;
+      u8g2.drawCircle(x, y, r, mode);
+      continue;
+    }
+
+    if(item["type"]=="disk"){
+      uint8_t x = item.containsKey("x")?StringToInt(item["x"]):0;
+      uint8_t y = item.containsKey("y")?StringToInt(item["y"]):Height;
+      uint8_t r = item.containsKey("r")?StringToInt(item["r"]):20;
+      uint8_t mode = item.containsKey("mode")?StringToInt(item["mode"]):U8G2_DRAW_ALL;
+      u8g2.drawDisc(x, y, r, mode);
+      continue;
+    }
+
     if(item.containsKey("font-size")){
       setFont(StringToInt(item["font-size"]));
+    }
+
+    if(item.containsKey("substr")){
+      if(item["substr"].is<int>()){
+        value = value.substring(item["substr"]);
+      }else if(item["substr"].size()==1){
+        value = value.substring(item["substr"][0]);
+      }else{
+        value = value.substring(item["substr"][0],item["substr"][1]);
+      }
     }
 
     if(item["type"]=="text"){
@@ -418,6 +476,16 @@ void SCREEN::renderJson(JsonDocument& root){
       char* text = StringToCharH(value);
       u8g2.drawUTF8(x, y, text);
       continue;      
+    }
+
+    if(item["type"]=="switch"){
+      uint8_t x = item.containsKey("x")?StringToInt(item["x"]):0;
+      uint8_t y = item.containsKey("y")?StringToInt(item["y"]):Height;
+      uint8_t w = item.containsKey("w")?StringToInt(item["w"]):Width;
+      uint8_t h = item.containsKey("h")?StringToInt(item["h"]):10;
+      boolean val = value!="0";
+      int v=StringToInt(value);
+      switch_(x,y,w,h,v);
     }
 
     if(item["type"]=="gauge"){
@@ -452,6 +520,7 @@ void SCREEN::renderJson(JsonDocument& root){
     }
   }
 }
+
 int SCREEN::rotX(int cx, int r, int degrees) {
     return cx + (r - 2) * cos(2*PI * (degrees / 360) - PI);
 }
@@ -574,8 +643,7 @@ void SCREEN::drowWIFI(int x, int y){
   }
 }
 
-void SCREEN::drowMenu(JsonDocument& root, bool isMenu){
-  JsonObject& menu = root;
+void SCREEN::drowMenu(JsonVariant& menu, bool isMenu){
   if(menu.containsKey("font-size")){
     setFont(StringToInt(menu["font-size"]));
   }else{
@@ -587,7 +655,7 @@ void SCREEN::drowMenu(JsonDocument& root, bool isMenu){
   byte maxLine = (Height-titleH)/lineH;
   byte maxW = Width;
   
-  JsonArray& array = root["items"];
+  JsonVariant array = menu["items"];
   
   int arraySize =  array.size();
   if(pageI<0)pageI=0;
@@ -633,11 +701,17 @@ void SCREEN::drowMenu(JsonDocument& root, bool isMenu){
 
   for (int j = 0; j< maxLine; j++){
     int i = firstItem + j;
-    JsonObject& item = array[i];
+    JsonObject item = array[i];
+    if(item.isNull()) continue;
+    //Serial.println("item:");
+    //serializeJsonPretty(item,Serial);
+    //Serial.println();
+
     u8g2.drawUTF8(isMenu?10:3, y, item["title"]);
 
     int selEl = 0;
     if(item.containsKey("addr")){
+      
       byte dw = 0;
       byte h = lineH-1;
       if(item.containsKey("min") && item.containsKey("min")){
@@ -648,8 +722,6 @@ void SCREEN::drowMenu(JsonDocument& root, bool isMenu){
         u8g2.drawRBox(maxW-h,y-h,h,h,2);
         u8g2.drawRBox(maxW-h-dw,y-h,h,h,2);
         u8g2.setDrawColor(0);
-        //u8g2.drawUTF8(maxW-h, y, "+");
-        //u8g2.drawUTF8(maxW-h-dw,y, "-");
         u8g2.drawHLine(maxW-h+1,y-h/2-1 , h-2);
         u8g2.drawVLine(maxW-h/2-1,y-h+1 , h-2);
 
@@ -662,6 +734,12 @@ void SCREEN::drowMenu(JsonDocument& root, bool isMenu){
       String txt = getAddrArhive(item["addr"]);
       if(item.containsKey("numAfterDecimal")){
         txt = Sfloat(txt,item["numAfterDecimal"]);
+      }
+      if(item.containsKey("type") && item["type"]=="switch"){
+        int v=StringToInt(txt);
+        switch_(maxW-lineH*2-3,y-h,lineH*2,h,v!=0);
+        txt="";
+        selEl=4;
       }
       addAddr(item["addr"]);
       char* text = StringToCharH(txt);
@@ -684,6 +762,7 @@ void SCREEN::drowMenu(JsonDocument& root, bool isMenu){
         if(selEl==1) u8g2.drawGlyph(0, y+3, 0x25b6);// стрелка заполненная
         if(selEl==2) u8g2.drawGlyph(0, y+6, 0x21b3);// выбор
         if(selEl==3) u8g2.drawGlyph(0, y+1, 0x260d);// ссылка
+        if(selEl==4) u8g2.drawGlyph(0, y+1, 0x2194);// ссылка влево/вправо
         if(menu.containsKey("font-size")){
           setFont(StringToInt(menu["font-size"]));
         }else{
@@ -693,6 +772,7 @@ void SCREEN::drowMenu(JsonDocument& root, bool isMenu){
     }
 
     y+=lineH;
+    
     if(isMenu and pageI==i and pageI != pageI_last){
       cmdHere = selEl;
       //item.printTo(Serial);
@@ -711,6 +791,10 @@ void SCREEN::drowMenu(JsonDocument& root, bool isMenu){
       }
       if(selEl==3){
         cmdStr = item.containsKey("screen")?item["screen"].as<String>():"";
+      }
+
+      if(selEl==4){
+        cmdStr = item.containsKey("addr")?item["addr"].as<String>():"";
       }
     }
   }
@@ -763,8 +847,7 @@ void SCREEN::loop(){
 }
 
 void SCREEN::menuItem(JsonDocument& root){
-  JsonArray& array = root;
-  JsonObject& data = array.createNestedObject();
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["url"]="/#"+url;
 }
@@ -772,8 +855,7 @@ void SCREEN::menuItem(JsonDocument& root){
 bool SCREEN::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonBuffer jsonBuffer;
-  JsonObject& root = jsonBuffer.createObject();
+  DynamicJsonDocument root(1024);
 
   if (server.hasArg("standby_screen")){
     for(byte i = 0; i<5; i++){
@@ -802,7 +884,7 @@ bool SCREEN::config_http(String url_){
   }
 
   String out;
-  root.printTo(out);
+  serializeJson(root, out);
   server.send ( 200, "text/html", out );
   return true;
 }
