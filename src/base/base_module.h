@@ -125,6 +125,10 @@ void pub_value(String addr,byte j,String val){
   }
 }
 
+void pub_value(String addr,unsigned int val){
+  pub_value(addr,255,String(val));
+}
+
 void pub_value(String addr,String val){
   pub_value(addr,255,val);
 }

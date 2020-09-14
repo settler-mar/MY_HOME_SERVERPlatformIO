@@ -28,6 +28,8 @@
 #include "base/local_tasks.h"
 #include "base/debuger.h"
 
+byte last_sec, t_sec;
+
 #ifdef SSDP_MODE
   #include <ESP8266SSDP.h>
 #endif
@@ -87,6 +89,10 @@
 
 #ifdef RESENDER
   #include "module/resender.h"
+#endif
+
+#ifdef CRONE_NAME
+  #include "module/crone.h"
 #endif
 
 #ifdef TM1637_PINS
@@ -206,8 +212,8 @@
   #include "module/screen.h"
 #endif
 
-void loopDo();
-TickerM timerLoop(loopDo, 1000 / T_PERIOD);
+//void loopDo();
+//TickerM timerLoop(loopDo, 1000 / T_PERIOD);
 
 #ifdef MQTT_CLIENT
   void loopMQTT();
@@ -306,6 +312,10 @@ void initModel(){
     ReSender_Model_init();
   #endif
 
+  #ifdef CRONE_NAME
+    CRONE_Model_init();
+  #endif
+
   #ifdef TERMOSTAT_NAME
     TERMOSTATModel_init();
   #endif
@@ -354,6 +364,9 @@ void setup() {
 
   to_debug(3,"firmware name", FR_NAME);
   to_debug(3,"firmware version", VERSION);
+  to_debug(3,"Compile count",__COUNTER__);
+  to_debug(3,"Compile date", __DATE__);
+  to_debug(3,"Compile TIMESTAMP", __TIMESTAMP__);
   to_debug(3,"Chip id", ESP.getChipId());
   to_debug(3,"Chip size" ,ESP.getFlashChipRealSize());
   to_debug(3,"Chip Speed", ESP.getFlashChipSpeed());
@@ -386,7 +399,7 @@ void setup() {
   #endif
 
   if(start_s){
-    timerLoop.start();
+    //timerLoop.start();
 
     #ifdef NARODMON_CLIENT
       timerNarodmon.start();
@@ -464,8 +477,8 @@ void loopDo(){
 
   longInterval++;
   if(longInterval>100){
-    config.rssi = (String)WiFi.RSSI();
-    pub_value("lrssi", config.rssi);
+    //sconfig.rssi = (String)WiFi.RSSI();
+    //pub_value("lrssi", config.rssi);
     longInterval = 0;
   }
 
@@ -493,7 +506,8 @@ void loopDo(){
 
 void loop() {
   if(start_s)  {
-    //t_sec = millis() / (1000 / T_PERIOD);
+    t_sec = millis() / (1000 / T_PERIOD);
+    
     local_pub_reset();
     
     #ifdef MQTT_CLIENT
@@ -502,7 +516,11 @@ void loop() {
       }
     #endif
 
-    timerLoop.update();  
+    if(t_sec!=last_sec){
+      last_sec=t_sec;
+      loopDo();
+    }
+
     loopModelFast(_firstModel);
     
     #ifdef NARODMON_CLIENT

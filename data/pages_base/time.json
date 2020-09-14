@@ -22,6 +22,26 @@
       "name":"date_addr"
     },
     {
+      "type":"text",
+      "title":"date time",
+      "name":"datetime"
+    },
+    {
+      "type":"addr_out",
+      "title":"date addres",
+      "name":"datetime_addr"
+    },
+    {
+      "type":"text",
+      "title":"timestamp",
+      "name":"timestamp"
+    },
+    {
+      "type":"addr_out",
+      "title":"timestamp",
+      "name":"timestamp_addr"
+    },
+    {
       "type":"input",
       "title":"set time and/or date",
       "name":"set"

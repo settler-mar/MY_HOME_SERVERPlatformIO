@@ -5,8 +5,6 @@ int debug_lavel=0;
 int subsribe=0;
 boolean debug_mode = false;
 
-byte last_sec, t_sec;
-
 #ifdef MQTT_CLIENT
     //mqtt output
     String mqtt_output[30];

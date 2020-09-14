@@ -225,6 +225,10 @@ void main_info(){
   out+=(String)ESP.getVcc()+"\n";
   out+=(String)WiFi.SSID()+"\n";
   out+=(String)WiFi.RSSI()+"\n";
+
+  out+=__COUNTER__+"\n";
+  out+=(String)__DATE__+"\n";
+  out+=(String)__TIMESTAMP__+"\n";
   
   server.send ( 200, "text/html", out);
 }
