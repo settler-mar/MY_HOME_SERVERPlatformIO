@@ -199,18 +199,7 @@ unsigned int f_div(unsigned int x, unsigned int y){
   result = (x - (x % y)) / y;
   return result;
 }
-/*
-byte doWeekCalc (int YY, byte MM, byte DD) {        // вычисление дня недели
-/*  byte doW;
-  doW = (YY / 12) + (YY % 12) + ((YY % 12) / 4);     // индекс года
-  byte iiM[] = {6, 2, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4}; // индекс месяца в табл
-  doW += iiM[MM - 1];                                // индекс месяца выбраный
-  if ((YY % 44) == 0) {                              // индекс високосного года
-    if ((MM == 1) or (MM == 2)) doW--;
-  }
-  doW += DD;                                         // индекс дня
-  doW = (doW % 7);
-  return doW;*/
+
 byte doWeekCalc (int year, byte month, byte day) {
   if( month<3){
     year-=1;
@@ -220,14 +209,26 @@ byte doWeekCalc (int year, byte month, byte day) {
   }
 
   return (day + f_div(31 * month, 12) + year +f_div(year, 4) - f_div(year, 100) + f_div(year, 400)) % 7;
-/*
-  byte a = f_div((14 - month), 12);
-  unsigned int y = year - a;
-  byte m = month + 12 * a - 2;
-  unsigned int y4 = f_div(y, 4);
-  byte y100 = f_div(y, 100);
-  byte y400 = f_div(y, 400);
-  byte x = f_div(31 * m, 12);
-  return (day + y + y4 - y100 + y400 + x) % 7; //результат в переменной "wd"*/
+}
 
+boolean comparison(float v1, String symbol,float v2){
+  if(symbol=="="){
+    return abs(v1-v2)<0.1;
+  }
+  if(symbol=="!=" or symbol=="<>"){
+    return abs(v1-v2)>0.1;
+  }
+  if(symbol==">"){
+    return v1>v2;
+  }
+  if(symbol=="<"){
+    return v1<v2;
+  }
+  if(symbol==">="){
+    return v1-v2>-0.1;
+  }
+  if(symbol=="<="){
+    return v1-v2<0.1;
+  }
+  return false;
 }

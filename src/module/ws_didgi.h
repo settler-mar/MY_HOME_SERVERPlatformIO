@@ -64,7 +64,7 @@ void WS_DIDGI::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON(1024);
+  DynamicJsonDocument JSON(2048);
   deserializeJson(JSON, buf.get());
 
 
@@ -346,21 +346,24 @@ void WS_DIDGI::dataIn(String addr,String val){
   if(addr=="l"+url+".color" or addr == addr_color){
     color = StringToInt(val);
     colorRGB = color_wheel_br(color ,br);
-    redraw();
+    //redraw();
+    save();
     return;
   }
 
   if(addr=="l"+url+".br" or addr == addr_br){
     br = StringToInt(val);
     colorRGB = color_wheel_br(color ,br);
-    redraw();
+    //redraw();
+    save();
     return;
   }
 
   if(addr=="l"+url+".dot" or addr == addr_dot){
     dot =  StringToInt(val);
     dotUpdate();
-    redraw();
+    //redraw();
+    save();
     return;
   }
 

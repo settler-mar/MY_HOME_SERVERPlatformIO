@@ -8,7 +8,10 @@
         "name":"mode",
         "variant":{
           "1":"transit",
-          "2":"didgi invert"
+          "2":"didgi invert",
+          "3":"min-max",
+          "20":"a*(x+b)+c",
+          "21":"a/(x+b)+c"
         }
       },
       {
@@ -30,6 +33,11 @@
         "type":"input",
         "title":"value",
         "name":"val"
+      },
+      {
+        "type":"input",
+        "title":"params",
+        "name":"params"
       }
     ]
   },

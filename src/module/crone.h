@@ -3,10 +3,8 @@
 class CRONE : public BaseModule { 
   public:  
     CRONE(String _name);  
-    void loop();
     void menuItem(JsonDocument& root);
     bool config_http(String url);
-    //void val(JsonDocument& root);
     void dataIn(String,String,String,byte);
 
   private:
@@ -122,10 +120,6 @@ bool CRONE::save(){
 }
 
 void CRONE::init(){
-}
-
-void CRONE::loop(){
-
 }
 
 void CRONE::menuItem(JsonDocument& root){

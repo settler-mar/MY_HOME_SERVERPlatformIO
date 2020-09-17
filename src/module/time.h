@@ -83,7 +83,7 @@ void TIME_Module::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON(2048);
+  DynamicJsonDocument JSON(3070);
   deserializeJson(JSON, buf.get());
 
 
@@ -302,7 +302,7 @@ void TIME_Module::init(){
   if(first_init){
     #if(TIME_C > 0)
       #ifdef TIME_C_ADDR
-        rtc.set_addr(TIME_C_ADDR);
+        rtc.set_rtc_address(TIME_C_ADDR);
       #endif
       rtc.set_model(TIME_C);
       rtc.refresh();
