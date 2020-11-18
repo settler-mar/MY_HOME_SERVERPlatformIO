@@ -58,8 +58,16 @@
     {
       "name":"addr_br",
       "title":"Удаленная установка яркости",
-      "type":"input",
-      "subtype":"addr"
+      "type":"addr_in"
+    },
+    {
+      "type":"select",
+      "title":"Положения",
+      "name":"pos",
+      "variant":{
+        "0":"0 deg",
+        "1":"180 deg"
+      }
     }
   ]
 }

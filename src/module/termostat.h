@@ -101,14 +101,14 @@ void TERMOSTATModel::load(){
     to_debug(3,"parseObject() failed");
   }else{
      
+    loadStr(temp_mqtt, "temp_mqtt", root);
+    loadStr(z_mqtt, "z_mqtt", root);
+    loadStr(out_relay_mqtt,"out_relay_mqtt", root)
+    loadFloat(temp_z, "temp_z", root);
+    loadFloat(out_d, "out_d", root);
+    loadInt(temp_z, "type", root);
+    loadInt(interval_, "interval_", root);
 
-    temp_mqtt=root["temp_mqtt"].as<String>();
-    z_mqtt=root["z_mqtt"].as<String>();
-    temp_z=StringToFloat(root["temp_z"].as<String>());;
-    type=StringToInt(root["type"].as<String>());
-    out_d=StringToFloat(root["temp_z"].as<String>());;
-    out_relay_mqtt=root["out_relay_mqtt"].as<String>();
-    interval_=StringToInt(root["interval_"].as<String>());
     if(interval_<3)interval_=3;
     upd();
   }
@@ -142,13 +142,13 @@ void TERMOSTATModel::recalc(){
 bool TERMOSTATModel::save(){
   DynamicJsonDocument root(1024);
 
-  root["temp_mqtt"]=temp_mqtt;
-  root["z_mqtt"]=z_mqtt;
-  root["temp_z"]=temp_z;
-  root["type"]=type;
-  root["out_d"]=out_d;
-  root["out_relay_mqtt"]=out_relay_mqtt;
-  root["interval_"]=interval_;
+  arrToArr(temp_mqtt, "temp_mqtt", root);
+  arrToArr(z_mqtt, "z_mqtt", root);
+  arrToArr(out_relay_mqtt,"out_relay_mqtt", root)
+  arrToArr(temp_z, "temp_z", root);
+  arrToArr(out_d, "out_d", root);
+  arrToArr(temp_z, "type", root);
+  arrToArr(interval_, "interval_", root);
 
   File configFile = SPIFFS.open("/config/"+url+".json", "w");
   if (!configFile) {

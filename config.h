@@ -1,3 +1,4 @@
+#define VCC 3.3
 //#define wifi_ota //Не файла
 //#define wifi_update
 #define WEB_REBOOT 
@@ -50,10 +51,28 @@
 //#define TM1637_NAME {"TM1637"}/**/
 
 
-//#define ANALOG  { A0 }
-//#define ANALOG_NAME {"А1"}/**/
+// #define ANALOG  { A0 }
+// #define ANALOG_NAME {"А1"}/**/
+// https://www.thinksrs.com/downloads/programs/Therm%20Calc/NTCCalibrator/NTCcalculator.htm
+// https://www.electronicwings.com/arduino/thermistor-interfacing-with-arduino-uno
+// https://www.ametherm.com/blog/thermistor/arduino-and-thermistors
+// https://www.circuitbasics.com/arduino-thermistor-temperature-sensor-tutorial/
 
-#define DIDGI_PINS  { 16,13,0,10,2,14 }
+// mode:
+// 0 - без конвертации
+// 1 - to U
+// 2 - ADC to U to R to temp
+// 3 - ADC to temp 
+
+//#define ANALOG_TO_TEMPERATURE_MODE {2}
+//#define ANALOG_TO_TEMPERATURE_A 3.822592456
+//#define ANALOG_TO_TEMPERATURE_B -1.865400299
+//#define ANALOG_TO_TEMPERATURE_C -9.693597682
+//#define ANALOG_TO_TEMPERATURE_R 10000 //in om
+//#define ANALOG_TO_TEMPERATURE_R_balast 470 //in om
+
+
+//#define DIDGI_PINS  { 16,13,0,10,2,14 }
 //#define DIDGI_PINS  {13, 0,10,14}
 //#define DIDGI_PINS  { 16,0,2 ,14}
 //#define DIDGI_NAME {"D0","D2"}/**/
@@ -115,14 +134,20 @@
 //#define CCS811_NAME {"CCS811*"}
 
 //Модуль АЦП - не раотает
-/*#define ADS1115_ADDR {0}
-#define ADS1115_NAME {"ADS1115*"}/**/
+//#define ADS1115_ADDR {0}
+//#define ADS1115_NAME {"ADS1115*"}/**/
+//#define ADS1115_MODE {2}
+// mode:
+// 0 - без конвертации
+// 1 - to U
+// 2 - ADC to U to R to temp
+// 3 - ADC to temp 
 
 //#define MCP4017_INIT
 //#define MCP4017_NAME "Resist"
 
 //Датчик освещенности
-//#define BH1750_ADDR {0}
+#define BH1750_ADDR {0}
 //#define BH1750_NAME {"BH1750*"}/**/
 
 //PWM
@@ -140,25 +165,25 @@
 //#define WS2812_NAME "WS2812*"
 
 //Семсигметный вывод на основе WS2812
-//#define WS_DIDGI_PINS D3
-//#define WS_DIDGI_NAME "Clock"
+#define WS_DIDGI_PINS D3
+#define WS_DIDGI_NAME "ws-Clock"
 
-#define TIME_C 0
+#define TIME_C 1
 // 0 - NO RTC
 // URTCLIB_MODEL_DS1307 1
 // URTCLIB_MODEL_DS3231 2
 // URTCLIB_MODEL_DS3232 3
-#define TIME_C_ADDR 0x68
+//#define TIME_C_ADDR 0x68
 
-#define SCREEN_NAME "OLED"
+//#define SCREEN_NAME "OLED"
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_F_SW_I2C - белая полоса справа в 2 px
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_1_SW_I2C - белая полоса справа в 2 px + режит горизонталь
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_1_HW_I2C - не работвет
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_2_SW_I2C - белая полоса справа в 2 px
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_2_HW_I2C  - не работвет
-#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_SW_I2C
+//#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_SW_I2C
 
-#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0, /* clock=*/ SCL, /* data=*/ SDA, /* reset=*/ U8X8_PIN_NONE)
+//#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0, /* clock=*/ SCL, /* data=*/ SDA, /* reset=*/ U8X8_PIN_NONE)
 
 
 //интересные идеи

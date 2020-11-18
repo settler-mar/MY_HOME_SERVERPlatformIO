@@ -41,7 +41,7 @@ class ds2450 : public OWModule {
       void getAnalog();
       void convertAnalog();
       float value[4];
-      int intrval;
+      int interval;
 
       String mqtt;
       String local_name;
@@ -50,8 +50,8 @@ class ds2450 : public OWModule {
 void ds2450::setParamsServer(){
   mqtt = server.arg("mqtt");
 
-  intrval=StringToInt(server.arg("intrval"));
-  if(intrval<3)intrval=3;
+  interval=StringToInt(server.arg("interval"));
+  if(interval<3)interval=3;
 }
 
 void ds2450::configParams(JsonVariant& c,byte is_local){
@@ -107,7 +107,7 @@ void ds2450::getAnalog(){
 }
 
 void ds2450::loop(){
-  byte temp_period=(t_sec % (intrval*T_PERIOD));
+  byte temp_period=(t_sec % (interval*T_PERIOD));
 
   if(temp_period==0){
       convertAnalog();

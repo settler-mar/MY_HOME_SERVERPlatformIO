@@ -107,11 +107,6 @@ byte last_sec, t_sec;
   #include "module/servo.h"
 #endif
 
-/* #ifdef DIDGI_PINS
-  #include "module/didgi.h"
-#endif
-*/
-
 #ifdef CCS811
   #include "module/ccs811.h"
 #endif
@@ -339,7 +334,6 @@ void initModel(){
 }
 
 void printFiles() {
-  Serial.println(__FUNCTION__);
   Dir dir = SPIFFS.openDir("");
   while (dir.next()) {
     Serial.print(dir.fileName());
@@ -370,6 +364,8 @@ void setup() {
   to_debug(3,"Chip id", ESP.getChipId());
   to_debug(3,"Chip size" ,ESP.getFlashChipRealSize());
   to_debug(3,"Chip Speed", ESP.getFlashChipSpeed());
+  to_debug(3,"Reser info", ESP.getResetInfo());
+  to_debug(3,"Power", ESP.getVcc());
 
   to_debug();
   listNetworks();
@@ -539,3 +535,22 @@ void loop() {
     OTA_loop();
   #endif
 }
+
+
+
+/*
+const int analogInPin = A0;  // ESP8266 Analog Pin ADC0 = A0
+void setup() {
+  // initialize serial communication at 115200
+  Serial.begin(115200);
+}*/
+/*
+void loop() {
+  // read the analog in value
+  int sensorValue = analogRead(A0);
+  // print the readings in the Serial Monitor
+  Serial.print("sensor = ");
+  Serial.println(sensorValue);
+  delay(1000);
+
+}*/

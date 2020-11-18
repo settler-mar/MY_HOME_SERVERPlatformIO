@@ -107,12 +107,7 @@ void WS_DIDGI::loop(){
 
 }
 
-
-void WS_DIDGI::menuItem(JsonDocument& root){
-  JsonObject data = root.createNestedObject();
-  data["title"]=name;
-  data["url"]="/#"+url;
-}
+menuItemAdd(WS_DIDGI)
 
 bool WS_DIDGI::config_http(String url_){
   if(url_!="/"+url) return false;

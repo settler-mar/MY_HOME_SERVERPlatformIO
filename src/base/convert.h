@@ -97,23 +97,6 @@ uint8_t blue(uint32_t c) {
   #define StringToCharH(txt) (const_cast<char*>(txt.c_str()))
 #endif
 
-#ifndef StrToMemory
-  #define StrToMemory(a)(a.is<float>()?a.as<float>():getAddrArhiveF(a.as<String>()))
-#endif
-
-#ifndef StrToMemoryWithValidate
-  #define StrToMemoryWithValidate(a,key,d)a.containsKey(key)?StrToMemory(a[key]):d
-#endif
-
-#ifndef ArrAddAddrArhiveIfStr
-  #define ArrAddAddrArhiveIfStr(a)if(a.is<char*>()){addAddrArhive(a.as<String>());}
-#endif
-
-#ifndef ArrAddAddrArhiveIfStrTestKey
-  #define ArrAddAddrArhiveIfStrTestKey(a,k)if(a.containsKey(k)){ArrAddAddrArhiveIfStr(a[k]);}
-#endif
-
-
 uint16_t	        byte2word(uint8_t h, uint8_t l) { return (h << 8) | l; }
 inline byte			word2highByte(uint16_t data){return (byte)(data >> 8);};
 inline byte			word2lowByte(uint16_t data){return (byte)(data & 0x00FF);};

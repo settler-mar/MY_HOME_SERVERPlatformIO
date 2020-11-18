@@ -96,7 +96,7 @@ void Progressbar::load(){
 
   File configFile = SPIFFS.open("/config/"+url+".json", "r");
   if (!configFile) {
-    to_debug(3,"Failed to open ENCODER config file for reding");
+    to_debug(3,"Failed to open PROGRESSBAR config file for reding");
     return;
   }
 

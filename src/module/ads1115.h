@@ -1,13 +1,15 @@
 class ADS1115Model : public BaseModule { 
   public:  
-    ADS1115Model(uint8_t ,String name_="ADS1115");  
+    ADS1115Model(uint8_t ,String name_="ADS1115", byte mode_ = 0);  
     void loop();
     void menuItem(JsonDocument&);
     bool config_http(String);
     void val(JsonDocument&);
 
   private:
-    void configJson();
+    bool configJson();
+    bool load();
+    bool save();
     String baseJson="/pages_base/ds2450.json";
     uint8_t addr;
     String name;
@@ -16,25 +18,82 @@ class ADS1115Model : public BaseModule {
 
     Adafruit_ADS1115 ads;
 
-    String mqtt;
-    boolean active;
-    int intrval;
+    String mqtt = "/home/room1/analog_test";
+    boolean active = false;
+    int interval = 3;
+
+    byte mode=0;
+
+    #ifdef ANALOG_TO_TEMPERATURE_A
+      float a=ANALOG_TO_TEMPERATURE_A;
+    #else
+      float a=2.108508173;
+    #endif
+    #ifdef ANALOG_TO_TEMPERATURE_B
+      float b=ANALOG_TO_TEMPERATURE_B;
+    #else
+      float b=0.7979204727;
+    #endif
+    #ifdef ANALOG_TO_TEMPERATURE_C
+      float c=ANALOG_TO_TEMPERATURE_C;
+    #else
+      float c=6.535076315;
+    #endif
+    #ifdef ANALOG_TO_TEMPERATURE_R
+      float r_nom=ANALOG_TO_TEMPERATURE_R;
+    #else
+      float r_nom=10000;
+    #endif
+    #ifdef ANALOG_TO_TEMPERATURE_R_balast
+      float r_bals=ANALOG_TO_TEMPERATURE_R_balast;
+    #else
+      float r_bals=4700;
+    #endif
 };
 
 
-void ADS1115Model::configJson(){
-  File configFile = SPIFFS.open(baseJson, "r");
-  if (!configFile) {
-    to_debug(3,"Failed to open json file");
-    return;
+bool ADS1115Model::load(){
+  tryLoad("ADS1115 load config","/config/"+url+".json", root, 1024);
+
+  loadStr(mqtt,"mqtt",root);
+  loadInt(interval,"interval",root);
+
+  if(interval<3)interval=3;
+  active = true;
+
+  if(mode){
+    if(mode==1){
+      loadInt(r_nom,"r_nom",root);
+      loadInt(r_bals,"r_bals",root);
+    }
+    loadFloat(a, "a", root);
+    loadFloat(b, "b", root);
+    loadFloat(c, "c", root);
+  }
+}
+
+bool ADS1115Model::save(){
+  DynamicJsonDocument root(1024);
+
+  arrToArr(mqtt,"mqtt",root);
+  arrToArr(interval,"interval",root);
+
+  if(mode){
+    arrToArr(a, "a", root);
+    arrToArr(b, "b", root);
+    arrToArr(c, "c", root);
+    if(mode==1){
+      arrToArr(r_nom,"r_nom",root);
+      arrToArr(r_bals,"r_bals",root);
+    }
   }
 
-  size_t size = configFile.size();
-  std::unique_ptr<char[]> buf(new char[size]);
-  configFile.readBytes(buf.get(), size);
+  trySave("ANALOG save config","/config/"+url+".json", root);
+  return true;
+}
 
-  DynamicJsonDocument JSON(1024);
-  deserializeJson(JSON, buf.get());
+bool ADS1115Model::configJson(){
+  tryLoad("ADS1115 page",baseJson, JSON, 2024);
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
@@ -44,24 +103,19 @@ void ADS1115Model::configJson(){
   removeItemByName(JSON["data"],"pin");
   addProtocolList(JSON);
 
-  configFile = SPIFFS.open("/pages/"+url+".json", "w");
-  if (!configFile) {
-    to_debug(3,"Failed to open JSON file for writing");
-    return;
-  }
-  serializeJson(JSON, configFile);
-  return;
+  trySave("ADS1115 page","/pages/"+url+".json", JSON);
+  return true;
 }
 
-ADS1115Model::ADS1115Model(uint8_t p,String name_){
+
+ADS1115Model::ADS1115Model(uint8_t p,String name_,byte mode_){
   name=name_;
   addr=p;
+  mode = mode_;
+
   url="ads1115-"+PrintBytes(addr);
 
-  intrval=3;
-  mqtt="/home/room1/analog_test";
   configJson();
-
 
   if(addr>0){
     ads.begin(addr);  
@@ -69,25 +123,7 @@ ADS1115Model::ADS1115Model(uint8_t p,String name_){
     ads.begin();
   }
 
-  DynamicJsonDocument root(1024);
-
-  File configFile = SPIFFS.open("/config/"+url+".json", "r");
-  if (!configFile) {
-    to_debug(3,"Failed to open ADS1115 config file for reding");
-    return;
-  }
-
-  String line = configFile.readStringUntil('\n');
-  deserializeJson(root, line);
-
-  if (root.isNull()) {
-    to_debug(3,"ADS1115 read cofig","parseObject() failed");
-  }else{
-    mqtt = root["mqtt"].as<String>();
-    intrval=StringToInt(root["intrval"].as<String>());
-    if(intrval<3)intrval=3;
-    active = true;
-  }
+  load();
 
   to_debug(2,"ADS1115 init",name_);
 }
@@ -97,33 +133,26 @@ bool ADS1115Model::config_http(String url_){
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("intrval")){
+  if (server.hasArg("interval")){
     mqtt = server.arg("mqtt");
-    intrval = StringToInt(server.arg("intrval"));
-    if(intrval<3)intrval=3;
+    interval = StringToInt(server.arg("interval"));
+    if(interval<3)interval=3;
     active = true;
   }
 
   root["mqtt"] = mqtt;
-  root["intrval"]=intrval;
+  root["interval"]=interval;
 
-  if (server.hasArg("intrval")){
-    File configFile = SPIFFS.open("/config/"+url+".json", "w");
-    if (!configFile) {
+  if (server.hasArg("interval")){    
+    if (!save()) {
       to_debug(3,"Failed to open config file for writing");
       root["err"]="Data updated error.";   
     }else{
-      serializeJson(root, configFile);
-      configFile.close();
       root["msg"]="Data updated.";      
     }
-
   }
 
-  root["val"]=level;
-  #ifdef LOACAL_DO
-    root["local_name"] = url;
-  #endif
+  root["local_name"] = url;
   
   String out;
   serializeJson(root, out);
@@ -132,58 +161,111 @@ bool ADS1115Model::config_http(String url_){
 }
 
 void ADS1115Model::loop(){
-  byte temp_period=(t_sec % (intrval*T_PERIOD));
+  if(interval==0)return;
 
-  if(temp_period!=0)return;
+  byte temp_period=(t_sec % (interval*T_PERIOD));
+  if(temp_period!=0) return;
 
   int16_t adc0;
   for(byte i=0;i<4;i++){
     adc0=ads.readADC_SingleEnded(i);
-    level[i]=(adc0 * 0.1875)/1000;   //пересчитываем в привычные вольты
-    if(active){
-      pub_value(mqtt+"/"+String(i),String(level[i]));
+    level[i]=adc0;
+
+    if(mode>0){
+      ModelSetLocalStart(url+".adc."+String(i),level[i]);
+
+      if(mode<3){
+        level[i]=(adc0 * 0.1875)/1000;   //пересчитываем в привычные вольты
+        if(mode==2){
+          ModelSetLocalStart(url+".u."+String(i),level[i]);
+          level[i] =(((r_bals * 5) / level[i]) - r_bals); //считаем сопротивление 
+        }
+      }
+
+      if(mode>1){
+        if(mode==3){
+          ModelSetLocalStart(url+".r."+String(i),level[i]);
+        }
+        float logR2 = log(level[i]);
+        level[i] = (1.0 / (a*0.001 + b*logR2*0.0001 + c*logR2*logR2*logR2*0.0000001)); //пересчет в температуру
+      }
     }
+
     ModelSetLocalStart(url+"."+String(i),level[i]);
+    if(active){
+      pub_value(mqtt,i,String(level[i]));
+    }
   }
 }
 
-void ADS1115Model::menuItem(JsonDocument& root){
-  JsonObject data = root.createNestedObject();
-  data["title"]=name;
-  data["url"]="/#"+url;
-}
+menuItemAdd(ADS1115Model)
 
 void ADS1115Model::val(JsonDocument& root){
-  JsonArray array_ = root;
-  JsonObject data = array_.createNestedObject();
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["href"]="/#"+url;
+  JsonArray array2=data.createNestedArray("data");
 
-  JsonArray array=data.createNestedArray("data");
   for(byte i=0;i<4;i++){
-    JsonObject data = array.createNestedObject();
-    data["code"]=url+"."+String(i);
-    data["type"]="in.analog";
-    data["val"]=level[i];
-    data["min"]=0;
-    data["max"]=5.1;
-    data["units"]="V";
-    data["mqtt"]=mqtt+"/"+String(i);
+    {
+      JsonObject data = array2.createNestedObject();
+      data["code"]=url+"."+String(i);
+      data["type"]="in.analog";
+      if(mode==0){
+        data["val"]=level[i];
+      }
+      data["mqtt"]=mqtt+"/"+String(i);
+    }
+
+    if(mode){
+      {
+        JsonObject data = array2.createNestedObject();
+        data["code"]=url+".adc."+String(i);
+        data["type"]="in.analog";
+      } 
+      if(mode==2){
+        JsonObject data = array2.createNestedObject();
+        data["code"]=url+".u."+String(i);
+        data["type"]="in.analog";
+        data["units"]="V";
+        data["min"]=0;
+        data["max"]=5;
+      } 
+      if(mode==2){
+        JsonObject data = array2.createNestedObject();
+        data["code"]=url+".r."+String(i);
+        data["type"]="in.analog";
+        data["units"]="Oh";
+        data["min"]=0;
+        data["max"]=r_nom;
+      }
+    }
   }
 }
 
 void ADS1115_init()  {
-    constexpr uint8_t ADDR[] = ADS1115_ADDR;
-    #ifdef ADS1115_NAME
-      const String NAME_[] = ADS1115_NAME;
-    #endif
+  constexpr uint8_t ADDR[] = ADS1115_ADDR;
+  #ifdef ADS1115_NAME
+    const String NAME_[] = ADS1115_NAME;
+  #endif
+  #ifdef ADS1115_MODE
+    const byte mode[] = ADS1115_MODE;
+  #endif
 
-    int cnt=COUNT(ADDR);
-    for(int i=0;i<cnt;i++){
-      #ifdef ADS1115_NAME
+  int cnt=COUNT(ADDR);
+  for(int i=0;i<cnt;i++){
+    #ifdef ADS1115_NAME
+      #ifdef ADS1115_MODE
+        addModel(new ADS1115Model(ADDR[i],NAME_[i],mode[i]));
+      #else        
         addModel(new ADS1115Model(ADDR[i],NAME_[i]));
-      #else
+      #endif
+    #else
+      #ifdef ADS1115_MODE
+        addModel(new ADS1115Model(ADDR[i],"ADS",mode[i]));
+      #else        
         addModel(new ADS1115Model(ADDR[i]));
       #endif
-    }
+    #endif
   }
+}

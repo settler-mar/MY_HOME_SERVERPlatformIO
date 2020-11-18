@@ -135,6 +135,7 @@ unsigned int TIME_Module::parseTime(String str,unsigned int t){
   if(it!=2)return t;
   h = StringToInt(str.substring(0,2));
   m = StringToInt(str.substring(3,5));
+
   if(str.length()==8){
     it=str.indexOf(":",3);
     if(it!=5)return t;
@@ -378,7 +379,7 @@ void TIME_Module::menuItem(JsonDocument& root){
 bool TIME_Module::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonDocument root(1024);
+  DynamicJsonDocument root(2048);
 
   if (server.hasArg("summer_time")){
     time_addr = server.arg("time_addr");
@@ -398,6 +399,7 @@ bool TIME_Module::config_http(String url_){
 
   if (server.hasArg("set") && server.arg("set")!=""){
     parseDateTime(server.arg("set"));
+    timeClient.fixedTime();
   }
 
   //задаем параметры с хначениями в массив

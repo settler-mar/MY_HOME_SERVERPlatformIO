@@ -30,7 +30,10 @@ class WS_DIDGI : public BaseModule {
     String value = "----";
     byte dot = 11;
     byte br = 200;
+    byte pos = 0;
     byte dot_time;
+
+    byte WS_LEN = 7*4+2;
 
     boolean dot_stat = false;
 
@@ -151,27 +154,29 @@ void WS_DIDGI::load(){
     return;
   }
 
-  addr_val = root["val_addr"].as<String>();
-  addr_color = root["color_addr"].as<String>();
-  addr_dot = root["dot_addr"].as<String>();
-  addr_br = root["addr_br"].as<String>();
-  color = StringToInt(root["color"].as<String>());
+  loadStr(addr_val,"val_addr",root);
+  loadStr(addr_color,"color_addr",root);
+  loadStr(addr_dot,"dot_addr",root);
+  loadStr(addr_br,"addr_br",root);
+  loadInt(color,"color",root);
   if(color>257)color=256;
-  dot = StringToInt(root["dot"].as<String>());
-  br = StringToInt(root["br"].as<String>());
+  loadInt(dot,"dot",root);
+  loadInt(br,"br",root);
+  loadInt(pos,"pos",root);
 }
 
 bool WS_DIDGI::save(){
   DynamicJsonDocument root(1024);
 
   //генерируем массив
-  root["color"] = color;
-  root["dot"] = dot;
-  root["val_addr"] = addr_val;
-  root["color_addr"] = addr_color;
-  root["dot_addr"] = addr_dot;
-  root["br"] = br;
-  root["addr_br"] = addr_br;
+  arrToArr(addr_val,"val_addr",root);
+  arrToArr(addr_color,"color_addr",root);
+  arrToArr(addr_dot,"dot_addr",root);
+  arrToArr(addr_br,"addr_br",root);
+  arrToArr(color,"color",root);
+  arrToArr(dot,"dot",root);
+  arrToArr(br,"br",root);
+  arrToArr(pos,"pos",root);
 
   File configFile = SPIFFS.open("/config/"+url+".json", "w");
   if (!configFile) {
@@ -230,8 +235,18 @@ void WS_DIDGI::displaySegments(int startindex, int number) {
     0b01110001, // F(ahrenheit)   20
   };
 
+  if(pos==1){
+    startindex = WS_LEN - startindex - 7;
+  }
+
   for (int i = 0; i < 7; i++) {
-    pixels.setPixelColor(i + startindex, ((numbers[number] & 1 << i) == 1 << i) ? colorRGB : 0);
+    byte k = i;
+    if(pos==1){
+      if(k<6){
+        k=(k+3) % 6;
+      }
+    }
+    pixels.setPixelColor(k + startindex, ((numbers[number] & 1 << i) == 1 << i) ? colorRGB : 0);
   } 
 }
 
@@ -242,7 +257,7 @@ void WS_DIDGI::init(){
   subscribe_value(addr_dot);
 
   pixels.setPin(WS_DIDGI_PINS);
-  pixels.updateLength(7*4+2);
+  pixels.updateLength(WS_LEN);
   //pixels.updateType(NEO_GRB + NEO_KHZ800);
   //pixels.setPin(pin);
   pixels.begin();
@@ -282,6 +297,7 @@ bool WS_DIDGI::config_http(String url_){
     if(color>257)color=256;
     dot = StringToInt(server.arg("dot"));
     br = StringToInt(server.arg("br"));
+    pos = StringToInt(server.arg("pos"));
   }
 
   root["color"] = color;
@@ -292,6 +308,7 @@ bool WS_DIDGI::config_http(String url_){
   root["dot_addr"] = addr_dot;
   root["br"] = br;
   root["addr_br"] = addr_br;
+  root["pos"] = pos;
 
   if (server.hasArg("color")){
     if(save()){

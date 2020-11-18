@@ -232,3 +232,70 @@ boolean comparison(float v1, String symbol,float v2){
   }
   return false;
 }
+
+
+
+#ifndef StrToMemory
+  #define StrToMemory(a)(a.is<float>()?a.as<float>():getAddrArhiveF(a.as<String>()))
+#endif
+
+#ifndef StrToMemoryWithValidate
+  #define StrToMemoryWithValidate(a,key,d)a.containsKey(key)?StrToMemory(a[key]):d
+#endif
+
+#ifndef ArrAddAddrArhiveIfStr
+  #define ArrAddAddrArhiveIfStr(a)if(a.is<char*>()){addAddrArhive(a.as<String>());}
+#endif
+
+#ifndef ArrAddAddrArhiveIfStrTestKey
+  #define ArrAddAddrArhiveIfStrTestKey(a,k)if(a.containsKey(k)){ArrAddAddrArhiveIfStr(a[k]);}
+#endif
+
+#ifndef loadStr
+  #define loadStr(var,param,arr)if(arr.containsKey(param))var = arr[param].as<String>();
+#endif
+
+#ifndef loadFloat
+  #define loadFloat(var,param,arr)if(arr.containsKey(param))var = arr[param].as<float>();
+#endif
+
+#ifndef loadInt
+  #define loadInt(var,param,arr)if(arr.containsKey(param))var = arr[param].as<int>();
+#endif
+
+#ifndef arrToArr
+  #define arrToArr(var,param,arr)arr[param]=var;
+#endif
+
+#ifndef menuItemAdd
+  #define menuItemAdd(module)void module::menuItem(JsonDocument& root){ \
+    JsonObject data = root.createNestedObject();\
+    data["title"]=name;\
+    data["url"]="/#"+url;\
+  }
+#endif  
+
+#ifndef tryLoad
+  #define tryLoad(name,file,json,size) DynamicJsonDocument json(size);\
+  File configFile = SPIFFS.open(file, "r");\
+  if (!configFile) {\
+    to_debug(3,name, "Failed to open config file for reding");\
+    return false;\
+  }\
+  configFile.close();\
+  deserializeJson(json, configFile);\
+  if (json.isNull()) {\
+     to_debug(3,name,"parseObject() failed");\
+     return false;\
+  }
+#endif
+
+#ifndef trySave
+  #define trySave(name,file,json) File configFileSave = SPIFFS.open(file, "w");\
+  if (!configFileSave) {\
+    to_debug(3,name, "Failed to open JSON file for writing");\
+    return false;\
+  }\
+  serializeJson(json, configFileSave);\
+  configFileSave.close();
+#endif
