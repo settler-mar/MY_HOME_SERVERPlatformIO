@@ -1,0 +1,19 @@
+{
+  "type":"form",
+  "data":[
+    {
+      "type":"input",
+      "title":"Максимальная позиция",
+      "name":"max_pos"
+    },
+    {
+      "type":"select",
+      "title":"калибровка",
+      "name":"calibration",
+      "variant":{
+        "0":"Оставить текущие значение",
+        "1":"Запустить"
+      }
+    }
+  ]
+}

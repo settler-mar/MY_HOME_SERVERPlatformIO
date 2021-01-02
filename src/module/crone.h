@@ -36,7 +36,7 @@ CRONE::CRONE(String _name){
 }
 
 void CRONE::configJson(){
-  File configFile = SPIFFS.open("/pages_base/crone.json", "r");
+  File configFile = FileFS.open("/pages_base/crone.json", "r");
   if (!configFile) {
     to_debug(3,"Failed to open json file");
     return;
@@ -54,7 +54,7 @@ void CRONE::configJson(){
 
   addProtocolList(JSON);
 
-  configFile = SPIFFS.open("/pages/"+url+".json", "w");
+  configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open JSON file for writing");
     return;
@@ -64,7 +64,7 @@ void CRONE::configJson(){
 }
 
 void CRONE::load(){
-  File configFile = SPIFFS.open("/config/"+url+".json", "r");
+  File configFile = FileFS.open("/config/"+url+".json", "r");
   if (!configFile) {
     to_debug(3,"Failed to open WS-DIDGI config file for reding");
     return;
@@ -106,7 +106,7 @@ bool CRONE::save(){
     data["val"] = vals[j];
   }
 
-  File configFile = SPIFFS.open("/config/"+url+".json", "w");
+  File configFile = FileFS.open("/config/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open config file for writing"); 
     return false;
@@ -172,7 +172,7 @@ bool CRONE::config_http(String url_){
     }else{
       root["err"]="Data updated error.";
     }
-  }
+  } 
 
   root["id"] = url;
   root["time_addr"] = time_addr;

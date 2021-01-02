@@ -61,7 +61,7 @@ class GPIO_EXP_Model : public BaseModule {
 };
 
 void GPIO_EXP_Model::configJson(){
-  File configFile = SPIFFS.open(baseJson, "r");
+  File configFile = FileFS.open(baseJson, "r");
   if (!configFile) {
     to_debug(3,"Failed to open json file");
     return;
@@ -90,7 +90,7 @@ void GPIO_EXP_Model::configJson(){
     }
   }
 
-  configFile = SPIFFS.open("/pages/"+url+".json", "w");
+  configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open JSON file for writing");
     return;
@@ -120,6 +120,7 @@ void GPIO_EXP_Model::update_role(){
   if(type == TYPE_DIDGI){
     word j = 1;
     for(byte i =0;i<pin_cnt;i++){
+      Serial.println(pins_list[i]);
       pinMode(pins_list[i], (role & j) ? INPUT : OUTPUT);
       j = j*2;
     }
@@ -127,7 +128,7 @@ void GPIO_EXP_Model::update_role(){
 }
 
 void GPIO_EXP_Model::save(){
-  File configFile = SPIFFS.open("/config/gpio"+PrintBytes(addr)+".json", "w");
+  File configFile = FileFS.open("/config/gpio"+PrintBytes(addr)+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open GPIO_EXP_ config file for writing");
     return;
@@ -215,7 +216,7 @@ void GPIO_EXP_Model::startupInit(){
 void GPIO_EXP_Model::load(){
   DynamicJsonDocument root(1024);
   
-  File configFile = SPIFFS.open("/config/gpio"+PrintBytes(addr)+".json", "r");
+  File configFile = FileFS.open("/config/gpio"+PrintBytes(addr)+".json", "r");
   if (!configFile) {
     Serial.println("Failed to open gpio config file for reding");
     return;
@@ -612,8 +613,7 @@ uint16_t GPIO_EXP_Model::readGPIO() {
     return d;
 }
 
-void GPIO_EXP_Model_init()  {
-
+void GPIO_EXP_Model_init() {
   #ifdef GPIO_EXP
     GPIO_EXP_STRUCT data[] = GPIO_EXP;
 

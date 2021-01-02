@@ -1,8 +1,13 @@
 #ifndef WEB_SERVER
 #define WEB_SERVER
 
-#include <ESP8266WebServer.h>
-ESP8266WebServer server(80);
+#ifdef ESP32
+  #include <WebServer.h>
+  WebServer server(HTTP_PORT);
+#else
+  #include <ESP8266WebServer.h>
+  ESP8266WebServer server(HTTP_PORT);
+#endif
 
 File fsUploadFile;
 
@@ -28,10 +33,10 @@ bool handleFileRead(String path) {
   if (path.endsWith("/")) path += "index.htm";
   String contentType = getContentType(path);
   String pathWithGz = path + ".gz";
-  if (SPIFFS.exists(pathWithGz) || SPIFFS.exists(path)) {
-    if (SPIFFS.exists(pathWithGz))
+  if (FileFS.exists(pathWithGz) || FileFS.exists(path)) {
+    if (FileFS.exists(pathWithGz))
       path = pathWithGz;
-    File file = SPIFFS.open(path, "r");
+    File file = FileFS.open(path, "r");
     size_t sent = server.streamFile(file, contentType);
     return true;
   }
@@ -84,7 +89,7 @@ void handleFileUpload(){
     if(!filename.startsWith("/")) filename = "/"+filename;
     Serial.print("handleFileUpload Name: ");
     Serial.println(filename);
-    fsUploadFile = SPIFFS.open(filename, "w");
+    fsUploadFile = FileFS.open(filename, "w");
     filename = String();
   } else if(upload.status == UPLOAD_FILE_WRITE){
     //DBG_OUTPUT_PORT.print("handleFileUpload Data: "); DBG_OUTPUT_PORT.println(upload.currentSize);
@@ -106,9 +111,9 @@ void handleFileDelete(){
   Serial.println("handleFileDelete: " + path);
   if(path == "/")
     return server.send(500, "text/plain", "BAD PATH");
-  if(!SPIFFS.exists(path))
+  if(!FileFS.exists(path))
     return server.send(404, "text/plain", "FileNotFound");
-  SPIFFS.remove(path);
+  FileFS.remove(path);
   server.send(200, "text/plain", "");
   path = String();
 }
@@ -120,9 +125,9 @@ void handleFileCreate(){
   Serial.println("handleFileCreate: " + path);
   if(path == "/")
     return server.send(500, "text/plain", "BAD PATH");
-  if(SPIFFS.exists(path))
+  if(FileFS.exists(path))
     return server.send(500, "text/plain", "FILE EXISTS");
-  File file = SPIFFS.open(path, "w");
+  File file = FileFS.open(path, "w");
   if(file)
     file.close();
   else
@@ -136,24 +141,29 @@ void handleFileList() {
   
   String path = server.arg("dir");
   Serial.println("handleFileList: " + path);
-  Dir dir = SPIFFS.openDir(path);
+  #ifdef ESP32
+    File dir = FileFS.open(path);
+  #else
+    Dir dir = FileFS.openDir(path);
+  #endif  
   path = String();
 
   String output = "[";
-  while(dir.next()){
-    File entry = dir.openFile("r");
+  while_dir(){
+    getEntry;
     if (output != "[") output += ',';
-    bool isDir = false;
-    isDir=(entry.size()==0);
     
     output += "{\"type\":\"";
-    output += (isDir)?"dir":"file";
+    output += (isDir(entry))?"dir":"file";
     output += "\",\"size\":\"";
     output += formatBytes(entry.size());
     output += "\",\"name\":\"";
     output += String(entry.name()).substring(1);
     output += "\"}";
     entry.close();
+    #ifdef ESP32
+      file = dir.openNextFile();
+    #endif
   }
   
   output += "]";
@@ -205,13 +215,18 @@ void main_values(){
   void softRestart(){
     server.send ( 200, "text/html", "reset...." );
     delay(100);
-    //ESP.restart();
-    //ESP.reset();
-    //delay(100);
-    WiFi.forceSleepBegin();
-    wdt_reset(); 
-    ESP.restart(); 
-    while(1)wdt_reset();
+    #ifdef ESP32
+      WiFi.forceSleepBegin();
+      ESP.restart();
+    #else
+      //ESP.restart();
+      //ESP.reset();
+      //delay(100);
+      WiFi.forceSleepBegin();
+      wdt_reset(); 
+      ESP.restart(); 
+      while(1)wdt_reset();
+    #endif
   }
 #endif
 
@@ -219,28 +234,34 @@ void main_info(){
   String out=(String)FR_NAME+"\n";
   out+=(String)VERSION+"\n";
   out+=config.name+"\n";
-  out+=(String)ESP.getChipId()+"\n";
-  out+=(String)ESP.getFlashChipRealSize()+"\n";
+  out+=getChipId()+"\n";
+  out+=(String)getFlashSize()+"\n";
   out+=(String)ESP.getFlashChipSpeed()+"\n";
-  out+=(String)ESP.getVcc()+"\n";
+  out+=(String)getChipRevision()+"\n";
   out+=(String)WiFi.SSID()+"\n";
   out+=(String)WiFi.RSSI()+"\n";
 
   out+=__COUNTER__+"\n";
   out+=(String)__DATE__+"\n";
   out+=(String)__TIMESTAMP__+"\n";
+  out+=getHeap+"\n";
+  out+=(String)FS_Name+"\n";
   
   server.send ( 200, "text/html", out);
 }
 
 void firmware_config(){
     String out=config.name+"\n";
-    Dir dir = SPIFFS.openDir("/config");
-    while (dir.next()) {
+    #ifdef ESP32
+      File dir = FileFS.open("/config");
+    #else
+      Dir dir = FileFS.openDir("/config");
+    #endif
+    while_dir(){
         out+="\n";
-        out+=dir.fileName()+"   ";
+        out+=(String)dir_name()+"   ";
 
-        File f = dir.openFile("r");
+        dir_open_file;
         if (!f){
             out="Read error\n\n";
             continue;
@@ -253,16 +274,19 @@ void firmware_config(){
            out += f.readStringUntil('\n');
            out+="\n";
         }
+        #ifdef ESP32
+          file = dir.openNextFile();
+        #endif
     }
     server.send ( 200, "text/html", out);
 }
 
 void main_i2c(){
-  DynamicJsonDocument root(1024);
-
   byte error, address;
   int nDevices;
   nDevices = 0;
+
+  String out="[";
 
   for(address = 1; address < 127; address++ )
   {
@@ -274,25 +298,30 @@ void main_i2c(){
  
     if (error == 0)
     {
-      DynamicJsonDocument data(128);
-      data["addr"]="0x"+PrintBytes(address);
-      data["status"]="ok";
-      root.add(data);
+      if(nDevices>0){
+        out+=",";
+      }
+      out+="{\"addr\":\"";
+      out+="0x"+PrintBytes(address);
+      out+="\",\"status\":\"OK\"}";
 
       nDevices++;
     }
     else if (error==4)
     {
-      DynamicJsonDocument data(128);
-      data["addr"]="0x"+PrintBytes(address);
-      data["status"]="err";
-      root.add(data);
+      if(nDevices>0){
+        out+=",";
+      }
+      out+="{\"addr\":\"";
+      out+="0x"+PrintBytes(address);
+      out+="\",\"status\":\"err\"}";
+      nDevices++;
     }    
   }
 
-  String out;
-  serializeJson(root, out);
+  out+="]";
   server.send ( 200, "text/html", out );
+  to_debug(2, out );
 }
 
 void HTTP_route(){
@@ -399,7 +428,7 @@ void nav_menu_config(){
     }
   #endif
 
-  File configFile = SPIFFS.open("/nav_config.json", "w");
+  File configFile = FileFS.open("/nav_config.json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open config file for writing");
     return;
@@ -468,7 +497,7 @@ void nav_menu(){
   }
   #endif
 
-  File configFile = SPIFFS.open("/nav.json", "w");
+  File configFile = FileFS.open("/nav.json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open config file for writing");
     return;

@@ -82,8 +82,8 @@ void DataSet(BaseModule* model,String addr,String val_s,String addr08,byte j){
 }
 
 void DataSetStart(String addr,String val_s, String  addr_str08,byte j){
-  if(SPIFFS.exists("/addr/"+addr)){
-    File file = SPIFFS.open("/addr/"+addr, "w");
+  if(FileFS.exists("/addr/"+addr)){
+    File file = FileFS.open("/addr/"+addr, "w");
     file.print(val_s);
     file.close();
   }  
@@ -157,51 +157,88 @@ void loopInitAddrArhive(BaseModule* model){
 }
 
 void startInitAddrArhive(){
-  Dir dir = SPIFFS.openDir("/tmp/");
-  while (dir.next()) {
-    SPIFFS.remove(dir.fileName());
+  #ifdef ESP32
+    File dir = FileFS.open("/tmp");
+  #else
+    Dir dir = FileFS.openDir("/tmp/");
+  #endif
+  while_dir(){
+    #ifdef ESP32
+      FileFS.remove("/tmp/" + (String)file.name());
+    #else
+      FileFS.remove(dir.fileName());
+    #endif
+    #ifdef ESP32
+      file = dir.openNextFile();
+    #endif
   }
 
   loopInitAddrArhive(_firstModel);
 
-  dir = SPIFFS.openDir("/addr/");
-  while (dir.next()) {
-    SPIFFS.remove(dir.fileName());
+  #ifdef ESP32
+    dir = FileFS.open("/addr");
+  #else
+    dir = FileFS.openDir("/addr/");
+  #endif
+  while_dir_(){
+    #ifdef ESP32
+      FileFS.rename("/addr/" + (String)file.name(), "/tmp/" + (String)file.name());
+    #else
+      String file_name = dir.fileName();
+      file_name.replace("/addr/","/tmp/");
+      FileFS.rename(dir.fileName(),file_name);
+    #endif
+    #ifdef ESP32
+      file = dir.openNextFile();
+    #endif
   }
 
   Serial.println("Saved addr:");
-  dir = SPIFFS.openDir("/tmp/");
-  while (dir.next()) {
-    String filename = dir.fileName();
-    filename.replace("/tmp/","/addr/");
-    SPIFFS.rename(dir.fileName(), filename);
+  String out=config.name+"\n";
+  #ifdef ESP32
+    dir = FileFS.open("/tmp");
+  #else
+    dir = FileFS.openDir("/tmp");
+  #endif
+  while_dir_(){
+    #ifdef ESP32
+      String filename = (String)dir.name();
+      FileFS.rename("/tmp/" + (String)file.name(), "/addr/" + (String)file.name());
+    #else
+      String filename = dir.fileName();
+      filename.replace("/tmp/","/addr/");
+      FileFS.rename(dir.fileName(), filename);
+    #endif
     Serial.print("* ");
     Serial.println(filename);
+    #ifdef ESP32
+      file = dir.openNextFile();
+    #endif
   }
 }
 
 void addAddrArhive(String addr,bool onLoad, String value){
   String p = "/addr/";
   if(onLoad){
-    if(SPIFFS.exists("/addr/"+addr)){
-      SPIFFS.rename("/addr/"+addr, "/tmp/"+addr);
+    if(FileFS.exists("/addr/"+addr)){
+      FileFS.rename("/addr/"+addr, "/tmp/"+addr);
       return;
     }  
     p = "/tmp/";
   }
-  if(!SPIFFS.exists(p+addr)){
-    File file = SPIFFS.open(p+addr, "w");
+  if(!FileFS.exists(p+addr)){
+    File file = FileFS.open(p+addr, "w");
     file.print(value);
     file.close();
   }
 }
 
 String getAddrArhive(String addr){
-  if(!SPIFFS.exists("/addr/"+addr)){
+  if(!FileFS.exists("/addr/"+addr)){
     return "-";
   }
   String data="";
-  File f = SPIFFS.open("/addr/"+addr, "r");
+  File f = FileFS.open("/addr/"+addr, "r");
   while (f.available()){
     data += char(f.read());
   }

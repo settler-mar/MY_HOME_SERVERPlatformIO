@@ -210,7 +210,7 @@ void WS2812Model::init(){
 void WS2812Model::load(){
   DynamicJsonDocument root(1024);
 
-  File configFile = SPIFFS.open("/config/"+url+".json", "r");
+  File configFile = FileFS.open("/config/"+url+".json", "r");
   if (!configFile) {
     to_debug(3,"Failed to open WS RUN "+String(pin)+" config file for reding");
     return;
@@ -243,7 +243,7 @@ void WS2812Model::load(){
 }
 
 void WS2812Model::configJson(){
-  File configFile = SPIFFS.open(baseJson, "r");
+  File configFile = FileFS.open(baseJson, "r");
   if (!configFile) {
     to_debug(3,"Failed to open json file");
     return;
@@ -262,7 +262,7 @@ void WS2812Model::configJson(){
 
   addProtocolList(JSON);
 
-  configFile = SPIFFS.open("/pages/"+url+".json", "w");
+  configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open JSON file for writing");
     return;
@@ -291,7 +291,7 @@ bool WS2812Model::save(){
   root["dir"] =  dir;
   root["run_cnt"] =  run_cnt;
 
-  File configFile = SPIFFS.open("/config/"+url+".json", "w");
+  File configFile = FileFS.open("/config/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open config file for writing"); 
     return false;

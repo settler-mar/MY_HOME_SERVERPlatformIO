@@ -116,7 +116,7 @@ void oneWireModel::addOW(byte* addr){
 }
 
 void oneWireModel::configJson(String file,String url){
-  /*File configFile = SPIFFS.open(baseJson+file+".json", "r");
+  /*File configFile = FileFS.open(baseJson+file+".json", "r");
   if (!configFile) {
     to_debug(3,"Failed to open json file");
     return;
@@ -139,7 +139,7 @@ void oneWireModel::configJson(String file,String url){
   removeItemByName(JSON["data"],"mqtt_temp");
   removeItemByName(JSON["data"],"mqtt_hum");
 
-  configFile = SPIFFS.open("/pages/"+url+".json", "w");
+  configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open JSON file for writing");
     return;
@@ -161,9 +161,9 @@ void oneWireModel::init(){
   configJson("ds2450");   
 
   DynamicJsonDocument root(1024);
-  File configFile = SPIFFS.open("/config/"+url+".json", "r");
+  File configFile = FileFS.open("/config/"+url+".json", "r");
   if (!configFile) {
-    File configFile = SPIFFS.open("/ds.json", "r");
+    File configFile = FileFS.open("/ds.json", "r");
     if (!configFile) {
       to_debug(3,"Failed to open ds file for reading");
       return;
@@ -322,7 +322,7 @@ bool oneWireModel::config_http(String url_){
   }
 /*
   if (server.hasArg("id")){
-    File configFile = SPIFFS.open("/config/"+url+".json", "w");
+    File configFile = FileFS.open("/config/"+url+".json", "w");
     if (!configFile) {
       to_debug(3,"Failed to open config file for writing");
     }else{

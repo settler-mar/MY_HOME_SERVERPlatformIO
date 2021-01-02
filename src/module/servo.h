@@ -42,7 +42,7 @@ class ServoModel : public BaseModule {
 };
 
 void ServoModel::configJson(){
-  File configFile = SPIFFS.open(baseJson, "r");
+  File configFile = FileFS.open(baseJson, "r");
   if (!configFile) {
     to_debug(3,"Failed to open json file");
     return;
@@ -65,7 +65,7 @@ void ServoModel::configJson(){
     removeItemByName(JSON["data"],"mqtt_d");
   #endif
 
-  configFile = SPIFFS.open("/pages/"+url+".json", "w");
+  configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open JSON file for writing");
     return;
@@ -88,7 +88,7 @@ ServoModel::ServoModel(uint8_t p,String name_){
 
   DynamicJsonDocument root(1024);
 
-  File configFile = SPIFFS.open("/config/"+url+".json", "r");
+  File configFile = FileFS.open("/config/"+url+".json", "r");
   if (!configFile) {
     to_debug(3,"Failed to open Servo config file for reding");
     return;
@@ -169,7 +169,7 @@ bool ServoModel::config_http(String url_){
   root["mode"]=mode;
 
   if (server.hasArg("id")){
-    File configFile = SPIFFS.open("/config/"+url+".json", "w");
+    File configFile = FileFS.open("/config/"+url+".json", "w");
     if (!configFile) {
       to_debug(3,"Failed to open config file for writing");
       root["err"]="Data updated error.";   

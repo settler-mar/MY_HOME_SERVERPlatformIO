@@ -88,6 +88,31 @@ h2 .bg:after{
   left: 100%;
   bottom: 0;
 }
+section>* .info_blk{
+  font-size: 0.8em;
+  color: #000;
+  background: #cacaca;
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1px solid #999;  
+}
+
+section>.info_blk{
+  opacity: 0;
+  line-height: 0;
+  padding: 5px 0px;
+  -webkit-transition: all linear 0.2s;
+  transition: all linear 0.2s;
+  background: #68b709;
+  color: #000;
+  font-size: 1.5em;
+}
+section.show>.info_blk{
+  opacity: 1;
+  line-height: 1;
+  padding: 5px 10px;
+}
+
 nav{
   /* line-height:30px; */
   float: right;

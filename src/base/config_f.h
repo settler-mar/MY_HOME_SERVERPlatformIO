@@ -39,7 +39,7 @@ void defaultConfig(){
 }
 
 void saveConfigWiFi() {
-    File configFile = SPIFFS.open("/config/wifi.json", "w");
+    File configFile = FileFS.open("/config/wifi.json", "w");
 
     for(int i=0;i<wifi_cnt;i++){
         DynamicJsonDocument root(128);
@@ -60,7 +60,7 @@ void saveConfig() {
     configJSON["update_dir"] = config.update_dir;
     configJSON["update_file"] = config.update_file;
 
-    File configFile = SPIFFS.open("/config/main.json", "w");
+    File configFile = FileFS.open("/config/main.json", "w");
     if (!configFile) {
       to_debug(3,"Failed to open config file for writing");
       return;
@@ -75,7 +75,7 @@ void saveConfig() {
       configJSON["mqtt_user"] = config.mqtt_user;
       configJSON["mqtt_pass"] = config.mqtt_pass;
       
-      File configFile = SPIFFS.open("/config/mqtt.json", "w");
+      File configFile = FileFS.open("/config/mqtt.json", "w");
       if (!configFile) {
         to_debug(3,"Failed to open config file for writing");
         return;
@@ -90,7 +90,7 @@ void saveConfig() {
       configJSON["www_login"] = config.www_login;
       configJSON["www_password"] = config.www_password;
       
-      File configFile = SPIFFS.open("/config/user.json", "w");
+      File configFile = FileFS.open("/config/user.json", "w");
       if (!configFile) {
         to_debug(3,"Failed to open config file for writing");
         return;
@@ -108,7 +108,7 @@ bool loadConfig() {
 
   {
     String path = "/config/main.json";
-    File configFile = SPIFFS.open(path, "r");
+    File configFile = FileFS.open(path, "r");
     if (!configFile) {
       to_debug(3,"Failed to open config file");
       return false;
@@ -133,7 +133,7 @@ bool loadConfig() {
   #ifdef MQTT_CLIENT
     {
       String path = "/config/mqtt.json";
-      File configFile = SPIFFS.open(path, "r");
+      File configFile = FileFS.open(path, "r");
       if (!configFile) {
         to_debug(3,"Failed to open mqtt config file");
       }else{
@@ -158,7 +158,7 @@ bool loadConfig() {
   #ifdef ESP_auth_def
     {
       String path = "/config/user.json";
-      File configFile = SPIFFS.open(path, "r");
+      File configFile = FileFS.open(path, "r");
       if (!configFile) {
         to_debug(3,"Failed to open user config file");
       }else{
@@ -190,7 +190,7 @@ bool loadConfig() {
   {
     wifi_cnt = 0;
     String path = "/config/wifi.json";
-    File configFile = SPIFFS.open(path, "r");
+    File configFile = FileFS.open(path, "r");
     if (!configFile) {
       //wifiMulti.addAP(wifi_ssid, wifi_password);
       debug_mode = true;

@@ -56,7 +56,7 @@ bool AnalogModel::configJson(){
   JSON["url"]="/"+url;
   addProtocolList(JSON);
 
-  configFile = SPIFFS.open("/pages/"+url+".json", "w");
+  configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open JSON file for writing");
     return false;
@@ -232,7 +232,7 @@ void AnalogModel::val(JsonDocument& root){
 }
 
 void AnalogModel_init(){
-  constexpr uint8_t ANALOG_PINS[] = ANALOG;
+  constexpr uint8_t analog_pins[] = ANALOG_PINS;
   #ifdef ANALOG_NAME
     const String ANALOG_NAME_[] = ANALOG_NAME;
   #endif
@@ -240,19 +240,19 @@ void AnalogModel_init(){
     const byte mode[] = ANALOG_TO_TEMPERATURE_MODE;
   #endif
 
-  int cnt=COUNT(ANALOG_PINS);
+  int cnt=COUNT(analog_pins);
   for(int i=0;i<cnt;i++){
     #ifdef ANALOG_NAME
       #ifdef ANALOG_TO_TEMPERATURE_MODE
-        addModel(new AnalogModel(ANALOG_PINS[i],ANALOG_NAME_[i],mode[i]));
+        addModel(new AnalogModel(analog_pins[i],ANALOG_NAME_[i],mode[i]));
       #else        
-        addModel(new AnalogModel(ANALOG_PINS[i],ANALOG_NAME_[i]));
+        addModel(new AnalogModel(analog_pins[i],ANALOG_NAME_[i]));
       #endif
     #else
       #ifdef ANALOG_TO_TEMPERATURE_MODE
-        addModel(new AnalogModel(ANALOG_PINS[i],"Analog", mode[i]));
+        addModel(new AnalogModel(analog_pins[i],"Analog", mode[i]));
       #else
-        addModel(new AnalogModel(ANALOG_PINS[i]));
+        addModel(new AnalogModel(analog_pins[i]));
       #endif
     #endif
   }

@@ -33,7 +33,7 @@
       return;
     }
 
-    File configFile = SPIFFS.open("/file_list.data", "r");
+    File configFile = FileFS.open("/file_list.data", "r");
     if (!configFile) {
       server.send ( 200, "text/html", "Failed to open file list for reading" );
       to_debug(3,"Failed to open file list for reading");

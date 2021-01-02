@@ -60,28 +60,32 @@ void main_config();
 
 const String PRESSURE_TXT=(PRESSURE_TYPE==2?"mm.rt.st.":"Pa");
 
-#ifndef PIN_WIRE_SDA
-  #define PIN_WIRE_SDA (4)
-  #define PIN_WIRE_SCL (5)
+#ifdef ESP32
 
-  #define SDA PIN_WIRE_SDA
-  #define SCL PIN_WIRE_SCL
-#endif
+#else
+  #ifndef PIN_WIRE_SDA
+    #define PIN_WIRE_SDA (4)
+    #define PIN_WIRE_SCL (5)
 
-#ifndef LED_BUILTIN
-  #define LED_BUILTIN 16
-#endif
+    #define SDA PIN_WIRE_SDA
+    #define SCL PIN_WIRE_SCL
+  #endif
 
-#ifndef D0
-  #define D0    16
-  #define D1    5
-  #define D2    4
-  #define D3    0
-  #define D4    2
-  #define D5    14
-  #define D6    12
-  #define D7    13
-  #define D8    15
-  #define D9    3
-  #define D10   1
+  #ifndef LED_BUILTIN
+    #define LED_BUILTIN 16
+  #endif
+
+  #ifndef D0
+    #define D0    16
+    #define D1    5
+    #define D2    4
+    #define D3    0
+    #define D4    2
+    #define D5    14
+    #define D6    12
+    #define D7    13
+    #define D8    15
+    #define D9    3
+    #define D10   1
+  #endif
 #endif

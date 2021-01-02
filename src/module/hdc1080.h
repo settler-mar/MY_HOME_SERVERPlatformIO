@@ -30,7 +30,7 @@ class HDC1080Model : public BaseModule {
 };
 
 void HDC1080Model::configJson(){
-  File configFile = SPIFFS.open(baseJson, "r");
+  File configFile = FileFS.open(baseJson, "r");
   if (!configFile) {
     to_debug(3,"Failed to open json file");
     return;
@@ -48,7 +48,7 @@ void HDC1080Model::configJson(){
   JSON["url"]="/"+url;
   addProtocolList(JSON);
   
-  configFile = SPIFFS.open("/pages/"+url+".json", "w");
+  configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open JSON file for writing");
     return;
@@ -74,7 +74,7 @@ void HDC1080Model::init(){
 
   DynamicJsonDocument root(1024);
 
-  File configFile = SPIFFS.open("/config/"+url+".json", "r");
+  File configFile = FileFS.open("/config/"+url+".json", "r");
   if (!configFile) {
     to_debug(3,"Failed to open HDC1080 config file for reding");
     return;
@@ -121,7 +121,7 @@ bool HDC1080Model::config_http(String url_){
   root["intrval"]=intrval;
 
   if (server.hasArg("intrval")){
-    File configFile = SPIFFS.open("/config/"+url+".json", "w");
+    File configFile = FileFS.open("/config/"+url+".json", "w");
     if (!configFile) {
       to_debug(3,"Failed to open config file for writing");
       root["err"]="Data updated error.";   

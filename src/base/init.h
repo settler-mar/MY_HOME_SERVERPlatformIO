@@ -1,0 +1,100 @@
+#ifdef ESP32
+  #include <esp_wifi.h>
+  #include <WiFi.h>
+  #include <WiFiClient.h>
+  #include <HTTPClient.h>
+  #include <Wire.h> //для сканера
+  #include <dummy.h> 
+
+  // From v1.1.0
+  #include <WiFiMulti.h>
+  WiFiMulti wifiMulti;
+  
+  String getChipId(){
+    uint32_t chipId = 0;
+    for(int i=0; i<17; i=i+8) {
+      chipId |= ((ESP.getEfuseMac() >> (40 - i)) & 0xff) << i;
+    }
+    return (String)chipId;
+  }
+
+  #define getFlashSize() ESP.getFlashChipSize()
+  #define getChipRevision() ESP.getChipRevision()
+  #define getHeap (String)ESP.getFreeHeap()+"/"+(String)ESP.getHeapSize()
+  //#define ESP.getFlashChipRealSize() ESP.getFlashChipRealSize()
+
+  /*#if USE_LITTLEFS
+    // Use LittleFS
+    #include "FS.h"
+
+    // The library will be depreciated after being merged to future major Arduino esp32 core release 2.x
+    // At that time, just remove this library inclusion
+    #include <LITTLEFS.h>             // https://github.com/lorol/LITTLEFS
+    
+    FS* filesystem =      &LITTLEFS;
+    #define FileFS        LITTLEFS
+    #define FS_Name       "LittleFS"
+  #elif USE_SPIFFS*/
+    #include <SPIFFS.h>
+    FS* filesystem =      &SPIFFS;
+    #define FileFS        SPIFFS
+    #define FS_Name       "SPIFFS"
+  /*#else
+    // Use FFat
+    #include <FFat.h>
+    FS* filesystem =      &FFat;
+    #define FileFS        FFat
+    #define FS_Name       "FFat"
+  #endif*/
+
+  #define while_dir_() file = dir.openNextFile(); while(file)
+  #define while_dir() File while_dir_()
+  #define getEntry
+  #define entry file
+  #define isDir(entry) entry.isDirectory()
+  #define dir_name dir.name
+  #define dir_open_file File f = FileFS.open("/config"+(String)dir.name())
+
+  #define ENC_TYPE_NONE WIFI_AUTH_OPEN
+  #define ENC_TYPE_WEP WIFI_AUTH_WEP
+  #define ENC_TYPE_TKIP (WIFI_AUTH_WPA_PSK or WIFI_AUTH_WPA_WPA2_PSK)
+  #define ENC_TYPE_CCMP (WIFI_AUTH_WPA2_PSK or WIFI_AUTH_WPA2_ENTERPRISE)
+#else
+  //#include <FS.h>
+  #include <ESP8266WiFi.h>
+  #include <ESP8266WiFiMulti.h>
+  #include <Wire.h> //для сканера
+
+//#include <WiFiClient.h>
+  #include <ESP8266mDNS.h>
+  #include <ESP8266HTTPClient.h>
+
+  String getChipId(){
+    return (String)(ESP.getChipId());
+  }
+  #define getFlashSize() (String)ESP.getFlashChipRealSize()
+  #define getChipRevision() "ESP8266"
+  #define getHeap (String)ESP.getFreeHeap()
+  //#define ESP.getFlashChipRealSize() ESP.getFlashChipRealSize()
+
+  ESP8266WiFiMulti wifiMulti;
+
+  #define FS_Name       "FS"
+  #define FileFS        SPIFFS
+  //#define openDir(path) Dir dir = FileFS.openDir(path)
+  #define while_dir_() while(dir.next())
+  #define while_dir() while_dir_()
+  #define getEntry File entry = dir.openFile("r")
+  #define isDir(entry) (entry.size()==0)
+  #define dir_name dir.fileName
+  #define dir_open_file File f = dir.openFile("r");
+#endif
+
+
+#define GetMacAddress() WiFi.macAddress()
+String GetMacAddressL(){
+  String addr = GetMacAddress();
+  addr.replace(":", "");
+  return addr;
+}
+

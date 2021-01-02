@@ -1,17 +1,9 @@
 //#include <Arduino.h> //Увеличивает объем памяти на 12% для esp12 и замедляет скорость работы
-
-#include <FS.h>
+#include "base/init.h"
 
 #include <ArduinoJson.h>          //https://github.com/bblanchon/ArduinoJson
 #include <SPI.h>
-#include <Wire.h> //для сканера
 
-#include <ESP8266WiFi.h>
-#include <ESP8266WiFiMulti.h>
-
-//#include <WiFiClient.h>
-#include <ESP8266mDNS.h>
-#include <ESP8266HTTPClient.h>
 #include <WebSocketsServer.h>
 
 #include "Ticker.h"
@@ -99,7 +91,7 @@ byte last_sec, t_sec;
   #include "module/tm1637.h"
 #endif
 
-#ifdef ANALOG
+#ifdef ANALOG_PINS
   #include "module/analog.h"
 #endif
 
@@ -203,6 +195,10 @@ byte last_sec, t_sec;
   #include "module/time.h"
 #endif
 
+#ifdef ROLLER_BLINDS
+  #include "module/roller_binds.h"
+#endif
+
 #ifdef SCREEN_TYPE
   #include "module/screen.h"
 #endif
@@ -219,7 +215,7 @@ boolean start_s;
 byte longInterval;
 
 void initModel(){
-  #ifdef ANALOG
+  #ifdef ANALOG_PINS
     AnalogModel_init();
   #endif
 
@@ -327,27 +323,31 @@ void initModel(){
     TIME_Model_init();
   #endif
 
+  #ifdef ROLLER_BLINDS
+    ROLLER_BLINDS_init();
+  #endif
+
   #ifdef SCREEN_TYPE
     SCREEN_Model_init();
   #endif  
 
 }
-
+/*
 void printFiles() {
-  Dir dir = SPIFFS.openDir("");
+  Dir dir = FileFS.openDir("");
   while (dir.next()) {
     Serial.print(dir.fileName());
     Serial.print(" - ");
     Serial.println(formatBytes(dir.fileSize()));
   }
-}
+}*/
 
 void setup() {
   Serial.begin(UART_SPEAD);
   WiFi.mode(WIFI_OFF);
   delay(500);
 
-  #ifdef SDA
+  #ifdef SDA && SCL
     Wire.begin(SDA, SCL);
   #else
     Wire.begin();
@@ -361,24 +361,32 @@ void setup() {
   to_debug(3,"Compile count",__COUNTER__);
   to_debug(3,"Compile date", __DATE__);
   to_debug(3,"Compile TIMESTAMP", __TIMESTAMP__);
-  to_debug(3,"Chip id", ESP.getChipId());
-  to_debug(3,"Chip size" ,ESP.getFlashChipRealSize());
+  to_debug(3,"Chip id", getChipId());
+  to_debug(3,"Chip size" ,getFlashSize());
   to_debug(3,"Chip Speed", ESP.getFlashChipSpeed());
-  to_debug(3,"Reser info", ESP.getResetInfo());
-  to_debug(3,"Power", ESP.getVcc());
+  #ifdef ESP8266
+    to_debug(3,"Reset info", ESP.getResetInfo());
+  #endif
+  #ifdef ESP32
+    to_debug(3,"Sketch Size",ESP.getSketchSize());
+  #endif
+  to_debug(3,"SDK version", system_get_sdk_version());
 
   to_debug();
   listNetworks();
 
   to_debug(3,"Mounting FS...");
-  if (!SPIFFS.begin()) {
+  to_debug(3,"FS type",FS_Name);
+  if (!FileFS.begin()) {
     to_debug(3,"Failed to mount file system");
   }else{
-    FSInfo fs_info;
-    SPIFFS.info(fs_info);
-    to_debug(3,"FS size total",formatBytes(fs_info.totalBytes));
-    to_debug(3,"FS size used ",formatBytes(fs_info.usedBytes));
-    to_debug(3,"FS max path length ",fs_info.maxPathLength);
+    #ifdef ESP8266
+      FSInfo fs_info;
+      FileFS.info(fs_info);
+      to_debug(3,"FS size total",formatBytes(fs_info.totalBytes));
+      to_debug(3,"FS size used ",formatBytes(fs_info.usedBytes));
+      to_debug(3,"FS max path length ",fs_info.maxPathLength);
+    #endif
   }
 
   if(!loadConfig()){
@@ -423,7 +431,7 @@ void setup() {
   if(debug_mode){
     WiFi_AP_begin();
 
-    printFiles();
+    //printFiles();
 
     #ifdef NOT_DEVISE_ON_DEBUG
       return;
@@ -464,7 +472,7 @@ void setup() {
     SSDP.setDeviceType(str1);
     SSDP.begin();
   #endif
-  
+  to_debug(3, "setup finish");
   to_debug(3);
 }
 
@@ -473,8 +481,8 @@ void loopDo(){
 
   longInterval++;
   if(longInterval>100){
-    //sconfig.rssi = (String)WiFi.RSSI();
-    //pub_value("lrssi", config.rssi);
+    config.rssi = (String)WiFi.RSSI();
+    pub_value("lrssi", config.rssi);
     longInterval = 0;
   }
 
@@ -517,7 +525,7 @@ void loop() {
       loopDo();
     }
 
-    loopModelFast(_firstModel);
+    //loopModelFast(_firstModel);
     
     #ifdef NARODMON_CLIENT
       timerNarodmon.update();
@@ -536,21 +544,35 @@ void loop() {
   #endif
 }
 
-
-
+/**/
 /*
-const int analogInPin = A0;  // ESP8266 Analog Pin ADC0 = A0
+#include <Arduino.h>
+const int pin = 0;  // ESP8266 Analog Pin ADC0 = A0
+
+#if defined(ESP8266)
+	#define ISR_PREFIX ICACHE_RAM_ATTR
+#else
+	#define ISR_PREFIX
+#endif
+
+void ISR_PREFIX f1(){
+  Serial.printf("_");
+}
+
 void setup() {
   // initialize serial communication at 115200
   Serial.begin(115200);
-}*/
-/*
+  pinMode (pin, INPUT_PULLUP);
+  attachInterrupt ( digitalPinToInterrupt (pin), f1, FALLING);
+}
+
 void loop() {
   // read the analog in value
-  int sensorValue = analogRead(A0);
+  //int sensorValue = analogRead(A0);
   // print the readings in the Serial Monitor
   Serial.print("sensor = ");
-  Serial.println(sensorValue);
+  //Serial.println(sensorValue);
   delay(1000);
 
-}*/
+}
+*/

@@ -25,6 +25,7 @@ class TIME_Module : public BaseModule {
     unsigned int TimeToTs(byte,byte,byte);
     unsigned int DateToTs(byte,byte,int);
 
+    boolean neadUpdateRTC = true;
     //void printRTC();
     String url="clock";
     String name = "clock";
@@ -38,7 +39,7 @@ class TIME_Module : public BaseModule {
     String timestamp_addr = "m/clock/timestamp";
     String set_addr = "m/clock/set";
     String temp_addr = "m/clock/temp";
-    String server_url = "ntp.time.in.ua";
+    String server_url = "pool.ntp.org";
 
     WiFiUDP ntpUDP;
     NTPClient timeClient = NTPClient(ntpUDP);
@@ -73,7 +74,7 @@ TIME_Module::TIME_Module(){
 #endif
 
 void TIME_Module::configJson(){
-  File configFile = SPIFFS.open("/pages_base/time.json", "r");
+  File configFile = FileFS.open("/pages_base/time.json", "r");
   if (!configFile) {
     to_debug(3,"Failed to open json file");
     return;
@@ -98,7 +99,7 @@ void TIME_Module::configJson(){
     removeItemByName(root,"temp_addr");
   #endif
 
-  configFile = SPIFFS.open("/pages/"+url+".json", "w");
+  configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open JSON file for writing");
     return;
@@ -214,7 +215,7 @@ void TIME_Module::parseDateTime(String str){
 }
 
 void TIME_Module::load(){
-  File configFile = SPIFFS.open("/config/"+url+".json", "r");
+  File configFile = FileFS.open("/config/"+url+".json", "r");
   if (!configFile) {
     to_debug(3,"Failed to open Clock config file for reding");
     return;
@@ -258,7 +259,7 @@ bool TIME_Module::save(){
     root["temp_addr"] = temp_addr;
   #endif
   
-  File configFile = SPIFFS.open("/config/"+url+".json", "w");
+  File configFile = FileFS.open("/config/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open config file for writing"); 
     return false;
@@ -299,6 +300,7 @@ void TIME_Module::init(){
   timeClient.setUpdateInterval(updateInterval);
   timeClient.hasSammerTime = summer_time;
   timeClient.setTimeOffset(zone);
+  neadUpdateRTC = true;
 
   if(first_init){
     #if(TIME_C > 0)
@@ -318,18 +320,22 @@ void TIME_Module::init(){
       }
     #endif
 
+    first_init = false;
+  }
+}
+
+void TIME_Module::loop(){
+  if (neadUpdateRTC){
     if(wifiMulti.run()== WL_CONNECTED){
       #if(TIME_C > 0)
         if(timeClient.forceUpdate())updateRTC();
       #else
         timeClient.forceUpdate();
       #endif
+      neadUpdateRTC = false;
     }
-    first_init = false;
   }
-}
 
-void TIME_Module::loop(){
   upd=millis() / 1000;
   if(upd!=upd_last){
     upd_last = upd;
@@ -350,6 +356,7 @@ void TIME_Module::loop(){
     pub_value(timestamp_addr,timeClient.getTimestamp());
 
     if(wifiMulti.run()== WL_CONNECTED){
+      timeClient.setPoolServerName(StringToCharH(server_url));
       #if(TIME_C > 0)
         if(timeClient.update())updateRTC();
       #else

@@ -1,8 +1,8 @@
 //#include <Adafruit_NeoPixel.h>
 
-class WS_DIDGI : public BaseModule { 
+class ROLLER_BLINDS_MODUL : public BaseModule { 
   public:  
-    WS_DIDGI(String _name = "ws didgi");  
+    ROLLER_BLINDS_MODUL(String _name = "ws didgi");  
     void loop();
     void menuItem(JsonDocument& root);
     bool config_http(String url);
@@ -10,8 +10,8 @@ class WS_DIDGI : public BaseModule {
     void dataIn(String,String,String,byte);
 
   private:
-    void configJson();
-    void load();
+    boolean configJson();
+    boolean load();
     void init();
     boolean save();
   
@@ -22,11 +22,11 @@ class WS_DIDGI : public BaseModule {
     String value = "0000";
     byte dot = 0;
 
-    String addr_val = "m/ws_didgi/val";
-    String addr_color = "m/ws_didgi/color";
+    String addr_val = "m/ROLLER_BLINDS_MODUL/val";
+    String addr_color = "m/ROLLER_BLINDS_MODUL/color";
 };
 
-WS_DIDGI::WS_DIDGI(String _name){
+ROLLER_BLINDS_MODUL::ROLLER_BLINDS_MODUL(String _name){
   name = _name;
 
   configJson();
@@ -34,107 +34,105 @@ WS_DIDGI::WS_DIDGI(String _name){
   init();
 }
 
-void WS_DIDGI::configJson(){
-  File configFile = SPIFFS.open("/pages_base/ws_didgi.json", "r");
-  if (!configFile) {
-    to_debug(3,"Failed to open json file");
-    return;
-  }
-
-  size_t size = configFile.size();
-  std::unique_ptr<char[]> buf(new char[size]);
-  configFile.readBytes(buf.get(), size);
-
-  DynamicJsonDocument JSON(1024);
-  deserializeJson(JSON, buf.get());
-
+boolean ROLLER_BLINDS_MODUL::configJson(){
+  tryLoad("ANALOG page",baseJson, JSON, 2024);
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
-
   addProtocolList(JSON);
 
-  configFile = SPIFFS.open("/pages/"+url+".json", "w");
+  configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open JSON file for writing");
-    return;
+    return false;
   }
   serializeJson(JSON, configFile);
-  return;
-}
-
-void WS_DIDGI::load(){
-  File configFile = SPIFFS.open("/config/"+url+".json", "r");
-  if (!configFile) {
-    to_debug(3,"Failed to open WS-DIDGI config file for reding");
-    return;
-  }
-  
-  DynamicJsonDocument root(1024);
-
-  String line = configFile.readStringUntil('\n');
-  deserializeJson(root, line);
-  if (root.isNull()) {
-    to_debug(3,"WS didgi read cofig","parseObject() failed");
-    return;
-  }
-
-}
-
-bool WS_DIDGI::save(){
-  DynamicJsonDocument root(1024);
-
-  //генерируем массив
-  
-
-  File configFile = SPIFFS.open("/config/"+url+".json", "w");
-  if (!configFile) {
-    to_debug(3,"Failed to open config file for writing"); 
-    return false;
-  }else{
-    serializeJson(root, configFile);
-    configFile.close();
-  }
-
-  init();
   return true;
 }
 
-void WS_DIDGI::init(){
+boolean ROLLER_BLINDS_MODUL::load(){
+  tryLoad("ANALOG load config","/config/"+url+".json", root, 1024);
+
+  loadStr(mqtt,"mqtt",root);
+  loadInt(interval,"interval",root);
+
+  if(interval<3)interval=3;
+  active = true;
+
+  if(mode){
+    if(mode==1){
+      loadInt(r_nom,"r_nom",root);
+      loadInt(r_bals,"r_bals",root);
+    }
+    loadFloat(a, "a", root);
+    loadFloat(b, "b", root);
+    loadFloat(c, "c", root);
+  }
 }
 
-void WS_DIDGI::loop(){
+bool ROLLER_BLINDS_MODUL::save(){
+  DynamicJsonDocument root(1024);
+
+  arrToArr(mqtt,"mqtt",root);
+  arrToArr(interval,"interval",root);
+
+  if(mode){
+    arrToArr(a, "a", root);
+    arrToArr(b, "b", root);
+    arrToArr(c, "c", root);
+    if(mode==1){
+      arrToArr(r_nom,"r_nom",root);
+      arrToArr(r_bals,"r_bals",root);
+    }
+  }
+
+  trySave("ANALOG save config","/config/"+url+".json", root);
+  return true;
+}
+
+void ROLLER_BLINDS_MODUL::init(){
+}
+
+void ROLLER_BLINDS_MODUL::loop(){
 
 }
 
-menuItemAdd(WS_DIDGI)
+menuItemAdd(ROLLER_BLINDS_MODUL)
 
-bool WS_DIDGI::config_http(String url_){
+bool ROLLER_BLINDS_MODUL::config_http(String url_){
   if(url_!="/"+url) return false;
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("temp_mqtt")){
-
+  if (server.hasArg("interval")){
+    mqtt = server.arg("mqtt");
+    interval = StringToInt(server.arg("interval"));
+    if(interval<3)interval=3;
+    active = true;
   }
 
-  //задаем параметры с хначениями в массив
+  root["mqtt"] = mqtt;
+  root["interval"]=interval;
 
-  if (server.hasArg("temp_mqtt")){
-    if(save()){
-      root["msg"]="Data updated.";   
+  if (server.hasArg("interval")){    
+    if (!save()) {
+      to_debug(3,"Failed to open config file for writing");
+      root["err"]="Data updated error.";   
     }else{
-      root["err"]="Data updated error.";
+      root["msg"]="Data updated.";      
     }
   }
 
+  root["val"]=level;
+  root["local_name"] = url;
+  
   String out;
   serializeJson(root, out);
   server.send ( 200, "text/html", out );
   return true;
 }
 
-void WS_DIDGI::val(JsonDocument& root){
+void ROLLER_BLINDS_MODUL::val(JsonDocument& root){
   JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["href"]="/#"+url;
@@ -144,14 +142,14 @@ void WS_DIDGI::val(JsonDocument& root){
   //data["mqtt"]=addr;
 }
 
-void WS_DIDGI::dataIn(String addr,String val,String addr08,byte j){
+void ROLLER_BLINDS_MODUL::dataIn(String addr,String val,String addr08,byte j){
   
 }
 
-void WS_DIDGI_Model_init() {
-  #ifdef WS_DIDGI_NAME
-    addModel(new WS_DIDGI(WS_DIDGI_NAME));
+void ROLLER_BLINDS_init() {
+  #ifdef ROLLER_BLINDS_MODUL_NAME
+    addModel(new ROLLER_BLINDS_MODUL(ROLLER_BLINDS_MODUL_NAME));
   #else
-    addModel(new WS_DIDGI());
+    addModel(new ROLLER_BLINDS_MODUL());
   #endif
 }

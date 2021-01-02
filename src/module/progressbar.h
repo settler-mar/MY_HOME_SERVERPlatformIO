@@ -64,7 +64,7 @@ Progressbar::Progressbar(uint8_t p,String name_){
 }
 
 void Progressbar::configJson(){
-  File configFile = SPIFFS.open(baseJson, "r");
+  File configFile = FileFS.open(baseJson, "r");
   if (!configFile) {
     to_debug(3,"Failed to open json file");
     return;
@@ -82,7 +82,7 @@ void Progressbar::configJson(){
   JSON["url"]="/"+url;
   addProtocolList(JSON);
 
-  configFile = SPIFFS.open("/pages/"+url+".json", "w");
+  configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open JSON file for writing");
     return;
@@ -94,7 +94,7 @@ void Progressbar::configJson(){
 void Progressbar::load(){
   DynamicJsonDocument root(1024);
 
-  File configFile = SPIFFS.open("/config/"+url+".json", "r");
+  File configFile = FileFS.open("/config/"+url+".json", "r");
   if (!configFile) {
     to_debug(3,"Failed to open PROGRESSBAR config file for reding");
     return;
@@ -251,7 +251,7 @@ bool Progressbar::config_http(String url_){
   }
   
   if (server.hasArg("id")){
-    File configFile = SPIFFS.open("/config/"+url+".json", "w");
+    File configFile = FileFS.open("/config/"+url+".json", "w");
     if (!configFile) {
       to_debug(3,"Failed to open config file for writing"); 
       return false;

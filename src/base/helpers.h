@@ -277,7 +277,7 @@ boolean comparison(float v1, String symbol,float v2){
 
 #ifndef tryLoad
   #define tryLoad(name,file,json,size) DynamicJsonDocument json(size);\
-  File configFile = SPIFFS.open(file, "r");\
+  File configFile = FileFS.open(file, "r");\
   if (!configFile) {\
     to_debug(3,name, "Failed to open config file for reding");\
     return false;\
@@ -291,7 +291,7 @@ boolean comparison(float v1, String symbol,float v2){
 #endif
 
 #ifndef trySave
-  #define trySave(name,file,json) File configFileSave = SPIFFS.open(file, "w");\
+  #define trySave(name,file,json) File configFileSave = FileFS.open(file, "w");\
   if (!configFileSave) {\
     to_debug(3,name, "Failed to open JSON file for writing");\
     return false;\

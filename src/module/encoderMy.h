@@ -25,7 +25,7 @@ class EncoderMY : public BaseModule {
 };
 
 void EncoderMY::configJson(){
-  File configFile = SPIFFS.open(baseJson, "r");
+  File configFile = FileFS.open(baseJson, "r");
   if (!configFile) {
     to_debug(3,"Failed to open json file");
     return;
@@ -43,7 +43,7 @@ void EncoderMY::configJson(){
   JSON["url"]="/"+url;
   addProtocolList(JSON);
 
-  configFile = SPIFFS.open("/pages/"+url+".json", "w");
+  configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open JSON file for writing");
     return;
@@ -55,7 +55,7 @@ void EncoderMY::configJson(){
 void EncoderMY::loadData(){
   DynamicJsonDocument root(1024);
 
-  File configFile = SPIFFS.open("/config/"+url+".json", "r");
+  File configFile = FileFS.open("/config/"+url+".json", "r");
   if (!configFile) {
     to_debug(3,"Failed to open ENCODER config file for reding");
     return;
@@ -116,7 +116,7 @@ bool EncoderMY::config_http(String url_){
     root["mqtt_right"]=mqtt_right;
 
     //тут делаем запись в фаил
-    File configFile = SPIFFS.open("/config/"+url+".json", "w");
+    File configFile = FileFS.open("/config/"+url+".json", "w");
     if (!configFile) {
       to_debug(3,"Failed to open config file for writing"); 
       return false;

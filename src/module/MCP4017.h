@@ -34,7 +34,7 @@ MCP4017::MCP4017(String _name){
 }
 
 void MCP4017::configJson(){
-  File configFile = SPIFFS.open("/pages_base/mcp4017.json", "r");
+  File configFile = FileFS.open("/pages_base/mcp4017.json", "r");
   if (!configFile) {
     to_debug(3,"Failed to open json file");
     return;
@@ -52,7 +52,7 @@ void MCP4017::configJson(){
 
   addProtocolList(JSON);
 
-  configFile = SPIFFS.open("/pages/"+url+".json", "w");
+  configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open JSON file for writing");
     return;
@@ -62,7 +62,7 @@ void MCP4017::configJson(){
 }
 
 void MCP4017::load(){
-  File configFile = SPIFFS.open("/config/"+url+".json", "r");
+  File configFile = FileFS.open("/config/"+url+".json", "r");
   if (!configFile) {
     to_debug(3,"Failed to open WS-DIDGI config file for reding");
     return;
@@ -89,7 +89,7 @@ bool MCP4017::save(){
   root["min"] = minV;
   root["max"] = maxV;
 
-  File configFile = SPIFFS.open("/config/"+url+".json", "w");
+  File configFile = FileFS.open("/config/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open config file for writing"); 
     return false;
@@ -153,7 +153,7 @@ void MCP4017::val(JsonDocument& root){
 void MCP4017::setValue(){
   if(value<minV)value=minV;
   if(value>maxV)value=maxV;
-  byte v = 127*(value-minV)/(maxV-minV);
+  byte v = FULL_SCALE*(value-minV)/(maxV-minV);
 
   Wire.beginTransmission(ADDRESS);
   Wire.write(v % FULL_SCALE);

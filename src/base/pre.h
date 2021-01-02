@@ -17,7 +17,5 @@ void handle_wifi_scan();
 #endif
 
 String GetNmName();
-String GetMacAddress();
-String GetMacAddressL();
 void to_debug(int, String, String);
 void to_debug(int,String, unsigned char);

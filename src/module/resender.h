@@ -57,7 +57,7 @@ void ReSender::loop(){
 void ReSender::load(){
   DynamicJsonDocument root(2048);
 
-  File configFile = SPIFFS.open("/config/"+url+".json", "r");
+  File configFile = FileFS.open("/config/"+url+".json", "r");
   if (!configFile) {
     to_debug(3,"Failed to open RESENDER config file for reding");
     return;
@@ -106,7 +106,7 @@ bool ReSender::save(){
     mode_params.add(params[i]);
     mode_val.add(val[i]);
   }
-  File configFile = SPIFFS.open("/config/"+url+".json", "w");
+  File configFile = FileFS.open("/config/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open config file for writing"); 
     return false;
@@ -198,7 +198,7 @@ bool ReSender::config_http(String url_){
 }
 
 void ReSender::configJson(){
-  File configFile = SPIFFS.open(baseJson, "r");
+  File configFile = FileFS.open(baseJson, "r");
   if (!configFile) {
     to_debug(3,"Failed to open json file");
     return;
@@ -217,7 +217,7 @@ void ReSender::configJson(){
 
   addProtocolList(JSON);
 
-  configFile = SPIFFS.open("/pages/"+url+".json", "w");
+  configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open JSON file for writing");
     return;

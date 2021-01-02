@@ -57,7 +57,7 @@ WS_DIDGI::WS_DIDGI(String _name){
 }
 
 void WS_DIDGI::configJson(){
-  File configFile = SPIFFS.open("/pages_base/ws_didgi.json", "r");
+  File configFile = FileFS.open("/pages_base/ws_didgi.json", "r");
   if (!configFile) {
     to_debug(3,"Failed to open json file");
     return;
@@ -76,7 +76,7 @@ void WS_DIDGI::configJson(){
 
   addProtocolList(JSON);
 
-  configFile = SPIFFS.open("/pages/"+url+".json", "w");
+  configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open JSON file for writing");
     return;
@@ -139,7 +139,7 @@ void WS_DIDGI::redraw(){
 }
 
 void WS_DIDGI::load(){
-  File configFile = SPIFFS.open("/config/"+url+".json", "r");
+  File configFile = FileFS.open("/config/"+url+".json", "r");
   if (!configFile) {
     to_debug(3,"Failed to open WS-DIDGI config file for reding");
     return;
@@ -178,7 +178,7 @@ bool WS_DIDGI::save(){
   arrToArr(br,"br",root);
   arrToArr(pos,"pos",root);
 
-  File configFile = SPIFFS.open("/config/"+url+".json", "w");
+  File configFile = FileFS.open("/config/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open config file for writing"); 
     return false;

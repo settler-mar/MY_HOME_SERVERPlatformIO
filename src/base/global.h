@@ -1,5 +1,4 @@
 WiFiClient espClient;
-ESP8266WiFiMulti wifiMulti;
 
 int debug_lavel=0;
 int subsribe=0;
@@ -14,7 +13,7 @@ boolean debug_mode = false;
 byte start_init=3*T_PERIOD; //Что б первые 3 секунды после запуска не отправлять в MQTT данных
 
 void init_main_json(){
-    File configFile = SPIFFS.open("/pages_base/main.json", "r");
+    File configFile = FileFS.open("/pages_base/main.json", "r");
     if (!configFile) {
       //Serial.println("err 1");
       return;
@@ -31,7 +30,7 @@ void init_main_json(){
       removeItemByName(JSON["data"],"mqtt");
     #endif
 
-    configFile = SPIFFS.open("/pages/main.json", "w");
+    configFile = FileFS.open("/pages/main.json", "w");
     if (!configFile) {
       //Serial.println("err w");
       return;
@@ -39,7 +38,7 @@ void init_main_json(){
     serializeJson(JSON, configFile);  
 }
 void init_config_json(){
-    File configFile = SPIFFS.open("/pages_base/config.json", "r");
+    File configFile = FileFS.open("/pages_base/config.json", "r");
     if (!configFile) {
       //Serial.println("err 1");
       return;
@@ -56,7 +55,7 @@ void init_config_json(){
       removeItemByName(JSON["data"],"nm_name");
     #endif
 
-    configFile = SPIFFS.open("/pages/config.json", "w");
+    configFile = FileFS.open("/pages/config.json", "w");
     if (!configFile) {
       //Serial.println("err w");
       return;

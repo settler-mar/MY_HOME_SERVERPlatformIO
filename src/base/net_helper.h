@@ -7,44 +7,24 @@ bool wifiIsConnected = false;
 String printEncryptionType(int thisType) {
   // read the encryption type and print out the name:
   switch (thisType) {
-    case ENC_TYPE_WEP:
-      return("WEP");
-    case ENC_TYPE_TKIP:
-      return("WPA");
-    case ENC_TYPE_CCMP:
-      return ("WPA2");
-    case ENC_TYPE_NONE:
-      return ("None");
-    case ENC_TYPE_AUTO:
-      return("Auto");
+    #ifdef ESP32
+      case WIFI_AUTH_OPEN: return("open");
+      case WIFI_AUTH_WEP: return("wep");
+      case WIFI_AUTH_WPA_PSK: return("WPA_PSK");
+      case WIFI_AUTH_WPA2_PSK: return("WPA2_PSK");
+      case WIFI_AUTH_WPA_WPA2_PSK: return("WPA_WPA2_PSK");
+      case WIFI_AUTH_WPA2_ENTERPRISE: return("WPA2_ENTERPRISE");
+      case WIFI_AUTH_MAX: return("MAX");
+    #else
+      case ENC_TYPE_WEP: return("WEP");
+      case ENC_TYPE_TKIP: return("WPA");
+      case ENC_TYPE_CCMP: return ("WPA2");
+      case ENC_TYPE_NONE: return ("None");
+      case ENC_TYPE_AUTO: return("Auto");
+    #endif
   }
 }
 
-String GetMacAddress()
-{
-  uint8_t mac[6];
-    //char macStr[18] = {0};
-  WiFi.macAddress(mac);
-  String result;
-  for (int i = 0; i < 6; ++i) {
-    result += String(mac[i], HEX);
-    if (i < 5) result += ':';
-  }
-
-  return  result;
-}
-
-String GetMacAddressL()
-{
-  uint8_t mac[6];
-    //char macStr[18] = {0};
-  WiFi.macAddress(mac);
-  String result;
-  for (int i = 0; i < 6; ++i) {
-    result += String(mac[i], HEX);
-  }
-  return  result;
-}
 
 String GetNmName(){
   return String(FR_NAME)+GetMacAddressL();
@@ -194,7 +174,7 @@ bool downloadFile(String url,String save_to){
           //Serial.println(payload);
           //Serial.println("[HTTP] load - ok");
           to_debug(2,payload,"- load");
-          File f = SPIFFS.open("/"+save_to, "w");
+          File f = FileFS.open("/"+save_to, "w");
           if (!f) {
             to_debug(2,"[HTTP] Failed to open file for writing");
             //Serial.println("[HTTP] Failed to open file for writing");

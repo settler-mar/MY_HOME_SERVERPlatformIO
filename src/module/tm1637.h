@@ -25,7 +25,7 @@ class TM1637 : public BaseModule {
 };
 
 void TM1637::configJson(){
-  File configFile = SPIFFS.open("/pages_base/tm1637.json", "r");
+  File configFile = FileFS.open("/pages_base/tm1637.json", "r");
   if (!configFile) {
     to_debug(3,"Failed to open json file");
     return;
@@ -44,7 +44,7 @@ void TM1637::configJson(){
 
   addProtocolList(JSON);
 
-  configFile = SPIFFS.open("/pages/"+url+".json", "w");
+  configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open JSON file for writing");
     return;
@@ -60,9 +60,9 @@ void TM1637::load(){
 
   DynamicJsonDocument root(1024);
 
-  File configFile = SPIFFS.open("/config/"+url+".json", "r");
+  File configFile = FileFS.open("/config/"+url+".json", "r");
   if (!configFile) {
-    File configFile = SPIFFS.open("/analog.json", "r");
+    File configFile = FileFS.open("/analog.json", "r");
     if (!configFile) {
       to_debug(3,"Failed to open ANALOG config file for reding");
       return;
@@ -115,7 +115,7 @@ bool TM1637::config_http(String url_){
   root["br"]=br;
 
   if (server.hasArg("addr")){
-    File configFile = SPIFFS.open("/config/"+url+".json", "w");
+    File configFile = FileFS.open("/config/"+url+".json", "w");
     if (!configFile) {
       to_debug(3,"Failed to open config file for writing");
       root["err"]="Data updated error.";   

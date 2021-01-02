@@ -106,7 +106,7 @@ void SCREEN::addAddr(String addr){
 }
 
 void SCREEN::configJson(){
-  File configFile = SPIFFS.open("/pages_base/screen.json", "r");
+  File configFile = FileFS.open("/pages_base/screen.json", "r");
   if (!configFile) {
     to_debug(3,"Failed to open json file");
     return;
@@ -127,16 +127,27 @@ void SCREEN::configJson(){
   JsonObject variant = JSON.createNestedObject("variant_list");
   {
     JsonObject var = variant.createNestedObject("screens");
-    Dir dir = SPIFFS.openDir("/screen/");
-    while (dir.next()) {
-      String name = dir.fileName();
+    #ifdef ESP32
+      File dir = FileFS.open("/screen");
+    #else
+      Dir dir = FileFS.openDir("/screen");
+    #endif
+    while_dir() {
+      #ifdef ESP32
+        String name = (String)dir.name();
+      #else
+        String name = dir.fileName();
+      #endif
       name.replace("/screen/","");
       name.replace(".json","");
       var[name] = name;
+      #ifdef ESP32
+        file = dir.openNextFile();
+      #endif
     }
   }
 
-  configFile = SPIFFS.open("/pages/"+url+".json", "w");
+  configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open JSON file for writing");
     return;
@@ -152,7 +163,7 @@ void SCREEN::load(){
     btn[i] = "lbtn."+String(i);
   }
 
-  File configFile = SPIFFS.open("/config/"+url+".json", "r");
+  File configFile = FileFS.open("/config/"+url+".json", "r");
   if (!configFile) {
     to_debug(3,"Failed to open SCREEN config file for reding");
     return;
@@ -184,7 +195,7 @@ bool SCREEN::save(){
   root["standby_screen"] = standby_screen;
   root["standby_time"] = standby_time;
 
-  File configFile = SPIFFS.open("/config/"+url+".json", "w");
+  File configFile = FileFS.open("/config/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open config file for writing"); 
     return false;
@@ -262,7 +273,7 @@ void SCREEN::loadScreen(String name){
   //StaticJsonBuffer<200> jsonBuffer;
   //addrInScreen = jsonBuffer.createNestedArray();
 
-  File configFile = SPIFFS.open("/screen/"+name+".json", "r");
+  File configFile = FileFS.open("/screen/"+name+".json", "r");
   if (!configFile) {
     to_debug(3,"Failed to open screen json file");
     return;
@@ -289,7 +300,7 @@ void SCREEN::loadScreen(String name){
   }
 
   if(!JSON.containsKey("fullscreen") || !JSON["fullscreen"]){
-    File configFile = SPIFFS.open("/screen/global.json", "r");
+    File configFile = FileFS.open("/screen/global.json", "r");
     if (configFile) {
       size_t size = configFile.size();
       std::unique_ptr<char[]> buf(new char[size]);
@@ -801,12 +812,22 @@ void SCREEN::drowMenu(JsonVariant& menu, bool isMenu){
   pageI_last = pageI;
 }
 
+
 void SCREEN::initAddrArhive(){
-  Dir dir = SPIFFS.openDir("/screen/");
-  while (dir.next()) {
+  #ifdef ESP32
+    File dir = FileFS.open("/screen");
+  #else
+    Dir dir = FileFS.openDir("/screen");
+  #endif
+  while_dir() {
     String data;
 
-    File f = SPIFFS.open(dir.fileName(), "r");
+    #ifdef ESP32
+      File f = FileFS.open(dir.name(), "r");
+    #else
+      File f = FileFS.open(dir.fileName(), "r");
+    #endif
+    
     while (f.available()){
       data += char(f.read());
     }
@@ -821,6 +842,9 @@ void SCREEN::initAddrArhive(){
       addAddrArhive(addr);
       addrPos = data.indexOf("\"addr\"",endAddrPos+1);
     }
+    #ifdef ESP32
+      file = dir.openNextFile();
+    #endif
   }
 }
 

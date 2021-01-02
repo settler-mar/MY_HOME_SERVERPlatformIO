@@ -66,6 +66,14 @@ var spa_page = (function() {
         }.bind(this))
       }
 
+      if (data.info && this_page.getElementsByClassName('info_blk').length==0) {
+        var this_content = this_page.getElementsByClassName('content')[0];
+        var info_blk=document.createElement('div')
+        info_blk.classList.add('info_blk')
+        info_blk.innerHTML = data.info;
+        this_content.parentNode.insertBefore(info_blk, this_content);
+      }
+      
       if (data.url) {
         url = data.url;
         if (param && param != undefined) url += '?' + param;
@@ -379,9 +387,16 @@ function generateForm(pageName, data, json, source) {
       baze_tag = "div"
     }
 
+    
     out += "<" + baze_tag + " class=label"
     if (data[i].title) out += " text='" + data[i].title + "'"
     out += ">"
+    
+    if(data[i].info){
+      out += "<div class=info_blk>"
+      out += data[i].info
+      out += "</div>"
+    }
 
     if (data[i].prefix) out += data[i].prefix;
 
