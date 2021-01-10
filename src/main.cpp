@@ -203,8 +203,9 @@ byte last_sec, t_sec;
   #include "module/screen.h"
 #endif
 
-//void loopDo();
-//TickerM timerLoop(loopDo, 1000 / T_PERIOD);
+#ifdef BUTTON_CTRL
+  #include "module/buttons.h"
+#endif
 
 #ifdef MQTT_CLIENT
   void loopMQTT();
@@ -213,6 +214,21 @@ byte last_sec, t_sec;
 
 boolean start_s;
 byte longInterval;
+void loopProcessing();
+void loopMain();
+
+#ifdef ESP32
+void loopCore0(void * parameter ){
+ for (;;) {
+  loopProcessing();
+ }
+}
+void loopCore1(void * parameter ){
+ for (;;) {
+  loopMain();
+ }
+}
+#endif
 
 void initModel(){
   #ifdef ANALOG_PINS
@@ -331,6 +347,9 @@ void initModel(){
     SCREEN_Model_init();
   #endif  
 
+  #ifdef BUTTON_CTRL
+    BUTTON_Model_init();
+  #endif
 }
 /*
 void printFiles() {
@@ -428,6 +447,28 @@ void setup() {
   webSocket.begin();
   webSocket.onEvent(webSocketEvent);
 
+  #ifdef ESP32 
+    xTaskCreatePinnedToCore(
+      loopCore0, // Имя функции для задачи
+      "loopCore0", //Имя задачи (строка)
+      40000, //Размер стека под задачу в word(1 word = 2bytes)
+      NULL, //Входящий параметр задачи (может быть NULL)
+      1, //Приоритет задачи (0 самый маленький)
+      NULL,//Описатель задачи (может быть NULL)
+      0); //Идентификатор ядра, на котором будет выполняться задача (0 или 1)
+
+      xTaskCreatePinnedToCore(
+      loopCore1, // Имя функции для задачи
+      "loopCore1", //Имя задачи (строка)
+      40000, //Размер стека под задачу в word(1 word = 2bytes)
+      NULL, //Входящий параметр задачи (может быть NULL)
+      0, //Приоритет задачи (0 самый маленький)
+      NULL,//Описатель задачи (может быть NULL)
+      1); //Идентификатор ядра, на котором будет выполняться задача (0 или 1)
+  #else
+  
+  #endif
+
   if(debug_mode){
     WiFi_AP_begin();
 
@@ -489,8 +530,11 @@ void loopDo(){
   if(start_init){
     start_init=start_init-1;
   }
+  #ifdef ESP32 
 
-  WiFi_STA_test();
+  #else 
+    WiFi_STA_test();
+  #endif
 }
 
 #ifdef MQTT_CLIENT
@@ -508,25 +552,28 @@ void loopDo(){
   }
 #endif
 
-void loop() {
+void loopProcessing(){
+  if(!start_s) return;
+
+  t_sec = millis() / (1000 / T_PERIOD);
+  local_pub_reset();
+
+  if(t_sec!=last_sec){
+    last_sec=t_sec;
+    loopDo();
+  }
+
+  //loopModelFast(_firstModel);
+}
+
+void loopMain() {
   if(start_s)  {
-    t_sec = millis() / (1000 / T_PERIOD);
-    
-    local_pub_reset();
-    
     #ifdef MQTT_CLIENT
       if(wifiIsConnected){
         timerMQTT.update();
       }
     #endif
-
-    if(t_sec!=last_sec){
-      last_sec=t_sec;
-      loopDo();
-    }
-
-    //loopModelFast(_firstModel);
-    
+   
     #ifdef NARODMON_CLIENT
       timerNarodmon.update();
     #endif
@@ -541,6 +588,18 @@ void loop() {
 
   #ifdef wifi_ota
     OTA_loop();
+  #endif
+}
+
+void loop() {
+  #ifdef ESP32 
+    WiFi_STA_test();
+    delay(1000);
+  #else
+    if(start_s)  {
+      loopProcessing();
+    }
+    loopMain();
   #endif
 }
 

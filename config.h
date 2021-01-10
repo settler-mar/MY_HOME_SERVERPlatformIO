@@ -1,13 +1,14 @@
 #define VCC 3.3
 //#define wifi_ota //Не файла
 //#define wifi_update
-#define WEB_REBOOT 
+//#define WEB_REBOOT 
 #define WEB_DEBUG
 //#define Multicast
 //#define NetBios
 //#define LLMNR //не работает ((
 //#define NOT_DEVISE_ON_DEBUG
 //#define SSDP_MODE
+#define HTTP_PORT 80
 
 #define wifi_ssid "MHOME-AP"
 #define wifi_password "12345678"
@@ -16,6 +17,9 @@
 
 //#define SDA D2
 //#define SCL D1
+
+//#define SDA 21
+//#define SCL 22
 
 //#define DEBUG_ENABLE
 #define UN_drebizg 2// //
@@ -41,17 +45,21 @@
 //#define PROGRESS_BAR_NAME {"Progressbar"}
 
 //Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия
-#define RESENDER {"Resender"}
+//#define RESENDER {"Resender"}
 
 // Планировщик
-#define CRONE_NAME "CRONE"
+//#define CRONE_NAME "CRONE"
+
+//Управление кнопками
+//#define BUTTON_CTRL {"test"}
+
 
 //4-digit 7-Segment
 //#define TM1637_PINS {{12,14}}
 //#define TM1637_NAME {"TM1637"}/**/
 
 
-// #define ANALOG  { A0 }
+// #define ANALOG_PINS  { A0 }
 // #define ANALOG_NAME {"А1"}/**/
 // https://www.thinksrs.com/downloads/programs/Therm%20Calc/NTCCalibrator/NTCcalculator.htm
 // https://www.electronicwings.com/arduino/thermistor-interfacing-with-arduino-uno
@@ -72,10 +80,14 @@
 //#define ANALOG_TO_TEMPERATURE_R_balast 470 //in om
 
 
+//cant use GPIO 6,7,8,11 for esp8266
+//#define DIDGI_PINS  {0,14}
 //#define DIDGI_PINS  { 16,13,0,10,2,14 }
 //#define DIDGI_PINS  {13, 0,10,14}
 //#define DIDGI_PINS  { 16,0,2 ,14}
 //#define DIDGI_NAME {"D0","D2"}/**/
+//#define DIDGI_PINS  {9,0,10,14,2,13,12}
+#define DIDGI_PINS  { 4,16,0,17,18,5 }
 
 //#define SERVO_PINS {0}
 //#define SERVO_NAME {"D0"}
@@ -122,7 +134,7 @@
 * {addr,type,name}
 * type:
 */
-//#define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017"}}
+#define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017"}}
 //#define GPIO_EXP {{0x21,TYPE_PCF8574,"PCF8574*"}}
 //#define GPIO_EXP {{0x21,TYPE_PCA9555,"PCA9555"}}
 //#define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017"}}
@@ -143,11 +155,15 @@
 // 2 - ADC to U to R to temp
 // 3 - ADC to temp 
 
+//ЦАП
+//http://www.kosmodrom.com.ua/el.php?name=MCP4017T-502E_LT
+//http://www.kosmodrom.com.ua/el.php?name=MCP4018T-103E-LT
+//http://www.kosmodrom.com.ua/el.php?name=MCP4017T-503ELT
 //#define MCP4017_INIT
 //#define MCP4017_NAME "Resist"
 
 //Датчик освещенности
-#define BH1750_ADDR {0}
+//#define BH1750_ADDR {0}
 //#define BH1750_NAME {"BH1750*"}/**/
 
 //PWM
@@ -165,10 +181,26 @@
 //#define WS2812_NAME "WS2812*"
 
 //Семсигметный вывод на основе WS2812
-#define WS_DIDGI_PINS D3
-#define WS_DIDGI_NAME "ws-Clock"
+//#define WS_DIDGI_PINS D3
+//#define WS_DIDGI_NAME "ws-Clock"
 
-#define TIME_C 1
+
+/** управление роликовыми ролетами
+ * параметры: pin_moto_dir, pin_moto_on, pin_move_counter, Interrupt_method_counter, end_min_stop, Interrupt_method_end,name 
+ * 
+ * метод прерывания
+ * false – чтение в ускоренном цикле контроллера(без прерывания с вклююченым анитидребезгом)
+ * CHANGE – прерывание будет срабатывать всякий раз, когда меняется состояние вывода
+ * RISING – прерывание сработает, когда состояние вывода изменится с низкого уровня на высокий
+ * FALLING – прерывание сработает, когда состояние вывода изменится с высокого уровня на низкий.
+*/
+//#define ROLLER_BLINDS_COUNT 1
+//#define ROLLER_BLINDS {{7,9,0,false,10,false,"roller blinds 1"}}
+//#define ROLLER_BLINDS {{6,8,14,false,11,false,"roller blinds 2"}}
+//#define ROLLER_BLINDS {{6,8,14,false,11,false,"roller blinds 2"}}
+
+
+//#define TIME_C 0
 // 0 - NO RTC
 // URTCLIB_MODEL_DS1307 1
 // URTCLIB_MODEL_DS3231 2
@@ -181,10 +213,12 @@
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_1_HW_I2C - не работвет
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_2_SW_I2C - белая полоса справа в 2 px
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_2_HW_I2C  - не работвет
-//#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_SW_I2C
 
+//#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_SW_I2C
 //#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0, /* clock=*/ SCL, /* data=*/ SDA, /* reset=*/ U8X8_PIN_NONE)
 
+//#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_HW_I2C
+//#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R2);
 
 //интересные идеи
 //https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-guides/mesh.html

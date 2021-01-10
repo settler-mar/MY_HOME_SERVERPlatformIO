@@ -70,7 +70,7 @@ var spa_page = (function() {
         var this_content = this_page.getElementsByClassName('content')[0];
         var info_blk=document.createElement('div')
         info_blk.classList.add('info_blk')
-        info_blk.innerHTML = data.info;
+        info_blk.innerHTML = typeof(data.info)=="string"?data.info:data.info.join('<br>');
         this_content.parentNode.insertBefore(info_blk, this_content);
       }
       
@@ -394,7 +394,7 @@ function generateForm(pageName, data, json, source) {
     
     if(data[i].info){
       out += "<div class=info_blk>"
-      out += data[i].info
+      out += typeof(data[i].info)=="string"?data[i].info:data[i].info.join('<br>');
       out += "</div>"
     }
 

@@ -1,10 +1,16 @@
 #ifdef ESP32
+  //#define CONFIG_DISABLE_HAL_LOCKS
   #include <esp_wifi.h>
   #include <WiFi.h>
   #include <WiFiClient.h>
   #include <HTTPClient.h>
   #include <Wire.h> //для сканера
   #include <dummy.h> 
+
+  #ifndef SDA
+    #define SDA 21
+    #define SCL 22
+  #endif
 
   // From v1.1.0
   #include <WiFiMulti.h>
@@ -60,6 +66,10 @@
   #define ENC_TYPE_TKIP (WIFI_AUTH_WPA_PSK or WIFI_AUTH_WPA_WPA2_PSK)
   #define ENC_TYPE_CCMP (WIFI_AUTH_WPA2_PSK or WIFI_AUTH_WPA2_ENTERPRISE)
 #else
+  #ifndef SDA
+    #define SDA D2
+    #define SCL D1
+  #endif
   //#include <FS.h>
   #include <ESP8266WiFi.h>
   #include <ESP8266WiFiMulti.h>

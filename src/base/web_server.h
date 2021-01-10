@@ -4,10 +4,12 @@
 #ifdef ESP32
   #include <WebServer.h>
   WebServer server(HTTP_PORT);
+  #include "MyRequestMidleware.h"
 #else
   #include <ESP8266WebServer.h>
   ESP8266WebServer server(HTTP_PORT);
 #endif
+
 
 File fsUploadFile;
 
@@ -29,7 +31,7 @@ String getContentType(String filename) {
 }
 
 bool handleFileRead(String path) {
-  Serial.println("handleFileRead: " + path);
+  to_debug(3,"handleFileRead: ", path);
   if (path.endsWith("/")) path += "index.htm";
   String contentType = getContentType(path);
   String pathWithGz = path + ".gz";
@@ -53,7 +55,7 @@ boolean isStatic(String filename) {
   else if (filename.endsWith(".jpeg")) return true;
   else if (filename.endsWith(".ico")) return true;
   else if (filename.endsWith(".html")) return  true;
-  else if (filename.endsWith(".json") && handleFileRead(filename)) return  true;
+  else if (filename.endsWith(".json")) return  true;
   return false;
 }
 
@@ -527,7 +529,11 @@ void server_init(){
     server.on("/edit", HTTP_POST, [](){ server.send(200, "text/plain", ""); }, handleFileUpload);
   #endif
   
-  server.onNotFound ( HTTP_route );
+  #ifdef ESP32
+    server.addHandler(new RequestMidleware(HTTP_route));
+  #else
+    server.onNotFound ( HTTP_route );
+  #endif
   server.begin();
 }
 #endif
