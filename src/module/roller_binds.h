@@ -45,6 +45,7 @@ class ROLLER_BLINDS_MODULE : public BaseModule {
 
     void interrupt_counter();
     void interrupt_end();  
+    String get_name(){return url;};
   private:
     boolean configJson();
     boolean load();
@@ -181,9 +182,9 @@ boolean ROLLER_BLINDS_MODULE::load(){
 bool ROLLER_BLINDS_MODULE::save(){
   DynamicJsonDocument root(1024);
 
-  arrToArr(max_pos,"max_pos",root);
-  //arrToArr(mqtt,"mqtt",root);
-  //arrToArr(interval,"interval",root);
+  varToDict(max_pos,"max_pos",root);
+  //varToDict(mqtt,"mqtt",root);
+  //varToDict(interval,"interval",root);
 
   trySave("ROLLER_BLINDS save config","/config/"+url+".json", root);
   return true;

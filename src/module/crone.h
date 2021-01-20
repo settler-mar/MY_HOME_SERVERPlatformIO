@@ -6,6 +6,7 @@ class CRONE : public BaseModule {
     void menuItem(JsonDocument& root);
     bool config_http(String url);
     void dataIn(String,String,String,byte);
+    String get_name(){return url;};
 
   private:
     void configJson();

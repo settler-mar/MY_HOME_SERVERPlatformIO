@@ -316,6 +316,17 @@ table a:hover {
   line-height: 16px;
   counter-reset: section_ml 0;
 }
+[text][data-max-line]:after{
+  content: 'max ' attr(data-max-line);
+  color: #0c2436;
+  font-size: 12px;
+  position: absolute;
+  top: 3px;
+  /* background: #0c2436; */
+  padding: 0px 3px;
+  line-height: 16px;
+  counter-reset: section_ml 0;
+}
 input{
   width: 100%;
   display: block;
@@ -325,6 +336,10 @@ input{
   font-size: 16px;
   padding: 0;
   background: #deded4;
+}
+input:focus{
+    background: #f2f2f2;
+    padding: 0 5px;
 }
 [type=radio],
 [type=checkbox]
@@ -862,7 +877,8 @@ label .multiinput_wrap:first-child [title]:before{
   color: #4eca00;
   position: absolute;
   font-size: 0.7em;
-  margin-top: -16px;
+  margin-top: -20px;
+  margin-left: 12px;
 }
 
 .multiinput_wrap * + input{

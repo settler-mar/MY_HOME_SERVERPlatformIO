@@ -263,8 +263,12 @@ boolean comparison(float v1, String symbol,float v2){
   #define loadInt(var,param,arr)if(arr.containsKey(param))var = arr[param].as<int>();
 #endif
 
-#ifndef arrToArr
-  #define arrToArr(var,param,arr)arr[param]=var;
+#ifndef varToDict
+  #define varToDict(var,param,arr)arr[param]=var;
+#endif
+
+#ifndef serverGetInt
+  #define serverGetInt(var,param)var = StringToInt(server.arg(param));
 #endif
 
 #ifndef menuItemAdd
@@ -279,15 +283,18 @@ boolean comparison(float v1, String symbol,float v2){
   #define tryLoad(name,file,json,size) DynamicJsonDocument json(size);\
   File configFile = FileFS.open(file, "r");\
   if (!configFile) {\
+    to_debug(3,name,file);\
     to_debug(3,name, "Failed to open config file for reding");\
     return false;\
   }\
-  configFile.close();\
   deserializeJson(json, configFile);\
+  Serial.println(configFile);\
   if (json.isNull()) {\
-     to_debug(3,name,"parseObject() failed");\
-     return false;\
-  }
+    to_debug(3,name,file);\
+    to_debug(3,name,"parseObject() failed");\
+    return false;\
+  }\
+  configFile.close();
 #endif
 
 #ifndef trySave

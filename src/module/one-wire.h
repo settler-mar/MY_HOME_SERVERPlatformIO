@@ -7,6 +7,7 @@ class oneWireModel : public BaseModule {
     void val(JsonDocument& root);
     void addrIn(String,String,String,byte);
     void mqttIn(String,String,byte,String);
+    String get_name(){return url;};
 
   private:
     void loop(OWModule*);

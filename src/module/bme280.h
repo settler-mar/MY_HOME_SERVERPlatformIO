@@ -6,6 +6,7 @@ class Bme280Model : public BaseModule {
     void menuItem(JsonDocument& root);
     bool config_http(String url);
     void val(JsonDocument& root);
+    String get_name(){return url;};
 
   private:
     void configJson();

@@ -217,7 +217,7 @@ byte longInterval;
 void loopProcessing();
 void loopMain();
 
-#ifdef ESP32
+#ifdef TWO_CORE
 void loopCore0(void * parameter ){
  for (;;) {
   loopProcessing();
@@ -447,7 +447,7 @@ void setup() {
   webSocket.begin();
   webSocket.onEvent(webSocketEvent);
 
-  #ifdef ESP32 
+  #ifdef TWO_CORE 
     xTaskCreatePinnedToCore(
       loopCore0, // Имя функции для задачи
       "loopCore0", //Имя задачи (строка)
@@ -530,7 +530,7 @@ void loopDo(){
   if(start_init){
     start_init=start_init-1;
   }
-  #ifdef ESP32 
+  #ifdef TWO_CORE 
 
   #else 
     WiFi_STA_test();
@@ -592,7 +592,7 @@ void loopMain() {
 }
 
 void loop() {
-  #ifdef ESP32 
+  #ifdef TWO_CORE 
     WiFi_STA_test();
     delay(1000);
   #else

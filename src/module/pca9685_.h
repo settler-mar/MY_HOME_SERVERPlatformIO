@@ -11,6 +11,8 @@ class PCA9685Model : public BaseModule {
     void val(JsonDocument& root);
     void dataIn(String,String,String,byte);
     void loop();
+    String get_name(){return url;};
+    
   private:
     PCA9685 PCA;
 

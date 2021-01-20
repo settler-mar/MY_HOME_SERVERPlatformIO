@@ -12,6 +12,7 @@ class SCREEN : public BaseModule {
     void val(JsonDocument& root);
     void dataIn(String,String,String,byte);
     void initAddrArhive();
+    String get_name(){return url;};
 
   private:
     SCREEN_TYPE u8g2 = SCREEN_DISPLAY;

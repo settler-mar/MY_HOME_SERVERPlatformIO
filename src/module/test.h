@@ -1,19 +1,20 @@
-//#include <Adafruit_NeoPixel.h>
-
-class ROLLER_BLINDS_MODUL : public BaseModule { 
+class BUTTON_Model : public BaseModule { 
   public:  
-    ROLLER_BLINDS_MODUL(String _name = "ws didgi");  
+    BUTTON_Model(String _name = "button");  
     void loop();
     void menuItem(JsonDocument& root);
     bool config_http(String url);
     void val(JsonDocument& root);
     void dataIn(String,String,String,byte);
+    String get_name(){return url;};
 
   private:
     boolean configJson();
     boolean load();
     void init();
     boolean save();
+
+    String baseJson="/pages_base/buttons.json";
   
     String url="ws-didgi";
     String name;
@@ -22,11 +23,11 @@ class ROLLER_BLINDS_MODUL : public BaseModule {
     String value = "0000";
     byte dot = 0;
 
-    String addr_val = "m/ROLLER_BLINDS_MODUL/val";
-    String addr_color = "m/ROLLER_BLINDS_MODUL/color";
+    String addr_val = "m/BUTTON_Model/val";
+    String addr_color = "m/BUTTON_Model/color";
 };
 
-ROLLER_BLINDS_MODUL::ROLLER_BLINDS_MODUL(String _name){
+BUTTON_Model::BUTTON_Model(String _name){
   name = _name;
 
   configJson();
@@ -34,8 +35,8 @@ ROLLER_BLINDS_MODUL::ROLLER_BLINDS_MODUL(String _name){
   init();
 }
 
-boolean ROLLER_BLINDS_MODUL::configJson(){
-  tryLoad("ANALOG page",baseJson, JSON, 2024);
+boolean BUTTON_Model::configJson(){
+  tryLoad("BUTTON page",baseJson, JSON, 2024);
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
@@ -50,71 +51,46 @@ boolean ROLLER_BLINDS_MODUL::configJson(){
   return true;
 }
 
-boolean ROLLER_BLINDS_MODUL::load(){
+boolean BUTTON_Model::load(){
   tryLoad("ANALOG load config","/config/"+url+".json", root, 1024);
 
-  loadStr(mqtt,"mqtt",root);
-  loadInt(interval,"interval",root);
-
-  if(interval<3)interval=3;
-  active = true;
-
-  if(mode){
-    if(mode==1){
-      loadInt(r_nom,"r_nom",root);
-      loadInt(r_bals,"r_bals",root);
-    }
-    loadFloat(a, "a", root);
-    loadFloat(b, "b", root);
-    loadFloat(c, "c", root);
-  }
+  loadStr(addr_val,"mqtt",root);
+  loadInt(dot,"dot",root);
 }
 
-bool ROLLER_BLINDS_MODUL::save(){
+bool BUTTON_Model::save(){
   DynamicJsonDocument root(1024);
 
-  arrToArr(mqtt,"mqtt",root);
-  arrToArr(interval,"interval",root);
-
-  if(mode){
-    arrToArr(a, "a", root);
-    arrToArr(b, "b", root);
-    arrToArr(c, "c", root);
-    if(mode==1){
-      arrToArr(r_nom,"r_nom",root);
-      arrToArr(r_bals,"r_bals",root);
-    }
-  }
+  varToDict(addr_val,"mqtt",root);
+  varToDict(dot,"interval",root);
 
   trySave("ANALOG save config","/config/"+url+".json", root);
   return true;
 }
 
-void ROLLER_BLINDS_MODUL::init(){
+void BUTTON_Model::init(){
 }
 
-void ROLLER_BLINDS_MODUL::loop(){
+void BUTTON_Model::loop(){
 
 }
 
-menuItemAdd(ROLLER_BLINDS_MODUL)
+menuItemAdd(BUTTON_Model)
 
-bool ROLLER_BLINDS_MODUL::config_http(String url_){
+bool BUTTON_Model::config_http(String url_){
   if(url_!="/"+url) return false;
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("interval")){
-    mqtt = server.arg("mqtt");
-    interval = StringToInt(server.arg("interval"));
-    if(interval<3)interval=3;
-    active = true;
+  if (server.hasArg("dot")){
+    addr_val = server.arg("addr_val");
+    dot = StringToInt(server.arg("dot"));
   }
 
-  root["mqtt"] = mqtt;
-  root["interval"]=interval;
+  root["dot"] = dot;
+  root["addr_val"]=addr_val;
 
-  if (server.hasArg("interval")){    
+  if (server.hasArg("dot")){    
     if (!save()) {
       to_debug(3,"Failed to open config file for writing");
       root["err"]="Data updated error.";   
@@ -123,7 +99,7 @@ bool ROLLER_BLINDS_MODUL::config_http(String url_){
     }
   }
 
-  root["val"]=level;
+  root["val"]=1;
   root["local_name"] = url;
   
   String out;
@@ -132,7 +108,7 @@ bool ROLLER_BLINDS_MODUL::config_http(String url_){
   return true;
 }
 
-void ROLLER_BLINDS_MODUL::val(JsonDocument& root){
+void BUTTON_Model::val(JsonDocument& root){
   JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["href"]="/#"+url;
@@ -142,14 +118,14 @@ void ROLLER_BLINDS_MODUL::val(JsonDocument& root){
   //data["mqtt"]=addr;
 }
 
-void ROLLER_BLINDS_MODUL::dataIn(String addr,String val,String addr08,byte j){
+void BUTTON_Model::dataIn(String addr,String val,String addr08,byte j){
   
 }
 
-void ROLLER_BLINDS_init() {
-  #ifdef ROLLER_BLINDS_MODUL_NAME
-    addModel(new ROLLER_BLINDS_MODUL(ROLLER_BLINDS_MODUL_NAME));
-  #else
-    addModel(new ROLLER_BLINDS_MODUL());
-  #endif
+void BUTTON_Model_init() {
+  const String NAME_[] = BUTTON_CTRL;
+  int cnt=COUNT(NAME_);
+  for(int i=0;i<cnt;i++){
+    addModel(new BUTTON_Model(NAME_[i]));
+  }
 }

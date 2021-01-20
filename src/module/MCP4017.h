@@ -5,6 +5,7 @@ class MCP4017 : public BaseModule {
     bool config_http(String url);
     void val(JsonDocument& root);
     void dataIn(String,String,String,byte);
+    String get_name(){return url;};
 
   private:
     void configJson();

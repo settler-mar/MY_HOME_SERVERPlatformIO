@@ -5,6 +5,7 @@ class ReSender : public BaseModule {
     bool config_http(String url);
     void dataIn(String addr,String val_s);
     void loop();
+    String get_name(){return url;};
 
   private:
     void configJson();

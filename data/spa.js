@@ -390,6 +390,7 @@ function generateForm(pageName, data, json, source) {
     
     out += "<" + baze_tag + " class=label"
     if (data[i].title) out += " text='" + data[i].title + "'"
+    if (data[i].maxLine) out += " data-max-line=" + data[i].maxLine
     out += ">"
     
     if(data[i].info){
@@ -901,8 +902,9 @@ function test_multiinput(el_s, not_del) {
   }
 
   if (el == mt_arr[mt_arr.length - 1] && el_s.value.length > 0) {
-
-    if (el_s.dataset.maxLine && mt_arr.length >= el_s.dataset.maxLine) return
+    el_wr=el_s.closest('.multiinput_wrap').parentNode;
+    
+    if (el_wr.dataset.maxLine && mt_arr.length >= el_wr.dataset.maxLine) return
 
     clone_el = mt_arr[0].cloneNode()
     clone_el.innerHTML = el.innerHTML;

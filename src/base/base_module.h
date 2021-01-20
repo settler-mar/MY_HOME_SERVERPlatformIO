@@ -11,6 +11,8 @@ class BaseModule   // название класса
     virtual void dataIn(String,String){};
     virtual void dataIn(String ,String ,String ,byte){}
 
+    virtual String get_name(){return "NONAME";};
+
     BaseModule* next() { return _next;}
     void next(BaseModule* r) { _next = r; }
     
@@ -30,7 +32,8 @@ void BaseModule::val(JsonDocument& root){
 }
 
 void addModel(BaseModule* model){
-    Serial.println("add model");
+    //Serial.println("add model");
+    to_debug(3,"add model",model->get_name());
     if (!_lastModel) {
       _firstModel = model;
       _lastModel = model;

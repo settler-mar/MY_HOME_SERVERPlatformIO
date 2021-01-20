@@ -6,6 +6,7 @@ class TERMOSTATModel : public BaseModule {
     bool config_http(String url);
     void val(JsonDocument& root);
     void dataIn(String,String);
+    String get_name(){return url;};
   
   private:
     void configJson();
@@ -142,13 +143,13 @@ void TERMOSTATModel::recalc(){
 bool TERMOSTATModel::save(){
   DynamicJsonDocument root(1024);
 
-  arrToArr(temp_mqtt, "temp_mqtt", root);
-  arrToArr(z_mqtt, "z_mqtt", root);
-  arrToArr(out_relay_mqtt,"out_relay_mqtt", root)
-  arrToArr(temp_z, "temp_z", root);
-  arrToArr(out_d, "out_d", root);
-  arrToArr(temp_z, "type", root);
-  arrToArr(interval_, "interval_", root);
+  varToDict(temp_mqtt, "temp_mqtt", root);
+  varToDict(z_mqtt, "z_mqtt", root);
+  varToDict(out_relay_mqtt,"out_relay_mqtt", root)
+  varToDict(temp_z, "temp_z", root);
+  varToDict(out_d, "out_d", root);
+  varToDict(temp_z, "type", root);
+  varToDict(interval_, "interval_", root);
 
   File configFile = FileFS.open("/config/"+url+".json", "w");
   if (!configFile) {

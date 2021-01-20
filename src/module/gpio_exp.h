@@ -19,6 +19,7 @@ class GPIO_EXP_Model : public BaseModule {
     void val(JsonDocument& root);
 
     void dataIn(String ,String ,String ,byte);
+    String get_name(){return url;};
 
   private:
     void startupInit();
@@ -120,7 +121,6 @@ void GPIO_EXP_Model::update_role(){
   if(type == TYPE_DIDGI){
     word j = 1;
     for(byte i =0;i<pin_cnt;i++){
-      Serial.println(pins_list[i]);
       pinMode(pins_list[i], (role & j) ? INPUT : OUTPUT);
       j = j*2;
     }
@@ -491,9 +491,9 @@ void GPIO_EXP_Model::write(uint16_t data){
       for(byte i =0;i<pin_cnt;i++){
         if(not(role & j)){
           digitalWrite(pins_list[i],(data & j)?HIGH:LOW);
-          Serial.print(pins_list[i]);
-          Serial.print(" ");
-          Serial.println((data & j)?"HIGH":"LOW");
+          //Serial.print(pins_list[i]);
+          //Serial.print(" ");
+          //Serial.println((data & j)?"HIGH":"LOW");
         }
         j = j*2;
       }

@@ -9,6 +9,7 @@ class WS_DIDGI : public BaseModule {
     bool config_http(String url);
     void val(JsonDocument& root);
     void dataIn(String,String);
+    String get_name(){return url;};
 
   private:
     void dotUpdate();
@@ -169,14 +170,14 @@ bool WS_DIDGI::save(){
   DynamicJsonDocument root(1024);
 
   //генерируем массив
-  arrToArr(addr_val,"val_addr",root);
-  arrToArr(addr_color,"color_addr",root);
-  arrToArr(addr_dot,"dot_addr",root);
-  arrToArr(addr_br,"addr_br",root);
-  arrToArr(color,"color",root);
-  arrToArr(dot,"dot",root);
-  arrToArr(br,"br",root);
-  arrToArr(pos,"pos",root);
+  varToDict(addr_val,"val_addr",root);
+  varToDict(addr_color,"color_addr",root);
+  varToDict(addr_dot,"dot_addr",root);
+  varToDict(addr_br,"addr_br",root);
+  varToDict(color,"color",root);
+  varToDict(dot,"dot",root);
+  varToDict(br,"br",root);
+  varToDict(pos,"pos",root);
 
   File configFile = FileFS.open("/config/"+url+".json", "w");
   if (!configFile) {

@@ -8,6 +8,8 @@ class PIDModel : public BaseModule {
     bool config_http(String url);
     void val(JsonDocument& root);
     void dataIn(String,String);
+    String get_name(){return url;};
+    
   private:
     void configJson();
     void load();

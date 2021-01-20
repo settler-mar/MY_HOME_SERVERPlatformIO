@@ -12,6 +12,7 @@ class Progressbar : public BaseModule {
     #ifdef MQTT_CLIENT
       void mqttIn(String,String,byte,String);
     #endif
+    String get_name(){return url;};
 
   private:
     void configJson();

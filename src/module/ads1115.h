@@ -5,6 +5,7 @@ class ADS1115Model : public BaseModule {
     void menuItem(JsonDocument&);
     bool config_http(String);
     void val(JsonDocument&);
+    String get_name(){return url;};
 
   private:
     bool configJson();
@@ -75,16 +76,16 @@ bool ADS1115Model::load(){
 bool ADS1115Model::save(){
   DynamicJsonDocument root(1024);
 
-  arrToArr(mqtt,"mqtt",root);
-  arrToArr(interval,"interval",root);
+  varToDict(mqtt,"mqtt",root);
+  varToDict(interval,"interval",root);
 
   if(mode){
-    arrToArr(a, "a", root);
-    arrToArr(b, "b", root);
-    arrToArr(c, "c", root);
+    varToDict(a, "a", root);
+    varToDict(b, "b", root);
+    varToDict(c, "c", root);
     if(mode==1){
-      arrToArr(r_nom,"r_nom",root);
-      arrToArr(r_bals,"r_bals",root);
+      varToDict(r_nom,"r_nom",root);
+      varToDict(r_bals,"r_bals",root);
     }
   }
 
