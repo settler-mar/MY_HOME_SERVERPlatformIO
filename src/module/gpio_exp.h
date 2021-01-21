@@ -28,6 +28,7 @@ class GPIO_EXP_Model : public BaseModule {
     void save();
     void load();
     void update_role();
+    void update_status();
     void updateOutPin(byte,String,byte,byte);
     
     uint16_t readGPIO();
@@ -106,6 +107,7 @@ void GPIO_EXP_Model::init(){
     subscribe_value(mqtt+"/#");
   }
   update_role();
+  update_status();
 }
 
 void GPIO_EXP_Model::update_role(){
@@ -125,6 +127,19 @@ void GPIO_EXP_Model::update_role(){
       j = j*2;
     }
   }
+}
+
+void GPIO_EXP_Model::update_status(){
+  uint16_t buf = role & readGPIO();
+ 
+  #ifdef UN_drebizg
+    for (int j=0;j<UN_drebizg;j++){
+      last_satate_dreb[j]=buf;
+    }
+  #endif
+  last_satate=(role & buf) | ((0xFFFF ^ role) & last_satate);
+
+  write(last_satate^invert);
 }
 
 void GPIO_EXP_Model::save(){
@@ -425,7 +440,6 @@ void GPIO_EXP_Model::updateOutPin(byte j,String val_s,byte inv,byte is_local){
   //Serial.println(val);
   //Serial.println(" ");
   //mcp.digitalWrite(j, val);
-  
 
   if(val){
     timer[j]=0;

@@ -37,7 +37,8 @@
       {
         "type":"input",
         "title":"params",
-        "name":"params"
+        "name":"params",
+        "isJson":true
       }
     ]
   },

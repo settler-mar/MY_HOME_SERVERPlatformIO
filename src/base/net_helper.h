@@ -33,7 +33,7 @@ String GetNmName(){
 // ---------------- сканирование сети на доступные точки доступа
 void handle_wifi_scan() {
   int n = WiFi.scanNetworks();
-  DynamicJsonDocument json(1024);
+  DynamicJsonDocument json(2048);
   JsonArray networks = json.createNestedArray("networks");
   for (int i = 0; i < n; i++) {
     JsonObject data = networks.createNestedObject();
@@ -201,7 +201,7 @@ void listNetworks() {
   to_debug(2,"** Scan Networks **");
   int numSsid = WiFi.scanNetworks();
   if (numSsid == -1) {
-    Serial.println("Couldn't get a wifi connection");
+    to_debug(2,"Couldn't get a wifi connection");
     return;
   }
 

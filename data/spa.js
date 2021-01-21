@@ -467,6 +467,11 @@ function genControl(data_, json, source) {
     if (data.class) {
       dop += " class='" + data.class + "'";
     }
+
+    if(data.isJson){
+      dop += " json onfocus='changeToTextArea(this)'"
+    }
+
     var out = "";
     var css = "";
     var base = "<input name=" + data.name + dop + " value='" + value + "'>";
@@ -1089,4 +1094,20 @@ function getColorLine(){
   }
   out+='</div>'
   return out;
+}
+
+function changeToTextArea(el){
+ if(!el.parentNode.getElementsByTagName('textarea').length){
+   ta=document.createElement('textarea')
+   ta.classList.add('popup_editor')
+   el.parentNode.append(ta)
+   ta.onblur = function(){
+    this.parentNode.getElementsByTagName('input')[0].value = this.value
+   }
+ }else{
+   ta=el.parentNode.getElementsByTagName('textarea')[0]
+ }
+ ta.value=el.value
+ setTimeout(function(ta){ta.focus()},200,ta)
+ ta.focus()
 }

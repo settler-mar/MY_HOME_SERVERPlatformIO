@@ -330,6 +330,15 @@ void HTTP_route(){
   String uri = server.uri();
   int method = server.method();
 
+  #ifdef ESP_auth_def
+    if (!is_authentified()){
+  #endif
+    if(uri == "/wifi.json")return handle_wifi_scan();
+    if(uri == "/config_fl.json") return firmware_config();
+  #ifdef ESP_auth_def
+    }
+  #endif
+
   if(isStatic(uri)){
     handleNotFound ();
     return;
@@ -345,9 +354,7 @@ void HTTP_route(){
   if(uri == "/i2c") return main_i2c();  
   if(uri == "/config") return main_config();
   if(uri == "/values")return main_values ();
-  if(uri == "/wifi.json")return handle_wifi_scan();
   if(uri == "/info")return main_info ();
-  if(uri == "/config.json") return firmware_config();
   ///if(uri == "/firmware_config")return firmware_config ();//данные для congih.h
   if(uri == "/networks")return listNetworks ();
 
