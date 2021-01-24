@@ -10,6 +10,7 @@
           "1":"transit",
           "2":"didgi invert",
           "3":"min-max",
+          "4":"triger",
           "20":"a*(x+b)+c",
           "21":"a/(x+b)+c"
         }

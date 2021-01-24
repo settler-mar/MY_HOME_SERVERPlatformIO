@@ -22,10 +22,10 @@ class CRONE : public BaseModule {
 
     String time_addr = "lclock.datetime";
     byte mode_cnt = 0;
-    String pattern[10];
-    String pattern_d[10][6];
-    String addr_out[10];
-    String vals[10];
+    String pattern[maxLineCount];
+    String pattern_d[maxLineCount][6];
+    String addr_out[maxLineCount];
+    String vals[maxLineCount];
 };
 
 CRONE::CRONE(String _name){
@@ -54,6 +54,7 @@ void CRONE::configJson(){
   JSON["url"]="/"+url;
 
   addProtocolList(JSON);
+  setMaxListLen(JSON, maxLineCount);
 
   configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
@@ -240,7 +241,7 @@ void CRONE::test_crome(String str){
   int i = str.indexOf(" ");
   byte j;
 
-  boolean st[10];
+  boolean st[maxLineCount];
   for (byte j=0; j<mode_cnt;j++){
     st[j]=true;
   }

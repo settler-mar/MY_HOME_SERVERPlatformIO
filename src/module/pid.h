@@ -18,8 +18,8 @@ class PIDModel : public BaseModule {
     
     String baseJson="/pages_base/pid.json";
     
-    String pid_temp_in_mqtt[10];
-    float  pid_temp_in[10];
+    String pid_temp_in_mqtt[maxLineCount];
+    float  pid_temp_in[maxLineCount];
     double  pid_in;
     byte   pid_temp_in_cnt;
     String pid_z_mqtt;
@@ -65,6 +65,7 @@ void PIDModel::configJson(){
   JSON["title"]=name;
   JSON["url"]="/"+url;
   addProtocolList(JSON);
+  setMaxListLen(JSON, maxLineCount);
 
   configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
@@ -82,7 +83,7 @@ PIDModel::PIDModel(uint8_t p,String name_){
 
   PIDtemp.config(&pid_in, &pid_out, &pid_z, 2.0, 5.0, 1.0);
 
-  for (int j=0;j<10;j++){
+  for (int j=0;jmaxLineCount;j++){
     pid_temp_in_mqtt[j]="";
     pid_temp_in[j]=0;
   }

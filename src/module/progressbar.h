@@ -36,14 +36,14 @@ class Progressbar : public BaseModule {
     byte mode_cnt=0;
     byte mode_active=0;
 
-    byte mode[10];
-    String addr[10];
-    float val_min[10];
-    float val_max[10];
-    long color_min[10];
-    long color_max[10];
-    long color_val[10];
-    float val_mode[10];
+    byte mode[maxLineCount];
+    String addr[maxLineCount];
+    float val_min[maxLineCount];
+    float val_max[maxLineCount];
+    long color_min[maxLineCount];
+    long color_max[maxLineCount];
+    long color_val[maxLineCount];
+    float val_mode[maxLineCount];
     byte br = 7;
 };
 
@@ -82,6 +82,7 @@ void Progressbar::configJson(){
   JSON["title"]=name;
   JSON["url"]="/"+url;
   addProtocolList(JSON);
+  setMaxListLen(JSON, maxLineCount);
 
   configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
@@ -316,9 +317,9 @@ void Progressbar::renderMode(){
     }
   }
 
-  //color_min[10];
-  //color_max[10];
-  //color_val[10];
+  //color_min[maxLineCount];
+  //color_max[maxLineCount];
+  //color_val[maxLineCount];
   int j=0;
   for(;j<index;j++){
     if(color_min[mode_active]!=-1){

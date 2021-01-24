@@ -29,13 +29,13 @@ class MODES : public BaseModule {
     String mqtt_up = "m/encoder/right";
     String mqtt_down = "m/encoder/left";
 
-    byte mode[10];
-    String addr[10];
-    float val_max[10];
-    float val_min[10];
-    float val_delta[10];
-    float val_old[10];
-    float val_now[10];
+    byte mode[maxLineCount];
+    String addr[maxLineCount];
+    float val_max[maxLineCount];
+    float val_min[maxLineCount];
+    float val_delta[maxLineCount];
+    float val_old[maxLineCount];
+    float val_now[maxLineCount];
 };
 
 void MODES::configJson(){
@@ -56,6 +56,7 @@ void MODES::configJson(){
   JSON["title"]=name;
   JSON["url"]="/"+url;
   addProtocolList(JSON);
+  setMaxListLen(JSON, maxLineCount);
 
   configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {

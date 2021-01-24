@@ -94,7 +94,16 @@ void addProtocolList(DynamicJsonDocument& array1){
       data["type"] = "parent";
     }
   }
-  return ;
+}
+
+void setMaxListLen(DynamicJsonDocument& root,int l){
+  JsonArray array = root["data"];
+  int arraySize =  array.size();
+  for (int i = 0; i< arraySize; i++){
+    if(array[i].containsKey("maxLine")){
+      array[i]["maxLine"]=l;
+    }
+  }
 }
 
 void removeItemByName(JsonVariant root,String name){
@@ -106,7 +115,6 @@ void removeItemByName(JsonVariant root,String name){
       array.remove(i);
     }
   }
-  return ;
 }
 
 void removeItemByValue(JsonVariant root,String name){

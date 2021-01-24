@@ -18,16 +18,18 @@ class ReSender : public BaseModule {
     String url;
 
     byte mode_cnt = 0;
-    String to_[10];
-    String from_[10];
-    byte mode_[10];
-    String check[10];
-    String val[10];
-    String params[10];
+    String to_[maxLineCount];
+    String from_[maxLineCount];
+    byte mode_[maxLineCount];
+    String check[maxLineCount];
+    String val[maxLineCount];
+    String params[maxLineCount];
+
+    byte values_byte[maxLineCount];//для храннения прошллого знаения
  
     boolean has_delay=false;
-    String delay_value[10];
-    unsigned long delay_time[10]; 
+    String delay_value[maxLineCount];
+    unsigned long delay_time[maxLineCount]; 
 };
 
 ReSender::ReSender(int i,String name_){
@@ -42,7 +44,7 @@ void ReSender::loop(){
   if(!has_delay) return;
 
   boolean w_do = false;
-  for(byte i=0;i<10;i++){
+  for(int i=0;i<maxLineCount;i++){
     if(delay_time[i]>0){
       if(delay_time[i]<millis()){
         pub_value(to_[i],delay_value[i]);
@@ -217,6 +219,7 @@ void ReSender::configJson(){
   JSON["url"]="/"+url;
 
   addProtocolList(JSON);
+  setMaxListLen(JSON, maxLineCount);
 
   configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
@@ -312,6 +315,9 @@ void ReSender::dataIn(String addr,String val_s){
           if(v<min_v)v=min_v;
         }
         val_=String(v);
+      }else if(mode_[i]==4){ //triger
+        values_byte[i] = values_byte[i]==255?0:255;
+        val_=String(values_byte[i]);
       }else if(mode_[i]>=20){
         float a = StrToMemoryWithValidate(JSON,"a",1);
         float b = StrToMemoryWithValidate(JSON,"b",1);

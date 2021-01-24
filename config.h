@@ -26,6 +26,7 @@
 #define T_PERIOD 10 //период кратности для опроса датчиков (раз в секунду)
 #define UART_SPEAD 115200 //
 #define pulse_perion 10 //Через сколько опросов датчика/выключить включенный вывод
+#define maxLineCount 30 //ограничение количества в списках
 
 //#define PRESSURE_TYPE 2 //единица имерения давления 1-Pa 2-mm.rt.st
 
