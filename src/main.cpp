@@ -159,6 +159,10 @@ byte last_sec, t_sec;
   #include "module/rdm6300.h"
 #endif
 
+#ifdef radio
+  #include "module/radio_.h"
+#endif
+
 #ifdef ADS1115_ADDR
   //#include "ADS1115.h"
   #include "Adafruit_ADS1015.h"
@@ -285,6 +289,10 @@ void initModel(){
 
   #ifdef RDM6300_
     RDM6300Model_init();
+  #endif
+
+  #ifdef radio
+    RADIO_init();
   #endif
 
   #ifdef ADS1115_ADDR

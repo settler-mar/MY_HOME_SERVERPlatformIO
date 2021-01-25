@@ -165,7 +165,7 @@ void BUTTON_Model::loop(){
             print();
           }
           init();
-          Serial.println();
+          //Serial.println();
         }else{
           //Serial.print("start_press: ");
           isPress=true;
@@ -197,6 +197,12 @@ bool BUTTON_Model::config_http(String url_){
   if (server.hasArg("addr_out")){
     addr_out = server.arg("addr_out");
     //dot = StringToInt(server.arg("dot"));
+    serverGetInt(long_after,"long_after");
+    serverGetInt(long_period,"long_period");
+    serverGetInt(max_pause,"max_pause");
+    serverGetInt(method_send,"method_send");
+    serverGetInt(method_long,"method_long");
+
     btn_cnt=0;
     byte cnt_a=0;
     String value_t;
@@ -205,11 +211,6 @@ bool BUTTON_Model::config_http(String url_){
     for (byte i = 0; i < server.args(); i++ ) {
       value_t = server.arg ( i );
       name_t = server.argName ( i );
-      serverGetInt(long_after,"long_after");
-      serverGetInt(long_period,"long_period");
-      serverGetInt(max_pause,"max_pause");
-      serverGetInt(method_send,"method_send");
-      serverGetInt(method_long,"method_long");
 
       if(name_t=="input" || name_t=="input[]"){
         if(btn_cnt==btn_max_list)continue;

@@ -1,0 +1,50 @@
+{
+  "type":"form",
+  "url":"radio",
+  "data":[
+    {
+      "type":"addr_all",
+      "title":"addr frequency",
+      "name":"addr_fre"
+    },
+    {
+      "type":"input",
+      "title":"frequency",
+      "name":"fre"
+    },
+    {
+      "type":"addr_in",
+      "title":"addr frequency",
+      "name":"addr_volume"
+    },
+    {
+      "type":"input",
+      "title":"volume",
+      "name":"volume"
+    },
+    {
+      "type":"select",
+      "title":"stereo",
+      "name":"stereo",
+      "variant":{
+        "0":"mono",
+        "1":"stereo"
+      }
+    },
+    {
+      "type":"addr_out",
+      "title":"info",
+      "name":"addr_info"
+    },
+    {
+      "type":"addr_in",
+      "title":"ctrl",
+      "name":"addr_ctrl"
+    },
+    {
+      "type":"addr_in",
+      "title":"RDS",
+      "name":"addr_rds"
+    }
+  ]
+}
