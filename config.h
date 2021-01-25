@@ -54,6 +54,9 @@
 //Управление кнопками
 #define BUTTON_CTRL {"test"}
 
+// 1 - SI4703
+// 2 - TEA5767
+#define radio 2
 
 //4-digit 7-Segment
 //#define TM1637_PINS {{12,14}}
