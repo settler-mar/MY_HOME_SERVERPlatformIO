@@ -66,16 +66,13 @@ const String PRESSURE_TXT=(PRESSURE_TYPE==2?"mm.rt.st.":"Pa");
   #ifndef PIN_WIRE_SDA
     #define PIN_WIRE_SDA (4)
     #define PIN_WIRE_SCL (5)
-
-    #define SDA PIN_WIRE_SDA
-    #define SCL PIN_WIRE_SCL
   #endif
 
   #ifndef LED_BUILTIN
     #define LED_BUILTIN 16
   #endif
 
-  #ifndef D0
+  /*#ifndef D0
     #define D0    16
     #define D1    5
     #define D2    4
@@ -87,5 +84,5 @@ const String PRESSURE_TXT=(PRESSURE_TYPE==2?"mm.rt.st.":"Pa");
     #define D8    15
     #define D9    3
     #define D10   1
-  #endif
+  #endif*/
 #endif

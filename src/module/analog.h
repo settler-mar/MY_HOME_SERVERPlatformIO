@@ -72,7 +72,7 @@ bool AnalogModel::load(){
   loadStr(mqtt,"mqtt",root);
   loadInt(interval,"interval",root);
 
-  if(interval<3)interval=3;
+  if(interval<MIN_INTERVAL)interval=3;
   active = true;
 
   if(mode){
@@ -130,7 +130,7 @@ bool AnalogModel::config_http(String url_){
   if (server.hasArg("interval")){
     mqtt = server.arg("mqtt");
     interval = StringToInt(server.arg("interval"));
-    if(interval<3)interval=3;
+    if(interval<MIN_INTERVAL)interval=3;
     active = true;
   }
 
@@ -166,7 +166,7 @@ void AnalogModel::loop(){
   if(mode>0){
     ModelSetLocalStart(url+".adc",level);
 
-    if(mode<3){
+    if(mode<MIN_INTERVAL){
       level=(level * 0.1875)/1000;   //пересчитываем в привычные вольты
       if(mode==2){
         ModelSetLocalStart(url+".u",level);

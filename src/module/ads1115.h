@@ -59,7 +59,7 @@ bool ADS1115Model::load(){
   loadStr(mqtt,"mqtt",root);
   loadInt(interval,"interval",root);
 
-  if(interval<3)interval=3;
+  if(interval<MIN_INTERVAL)interval=3;
   active = true;
 
   if(mode){
@@ -137,7 +137,7 @@ bool ADS1115Model::config_http(String url_){
   if (server.hasArg("interval")){
     mqtt = server.arg("mqtt");
     interval = StringToInt(server.arg("interval"));
-    if(interval<3)interval=3;
+    if(interval<MIN_INTERVAL)interval=3;
     active = true;
   }
 
@@ -175,7 +175,7 @@ void ADS1115Model::loop(){
     if(mode>0){
       ModelSetLocalStart(url+".adc."+String(i),level[i]);
 
-      if(mode<3){
+      if(mode<MIN_INTERVAL){
         level[i]=(adc0 * 0.1875)/1000;   //пересчитываем в привычные вольты
         if(mode==2){
           ModelSetLocalStart(url+".u."+String(i),level[i]);

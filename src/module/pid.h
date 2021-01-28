@@ -153,7 +153,7 @@ void PIDModel::load(){
     pid_i = StringToFloat(root["pid_i"].as<String>());
     pid_d = StringToFloat(root["pid_d"].as<String>());
     pid_time = StringToInt(root["pid_t"].as<String>());
-    if(pid_time<3)pid_time=3;
+    if(pid_time<MIN_INTERVAL)pid_time=3;
     pid_out_d = StringToFloat(root["pid_out_d"].as<String>());
 
     upd();
@@ -252,7 +252,7 @@ bool PIDModel::config_http(String url_){
     pid_d = StringToFloat(server.arg("pid_d"));
     pid_out_d = StringToFloat(server.arg("pid_out_d"));
     pid_time = StringToInt(server.arg("pid_t"));
-    if(pid_time<3)pid_time=3;
+    if(pid_time<MIN_INTERVAL)pid_time=3;
 
     PIDtemp.SetOutputLimits(25, pid_out_max);
     PIDtemp.SetTunings(pid_i, pid_i, pid_d);

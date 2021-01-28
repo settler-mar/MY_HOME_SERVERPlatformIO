@@ -91,7 +91,7 @@ void Bmp180Model::init(){
     mqtt_pre = root["mqtt_pre"].as<String>();
 
     intrval=StringToInt(root["intrval"].as<String>());
-    if(intrval<3)intrval=3;
+    if(intrval<MIN_INTERVAL)intrval=3;
     active = true;
   }
 
@@ -120,7 +120,7 @@ bool Bmp180Model::config_http(String url_){
     mqtt_temp = server.arg("mqtt_temp");
     mqtt_pre = server.arg("mqtt_pre");
     intrval = StringToInt(server.arg("intrval"));
-    if(intrval<3)intrval=3;
+    if(intrval<MIN_INTERVAL)intrval=3;
     active = true;
   }
 

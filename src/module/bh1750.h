@@ -86,7 +86,7 @@ void BH1750Model::init(){
   }else{
     mqtt = root["mqtt"].as<String>();
     intrval=StringToInt(root["intrval"].as<String>());
-    if(intrval<3)intrval=3;
+    if(intrval<MIN_INTERVAL)intrval=3;
     active = true;
   }
 
@@ -114,7 +114,7 @@ bool BH1750Model::config_http(String url_){
   if (server.hasArg("intrval")){
     mqtt = server.arg("mqtt");
     intrval = StringToInt(server.arg("intrval"));
-    if(intrval<3)intrval=3;
+    if(intrval<MIN_INTERVAL)intrval=3;
     active = true;
   }
 

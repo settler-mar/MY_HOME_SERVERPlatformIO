@@ -247,7 +247,7 @@ void CRONE::test_crome(String str){
   }
 
   //01-01-1970 02:00:56
-  for(byte k = 0;k<3;k++){
+  for(byte k = 0;k<MIN_INTERVAL;k++){
     byte t = StringToInt(str.substring(i+7-k*3,i+9-k*3));
     boolean t_st = false;
     for (byte j=0; j<mode_cnt;j++){
@@ -293,7 +293,7 @@ boolean CRONE::testValue(byte t,String patern){
   Serial.println(patern);
 
   if(patern=="*") return true; // *
-  if(patern.length()<3)return StringToInt(patern)==t; // единичная цифра
+  if(patern.length()<MIN_INTERVAL)return StringToInt(patern)==t; // единичная цифра
   
   // наличие запятой
   int p = patern.indexOf(",");

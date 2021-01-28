@@ -110,7 +110,7 @@ void TERMOSTATModel::load(){
     loadInt(temp_z, "type", root);
     loadInt(interval_, "interval_", root);
 
-    if(interval_<3)interval_=3;
+    if(interval_<MIN_INTERVAL)interval_=3;
     upd();
   }
 }
@@ -177,7 +177,7 @@ bool TERMOSTATModel::config_http(String url_){
     out_d=StringToFloat(server.arg("out_d"));
     out_relay_mqtt=server.arg("out_relay_mqtt");
     interval_=StringToInt(server.arg("interval_"));
-    if(interval_<3)interval_=3;
+    if(interval_<MIN_INTERVAL)interval_=3;
   }
 
   root["temp_z"]=temp_z;

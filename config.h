@@ -23,6 +23,7 @@
 
 //#define DEBUG_ENABLE
 #define UN_drebizg 2// //
+#define MIN_INTERVAL 1 //минимальный интервал в секундах
 #define T_PERIOD 10 //период кратности для опроса датчиков (раз в секунду)
 #define UART_SPEAD 115200 //
 #define pulse_perion 10 //Через сколько опросов датчика/выключить включенный вывод
@@ -52,11 +53,11 @@
 //#define CRONE_NAME "CRONE"
 
 //Управление кнопками
-#define BUTTON_CTRL {"test"}
+//#define BUTTON_CTRL {"test"}
 
 // 1 - SI4703
 // 2 - TEA5767
-#define radio 2
+//#define radio 2
 
 //4-digit 7-Segment
 //#define TM1637_PINS {{12,14}}
@@ -91,7 +92,7 @@
 //#define DIDGI_PINS  { 16,0,2 ,14}
 //#define DIDGI_NAME {"D0","D2"}/**/
 //#define DIDGI_PINS  {9,0,10,14,2,13,12}
-#define DIDGI_PINS  { 4,16,0,17,18,5 }
+//#define DIDGI_PINS  { 4,16,0,17,18,5 }
 
 //#define SERVO_PINS {0}
 //#define SERVO_NAME {"D0"}
@@ -167,7 +168,7 @@
 //#define MCP4017_NAME "Resist"
 
 //Датчик освещенности
-//#define BH1750_ADDR {0}
+#define BH1750_ADDR {0}
 //#define BH1750_NAME {"BH1750*"}/**/
 
 //PWM
@@ -185,8 +186,8 @@
 //#define WS2812_NAME "WS2812*"
 
 //Семсигметный вывод на основе WS2812
-//#define WS_DIDGI_PINS D3
-//#define WS_DIDGI_NAME "ws-Clock"
+#define WS_DIDGI_PINS D3
+#define WS_DIDGI_NAME "ws-Clock"
 
 
 /** управление роликовыми ролетами
@@ -204,7 +205,7 @@
 //#define ROLLER_BLINDS {{6,8,14,false,11,false,"roller blinds 2"}}
 
 
-//#define TIME_C 0
+#define TIME_C 2
 // 0 - NO RTC
 // URTCLIB_MODEL_DS1307 1
 // URTCLIB_MODEL_DS3231 2

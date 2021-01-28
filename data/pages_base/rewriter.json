@@ -5,12 +5,14 @@
     "mode":[
       {
         "type":"select",
-        "name":"mode",
+        "name":"type",
         "variant":{
           "1":"transit",
           "2":"didgi invert",
           "3":"min-max",
           "4":"triger",
+          "5":"fade time",
+          "6":"fade step",
           "20":"a*(x+b)+c",
           "21":"a/(x+b)+c"
         }

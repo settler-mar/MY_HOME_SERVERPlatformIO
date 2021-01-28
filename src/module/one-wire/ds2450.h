@@ -51,7 +51,7 @@ void ds2450::setParamsServer(){
   mqtt = server.arg("mqtt");
 
   interval=StringToInt(server.arg("interval"));
-  if(interval<3)interval=3;
+  if(interval<MIN_INTERVAL)interval=3;
 }
 
 void ds2450::configParams(JsonVariant& c,byte is_local){

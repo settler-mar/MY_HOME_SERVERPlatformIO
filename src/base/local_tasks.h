@@ -112,7 +112,7 @@ void ModelSetLocalStart(String adress,String val){
             local_history[j].addr=local_history[j+1].addr;
             local_history[j].val=local_history[j+1].val;
         }
-        to_debug(3,"local_history","full");
+        //to_debug(3,"local_history","full");
     }
 
     j = adress.lastIndexOf(".");

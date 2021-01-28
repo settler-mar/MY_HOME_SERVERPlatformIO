@@ -39,7 +39,7 @@ void ds18b20::setParamsServer(){
   mqtt = server.arg("mqtt");
 
   intrval=StringToInt(server.arg("intrval"));
-  if(intrval<3)intrval=3;
+  if(intrval<MIN_INTERVAL)intrval=3;
 }
 
 void ds18b20::configParams(JsonVariant& c,byte is_local){

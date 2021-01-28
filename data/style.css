@@ -973,3 +973,18 @@ label .multiinput_wrap:first-child [title]:before{
   border: 1px solid #000;
   box-shadow: 0 0 0 1px #fff inset;
 }
+
+.popup_editor{
+  height:0;
+  padding:0;
+  outline:none;
+  border:0;
+  top: 0;
+  position:absolute;
+  transition: all 0.3s;
+}
+.popup_editor:focus{
+  height:100px;
+  z-index: 1;
+  padding: 5px;
+}

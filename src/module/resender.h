@@ -12,6 +12,8 @@ class ReSender : public BaseModule {
     void reSubscribe();
     void load();
     bool save();
+    void delay_process();
+    void fade_process();
 
     String baseJson="/pages_base/rewriter.json";
     String name;
@@ -25,9 +27,12 @@ class ReSender : public BaseModule {
     String val[maxLineCount];
     String params[maxLineCount];
 
-    byte values_byte[maxLineCount];//для храннения прошллого знаения
+    long values_byte[maxLineCount];//для храннения прошллого знаения
+    long values_t[maxLineCount];//для храннения промежуточного знаения
+    long values_param[maxLineCount];//для храннения параметров длярасчетов знаения
  
     boolean has_delay=false;
+    boolean has_fade=false;
     String delay_value[maxLineCount];
     unsigned long delay_time[maxLineCount]; 
 };
@@ -40,9 +45,7 @@ ReSender::ReSender(int i,String name_){
   load();
 }
 
-void ReSender::loop(){
-  if(!has_delay) return;
-
+void ReSender::delay_process(){
   boolean w_do = false;
   for(int i=0;i<maxLineCount;i++){
     if(delay_time[i]>0){
@@ -55,6 +58,45 @@ void ReSender::loop(){
     }
   }
   has_delay = w_do;
+}
+
+void ReSender::fade_process(){
+  boolean w_do = false;
+  for ( byte i = 0; i < mode_cnt; i++ ) {
+    if(mode_[i]==5 or mode_[i]==6){ //fade
+      if(values_t[i]!=values_byte[i]){
+        Serial.println("Fade update");
+        Serial.print(values_t[i]);
+        Serial.print(" + ");
+        Serial.print(values_param[i]);
+        Serial.print(" => ");
+        Serial.println(values_byte[i]);
+        values_t[i]+=values_param[i];
+        
+        if(values_param[i]>0){
+          if(values_t[i]>values_byte[i]){
+            values_t[i]=values_byte[i];
+          }else{
+            w_do=true;
+          }
+        }else{  
+          if(values_t[i]<values_byte[i]){
+            values_t[i]=values_byte[i];
+          }else{
+            w_do=true;
+          }
+        }
+
+        pub_value(to_[i],String(values_t[i]));
+      }
+    }
+  }
+  has_fade=w_do;
+}
+
+void ReSender::loop(){
+  if(has_delay) delay_process();
+  if(has_fade) fade_process();
 }
 
 void ReSender::load(){
@@ -150,7 +192,7 @@ bool ReSender::config_http(String url_){
         cnt_a++;
       }
 
-      if(name_t=="mode_mode" || name_t=="mode_mode[]"){
+      if(name_t=="mode_type" || name_t=="mode_type[]"){
         mode_[cnt_b] = StringToInt(value_t);
         cnt_b++;
       }
@@ -179,7 +221,7 @@ bool ReSender::config_http(String url_){
   }
 
   JsonArray data = root.createNestedArray("mode");
-  JsonArray data_m = root.createNestedArray("mode_mode");
+  JsonArray data_m = root.createNestedArray("mode_type");
   JsonArray data_a = root.createNestedArray("mode_addr_to");
   JsonArray data_c = root.createNestedArray("mode_check");
   JsonArray data_p = root.createNestedArray("mode_params");
@@ -261,11 +303,17 @@ void ReSender::dataIn(String addr,String val_s){
     } 
     if(check[i]!="" && check[i]!=val_s){
       continue;
-    }    
+    }
     String val_ = val_s;
     DynamicJsonDocument JSON(1024);
     if(params[i].length()>5){
+      Serial.println(params[i]);
       deserializeJson(JSON, params[i]);
+      if (JSON.isNull()) {
+        to_debug(3,"parse cron param failed",i);
+        continue;
+      }
+
       if(JSON.containsKey("if")){
         boolean is_or = JSON.containsKey("if_is_or");
         byte if_size = JSON["if"].size();
@@ -291,7 +339,6 @@ void ReSender::dataIn(String addr,String val_s){
         if(!result) continue;
       }
     }
-
     if(val[i]!=""){
       val_ = val[i];
     }else{
@@ -318,6 +365,20 @@ void ReSender::dataIn(String addr,String val_s){
       }else if(mode_[i]==4){ //triger
         values_byte[i] = values_byte[i]==255?0:255;
         val_=String(values_byte[i]);
+      }else if(mode_[i]==5 or mode_[i]==6){ //fade
+        values_byte[i]=StringToFloat(val_);
+        if(mode_[i]==5){ // fade time
+          values_param[i]=(values_byte[i] - values_t[i])/(JSON["time"].as<long>()*T_PERIOD);
+        }
+        if(mode_[i]==6){ // fade step
+          if(values_byte[i] < values_t[i]){
+            values_param[i]=-JSON["step"].as<long>();
+          }else{
+            values_param[i]=JSON["step"].as<long>();
+          }
+        }
+        has_fade=true;
+        continue;
       }else if(mode_[i]>=20){
         float a = StrToMemoryWithValidate(JSON,"a",1);
         float b = StrToMemoryWithValidate(JSON,"b",1);
@@ -329,8 +390,11 @@ void ReSender::dataIn(String addr,String val_s){
           v=a*(v+b)+c;
         }
         val_=String(v);
+      }else{
+        continue;
       }
     }
+
     if(params[i].length()>5 && JSON.containsKey("delay")){
       has_delay=true;
       delay_value[i]=val_;

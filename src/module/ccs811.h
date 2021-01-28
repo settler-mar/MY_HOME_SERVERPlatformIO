@@ -105,7 +105,7 @@ void CCS811Model::init(){
     addr_hum = root["addr_hum"].as<String>();
     addr_temp = root["addr_temp"].as<String>();
     intrval=StringToInt(root["intrval"].as<String>());
-    if(intrval<3)intrval=3;
+    if(intrval<MIN_INTERVAL)intrval=3;
     active = true;
 
     subscribe_value(addr_hum);
@@ -132,7 +132,7 @@ bool CCS811Model::config_http(String url_){
     addr_hum = server.arg("addr_hum");
     addr_temp = server.arg("addr_temp");
     intrval = StringToInt(server.arg("intrval"));
-    if(intrval<3)intrval=3;
+    if(intrval<MIN_INTERVAL)intrval=3;
     active = true;
     subscribe_value(addr_hum);
     subscribe_value(addr_temp);

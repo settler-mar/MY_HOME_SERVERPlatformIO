@@ -289,7 +289,7 @@ void BUTTON_Model::dataIn(String addr,String val,String addr08,byte j){
           }
         }
       }else{
-        if(is_pressed[i]==-1 && processed_i<3){
+        if(is_pressed[i]==-1 && processed_i<MIN_INTERVAL){
           if(isPress){
             processed_i--;
           }

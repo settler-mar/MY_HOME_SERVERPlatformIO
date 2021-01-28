@@ -353,7 +353,7 @@ void TIME_Module::loop(){
     ModelSetLocalStart(url+".datetime",d+" "+t);
     pub_value(datetime_addr,d+" "+t);
 
-    ModelSetLocalStart(url+".timestamp",timeClient.getTimestamp());
+    ModelSetLocalStart(url+".timestamp",String(timeClient.getTimestamp()));
     pub_value(timestamp_addr,timeClient.getTimestamp());
 
     if(wifiMulti.run()== WL_CONNECTED){
