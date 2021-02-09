@@ -1,8 +1,30 @@
-#include <Rotary.h>
+// #include <Encoder.h>
+//https://github.com/PaulStoffregen/Encoder
+
+struct EncoderMY_STRUCT {
+  uint8_t pinA;
+  uint8_t pinB;
+  String name;
+};
+int EncoderMY_counter[ENCODER_CNT];
+uint8_t EncoderMY_secondPin[ENCODER_CNT];
+
+#define EncoderMY_INTERRUPT_SETUP(f1,i)\
+    case i:\
+      attachInterrupt ( digitalPinToInterrupt (conf.pinA), f1, RISING);\
+      break;
+
+#define EncoderMY_INTERRUPT_CB(f1,i)\
+  static void ISR_PREFIX f1(){\
+    if (digitalRead(EncoderMY_secondPin[i]))\
+      EncoderMY_counter[i]++; \
+    else \
+      EncoderMY_counter[i]--;\
+  };
 
 class EncoderMY : public BaseModule { 
   public:  
-    EncoderMY(const uint8_t [2],String name = "encoder");  
+    EncoderMY(EncoderMY_STRUCT, byte num);  
     void loopFast();
     void menuItem(JsonDocument& root);
     bool config_http(String url);
@@ -13,7 +35,7 @@ class EncoderMY : public BaseModule {
     void configJson();
     void loadData();
 
-    Rotary enc = Rotary();
+    //Encoder enc;
 
     String baseJson="/pages_base/encoder.json";
     String name;
@@ -23,7 +45,19 @@ class EncoderMY : public BaseModule {
     String mqtt_right = "m/encoder/right";
 
     byte prewVal = 255;
+    byte index=0;
 };
+
+EncoderMY* encoder_models[ENCODER_CNT];
+
+EncoderMY_INTERRUPT_CB(EncoderMY_interrupt_counter0,0)
+#if ENCODER_CNT>1 
+  EncoderMY_INTERRUPT_CB(EncoderMY_interrupt_counter1,_interrupt_end1,1)
+#endif
+#if ENCODER_CNT>2 
+  EncoderMY_INTERRUPT_CB(EncoderMY_interrupt_counter2,_interrupt_end2,2)
+#endif
+
 
 void EncoderMY::configJson(){
   File configFile = FileFS.open(baseJson, "r");
@@ -73,12 +107,25 @@ void EncoderMY::loadData(){
   mqtt_left = root["mqtt_left"].as<String>();
 }
 
-EncoderMY::EncoderMY(const uint8_t pins[3],String name_){
-  url="encoder-"+String(pins[0]);
-  name=name_;
+EncoderMY::EncoderMY(EncoderMY_STRUCT conf,byte num){
+  url="encoder-"+String(conf.pinA);
+  name=conf.name.length()>3?conf.name:"Encoder";
 
-  enc.init(pins[0],pins[1]);
-  enc.begin();
+  //enc = Encoder(conf.pinA,conf.pinB);
+  pinMode(conf.pinA, INPUT);
+  pinMode(conf.pinB, INPUT);
+  index=num;
+  EncoderMY_secondPin[index]=conf.pinB;
+  EncoderMY_counter[index]=0;
+  switch (num){
+    EncoderMY_INTERRUPT_SETUP(EncoderMY_interrupt_counter0,0)
+    #if ENCODER_CNT>1 
+      EncoderMY_INTERRUPT_SETUP(EncoderMY_interrupt_counter1,1)
+    #endif
+    #if ENCODER_CNT>2 
+      EncoderMY_INTERRUPT_SETUP(EncoderMY_interrupt_counter2,2)
+    #endif
+  }
 
   configJson();
   
@@ -86,13 +133,26 @@ EncoderMY::EncoderMY(const uint8_t pins[3],String name_){
 }
 
 void EncoderMY::loopFast(){
-  unsigned char result = enc.process();
-  if (result) {
-    pub_value(result == DIR_CW?mqtt_right:mqtt_left,String(prewVal));
-    //to_debug(2,url,result == DIR_CW ? "Right" : "Left");
-    ModelSetLocalStart(url+(result == DIR_CW ? ".right" : ".left"),String(prewVal));
-    prewVal--;
-    if(prewVal<200)prewVal=255;
+  //Serial.println(counter);
+  // Serial.print(digitalRead(13)?"0":"1");
+  // Serial.print(" ");
+  // Serial.println(digitalRead(10)?"0":"1");
+  // int32_t result = enc.readAndReset();
+  if (EncoderMY_counter[index]) {
+    boolean dir = EncoderMY_counter[index]<0;
+    byte cnt = dir?-EncoderMY_counter[index]:EncoderMY_counter[index];
+    EncoderMY_counter[index]=0;
+    // Serial.print(dir);
+    // Serial.print(" ");
+    // Serial.println(cnt);
+        
+    for(byte i=0;i<cnt;i++){
+      pub_value(dir?mqtt_right:mqtt_left,String(prewVal));
+      //to_debug(2,url,result == DIR_CW ? "Right" : "Left");
+      ModelSetLocalStart(url+(dir ? ".right" : ".left"),String(prewVal));
+      prewVal--;
+      if(prewVal<200)prewVal=255;
+    }
   }
 }
 
@@ -159,20 +219,19 @@ void EncoderMY::val(JsonDocument& root){
   }
 }
 
+// void EncoderMY::interrupt_counter(){
+//   if (digitalRead(EncoderMY_secondPin[i]))
+//     counter++;
+//   else
+//     counter--;
+// }
+
 void EncoderMY_Model_init()  {
   //addModel(new EncoderMY());
+  EncoderMY_STRUCT  conf[] = ENCODER;
 
-  constexpr uint8_t  CODE_[][2] = ENCODER;
-  #ifdef ENCODER_NAME
-    const String NAME_[] = ENCODER_NAME;
-  #endif
-
-  int cnt=COUNT(CODE_);
-  for(int i=0;i<cnt;i++){
-    #ifdef ENCODER_NAME
-      addModel(new EncoderMY(CODE_[i],NAME_[i]));
-    #else
-      addModel(new EncoderMY(CODE_[i]));
-    #endif
+  for(int i=0;i<ENCODER_CNT;i++){
+    encoder_models[i]=new EncoderMY(conf[i], i);
+    addModel(encoder_models[i]);
   }
 }

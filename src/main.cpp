@@ -571,7 +571,7 @@ void loopProcessing(){
     loopDo();
   }
 
-  //loopModelFast(_firstModel);
+  loopModelFast(_firstModel);
 }
 
 void loopMain() {

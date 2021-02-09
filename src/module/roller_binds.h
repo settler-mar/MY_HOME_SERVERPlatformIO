@@ -1,3 +1,4 @@
+// https://www.mikrocontroller.net/attachment/378394/Problems_with_external_Interrupts.pdf
 struct ROLLER_BLINDS_STRUCT {
   uint8_t   moto_dir;
   uint8_t   moto_on;
@@ -8,11 +9,6 @@ struct ROLLER_BLINDS_STRUCT {
   String    name;
 };
 
-#if defined(ESP8266)
-	#define ISR_PREFIX ICACHE_RAM_ATTR
-#else
-	#define ISR_PREFIX
-#endif
 
 #define ROLLER_BLINDS_INTERRUPT_CB(f1,f2,i)\
   void ISR_PREFIX ROLLER_BLINDS_MODULE::f1(){roller_blinds_models[i]->interrupt_counter();};\

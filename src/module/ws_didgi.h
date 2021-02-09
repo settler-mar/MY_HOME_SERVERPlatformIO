@@ -19,7 +19,7 @@ class WS_DIDGI : public BaseModule {
     void configJson();
     void load();
     void init();
-    boolean save();
+    boolean save(boolean nead_init=true);
     void redraw();
 
     void displaySegments(int startindex, int number);
@@ -166,7 +166,7 @@ void WS_DIDGI::load(){
   loadInt(pos,"pos",root);
 }
 
-bool WS_DIDGI::save(){
+bool WS_DIDGI::save(boolean nead_init){
   DynamicJsonDocument root(1024);
 
   //генерируем массив
@@ -188,7 +188,9 @@ bool WS_DIDGI::save(){
     configFile.close();
   }
 
-  init();
+  if(nead_init){
+    init();
+  }
   redraw();
   return true;
 }
@@ -365,7 +367,7 @@ void WS_DIDGI::dataIn(String addr,String val){
     color = StringToInt(val);
     colorRGB = color_wheel_br(color ,br);
     //redraw();
-    save();
+    save(false);
     return;
   }
 
@@ -373,7 +375,7 @@ void WS_DIDGI::dataIn(String addr,String val){
     br = StringToInt(val);
     colorRGB = color_wheel_br(color ,br);
     //redraw();
-    save();
+    save(false);
     return;
   }
 
@@ -381,7 +383,7 @@ void WS_DIDGI::dataIn(String addr,String val){
     dot =  StringToInt(val);
     dotUpdate();
     //redraw();
-    save();
+    save(false);
     return;
   }
 

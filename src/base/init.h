@@ -66,6 +66,11 @@
   #define ENC_TYPE_WEP WIFI_AUTH_WEP
   #define ENC_TYPE_TKIP (WIFI_AUTH_WPA_PSK or WIFI_AUTH_WPA_WPA2_PSK)
   #define ENC_TYPE_CCMP (WIFI_AUTH_WPA2_PSK or WIFI_AUTH_WPA2_ENTERPRISE)
+
+  #define ISR_PREFIX
+
+  #define ETS_GPIO_INTR_DISABLE() {}
+  #define ETS_GPIO_INTR_ENABLE() {}
 #else
   //#include <FS.h>
   #include <ESP8266WiFi.h>
@@ -95,6 +100,8 @@
   #define isDir(entry) (entry.size()==0)
   #define dir_name dir.fileName
   #define dir_open_file File f = dir.openFile("r");
+
+  #define ISR_PREFIX ICACHE_RAM_ATTR
 #endif
 
 

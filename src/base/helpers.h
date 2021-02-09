@@ -3,7 +3,7 @@
 #define HELPERS_H
 
 #ifndef COUNT
-  #define COUNT(a) (sizeof(a)/sizeof(*a))
+  #define COUNT(a) sizeof(a)/sizeof(*a)
 #endif
 
 // Check the Values is between 0-255

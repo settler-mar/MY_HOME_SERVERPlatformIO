@@ -37,6 +37,8 @@
 //#define MQTT_CLIENT //+
 //#define NARODMON_CLIENT //+
 
+
+#ifndef CONFIG_FILE
 //#define PID_NAME {"Kotel PID"}
 //#define TERMOSTAT_NAME {"test"}
 
@@ -47,7 +49,7 @@
 //#define PROGRESS_BAR_NAME {"Progressbar"}
 
 //Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия
-#define RESENDER {"Resender"}
+//#define RESENDER {"Resender"}
 
 // Планировщик
 //#define CRONE_NAME "CRONE"
@@ -97,8 +99,10 @@
 //#define SERVO_PINS {0}
 //#define SERVO_NAME {"D0"}
 
-//#define ENCODER {{13,10}}
-//#define ENCODER_NAME {"энкодер"}
+
+//PinA PinB Name="encoder"; PinA with interapt
+#define ENCODER_CNT 1
+#define ENCODER {{13,10,"энкодер"}}
 
 //*
 //датчик температуры, влажности, давления. питание 3.3В(платки 6 пинов); питание 5В(платки 4 пинов)
@@ -168,7 +172,7 @@
 //#define MCP4017_NAME "Resist"
 
 //Датчик освещенности
-#define BH1750_ADDR {0}
+//#define BH1750_ADDR {0}
 //#define BH1750_NAME {"BH1750*"}/**/
 
 //PWM
@@ -186,8 +190,8 @@
 //#define WS2812_NAME "WS2812*"
 
 //Семсигметный вывод на основе WS2812
-#define WS_DIDGI_PINS D3
-#define WS_DIDGI_NAME "ws-Clock"
+//#define WS_DIDGI_PINS D3
+//#define WS_DIDGI_NAME "ws-Clock"
 
 
 /** управление роликовыми ролетами
@@ -205,7 +209,7 @@
 //#define ROLLER_BLINDS {{6,8,14,false,11,false,"roller blinds 2"}}
 
 
-#define TIME_C 2
+//#define TIME_C 2
 // 0 - NO RTC
 // URTCLIB_MODEL_DS1307 1
 // URTCLIB_MODEL_DS3231 2
@@ -219,11 +223,12 @@
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_2_SW_I2C - белая полоса справа в 2 px
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_2_HW_I2C  - не работвет
 
-//#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_SW_I2C
-//#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0, /* clock=*/ SCL, /* data=*/ SDA, /* reset=*/ U8X8_PIN_NONE)
+#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_SW_I2C
+#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0, /* clock=*/ SCL, /* data=*/ SDA, /* reset=*/ U8X8_PIN_NONE)
 
 //#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_HW_I2C
 //#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R2);
 
 //интересные идеи
 //https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-guides/mesh.html
+#endif

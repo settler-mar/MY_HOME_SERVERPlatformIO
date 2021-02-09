@@ -65,12 +65,6 @@ void ReSender::fade_process(){
   for ( byte i = 0; i < mode_cnt; i++ ) {
     if(mode_[i]==5 or mode_[i]==6){ //fade
       if(values_t[i]!=values_byte[i]){
-        Serial.println("Fade update");
-        Serial.print(values_t[i]);
-        Serial.print(" + ");
-        Serial.print(values_param[i]);
-        Serial.print(" => ");
-        Serial.println(values_byte[i]);
         values_t[i]+=values_param[i];
         
         if(values_param[i]>0){
@@ -307,7 +301,6 @@ void ReSender::dataIn(String addr,String val_s){
     String val_ = val_s;
     DynamicJsonDocument JSON(1024);
     if(params[i].length()>5){
-      Serial.println(params[i]);
       deserializeJson(JSON, params[i]);
       if (JSON.isNull()) {
         to_debug(3,"parse cron param failed",i);

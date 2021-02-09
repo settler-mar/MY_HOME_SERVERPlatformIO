@@ -327,6 +327,7 @@ void TIME_Module::init(){
 
 void TIME_Module::loop(){
   if (neadUpdateRTC){
+    ETS_GPIO_INTR_DISABLE();
     if(wifiMulti.run()== WL_CONNECTED){
       #if(TIME_C > 0)
         if(timeClient.forceUpdate())updateRTC();
@@ -335,6 +336,7 @@ void TIME_Module::loop(){
       #endif
       neadUpdateRTC = false;
     }
+    ETS_GPIO_INTR_ENABLE();
   }
 
   upd=millis() / 1000;
@@ -356,6 +358,7 @@ void TIME_Module::loop(){
     ModelSetLocalStart(url+".timestamp",String(timeClient.getTimestamp()));
     pub_value(timestamp_addr,timeClient.getTimestamp());
 
+    ETS_GPIO_INTR_DISABLE();
     if(wifiMulti.run()== WL_CONNECTED){
       timeClient.setPoolServerName(StringToCharH(server_url));
       #if(TIME_C > 0)
@@ -364,6 +367,7 @@ void TIME_Module::loop(){
         timeClient.update();
       #endif
     }
+    ETS_GPIO_INTR_ENABLE();
 
     #if(TIME_C > 0)
       upd_t++;
