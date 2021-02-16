@@ -29,6 +29,10 @@
 #define pulse_perion 10 //Через сколько опросов датчика/выключить включенный вывод
 #define maxLineCount 30 //ограничение количества в списках
 
+#ifndef localAddrMaxCnt
+  #define localAddrMaxCnt 100 //максимальное количество сохранных адресов
+#endif
+
 //#define PRESSURE_TYPE 2 //единица имерения давления 1-Pa 2-mm.rt.st
 
 //#define ESP_auth_def

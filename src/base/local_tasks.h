@@ -7,7 +7,7 @@ struct local_h  {
   String val;
 } local_history[6];
 
-byte local_history_cnt;
+int local_history_cnt;
 
 void webSocketEvent(uint8_t num, WStype_t type, uint8_t * payload, size_t length) {
     //Serial.println("webSocketEvent");
@@ -78,42 +78,52 @@ void webSocketEvent(uint8_t num, WStype_t type, uint8_t * payload, size_t length
 }
 
 void local_pub_reset(){
-  local_history_cnt=0;
+  local_history_cnt=-1;
+}
+
+
+void ModelSendSocket(String adress,String val){
+  webSocket.broadcastTXT(adress+"#"+val);
 }
 
 void ModelSetLocalStart(String adress,String val,String str_p08, byte j){
-  webSocket.broadcastTXT(adress+"#"+val);
+  ModelSendSocket(adress,val);
   DataSetStart("l"+adress,val,"l"+str_p08, j);
 }
 
 void ModelSetLocalStart(String adress,String val){
     byte  j;
-    //to_debug(3,adress,val);
-    for(j=0;j<local_history_cnt;j++){
+    
+    // проверяем есть ли такой адрес
+    for(j=0;j<=local_history_cnt;j++){
         if(local_history[j].addr==adress){
-            if(local_history[j].val==val){
+            if(local_history[j].val==val){ // если в адресе совпало значение то выходим
                 return;
             }else{
-                local_history[j].val=val;
+                // если совпал только адрес, то сдвигаем все последующие
+                for (byte i=j;i<local_history_cnt-1;i++){
+                  local_history[i].addr=local_history[j+1].addr;
+                  local_history[i].val=local_history[j+1].val;
+                }
+                local_history_cnt--;
                 break;
             }
         }
     }
     //to_debug(2,"local_history_cnt",local_history_cnt);
     //to_debug(2,adress,val);
-
-    
+  
+    if(local_history_cnt==5){
+      for(j=0;j<local_history_cnt;j++){
+        local_history[j].addr=local_history[j+1].addr;
+        local_history[j].val=local_history[j+1].val;
+      }
+      //to_debug(3,"local_history","full");
+    }else{
+      local_history_cnt++;  
+    }
     local_history[local_history_cnt].addr=adress;
     local_history[local_history_cnt].val=val;
-    local_history_cnt++;
-    if(local_history_cnt>5){
-        local_history_cnt--;
-        for(j=0;j<local_history_cnt;j++){
-            local_history[j].addr=local_history[j+1].addr;
-            local_history[j].val=local_history[j+1].val;
-        }
-        //to_debug(3,"local_history","full");
-    }
 
     j = adress.lastIndexOf(".");
     String str_p08="";

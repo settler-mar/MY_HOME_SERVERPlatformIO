@@ -471,6 +471,8 @@ function genControl(data_, json, source) {
     if(data.isJson){
       dop += " json onfocus='changeToTextArea(this)'"
     }
+    
+    if (data.update) dop+=" update="+data.update
 
     var out = "";
     var css = "";

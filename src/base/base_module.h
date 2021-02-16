@@ -159,6 +159,43 @@ void loopInitAddrArhive(BaseModule* model){
     loopInitAddrArhive(model->next());
 }
 
+String localAddrBase[localAddrMaxCnt];
+String localValueBase[localAddrMaxCnt];
+int localValueCnt = 0;
+
+void startInitAddrArhive(){
+}
+
+int arhiveGetId(String addr){
+  for(int i =0; i<localValueCnt;i++){
+    if(localAddrBase[i]==addr){
+      return i;
+    }
+  }
+  return -1;
+}
+
+void addAddrArhive(String addr,bool onLoad, String value){
+  if(arhiveGetId(addr)==-1){
+    if(localValueCnt==localAddrMaxCnt){
+      to_debug(3,"Loacal store full!!!");
+      return;
+    }
+    localAddrBase[localValueCnt]=addr;
+    localValueBase[localValueCnt]=value;
+    localValueCnt++;
+  }
+}
+
+String getAddrArhive(String addr){
+  int i = arhiveGetId(addr);
+  if(i<0){
+    return "-";
+  }
+  return localValueBase[i];
+}
+
+/*
 void startInitAddrArhive(){
   #ifdef ESP32
     File dir = FileFS.open("/tmp");
@@ -248,6 +285,7 @@ String getAddrArhive(String addr){
   f.close();
   return data;
 }
+/**/
 
 float getAddrArhiveF(String addr){
   String v = getAddrArhive(addr);

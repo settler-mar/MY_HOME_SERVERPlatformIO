@@ -106,6 +106,36 @@ void setMaxListLen(DynamicJsonDocument& root,int l){
   }
 }
 
+void setParamToInput(DynamicJsonDocument& root,String name, String param, String value){
+  JsonArray array = root["data"];
+  int arraySize =  array.size();
+  for (int i = 0; i< arraySize; i++){
+    if(array[i]["name"]==name){
+      array[i][param]=value;
+    }
+  }
+}
+
+void setParamToInput(DynamicJsonDocument& root,String name, String param, int value){
+  JsonArray array = root["data"];
+  int arraySize =  array.size();
+  for (int i = 0; i< arraySize; i++){
+    if(array[i]["name"]==name){
+      array[i][param]=value;
+    }
+  }
+}
+
+void setParamToInput(DynamicJsonDocument& root,String name, String param, float value){
+  JsonArray array = root["data"];
+  int arraySize =  array.size();
+  for (int i = 0; i< arraySize; i++){
+    if(array[i]["name"]==name){
+      array[i][param]=value;
+    }
+  }
+}
+
 void removeItemByName(JsonVariant root,String name){
   JsonArray array = root;
   int arraySize =  array.size();
@@ -277,6 +307,10 @@ boolean comparison(float v1, String symbol,float v2){
 
 #ifndef serverGetInt
   #define serverGetInt(var,param)var = StringToInt(server.arg(param));
+#endif
+
+#ifndef serverGetStr
+  #define serverGetStr(var,param)var = server.arg(param);
 #endif
 
 #ifndef menuItemAdd

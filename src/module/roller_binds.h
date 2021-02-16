@@ -1,7 +1,5 @@
 // https://www.mikrocontroller.net/attachment/378394/Problems_with_external_Interrupts.pdf
 struct ROLLER_BLINDS_STRUCT {
-  uint8_t   moto_dir;
-  uint8_t   moto_on;
   uint8_t   counter_pin;
   byte      counter_type;
   uint8_t   end_pin;
@@ -10,15 +8,16 @@ struct ROLLER_BLINDS_STRUCT {
 };
 
 
-#define ROLLER_BLINDS_INTERRUPT_CB(f1,f2,i)\
-  void ISR_PREFIX ROLLER_BLINDS_MODULE::f1(){roller_blinds_models[i]->interrupt_counter();};\
-  void ISR_PREFIX ROLLER_BLINDS_MODULE::f2(){roller_blinds_models[i]->interrupt_end();};
+#define ROLLER_BLINDS_INTERRUPT_CB(i)\
+  void ISR_PREFIX ROLLER_BLINDS_MODULE::_interrupt_counter##i(){roller_blinds_models[i]->interrupt_counter();};\
+  void ISR_PREFIX ROLLER_BLINDS_MODULE::_interrupt_end##i(){roller_blinds_models[i]->interrupt_end();};
 
-#define ROLLER_BLINDS_INTERRUPT_SETUP(f1,f2,i)\
+#define ROLLER_BLINDS_INTERRUPT_SETUP(i)\
     case i:\
-      if(data.counter_type){attachInterrupt ( digitalPinToInterrupt (data.counter_pin), f1, data.counter_type);}\
-      if(data.end_type){attachInterrupt ( digitalPinToInterrupt (data.end_pin), f2, data.end_type);}\
+      if(data.counter_type){attachInterrupt ( digitalPinToInterrupt (data.counter_pin), _interrupt_counter##i, data.counter_type);}\
+      if(data.end_type){attachInterrupt ( digitalPinToInterrupt (data.end_pin), _interrupt_end##i, data.end_type);}\
       break;
+
 
 class ROLLER_BLINDS_MODULE : public BaseModule { 
   public:  
@@ -49,8 +48,9 @@ class ROLLER_BLINDS_MODULE : public BaseModule {
     boolean save();
     void stop();
     void move(boolean);
+    void setPos(byte pos,bool from_local = false);
   
-    String baseJson="roller_binds.json";
+    String baseJson="/pages_base/roller_binds.json";
     String url="roller_binds";
     String name;
 
@@ -67,13 +67,20 @@ class ROLLER_BLINDS_MODULE : public BaseModule {
     byte moto_on_invert = 0;
 
     volatile long count= 0; // текущая позиция
+    byte pos = 0;
     volatile long end_pos= 0; // ожидаемая позиция
     volatile long max_pos=0;// максимальная позиция
-    volatile byte dir = true; // аправление
+    volatile byte dir = true; // направление
 
     volatile boolean has_move=false; // было перемещение
     volatile boolean on_test = false; //режим калибровки
     volatile boolean is_move = false; //идет движение
+    bool nead_stop = true; // ожидает остановки
+
+    String addr_up = "lgpio-20.6";
+    String addr_down = "lgpio-20.7";
+    String addr_pos = "lroller.pr";
+    
 /*    byte color = 0;
     String value = "0000";
     byte dot = 0;
@@ -85,31 +92,30 @@ class ROLLER_BLINDS_MODULE : public BaseModule {
 
 ROLLER_BLINDS_MODULE::ROLLER_BLINDS_MODULE(ROLLER_BLINDS_STRUCT data,byte index){
   name = data.name;
-  url = "roller_binds-"+PrintBytes(index);
-
+  url = "roller-binds-"+PrintBytes(index);
 
   counter_pin = data.counter_pin;
   counter_type = data.counter_type;
   end_pin = data.end_pin;
   end_type = data.end_type;
 
-  moto_dir = data.moto_dir;
-  moto_on = data.moto_on;
+  //moto_dir = data.moto_dir;
+  //moto_on = data.moto_on;
 
   //pinMode (data.moto_dir, OUTPUT);
   //pinMode (data.moto_on, OUTPUT);
   pinMode (data.counter_pin, INPUT);
-  //pinMode (data.end_pin, INPUT);
-  /*
+  pinMode (data.end_pin, INPUT);
+  
   switch (index){
-    ROLLER_BLINDS_INTERRUPT_SETUP(_interrupt_counter0,_interrupt_end0,0)
+    ROLLER_BLINDS_INTERRUPT_SETUP(0)
     #if ROLLER_BLINDS_COUNT>1 
-      ROLLER_BLINDS_INTERRUPT_SETUP(_interrupt_counter1,_interrupt_end1,1)
+      ROLLER_BLINDS_INTERRUPT_SETUP(1)
     #endif
     #if ROLLER_BLINDS_COUNT>2 
-      ROLLER_BLINDS_INTERRUPT_SETUP(_interrupt_counter2,_interrupt_end2,2)
+      ROLLER_BLINDS_INTERRUPT_SETUP(2)
     #endif
-  }*/
+  }
 
   configJson();
   load();
@@ -117,39 +123,56 @@ ROLLER_BLINDS_MODULE::ROLLER_BLINDS_MODULE(ROLLER_BLINDS_STRUCT data,byte index)
 }
 
 void ROLLER_BLINDS_MODULE::stop(){
-  digitalWrite(moto_on, moto_on_invert);
+  pub_value(addr_up,0);
+  pub_value(addr_down,0);
   is_move = false;
 }
 
 void ROLLER_BLINDS_MODULE::interrupt_counter(){
+  if (!is_move) return;
+
   has_move = true;
   if(dir){
     count++;
     if(count>=end_pos){
-      stop();
+      //Serial.println("at pos. dir down");
+      //stop();
+      nead_stop = true;
     }
   }else{
     count--;
-    if(count<=end_pos){
-      stop();
+    if(on_test){
+        if(count<0){
+          max_pos-=count;
+          count=0;
+        }
+        return;
     }
-    if(on_test and count<0){
-        max_pos-=count;
-        count=0;
+    if(count<=end_pos){
+      //Serial.println("at pos. dir up");
+      //stop();
+      nead_stop = true;
     }
   }
 }
 
 void ROLLER_BLINDS_MODULE::interrupt_end(){
-  Serial.println("interrupt_end");
+  //Serial.println("interrupt_end");
+  if (on_test){
+    max_pos-=count;
+  }
   count = 0;
+  nead_stop = true;
   //stop();
 }
 
-void ROLLER_BLINDS_MODULE::move(boolean dir){
+void ROLLER_BLINDS_MODULE::move(boolean dir_){
   is_move = true;
-  digitalWrite(moto_dir, dir^moto_on_invert);
-  digitalWrite(moto_on, !moto_on_invert);
+  dir=dir_;
+  pub_value(addr_up,dir?255:0);
+  pub_value(addr_down,dir?0:255);
+  //digitalWrite(moto_dir, dir^moto_on_invert);
+  //digitalWrite(moto_on, !moto_on_invert);
 }
 
 boolean ROLLER_BLINDS_MODULE::configJson(){
@@ -158,6 +181,7 @@ boolean ROLLER_BLINDS_MODULE::configJson(){
   JSON["title"]=name;
   JSON["url"]="/"+url;
   addProtocolList(JSON);
+  setParamToInput(JSON,"max_pos","update",url+".mp");
 
   configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
@@ -173,12 +197,23 @@ boolean ROLLER_BLINDS_MODULE::load(){
 
   //loadStr(mqtt,"max_pos",root);
   loadInt(max_pos,"max_pos",root);
+  loadInt(pos,"pos",root);
+  loadStr(addr_up,"addr_up",root);
+  loadStr(addr_down,"addr_down",root);
+  loadStr(addr_pos,"addr_pos",root);
+  end_pos=max_pos*pos/255;
+  count=end_pos;
+
 }
 
 bool ROLLER_BLINDS_MODULE::save(){
-  DynamicJsonDocument root(1024);
+  DynamicJsonDocument root(2048);
 
   varToDict(max_pos,"max_pos",root);
+  varToDict(pos,"pos",root);
+  varToDict(addr_up,"addr_up",root);
+  varToDict(addr_down,"addr_down",root);
+  varToDict(addr_pos,"addr_pos",root);
   //varToDict(mqtt,"mqtt",root);
   //varToDict(interval,"interval",root);
 
@@ -230,19 +265,25 @@ void ROLLER_BLINDS_MODULE::loopFast(){
       #endif
     }
   }
+  if(nead_stop){
+    nead_stop = false;
+    stop();
+  }
 }
 
 void ROLLER_BLINDS_MODULE::loop(){
   if(has_move){
-    Serial.println(count);
-
-    if(!is_move && on_test){
-      save();
-      on_test=false;
+    //Serial.println(count);
+    if (on_test){
+      ModelSendSocket(url+".mp",String(max_pos));
     }
     has_move = false;
   }
-
+  if(!is_move && on_test){
+    on_test=false;
+    //Serial.println("END COLEBRATION");
+    save();
+  }
 }
 
 menuItemAdd(ROLLER_BLINDS_MODULE)
@@ -252,30 +293,40 @@ bool ROLLER_BLINDS_MODULE::config_http(String url_){
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("interval")){
+  if (server.hasArg("max_pos")){
     //mqtt = server.arg("mqtt");
-    max_pos = StringToInt(server.arg("max_pos"));
+    serverGetInt(max_pos,"max_pos");
+    serverGetInt(pos,"pos");
+    serverGetStr(addr_up,"addr_up");
+    serverGetStr(addr_down,"addr_down");
+    serverGetStr(addr_pos,"addr_pos");
   }
 
-  if (server.hasArg("calibration") && server.arg("interval")=="1"){
-    on_test = true;
+  if (server.hasArg("calibration") && server.arg("calibration")=="1"){
     move(false);
+    on_test = true;
     end_pos = max_pos;
+    to_debug(2,"Start roller calibration");
   }
 
-  root["pos"] = count;
-  root["max_pos"] = max_pos;
+  //root["pos"] = count;
+  varToDict(addr_up,"addr_up",root);
+  varToDict(pos,"pos",root);
+  varToDict(addr_down,"addr_down",root);
+  varToDict(max_pos,"max_pos",root);
+  varToDict(addr_pos,"addr_pos",root);
   root["calibration"] = 0;
   //root["interval"]=interval;
 
-  /*if (server.hasArg("interval")){    
+  if (server.hasArg("max_pos")){    
     if (!save()) {
       to_debug(3,"Failed to open config file for writing");
       root["err"]="Data updated error.";   
     }else{
-      root["msg"]="Data updated.";      
+      root["msg"]="Data updated.";
+      setPos(pos);  
     }
-  }*/
+  }
   
   String out;
   serializeJson(root, out);
@@ -284,32 +335,61 @@ bool ROLLER_BLINDS_MODULE::config_http(String url_){
 }
 
 void ROLLER_BLINDS_MODULE::val(JsonDocument& root){
-  /*JsonObject data = root.createNestedObject();
+  JsonObject data = root.createNestedObject();
   data["title"]=name;
   data["href"]="/#"+url;
-  data["code"]=url+".color";
-  data["type"]="out.color";
-  data["val"]=15;*/
-  //data["mqtt"]=addr;
+  data["code"]=url+".pos";
+  data["type"]="out.analog";
+  data["val"]=pos;
+  data["mqtt"]=addr_pos;
+  data["min"]=0;
+  data["max"]=255;
 }
 
 void ROLLER_BLINDS_MODULE::dataIn(String addr,String val,String addr08,byte j){
-  
+  if(addr==addr_pos or addr=="l"+url+".pos"){
+    setPos(StringToInt(val),addr!=addr_pos);
+  }
+}
+
+void ROLLER_BLINDS_MODULE::setPos(byte pos_,bool from_local){
+  // Serial.print("New pos: ");
+  // Serial.println(pos_);
+  pos=pos_;
+  long new_pos=max_pos*pos/255;
+  /*Serial.print(max_pos);
+  Serial.print("*");
+  Serial.print(pos);
+  Serial.print("/255 = ");
+  Serial.println(new_pos);
+  Serial.print("end_pos = ");
+  Serial.println(end_pos);
+  Serial.print("count = ");
+  Serial.println(count);*/
+  if(end_pos==new_pos or count==new_pos){
+    return;
+  }
+  save();
+  end_pos=new_pos;
+  move(end_pos>count);  
+  if(not from_local){
+    ModelSetLocalStart(url+".pos",pos);
+  }
 }
 
 ROLLER_BLINDS_MODULE* roller_blinds_models[ROLLER_BLINDS_COUNT];
 
-ROLLER_BLINDS_INTERRUPT_CB(_interrupt_counter0,_interrupt_end0,0)
+ROLLER_BLINDS_INTERRUPT_CB(0)
 #if ROLLER_BLINDS_COUNT>1 
-  ROLLER_BLINDS_INTERRUPT_CB(_interrupt_counter1,_interrupt_end1,1)
+  ROLLER_BLINDS_INTERRUPT_CB(1)
 #endif
 #if ROLLER_BLINDS_COUNT>2 
-  ROLLER_BLINDS_INTERRUPT_CB(_interrupt_counter2,_interrupt_end2,2)
+  ROLLER_BLINDS_INTERRUPT_CB(2)
 #endif
 
 
 void ROLLER_BLINDS_init() {
-  //{1,2,3,RISING,4,RISING,"roller blinds"}
+  //{3,RISING,4,RISING,"roller blinds"}
   ROLLER_BLINDS_STRUCT data[] = ROLLER_BLINDS;
 
   int cnt=COUNT(data);

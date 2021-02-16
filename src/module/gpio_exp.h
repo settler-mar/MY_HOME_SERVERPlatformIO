@@ -12,7 +12,9 @@ struct GPIO_EXP_STRUCT {
 class GPIO_EXP_Model : public BaseModule { 
   public:  
     GPIO_EXP_Model(GPIO_EXP_STRUCT);
-    GPIO_EXP_Model();  
+    #ifdef DIDGI_PINS
+    GPIO_EXP_Model();
+    #endif  
     void loop();
     void menuItem(JsonDocument& root);
     bool config_http(String url);
@@ -119,14 +121,15 @@ void GPIO_EXP_Model::update_role(){
     writeWordA(0x06,role); //role
     writeWordA(0x04,0); //invert
   }
-
-  if(type == TYPE_DIDGI){
-    word j = 1;
-    for(byte i =0;i<pin_cnt;i++){
-      pinMode(pins_list[i], (role & j) ? INPUT : OUTPUT);
-      j = j*2;
+  #ifdef DIDGI_PINS
+    if(type == TYPE_DIDGI){
+      word j = 1;
+      for(byte i =0;i<pin_cnt;i++){
+        pinMode(pins_list[i], (role & j) ? INPUT : OUTPUT);
+        j = j*2;
+      }
     }
-  }
+  #endif
 }
 
 void GPIO_EXP_Model::update_status(){
@@ -188,6 +191,7 @@ GPIO_EXP_Model::GPIO_EXP_Model(GPIO_EXP_STRUCT data){
   startupInit();
 }
 
+#ifdef DIDGI_PINS
 GPIO_EXP_Model::GPIO_EXP_Model(){
   url="gpio";
 
@@ -211,6 +215,7 @@ GPIO_EXP_Model::GPIO_EXP_Model(){
 
   startupInit();
 }
+#endif
 
 void GPIO_EXP_Model::startupInit(){
   role=0;
@@ -500,6 +505,8 @@ void GPIO_EXP_Model::val(JsonDocument& root){
 }
 
 void GPIO_EXP_Model::write(uint16_t data){
+  data=data | role; // Без этого глючит PCF8574 на вход.
+  #ifdef DIDGI_PINS
     if(type == TYPE_DIDGI){
       word j = 1;
       for(byte i =0;i<pin_cnt;i++){
@@ -513,31 +520,31 @@ void GPIO_EXP_Model::write(uint16_t data){
       }
       return;
     }
-    //data = data & (0xffff ^ role);
+  #endif
+  //data = data & (0xffff ^ role);
 
-    //to_debug(3,"set to mcp",data);
-    //to_debug(3,"type ",type);
-    //to_debug(3,"addr ",addr);
+  //to_debug(3,"set to mcp",data);
+  //to_debug(3,"type ",type);
+  //to_debug(3,"addr ",addr);
 
-    Wire.beginTransmission(addr);
+  Wire.beginTransmission(addr);
 
-    //if(pin_cnt==16){
-        if(type == TYPE_PCA9555){
-            Wire.write(0x02);
-            Wire.write(data & 0xFF);
-            data = data >> 8;
-        }
+  if(pin_cnt==16){
+      if(type == TYPE_PCA9555){
+          Wire.write(0x02);
+      }
 
-        if(type == TYPE_MCP23017){
-            Wire.write(0x12);
-            Wire.write(data & 0xFF);
-            data = data >> 8;
-            //Wire.write(data >> 8);
-        }
-    //}
+      if(type == TYPE_MCP23017){
+          Wire.write(0x12);
+      }
 
-    Wire.write(data & 0xFF);
-    Wire.endTransmission();
+      Wire.write(data & 0xFF);
+      data = data >> 8;
+  }
+  Wire.write(data & 0xFF);
+  Wire.endTransmission();
+  // Serial.print("Write: ");
+  // Serial.println(data, HEX);
 }
 
 void GPIO_EXP_Model::writeByte(byte _addr, byte data){
@@ -578,6 +585,7 @@ uint16_t GPIO_EXP_Model::readGPIO() {
       Wire.endTransmission();
     }
 
+    #ifdef DIDGI_PINS
     if(type == TYPE_DIDGI){
       word j = 1;
       for(byte i =0;i<pin_cnt;i++){
@@ -587,6 +595,7 @@ uint16_t GPIO_EXP_Model::readGPIO() {
         j = j*2;
       }
     }else{
+    #endif
       if(pin_cnt==16){ //тут было 8???!!!
         Wire.requestFrom(addr,2);
         byte low_byte = 0;
@@ -614,8 +623,11 @@ uint16_t GPIO_EXP_Model::readGPIO() {
       }else{
         Wire.requestFrom(addr,(uint8_t)2);
         d = Wire.read();
+        //Serial.println(d);
       }
+    #ifdef DIDGI_PINS
     }
+    #endif
 
     //d = d & role;
     d = d ^ invert;

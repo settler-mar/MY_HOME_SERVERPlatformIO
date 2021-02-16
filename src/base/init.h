@@ -30,29 +30,14 @@
   #define getHeap (String)ESP.getFreeHeap()+"/"+(String)ESP.getHeapSize()
   //#define ESP.getFlashChipRealSize() ESP.getFlashChipRealSize()
 
-  /*#if USE_LITTLEFS
-    // Use LittleFS
-    #include "FS.h"
-
-    // The library will be depreciated after being merged to future major Arduino esp32 core release 2.x
-    // At that time, just remove this library inclusion
-    #include <LITTLEFS.h>             // https://github.com/lorol/LITTLEFS
-    
-    FS* filesystem =      &LITTLEFS;
-    #define FileFS        LITTLEFS
-    #define FS_Name       "LittleFS"
-  #elif USE_SPIFFS*/
-    #include <SPIFFS.h>
-    FS* filesystem =      &SPIFFS;
-    #define FileFS        SPIFFS
-    #define FS_Name       "SPIFFS"
-  /*#else
-    // Use FFat
-    #include <FFat.h>
-    FS* filesystem =      &FFat;
-    #define FileFS        FFat
-    #define FS_Name       "FFat"
-  #endif*/
+  // Use LittleFS
+  // The library will be depreciated after being merged to future major Arduino esp32 core release 2.x
+  // At that time, just remove this library inclusion
+  #include <LITTLEFS.h>             // https://github.com/lorol/LITTLEFS
+  
+  FS* filesystem =      &LITTLEFS;
+  #define FileFS        LITTLEFS
+  #define FS_Name       "LittleFS"
 
   #define while_dir_() file = dir.openNextFile(); while(file)
   #define while_dir() File while_dir_()
@@ -72,7 +57,7 @@
   #define ETS_GPIO_INTR_DISABLE() {}
   #define ETS_GPIO_INTR_ENABLE() {}
 #else
-  //#include <FS.h>
+
   #include <ESP8266WiFi.h>
   #include <ESP8266WiFiMulti.h>
   #include <Wire.h> //для сканера
@@ -91,8 +76,9 @@
 
   ESP8266WiFiMulti wifiMulti;
 
-  #define FS_Name       "FS"
-  #define FileFS        SPIFFS
+  #include "LittleFS.h"
+  #define FS_Name       "LittleFS"
+  #define FileFS        LittleFS
   //#define openDir(path) Dir dir = FileFS.openDir(path)
   #define while_dir_() while(dir.next())
   #define while_dir() while_dir_()
