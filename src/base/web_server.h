@@ -138,6 +138,31 @@ void handleFileCreate(){
   path = String();
 }
 
+void handleStatus(){
+  String json;
+  #ifdef ESP32
+
+    json = "{\"type\":\"";
+    json += (String)FS_Name;
+    json += "\", \"isOk\":";
+    json += "\"true\", \"totalBytes\":\"0\",";
+    json += "\"usedBytes\":\"0\"}";
+  #else
+    FSInfo fs_info;
+    json.reserve(128);
+
+    FileFS.info(fs_info);
+
+
+    json += F("\"true\", \"totalBytes\":\"");
+    json += fs_info.totalBytes;
+    json += F("\", \"usedBytes\":\"");
+    json += fs_info.usedBytes;
+    json += "\"}";
+  #endif
+  server.send(200, "application/json", json);
+}
+
 void handleFileList() {
   if(!server.hasArg("dir")) {server.send(500, "text/plain", "BAD ARGS"); return;}
   
@@ -157,12 +182,13 @@ void handleFileList() {
     
     output += "{\"type\":\"";
     output += (isDir(entry))?"dir":"file";
-    output += "\",\"size\":\"";
-    output += formatBytes(entry.size());
+    if(!isDir(entry)){
+      output += "\",\"size\":\"";
+      output += formatBytes(dir_size);
+    }
     output += "\",\"name\":\"";
-    output += String(entry.name()).substring(1);
+    output += String(dir_name());
     output += "\"}";
-    entry.close();
     #ifdef ESP32
       file = dir.openNextFile();
     #endif
@@ -233,22 +259,25 @@ void main_values(){
 #endif
 
 void main_info(){
-  String out=(String)FR_NAME+"\n";
-  out+=(String)VERSION+"\n";
-  out+=config.name+"\n";
-  out+=getChipId()+"\n";
-  out+=(String)getFlashSize()+"\n";
-  out+=(String)ESP.getFlashChipSpeed()+"\n";
-  out+=(String)getChipRevision()+"\n";
-  out+=(String)WiFi.SSID()+"\n";
-  out+=(String)WiFi.RSSI()+"\n";
+  String out="{\n\"fr_name:\":\""+(String)FR_NAME+"\",\n";
+  out+="\"version:\":\""+(String)VERSION+"\",\n";
+  out+="\"name:\":\""+config.name+"\",\n";
+  out+="\"chip_id:\":\""+getChipId()+"\",\n";
+  out+="\"flesh_size:\":\""+(String)getFlashSize()+"\",\n";
+  out+="\"flash_chip_speed:\":\""+(String)ESP.getFlashChipSpeed()+"\",\n";
+  out+="\"flash_chip_revision:\":\""+(String)getChipRevision()+"\",\n";
+  out+="\"ssid:\":\""+(String)WiFi.SSID()+"\",\n";
+  out+="\"rssi:\":\""+(String)WiFi.RSSI()+"\",\n";
+  out+="\"mac:\":\""+GetMacAddress()+"\",\n";
 
-  out+=__COUNTER__+"\n";
-  out+=(String)__DATE__+"\n";
-  out+=(String)__TIMESTAMP__+"\n";
-  out+=getHeap+"\n";
-  out+=(String)FS_Name+"\n";
-  
+  out+="\"flash_counter:\":\""+(String)__COUNTER__+"\",\n";
+  out+="\"flash_date:\":\""+(String)__DATE__+"\",\n";
+  out+="\"flash_timestamp:\":\""+(String)__TIMESTAMP__+"\",\n";
+  out+="\"flash_heap:\":\""+getHeap+"\",\n";
+  out+="\"fs_name:\":\""+(String)FS_Name+"\",\n";
+  out+="\"config_name:\":\""+(String)CONFIG_FILE+"\"\n";
+  //out+=PLATFORMIO_CORE_DIR+"\n";
+  out+="}";
   server.send ( 200, "text/html", out);
 }
 
@@ -326,6 +355,10 @@ void main_i2c(){
   to_debug(2, out );
 }
 
+void replyOK() {
+  server.send(200, "text/html", "");
+}
+
 void HTTP_route(){
   String uri = server.uri();
   int method = server.method();
@@ -372,6 +405,7 @@ void HTTP_route(){
   #endif
 
   #ifdef FILE_EDIT
+    if(uri == "/status" && method==HTTP_GET)return handleStatus();
     //list directory
     if(uri == "/list" && method==HTTP_GET)return handleFileList();
     //load editor
@@ -383,6 +417,11 @@ void HTTP_route(){
     if(uri == "/edit" && method==HTTP_PUT)return handleFileCreate();
     //delete file
     if(uri == "/edit" && method==HTTP_DELETE) return handleFileDelete();
+
+    // Upload file
+    // - first callback is called after the request has ended with all parsed arguments
+    // - second callback handles file upload at that location
+    if(uri == "/edit" && method==HTTP_POST, replyOK, handleFileUpload);
     //first callback is called after the request has ended with all parsed arguments
     //second callback handles file uploads at that location
     //if(uri == "/edit" && method==HTTP_POST){ 

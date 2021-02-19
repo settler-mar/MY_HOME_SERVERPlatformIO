@@ -29,15 +29,20 @@
   #define getChipRevision() ESP.getChipRevision()
   #define getHeap (String)ESP.getFreeHeap()+"/"+(String)ESP.getHeapSize()
   //#define ESP.getFlashChipRealSize() ESP.getFlashChipRealSize()
-
+/*
   // Use LittleFS
   // The library will be depreciated after being merged to future major Arduino esp32 core release 2.x
   // At that time, just remove this library inclusion
-  #include <LITTLEFS.h>             // https://github.com/lorol/LITTLEFS
+  #include <LITTLEFS.h>              // https://github.com/lorol/LITTLEFS
   
   FS* filesystem =      &LITTLEFS;
   #define FileFS        LITTLEFS
   #define FS_Name       "LittleFS"
+*/
+  #include <SPIFFS.h>
+  FS* filesystem =      &SPIFFS;
+  #define FileFS        SPIFFS
+  #define FS_Name       "SPIFFS"
 
   #define while_dir_() file = dir.openNextFile(); while(file)
   #define while_dir() File while_dir_()
@@ -45,6 +50,7 @@
   #define entry file
   #define isDir(entry) entry.isDirectory()
   #define dir_name dir.name
+  #define dir_size entry.size()
   #define dir_open_file File f = FileFS.open("/config"+(String)dir.name())
 
   #define ENC_TYPE_NONE WIFI_AUTH_OPEN
@@ -82,8 +88,10 @@
   //#define openDir(path) Dir dir = FileFS.openDir(path)
   #define while_dir_() while(dir.next())
   #define while_dir() while_dir_()
-  #define getEntry File entry = dir.openFile("r")
-  #define isDir(entry) (entry.size()==0)
+  #define getEntry
+  #define entry dir
+  #define isDir(entry) entry.isDirectory()
+  #define dir_size entry.fileSize()
   #define dir_name dir.fileName
   #define dir_open_file File f = dir.openFile("r");
 

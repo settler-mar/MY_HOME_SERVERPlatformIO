@@ -47,7 +47,7 @@ void CRONE::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON(1024);
+  DynamicJsonDocument JSON(2048);
   deserializeJson(JSON, buf.get());
 
   JSON["title"]=name;
@@ -287,10 +287,10 @@ void CRONE::test_crome(String str){
 }
 
 boolean CRONE::testValue(byte t,String patern){
-  Serial.print("Test val ");
+  /*Serial.print("Test val ");
   Serial.print(t);
   Serial.print(" ");
-  Serial.println(patern);
+  Serial.println(patern);*/
 
   if(patern=="*") return true; // *
   if(patern.length()<MIN_INTERVAL)return StringToInt(patern)==t; // единичная цифра

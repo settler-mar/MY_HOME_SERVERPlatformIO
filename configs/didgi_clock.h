@@ -1,4 +1,5 @@
-#define CONFIG_FILE
+#define CONFIG_FILE "didgi_clock"
+
 
 //Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия
 #define RESENDER {"Resender"}

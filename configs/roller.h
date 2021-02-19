@@ -1,4 +1,4 @@
-#define CONFIG_FILE
+#define CONFIG_FILE  "roller"
 
 //Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия
 #define RESENDER {"Resender"}

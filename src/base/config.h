@@ -1,4 +1,4 @@
-#define VERSION "3.4.2"
+#define VERSION "3.4.3"
 #define FR_NAME "MHOME"
 
  //период кратности для опроса датчиков (раз в секунду)
@@ -13,6 +13,10 @@
 
 #ifndef WIFI_MAX_TRY
   #define WIFI_MAX_TRY 60
+#endif
+
+#ifndef CONFIG_FILE
+  #define CONFIG_FILE "none"
 #endif
 
 #ifndef CONF_H
