@@ -5,9 +5,8 @@
 #define WEB_DEBUG
 //#define Multicast
 //#define NetBios
-//#define LLMNR //не работает ((
-//#define NOT_DEVISE_ON_DEBUG
-//#define SSDP_MODE
+//#define NOT_DEVISE_ON_DEBUG // Не грузить перефирию при деаг режиме
+#define SSDP_MODE
 #define HTTP_PORT 80
 
 #define wifi_ssid "MHOME-AP"
@@ -100,13 +99,22 @@
 //#define DIDGI_PINS  {9,0,10,14,2,13,12}
 //#define DIDGI_PINS  { 4,16,0,17,18,5 }
 
+
+//dimer 220V
+//#define DIMER_ZC D5
+//#define DIMER_OUT_CNT 1
+//#define DIMER_OUT_PINS {D7}
+//#define DIMER_OUT_PIN D7
+//#define DIMER_NAME "Dimer"
+//#define DIMER_INTERRUPT_METHOD RISING
+
 //#define SERVO_PINS {0}
 //#define SERVO_NAME {"D0"}
 
 
 //PinA PinB Name="encoder"; PinA with interapt
-#define ENCODER_CNT 1
-#define ENCODER {{13,10,"энкодер"}}
+//#define ENCODER_CNT 1
+//#define ENCODER {{13,10,"энкодер"}}
 
 //*
 //датчик температуры, влажности, давления. питание 3.3В(платки 6 пинов); питание 5В(платки 4 пинов)
@@ -140,7 +148,7 @@
 //  DHT21     // DHT 21 (AM2301)
 
 
-//#define ONE_WIRE_PORT { D3 }
+#define ONE_WIRE_PORT { D3 }
 //#define ONE_WIRE_NAME {"ONE WIRE"}/**/
 
 /*
@@ -227,8 +235,8 @@
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_2_SW_I2C - белая полоса справа в 2 px
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_2_HW_I2C  - не работвет
 
-#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_SW_I2C
-#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0, /* clock=*/ SCL, /* data=*/ SDA, /* reset=*/ U8X8_PIN_NONE)
+//#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_SW_I2C
+//#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0, /* clock=*/ SCL, /* data=*/ SDA, /* reset=*/ U8X8_PIN_NONE)
 
 //#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_HW_I2C
 //#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R2);

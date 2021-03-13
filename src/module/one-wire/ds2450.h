@@ -68,7 +68,8 @@ void ds2450::configParams(JsonVariant& c,byte is_local){
 }
 
 void ds2450::saveParams(File configFile){
-  JsonVariant root;
+  DynamicJsonDocument root_(1024);
+  JsonVariant root = root_.createNestedObject("t");
 
   JsonArray data = root.createNestedArray("addr");
   getAddr(data);

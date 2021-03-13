@@ -26,6 +26,11 @@
     },
     {
       "type":"input",
+      "title":"hostname",
+      "name":"hostname"
+    },
+    {
+      "type":"input",
       "title":"Интервал обновления температуры (в секундах. Минимум 3.)",
       "name":"temp_interval"
     },
@@ -36,7 +41,7 @@
     },
     {
       "type":"input",
-      "title":"Имя файла обновлений",
+      "title":"Название конфигурации",
       "name":"update_file"
     }
   ]

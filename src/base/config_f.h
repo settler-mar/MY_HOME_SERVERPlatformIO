@@ -15,8 +15,9 @@ void defaultConfig(){
 
   config.temp_interval=10;
   config.update_dir = "http://192.168.0.108:1881/update";
-  config.update_file="base";
+  config.update_file=CONFIG_FILE;
   config.rssi = "0";
+  config.hostname = WiFi.hostname();
 
   #ifdef ESP_auth_def
     config.www_login="admin";
@@ -54,8 +55,9 @@ void saveConfigWiFi() {
 
 void saveConfig() {
   {
-    DynamicJsonDocument configJSON(256);
+    DynamicJsonDocument configJSON(1024);
     configJSON["name"] = config.name;
+    configJSON["hostname"] = config.hostname;
     configJSON["temp_interval"] = config.temp_interval;
     configJSON["update_dir"] = config.update_dir;
     configJSON["update_file"] = config.update_file;
@@ -125,6 +127,7 @@ bool loadConfig() {
       return false;
     }
     config.name = clearString(configJSON["name"]);
+    config.hostname = clearString(configJSON["hostname"]);
     config.temp_interval=StringToInt(configJSON["temp_interval"]);
     config.update_dir = clearString(configJSON["update_dir"]);
     config.update_file = clearString(configJSON["update_file"]);
@@ -255,6 +258,8 @@ void main_config(){
     }
 
     config.name = clearString(server.arg("name"));
+    config.hostname = clearString(server.arg("hostname"));
+    WiFi.hostname(config.hostname);
 
     config.update_dir = clearString(server.arg("update_dir"));
     config.update_file = clearString(server.arg("update_file"));
@@ -284,6 +289,7 @@ void main_config(){
   }
 
   configJSON["name"] = config.name;
+  configJSON["hostname"] = config.hostname;
   configJSON["temp_interval"] = config.temp_interval;
 
   #ifdef MQTT_CLIENT

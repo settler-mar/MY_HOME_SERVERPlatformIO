@@ -1,4 +1,4 @@
-#define VERSION "3.4.3"
+#define VERSION "3.4.4"
 #define FR_NAME "MHOME"
 
  //период кратности для опроса датчиков (раз в секунду)
@@ -16,7 +16,7 @@
 #endif
 
 #ifndef CONFIG_FILE
-  #define CONFIG_FILE "none"
+  #define CONFIG_FILE "base"
 #endif
 
 #ifndef CONF_H
@@ -27,6 +27,7 @@ struct Config_srtuct {
   String my_ip;
   String ssid;
   String rssi;
+  String hostname;
   
   int temp_interval;
   #ifdef MQTT_CLIENT

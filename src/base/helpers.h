@@ -330,7 +330,6 @@ boolean comparison(float v1, String symbol,float v2){
     return false;\
   }\
   deserializeJson(json, configFile);\
-  Serial.println(configFile);\
   if (json.isNull()) {\
     to_debug(3,name,file);\
     to_debug(3,name,"parseObject() failed");\

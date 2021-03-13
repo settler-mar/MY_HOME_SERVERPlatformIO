@@ -1,8 +1,10 @@
 class ds18b20 : public OWModule { 
     public:
       ds18b20(OneWire  ds_,byte* addr_,JsonVariant& conf): OWModule( ds_,addr_,conf){
-        if(conf.containsKey("mqtt")){
-          mqtt = conf["mqtt"].as<String>();
+        loadStr(mqtt,"mqtt",conf);
+        loadInt(intrval,"intrval",conf);
+        if (intrval<MIN_INTERVAL){
+          intrval=MIN_INTERVAL;
         }
 
         local_name="ds_temp."+String(getAddr(1))+":"+String(getAddr(6))+":"+String(getAddr(7));
@@ -39,11 +41,12 @@ void ds18b20::setParamsServer(){
   mqtt = server.arg("mqtt");
 
   intrval=StringToInt(server.arg("intrval"));
-  if(intrval<MIN_INTERVAL)intrval=3;
+  if(intrval<MIN_INTERVAL)intrval=MIN_INTERVAL;
 }
 
 void ds18b20::configParams(JsonVariant& c,byte is_local){
   c["mqtt"]= mqtt;
+  c["intrval"]= intrval;
 
   if(is_local){
       c["local_name"] = local_name;
@@ -52,7 +55,8 @@ void ds18b20::configParams(JsonVariant& c,byte is_local){
 }
 
 void ds18b20::saveParams(File configFile){
-  JsonVariant root;
+  DynamicJsonDocument root_(1024);
+  JsonVariant root = root_.createNestedObject("t");
   getAddr(root);
 
   configParams(root,0);

@@ -957,7 +957,7 @@ label .multiinput_wrap:first-child [title]:before{
   padding: 0  1px;
 }
 .colorLine>:hover:before{
-    content: '';
+    content: attr(value);
     position: absolute;
     left: 1px;
     top: -20px;

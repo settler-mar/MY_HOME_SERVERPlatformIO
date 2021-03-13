@@ -16,8 +16,8 @@ class oneWireModel : public BaseModule {
     void mqttIn(OWModule*,String,String,byte,String);
 
     bool deviceTest(byte*);
-    void configJson(String,String);
-    void configJson(String);
+    boolean configJson(String,String);
+    boolean configJson(String);
     void init();
     void addOW_device(OWModule*);
     void addOW(byte* addr,JsonVariant& config);
@@ -51,6 +51,7 @@ OWModule* oneWireModel::find(byte* addr,OWModule* ow){
 
 void oneWireModel::saveParams(OWModule* ow,File f){
     if(!ow)return;
+    //Serial.println("save");
     ow->saveParams(f);
     saveParams(ow->next(),f);
 }
@@ -85,7 +86,7 @@ bool oneWireModel::deviceTest(byte* addr_){
 }
 
 void oneWireModel::addOW(byte* addr,JsonVariant& config_){
-    /*if(!deviceTest(addr))return;
+    if(!deviceTest(addr))return;
 
     switch (addr[0]) {
         case 0x01://"DS1990";
@@ -108,59 +109,48 @@ void oneWireModel::addOW(byte* addr,JsonVariant& config_){
         case 0x20://ds2450
             addOW_device(new ds2450(ds,addr,config_));
         break;
-    }*/
+    }
 }
 
 void oneWireModel::addOW(byte* addr){
-    //JsonVariant config(1024);
-    //return addOW(addr,config);
+    JsonVariant config;
+    return addOW(addr,config);
 }
 
-void oneWireModel::configJson(String file,String url){
-  /*File configFile = FileFS.open(baseJson+file+".json", "r");
-  if (!configFile) {
-    to_debug(3,"Failed to open json file");
-    return;
-  }
-
-  size_t size = configFile.size();
-  std::unique_ptr<char[]> buf(new char[size]);
-  configFile.readBytes(buf.get(), size);
-
-  DynamicJsonDocument JSON(1024);
-  deserializeJson(JSON, buf.get());
-
+boolean oneWireModel::configJson(String file,String url){
+  tryLoad("DIMER page",baseJson+file+".json", JSON, 2024);
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
 
   addProtocolList(JSON);
 
-  removeItemByName(JSON["data"],"mqtt");
-  removeItemByName(JSON["data"],"mqtt_temp");
-  removeItemByName(JSON["data"],"mqtt_hum");
+  //removeItemByName(JSON["data"],"mqtt");
+  //removeItemByName(JSON["data"],"mqtt_temp");
+  //removeItemByName(JSON["data"],"mqtt_hum");
 
   configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {
     to_debug(3,"Failed to open JSON file for writing");
-    return;
+    return false;
   }
   serializeJson(JSON, configFile);
-  return;*/
+  return true;
 }
-void oneWireModel::configJson(String file){
-  configJson(file,file);
+
+boolean oneWireModel::configJson(String file){
+  return configJson(file,file);
 }
 
 void oneWireModel::init(){
-  /*configJson("one-wire","one-wire-"+String(pin));
+  configJson("one-wire","one-wire-"+String(pin));
   configJson("ds1820");
   configJson("ds2406");
   configJson("ds2408");
   configJson("ds2413");
   configJson("ds2438");
   configJson("ds2450");   
-
+  
   DynamicJsonDocument root(1024);
   File configFile = FileFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -182,8 +172,13 @@ void oneWireModel::init(){
     for(int j=0;j<8;j++){
       new_addr[j]=root["addr"][j];
     }
-    addOW(new_addr,root);
-  }*/
+    DynamicJsonDocument root_(1024);
+    JsonVariant r = root_.createNestedObject("t");
+    for (JsonPair kv : root.as<JsonObject>()) {
+        r[kv.key()]=kv.value();
+    }
+    addOW(new_addr,r);
+  }
 }
 
 oneWireModel::oneWireModel(uint8_t pin_,String name_):
@@ -197,7 +192,7 @@ ds(pin_)
 }
 
 void oneWireModel::dsItem(byte* addr,JsonVariant& itemJson){
-  /*String code=PrintBytes(addr, 8);
+  String code=PrintBytes(addr, 8);
   String href;
   itemJson["code"]=code;
   itemJson["code_sm"]=PrintBytes(addr, 6,8);;
@@ -258,29 +253,36 @@ void oneWireModel::dsItem(byte* addr,JsonVariant& itemJson){
     itemJson["href"]=false;
     itemJson["type"]="DS****";
   }
-  return;*/
+  return;
 }
 
 void oneWireModel::config_http_main(){
-  /*byte addr[8];
+  byte addr[8];
   String href;
+  boolean has_ws = false;
 
   DynamicJsonDocument outArray(1024);
-  
+  //Serial.println("config_http_main");
+
   ds.reset_search();
   while (ds.search(addr)) {
     if (OneWire::crc8(addr, 7) != addr[7]) {
-      //Serial.print("CRC is not valid!\n");
+      Serial.print("CRC is not valid!\n");
     }else{
+      has_ws = true;
       String t=String(PrintBytes(addr, 8));
-      //to_debug(3,t);
+      to_debug(3,t);
       JsonVariant itemJson = outArray.createNestedObject();
       dsItem(addr,itemJson);
     }
   }
+  if(!has_ws){
+    server.send ( 200, "text/html", "[]" );
+    return;  
+  }
   String out;
   serializeJson(outArray,out);
-  server.send ( 200, "text/html", out );*/
+  server.send ( 200, "text/html", out );
 }
 
 bool oneWireModel::config_http(String url_){
@@ -293,50 +295,49 @@ bool oneWireModel::config_http(String url_){
   if(!server.hasArg("code")||!server.hasArg("pin")||server.arg("pin")!=String(pin)){
     return false;
   }
-
   byte addr[8];
   String option=server.arg("code");
   string_to_addr(option, addr);
 
-  JsonVariant root;
-
+  //JsonVariant root;
+  DynamicJsonDocument root(1024);
+  JsonVariant root_ = root.createNestedObject("t");
   OWModule* el=find(addr,_firstOWModel);
 
-  dsItem(addr,root);
-
-  root["pin"]=pin;
+  dsItem(addr,root_);
+  root_["pin"]=pin;
   if(!el){
-    root["id"]=0;
+    root_["id"]=0;
     if (server.hasArg("id")){
       addOW(addr);
       el=_lastOWModel;
       el->setParamsServer();
-      el->configParams(root);
+      el->configParams(root_);
     }
   }else{
-    root["id"]=1;
+    root_["id"]=1;
     if (server.hasArg("id")){
       el->setParamsServer();
     }
     //читаем параметры
-    el->configParams(root);
+    el->configParams(root_);
   }
-/*
+
   if (server.hasArg("id")){
     File configFile = FileFS.open("/config/"+url+".json", "w");
     if (!configFile) {
       to_debug(3,"Failed to open config file for writing");
     }else{
+      //Serial.println("start save");
       saveParams(_firstOWModel,configFile);
       configFile.close();
     }
   }
 
   String out;
-  //serializeJson(params,out);
-  serializeJson(root, out);
+  serializeJson(root_, out);
   server.send ( 200, "text/html", out );
-  return true;*/
+  return true;
 }
 
 void oneWireModel::addrIn(String addr,String val,String addr08,byte j){

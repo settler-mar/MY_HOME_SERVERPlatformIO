@@ -19,8 +19,9 @@ void OWModule::selectThis(){
   ds.select(addr);
 }
 
-void OWModule::getAddr(DynamicJsonDocument& data){
+void OWModule::getAddr(JsonVariant& data){
+  JsonArray a = data.createNestedArray("addr");
   for (int j=0;j<8;j++){
-    data.add(addr[j]);
+    a.add(addr[j]);
   }
 }

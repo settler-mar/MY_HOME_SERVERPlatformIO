@@ -290,7 +290,7 @@ bool WS_DIDGI::config_http(String url_){
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("color")){
+  if (server.hasArg("val_addr")){
     value = server.arg("value");
     addr_val = server.arg("val_addr");
     addr_color = server.arg("color_addr");
@@ -313,8 +313,8 @@ bool WS_DIDGI::config_http(String url_){
   root["addr_br"] = addr_br;
   root["pos"] = pos;
 
-  if (server.hasArg("color")){
-    if(save()){
+  if (server.hasArg("val_addr")){
+    if(save(true)){
       root["msg"]="Data updated.";   
     }else{
       root["err"]="Data updated error.";
@@ -343,8 +343,10 @@ void WS_DIDGI::val(JsonDocument& root){
   {
     JsonObject data = array2.createNestedObject();
     data["code"]=url+".br";
-    data["type"]="in.analog";
-    data["val"]=br;  
+    data["type"]="out.analog";
+    data["val"]=br;
+    data["min"]=0;
+    data["max"]=255;  
     data["mqtt"]=addr_br;
   }
   {

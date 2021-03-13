@@ -8,7 +8,7 @@ class OWModule
  
     bool is_this(byte*); //Проверяет этот ли это чип
     void selectThis(); //Выбравть чип
-    void getAddr(DynamicJsonDocument&);//получение в JSON адреса
+    void getAddr(JsonVariant&);//получение в JSON адреса
     byte getAddr(byte i){return addr[i];};//получение одного байта
     byte* getAddr(){return addr;};//получение адресса ввиде массива
 

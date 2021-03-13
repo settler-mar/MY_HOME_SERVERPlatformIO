@@ -34,10 +34,6 @@ byte last_sec, t_sec;
     #include "base/NetBios.h"
 #endif
 
-#ifdef LLMNR
-    #include "base/LLMNR.h"
-#endif
-
 #ifdef MQTT_CLIENT
   #include <MQTTClient.h>
   #include "base/mqtt_client.h"
@@ -178,6 +174,10 @@ byte last_sec, t_sec;
   #include "module/bh1750.h"
 #endif
 
+#ifdef DIMER_ZC
+  #include "module/dimer.h"
+#endif
+
 #if defined(GPIO_EXP) || defined(DIDGI_PINS)
   #include "module/gpio_exp.h"
 #endif 
@@ -303,6 +303,10 @@ void initModel(){
     MCP4017_init();
   #endif
 
+  #ifdef DIMER_ZC
+    DIMER_Model_init();
+  #endif
+
   #if defined(GPIO_EXP) || defined(DIDGI_PINS)
     GPIO_EXP_Model_init();
   #endif
@@ -374,11 +378,14 @@ void setup() {
   WiFi.mode(WIFI_OFF);
   delay(500);
 
+  //ESP.wdtDisable();
   #ifdef SDA && SCL
     Wire.begin(SDA, SCL);
   #else
     Wire.begin();
   #endif
+
+  system_phy_set_max_tpw(82);
 
   to_debug();
   to_debug();
@@ -421,14 +428,14 @@ void setup() {
     debug_mode = true;
     //saveConfig();
   };
-  
+  WiFi.hostname(config.hostname);
+  to_debug(3,"Hostname ",config.hostname);
+
   init_global();
-  
   start_s = !debug_mode;
   #ifndef NOT_DEVISE_ON_DEBUG
     start_s = true;
   #endif
-
   if(start_s){
     //timerLoop.start();
 
@@ -443,7 +450,6 @@ void setup() {
       mqtt_init();
     #endif 
   }
-
   server_init();
 
   #ifdef wifi_ota
@@ -610,36 +616,3 @@ void loop() {
     loopMain();
   #endif
 }
-
-/**/
-/*
-#include <Arduino.h>
-const int pin = 0;  // ESP8266 Analog Pin ADC0 = A0
-
-#if defined(ESP8266)
-	#define ISR_PREFIX ICACHE_RAM_ATTR
-#else
-	#define ISR_PREFIX
-#endif
-
-void ISR_PREFIX f1(){
-  Serial.printf("_");
-}
-
-void setup() {
-  // initialize serial communication at 115200
-  Serial.begin(115200);
-  pinMode (pin, INPUT_PULLUP);
-  attachInterrupt ( digitalPinToInterrupt (pin), f1, FALLING);
-}
-
-void loop() {
-  // read the analog in value
-  //int sensorValue = analogRead(A0);
-  // print the readings in the Serial Monitor
-  Serial.print("sensor = ");
-  //Serial.println(sensorValue);
-  delay(1000);
-
-}
-*/
