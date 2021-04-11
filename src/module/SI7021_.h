@@ -3,13 +3,14 @@
 class SI7021Model : public BaseModule { 
   public:  
     SI7021Model(String name_="SI7021");  
-    void loop();
+    boolean sensor();
     void menuItem(JsonDocument& root);
     bool config_http(String url);
     void val(JsonDocument& root);
     String get_name(){return url;};
 
   private:
+    unsigned long prev_period;
     void configJson();
     void init();
     String baseJson="/pages_base/SI7021.json";
@@ -21,7 +22,7 @@ class SI7021Model : public BaseModule {
     float hum=0;
 
     //SI7021 sensor;
-    Adafruit_Si7021 sensor = Adafruit_Si7021();
+    Adafruit_Si7021 sens = Adafruit_Si7021();
 
     String mqtt_temp;
     String mqtt_hum;
@@ -62,7 +63,7 @@ void SI7021Model::configJson(){
 void SI7021Model::init(){
   url="SI7021";
 
-  /*if (!sensor.begin()) {
+  /*if (!sens.begin()) {
     to_debug(3,"Could not find a valid SI7021 sensor, check wiring! ");
     active = false;
   }/**/
@@ -135,7 +136,7 @@ bool SI7021Model::config_http(String url_){
   root["val_temp"]=temp;
   root["val_hum"]=hum;
   
-  switch(sensor.getModel()) {
+  switch(sens.getModel()) {
     case SI_Engineering_Samples:
       root["model"]=("SI engineering samples"); break;
     case SI_7013:
@@ -148,7 +149,7 @@ bool SI7021Model::config_http(String url_){
     default:
       root["model"]=("Unknown");
   }
-  root["rev"]=sensor.getRevision();
+  root["rev"]=sens.getRevision();
 
   root["local_name_temp"] = url+".temp";
   root["local_name_hum"] = url+".hum";
@@ -160,13 +161,12 @@ bool SI7021Model::config_http(String url_){
   return true;
 }
 
-void SI7021Model::loop(){
-  byte temp_period=(t_sec % (intrval*T_PERIOD));
-  if(temp_period!=0) return;
+boolean SI7021Model::sensor(){
+  sensor_test(intrval);
 
-  temp=sensor.readTemperature();
+  temp=sens.readTemperature();
   
-  hum=sensor.readHumidity();
+  hum=sens.readHumidity();
 
   if(active){
     pub_value(mqtt_temp,String(temp));
@@ -174,6 +174,7 @@ void SI7021Model::loop(){
   }
   ModelSetLocalStart(url+".temp",temp);
   ModelSetLocalStart(url+".hum",hum);
+  return true;
 }
 
 void SI7021Model::menuItem(JsonDocument& root){

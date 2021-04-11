@@ -3,13 +3,14 @@
 class HDC1080Model : public BaseModule { 
   public:  
     HDC1080Model(uint8_t addr_,String name_="HDC1080");  
-    void loop();
+    boolean sensor();
     void menuItem(JsonDocument& root);
     bool config_http(String url);
     void val(JsonDocument& root);
     String get_name(){return url;};
 
   private:
+    unsigned long prev_period;
     void configJson();
     void init();
     String baseJson="/pages_base/SI7021.json";
@@ -150,9 +151,8 @@ bool HDC1080Model::config_http(String url_){
   return true;
 }
 
-void HDC1080Model::loop(){
-  byte temp_period=(t_sec % (intrval*T_PERIOD));
-  if(temp_period!=0) return;
+boolean HDC1080Model::sensor(){
+  sensor_test(intrval);
 
   temp=sensor.readTemperature();
   
@@ -164,6 +164,7 @@ void HDC1080Model::loop(){
   }
   ModelSetLocalStart(url+".temp",temp);
   ModelSetLocalStart(url+".hum",hum);
+  return true;
 }
 
 void HDC1080Model::menuItem(JsonDocument& root){

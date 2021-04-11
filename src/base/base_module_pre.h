@@ -30,3 +30,4 @@ float getAddrArhiveF(String addr);
 
 BaseModule*  _firstModel=nullptr;
 BaseModule*  _lastModel=nullptr;
+BaseModule* _lastSensor = nullptr;

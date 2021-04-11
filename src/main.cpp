@@ -23,7 +23,11 @@
 byte last_sec, t_sec;
 
 #ifdef SSDP_MODE
-  #include <ESP8266SSDP.h>
+  #ifdef ESP32
+    #include <ESP32SSDP.h>
+  #else
+    #include <ESP8266SSDP.h>
+  #endif
 #endif
 
 #ifdef Multicast
@@ -385,7 +389,11 @@ void setup() {
     Wire.begin();
   #endif
 
-  system_phy_set_max_tpw(82);
+  #ifdef ESP32
+    esp_wifi_set_max_tx_power(82);
+  #else
+    system_phy_set_max_tpw(82);
+  #endif
 
   to_debug();
   to_debug();
@@ -428,7 +436,7 @@ void setup() {
     debug_mode = true;
     //saveConfig();
   };
-  WiFi.hostname(config.hostname);
+  set_host(config.hostname);
   to_debug(3,"Hostname ",config.hostname);
 
   init_global();
@@ -551,6 +559,10 @@ void loopDo(){
   #endif
 }
 
+void sensorDo(){
+  sensorModel(_lastSensor);
+}
+
 #ifdef MQTT_CLIENT
   void loopMQTT(){
     mqtt.loop();
@@ -575,6 +587,7 @@ void loopProcessing(){
   if(t_sec!=last_sec){
     last_sec=t_sec;
     loopDo();
+    sensorDo();
   }
 
   loopModelFast(_firstModel);

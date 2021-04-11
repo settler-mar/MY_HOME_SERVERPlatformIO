@@ -117,14 +117,13 @@ void SCREEN::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON(1024);
+  DynamicJsonDocument JSON(3069);
   deserializeJson(JSON, buf.get());
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
 
   addProtocolList(JSON);
-
   JsonObject variant = JSON.createNestedObject("variant_list");
   {
     JsonObject var = variant.createNestedObject("screens");
@@ -135,7 +134,7 @@ void SCREEN::configJson(){
     #endif
     while_dir() {
       #ifdef ESP32
-        String name = (String)dir.name();
+        String name = (String)file.name();
       #else
         String name = dir.fileName();
       #endif
@@ -264,6 +263,8 @@ void SCREEN::loadScreen(String name){
   boolean inNewScreen = false;
   if(lastScreen != name){
     Serial.print("loadScreen  ");
+    Serial.print(lastScreen);
+    Serial.print(" -> ");
     Serial.println(name);
     pageI = 0;
     pageI_last = -1;
@@ -862,9 +863,9 @@ void SCREEN::loop(){
   }
 
   if(standby_time>0 and lastScreen != standby_screen){
-    Serial.println("standby_screen");
     standby_timer--;
     if(standby_timer==0){
+      Serial.println("load standby_screen");
       loadScreen(standby_screen);
     }
   }

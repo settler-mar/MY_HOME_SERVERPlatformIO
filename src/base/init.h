@@ -49,7 +49,7 @@
   #define getEntry
   #define entry file
   #define isDir(entry) entry.isDirectory()
-  #define dir_name dir.name
+  #define dir_name entry.name
   #define dir_size entry.size()
   #define dir_open_file File f = FileFS.open("/config"+(String)dir.name())
 
@@ -58,10 +58,12 @@
   #define ENC_TYPE_TKIP (WIFI_AUTH_WPA_PSK or WIFI_AUTH_WPA_WPA2_PSK)
   #define ENC_TYPE_CCMP (WIFI_AUTH_WPA2_PSK or WIFI_AUTH_WPA2_ENTERPRISE)
 
-  #define ISR_PREFIX
+  #define ISR_PREFIX ICACHE_RAM_ATTR
 
   #define ETS_GPIO_INTR_DISABLE() {}
   #define ETS_GPIO_INTR_ENABLE() {}
+
+  #define set_host(host) WiFi.setHostname(StringToChar(host))
 #else
 
   #include <ESP8266WiFi.h>
@@ -96,6 +98,8 @@
   #define dir_open_file File f = dir.openFile("r");
 
   #define ISR_PREFIX ICACHE_RAM_ATTR
+
+  #define set_host WiFi.hostname
 #endif
 
 

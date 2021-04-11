@@ -3,7 +3,8 @@
 class CCS811Model : public BaseModule { 
   public:  
     CCS811Model(uint8_t addr_,String name_="CCS811");  
-    void loop();
+    boolean sensor();
+
     void menuItem(JsonDocument& root);
     bool config_http(String url);
     void val(JsonDocument& root);
@@ -12,6 +13,7 @@ class CCS811Model : public BaseModule {
     String get_name(){return url;};
 
   private:
+    unsigned long prev_period;
     void configJson();
     void init();
 
@@ -51,7 +53,7 @@ void CCS811Model::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON(1024);
+  DynamicJsonDocument JSON(2048);
   deserializeJson(JSON, buf.get());
 
 
@@ -87,7 +89,7 @@ void CCS811Model::init(){
   mqtt_eco2 = "/home/"+url+"/eco2";
   mqtt_tvoc = "/home/"+url+"/tvoc";
 
-  DynamicJsonDocument root(1024);
+  DynamicJsonDocument root(2048);
 
   File configFile = FileFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -172,9 +174,8 @@ bool CCS811Model::config_http(String url_){
   return true;
 }
 
-void CCS811Model::loop(){
-  byte temp_period=(t_sec % (intrval*T_PERIOD));
-  if(temp_period!=0) return;
+boolean CCS811Model::sensor(){
+  sensor_test(intrval);
 
   ccs.calculateTemperature();
   if(ccs.available()){
@@ -199,6 +200,7 @@ void CCS811Model::loop(){
     ModelSetLocalStart(url+".eco2",eco2);
     ModelSetLocalStart(url+".tvoc",tvoc);
   }
+  return true;
 }
 
 void CCS811Model::menuItem(JsonDocument& root){

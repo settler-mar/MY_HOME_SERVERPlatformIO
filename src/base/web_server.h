@@ -1,6 +1,8 @@
 #ifndef WEB_SERVER
 #define WEB_SERVER
 
+#include <base/i2c_detector.h>
+
 #ifdef ESP32
   #include <WebServer.h>
   WebServer server(HTTP_PORT);
@@ -187,7 +189,12 @@ void handleFileList() {
       output += formatBytes(dir_size);
     }
     output += "\",\"name\":\"";
-    output += String(dir_name());
+    #ifdef ESP32
+      output += String(dir_name()).substring(1);
+    #else
+      output += String(dir_name());
+    #endif
+
     output += "\"}";
     #ifdef ESP32
       file = dir.openNextFile();
@@ -229,6 +236,16 @@ void main_values(){
     data["code"]="rssi";
     data["type"]="in.text";
     data["val"]=config.rssi;
+    root.add(data);
+  }
+
+  {
+    DynamicJsonDocument data(1024);
+    data["title"]="run time";
+    data["href"]="";
+    data["code"]="millis";
+    data["type"]="in.text";
+    data["val"]=millis();
     root.add(data);
   }
 
@@ -275,7 +292,8 @@ void main_info(){
   out+="\"flash_timestamp:\":\""+(String)__TIMESTAMP__+"\",\n";
   out+="\"flash_heap:\":\""+getHeap+"\",\n";
   out+="\"fs_name:\":\""+(String)FS_Name+"\",\n";
-  out+="\"config_name:\":\""+(String)CONFIG_FILE+"\"\n";
+  out+="\"config_name:\":\""+(String)CONFIG_FILE+"\",\n";
+  out+="\"run_time:\":"+(String)millis()+"\n";
   //out+=PLATFORMIO_CORE_DIR+"\n";
   out+="}";
   server.send ( 200, "text/html", out);
@@ -334,7 +352,11 @@ void main_i2c(){
       }
       out+="{\"addr\":\"";
       out+="0x"+PrintBytes(address);
-      out+="\",\"status\":\"OK\"}";
+      out+="\",\"status\":\"OK\"";
+      byte devId = I2CDiscoverDevice(&Wire, address);
+      out+="\",\"dev_id\":"+String(devId);
+      out+="\",\"dev_name\":"+I2CDeviceName(devId);
+      out+="}";
 
       nDevices++;
     }

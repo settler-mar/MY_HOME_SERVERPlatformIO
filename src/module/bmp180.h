@@ -2,13 +2,14 @@ class Bmp180Model : public BaseModule {
   public:  
     Bmp180Model(uint8_t addr_,String name_="BMP180");  
     Bmp180Model(String name_="BMP180");  
-    void loop();
+    boolean sensor();
     void menuItem(JsonDocument& root);
     bool config_http(String url);
     void val(JsonDocument& root);
     String get_name(){return url;};
 
   private:
+    unsigned long prev_period;
     void configJson();
     void init();
     String baseJson="/pages_base/bmp180.json";
@@ -154,9 +155,8 @@ bool Bmp180Model::config_http(String url_){
   return true;
 }
 
-void Bmp180Model::loop(){
-  byte temp_period=(t_sec % (intrval*T_PERIOD));
-  if(temp_period!=0) return;
+boolean Bmp180Model::sensor(){
+  sensor_test(intrval);
 
   temp=bme.readTemperature();
   
@@ -171,6 +171,7 @@ void Bmp180Model::loop(){
   }
   ModelSetLocalStart(url+".temp",temp);
   ModelSetLocalStart(url+".pre",pre);
+  return true;
 }
 
 void Bmp180Model::menuItem(JsonDocument& root){

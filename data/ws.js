@@ -27,12 +27,14 @@ function ws_start(){
     ws_error++
     if(ws_error>600)ws_error=600
     clearInterval(ws_timer);
+    ws.close();
     //ws_timer=setInterval(ws_start,1000+ws_error*100);
   };
   
   ws.onclose = function () {
     console.log('WebSocket connection closed');
     ws_error++
+    ws.close();
     if(ws_error>600)ws_error=600
     clearInterval(ws_timer);
     //ws_timer=setInterval(ws_start,1000+ws_error*100);

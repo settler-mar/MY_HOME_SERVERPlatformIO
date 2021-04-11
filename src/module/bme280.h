@@ -2,13 +2,14 @@ class Bme280Model : public BaseModule {
   public:  
     Bme280Model(uint8_t addr_,String name_="BME280");  
     Bme280Model(String name_="BME280");  
-    void loop();
+    boolean sensor();
     void menuItem(JsonDocument& root);
     bool config_http(String url);
     void val(JsonDocument& root);
     String get_name(){return url;};
 
   private:
+    unsigned long prev_period;
     void configJson();
     void init();
     String baseJson="/pages_base/bme280.json";
@@ -164,9 +165,8 @@ bool Bme280Model::config_http(String url_){
   return true;
 }
 
-void Bme280Model::loop(){
-  byte temp_period=(t_sec % (intrval*T_PERIOD));
-  if(temp_period!=0) return;
+boolean Bme280Model::sensor(){
+  sensor_test(intrval);
 
   temp=bme.readTemperature();
   hum=bme.readHumidity();
@@ -184,6 +184,7 @@ void Bme280Model::loop(){
   ModelSetLocalStart(url+".temp",temp);
   ModelSetLocalStart(url+".hum",hum);
   ModelSetLocalStart(url+".pre",pre);
+  return true;
 }
 
 void Bme280Model::menuItem(JsonDocument& root){

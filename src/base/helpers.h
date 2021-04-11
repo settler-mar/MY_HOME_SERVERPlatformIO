@@ -347,3 +347,10 @@ boolean comparison(float v1, String symbol,float v2){
   serializeJson(json, configFileSave);\
   configFileSave.close();
 #endif
+
+#ifndef sensor_test
+  #define sensor_test(interval)\
+  if (interval==0) return false;\
+  if (t_sec - prev_period < interval*T_PERIOD && t_sec > prev_period) return false;\
+  prev_period = t_sec;
+#endif

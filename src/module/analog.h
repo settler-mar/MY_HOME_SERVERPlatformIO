@@ -1,13 +1,14 @@
 class AnalogModel : public BaseModule { 
   public:  
     AnalogModel(uint8_t p,String name_="Analog pin", byte calc_mode_ = 0);  
-    void loop();
+    boolean sensor();
     void menuItem(JsonDocument& root);
     bool config_http(String url);
     void val(JsonDocument& root);
     String get_name(){return url;};
 
   private:
+    unsigned long prev_period;
     void load();
     bool save();
     bool configJson();
@@ -155,11 +156,8 @@ bool AnalogModel::config_http(String url_){
   return true;
 }
 
-void AnalogModel::loop(){
-  if(interval==0)return;
-
-  byte temp_period=(t_sec % (interval*T_PERIOD));
-  if(temp_period!=0) return;
+boolean AnalogModel::sensor(){
+  sensor_test(intrval);
 
   level = analogRead(pin);
 
@@ -187,6 +185,7 @@ void AnalogModel::loop(){
   if(active){
     pub_value(mqtt,String(level));
   }
+  return true;
 }
 
 menuItemAdd(AnalogModel)

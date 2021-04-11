@@ -2,7 +2,8 @@
   "type":"form",
   "data":[
     {
-      "type":"input",
+      "type":"select",
+      "variant_list":"screens",
       "title":"active screen",
       "name":"lastScreen"
     },

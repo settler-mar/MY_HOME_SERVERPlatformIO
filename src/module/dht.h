@@ -1,13 +1,14 @@
 class DHTModel : public BaseModule { 
   public:  
     DHTModel(uint8_t pin_,uint8_t type_,String name_="DHT");   
-    void loop();
+    boolean sensor();
     void menuItem(JsonDocument& root);
     bool config_http(String url);
     void val(JsonDocument& root);
     String get_name(){return url;};
 
   private:
+    unsigned long prev_period;
     void configJson();
     void init();
     DHT_Unified dht;
@@ -167,8 +168,7 @@ bool DHTModel::config_http(String url_){
 }
 
 void DHTModel::loop(){
-  byte temp_period=(t_sec % (intrval*T_PERIOD));
-  if(temp_period!=0) return;
+  sensor_test(intrval);
 
   sensors_event_t event;  
   dht.temperature().getEvent(&event);
@@ -192,6 +192,7 @@ void DHTModel::loop(){
     }
     ModelSetLocalStart(url+".hum",hum);
   }
+  return true;
 }
 
 void DHTModel::menuItem(JsonDocument& root){

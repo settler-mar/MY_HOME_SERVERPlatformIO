@@ -405,6 +405,7 @@ void GPIO_EXP_Model::loop(){
     if(role & val ){
         if(val & t_buf){
         out = (val & last_satate)?255:0;
+        //to_debug(3,"Send "+String(j),out);
         pub_value(mqtt+"/"+String(j), String(out));
 
         ModelSetLocalStart(url+"."+String(j),out);
@@ -586,15 +587,15 @@ uint16_t GPIO_EXP_Model::readGPIO() {
     }
 
     #ifdef DIDGI_PINS
-    if(type == TYPE_DIDGI){
-      word j = 1;
-      for(byte i =0;i<pin_cnt;i++){
-        if((role & j) and digitalRead(pins_list[i])){
-          d+=j;
+      if(type == TYPE_DIDGI){
+        word j = 1;
+        for(byte i = 0; i < pin_cnt; i++ ){
+          if((role & j) and digitalRead(pins_list[i])){
+            d+=j;
+          }
+          j = j*2;
         }
-        j = j*2;
-      }
-    }else{
+      }else{
     #endif
       if(pin_cnt==16){ //тут было 8???!!!
         Wire.requestFrom(addr,2);

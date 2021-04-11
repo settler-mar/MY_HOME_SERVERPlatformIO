@@ -13,7 +13,6 @@
 #define wifi_password "12345678"
 
 #define FILE_EDIT //+
-
 //#define SDA D2
 //#define SCL D1
 
@@ -97,8 +96,11 @@
 //#define DIDGI_PINS  { 16,0,2 ,14}
 //#define DIDGI_NAME {"D0","D2"}/**/
 //#define DIDGI_PINS  {9,0,10,14,2,13,12}
-//#define DIDGI_PINS  { 4,16,0,17,18,5 }
 
+
+// esp32
+//#define DIDGI_PINS  { 4,16,0,17,18,5 }
+#define DIDGI_PINS  {4,0,18,5}
 
 //dimer 220V
 //#define DIMER_ZC D5
@@ -113,17 +115,18 @@
 
 
 //PinA PinB Name="encoder"; PinA with interapt
-//#define ENCODER_CNT 1
+#define ENCODER_CNT 1
 //#define ENCODER {{13,10,"энкодер"}}
+#define ENCODER {{16,17,"энкодер"}}
 
 //*
 //датчик температуры, влажности, давления. питание 3.3В(платки 6 пинов); питание 5В(платки 4 пинов)
-//#define BME_280 { 0x76 }
+#define BME_280 { 0x76 }
 //#define BME_280_NAME {"BME_280"}/**/
 
 
 //датчик температуры, давления
-//#define BMP_180 { 0 }
+//#define BMP_180 { 0x76 }
 //#define BMP_180_NAME {"BMP_180"}/**/
 
 
@@ -132,8 +135,9 @@
 //#define hdc1080_ADDR { 0x40 }
 //#define HDC1080_NAME {"hdc1080"}
 
-//влажности и температуры
-//#define SI7021_ADDR 
+
+//влажности и температуры SHT21/SI7021
+#define SI7021_ADDR 
 //#define SI7021_NAME "SI7021*"/**/
 
 /*
@@ -148,7 +152,7 @@
 //  DHT21     // DHT 21 (AM2301)
 
 
-#define ONE_WIRE_PORT { D3 }
+//#define ONE_WIRE_PORT { D3 }
 //#define ONE_WIRE_NAME {"ONE WIRE"}/**/
 
 /*
@@ -180,11 +184,11 @@
 //http://www.kosmodrom.com.ua/el.php?name=MCP4017T-502E_LT
 //http://www.kosmodrom.com.ua/el.php?name=MCP4018T-103E-LT
 //http://www.kosmodrom.com.ua/el.php?name=MCP4017T-503ELT
-//#define MCP4017_INIT
+#define MCP4017_INIT
 //#define MCP4017_NAME "Resist"
 
 //Датчик освещенности
-//#define BH1750_ADDR {0}
+#define BH1750_ADDR {0}
 //#define BH1750_NAME {"BH1750*"}/**/
 
 //PWM
@@ -238,8 +242,8 @@
 //#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_SW_I2C
 //#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0, /* clock=*/ SCL, /* data=*/ SDA, /* reset=*/ U8X8_PIN_NONE)
 
-//#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_HW_I2C
-//#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R2);
+#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_HW_I2C
+#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0);
 
 //интересные идеи
 //https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-guides/mesh.html

@@ -3,6 +3,7 @@ class BaseModule   // название класса
   public:
     virtual void loop(){}
     virtual void loopFast(){}
+    virtual boolean sensor(){return false;}
     virtual void menuItem(JsonDocument& root);
     virtual bool config_http(String url);
     virtual void val(JsonDocument& root);
@@ -45,8 +46,30 @@ void addModel(BaseModule* model){
     _lastModel->next(nullptr);
 }
 
+
+void sensorModel(BaseModule* model){
+    if(!model){
+      _lastSensor = _firstModel;
+      //Serial.println("++++++++++++++++++++++");
+      return;
+    }
+    //Serial.println(model->get_name());
+    if(model->sensor()){
+      _lastSensor = model->next();
+      if (!_lastSensor) _lastSensor = _firstModel;
+      //Serial.println(".....................");
+    }else{
+      sensorModel(model->next());
+    }
+}
+
+
 void loopModel(BaseModule* model){
-    if(!model)return;
+    if(!model){
+      Serial.println("-------------");
+      return;
+    }
+    //Serial.println(model->get_name());
     model->loop();
     loopModel(model->next());
 }

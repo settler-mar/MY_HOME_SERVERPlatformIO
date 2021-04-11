@@ -2,13 +2,14 @@ class BH1750Model : public BaseModule {
   public:  
     BH1750Model(uint8_t addr_,String name_="BH1750");  
     BH1750Model(String name_="BH1750");  
-    void loop();
+    boolean sensor();
     void menuItem(JsonDocument& root);
     bool config_http(String url);
     void val(JsonDocument& root);
     String get_name(){return url;};
 
   private:
+    unsigned long prev_period;
     void configJson();
     void init();
     String baseJson="/pages_base/bh1750.json";
@@ -143,9 +144,8 @@ bool BH1750Model::config_http(String url_){
   return true;
 }
 
-void BH1750Model::loop(){
-  byte temp_period=(t_sec % (intrval*T_PERIOD));
-  if(temp_period!=0) return;
+boolean BH1750Model::sensor(){
+  sensor_test(intrval);
 
   lux = bme.readLightLevel();
 
@@ -153,6 +153,7 @@ void BH1750Model::loop(){
     pub_value(mqtt,String(lux));
   }
   ModelSetLocalStart(url,lux);
+  return true;
 }
 
 void BH1750Model::menuItem(JsonDocument& root){

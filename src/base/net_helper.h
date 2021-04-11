@@ -27,7 +27,10 @@ String printEncryptionType(int thisType) {
 
 
 String GetNmName(){
-  return String(FR_NAME)+GetMacAddressL();
+  String addr = GetMacAddress();
+  addr.replace(":", "-");
+
+  return String(FR_NAME)+"-"+addr.substring(addr.length()-5);
 }
 
 // ---------------- сканирование сети на доступные точки доступа

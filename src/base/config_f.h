@@ -17,7 +17,7 @@ void defaultConfig(){
   config.update_dir = "http://192.168.0.108:1881/update";
   config.update_file=CONFIG_FILE;
   config.rssi = "0";
-  config.hostname = WiFi.hostname();
+  config.hostname = GetNmName();//WiFi.hostname();
 
   #ifdef ESP_auth_def
     config.www_login="admin";
@@ -127,7 +127,8 @@ bool loadConfig() {
       return false;
     }
     config.name = clearString(configJSON["name"]);
-    config.hostname = clearString(configJSON["hostname"]);
+    loadStr(config.hostname, "hostname",configJSON);
+    config.hostname = clearString(config.hostname);
     config.temp_interval=StringToInt(configJSON["temp_interval"]);
     config.update_dir = clearString(configJSON["update_dir"]);
     config.update_file = clearString(configJSON["update_file"]);
@@ -259,7 +260,7 @@ void main_config(){
 
     config.name = clearString(server.arg("name"));
     config.hostname = clearString(server.arg("hostname"));
-    WiFi.hostname(config.hostname);
+    set_host(config.hostname);
 
     config.update_dir = clearString(server.arg("update_dir"));
     config.update_file = clearString(server.arg("update_file"));

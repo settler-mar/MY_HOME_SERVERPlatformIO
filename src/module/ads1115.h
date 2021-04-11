@@ -1,13 +1,14 @@
 class ADS1115Model : public BaseModule { 
   public:  
     ADS1115Model(uint8_t ,String name_="ADS1115", byte mode_ = 0);  
-    void loop();
+    boolean sensor();
     void menuItem(JsonDocument&);
     bool config_http(String);
     void val(JsonDocument&);
     String get_name(){return url;};
 
   private:
+    unsigned long prev_period;
     bool configJson();
     bool load();
     bool save();
@@ -161,11 +162,8 @@ bool ADS1115Model::config_http(String url_){
   return true;
 }
 
-void ADS1115Model::loop(){
-  if(interval==0)return;
-
-  byte temp_period=(t_sec % (interval*T_PERIOD));
-  if(temp_period!=0) return;
+boolean ADS1115Model::sensor(){
+  sensor_test(intrval);
 
   int16_t adc0;
   for(byte i=0;i<4;i++){
@@ -197,6 +195,7 @@ void ADS1115Model::loop(){
       pub_value(mqtt,i,String(level[i]));
     }
   }
+  return true;
 }
 
 menuItemAdd(ADS1115Model)
