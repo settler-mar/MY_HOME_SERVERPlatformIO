@@ -12,6 +12,9 @@
   ESP8266WebServer server(HTTP_PORT);
 #endif
 
+void returnFail(String msg) {
+  server.send(500, "text/plain", msg + "\r\n");
+}
 
 File fsUploadFile;
 
@@ -142,13 +145,16 @@ void handleFileCreate(){
 
 void handleStatus(){
   String json;
-  #ifdef ESP32
+  json = "{\"type\":\"";
+  json += (String)FS_Name;
+  json += "\", \"isOk\":";
 
-    json = "{\"type\":\"";
-    json += (String)FS_Name;
-    json += "\", \"isOk\":";
-    json += "\"true\", \"totalBytes\":\"0\",";
-    json += "\"usedBytes\":\"0\"}";
+  #ifdef ESP32
+    json += F("\"true\", \"totalBytes\":\"");
+    json += FileFS.totalBytes();
+    json += F("\", \"usedBytes\":\"");
+    json += FileFS.usedBytes();
+    json += "\"}";
   #else
     FSInfo fs_info;
     json.reserve(128);

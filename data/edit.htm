@@ -526,7 +526,76 @@ the sketch after each change to this file.
           preview.style.display = "block";
           preview.innerHTML = "<div style='text-align:center'>(file not found or format not supported)</div>";
         }
-    
+
+        function addList(parent, path, items){
+          items.sort(function(a, b) {
+            if(a.name.toLowerCase() < b.name.toLowerCase()) { return -1; }
+            if(a.name.toLowerCase() > b.name.toLowerCase()) { return 1; }
+            return 0;
+          });
+
+          var ll = items.length;
+          new_struct={};
+          new_items=[]
+          new_items_dir=[]
+          for(var i = 0; i < ll; i++){
+            var item = items[i];
+            var path_=item.name.split('/')
+            function add_to_scruct(j,path_,item,struct,new_items){
+              if(path_.length-1==j){
+                if(item.type=='file'){
+                  item['name']=path_[j];
+                  new_items.push(item)
+                }
+              }else{
+                if(!struct[path_[j]]){
+                  new_item = {
+                    name:path_[j],
+                    type:'dir',
+                    items:[]
+                  }
+                  var k = new_items.length;
+                  if (new_items.length==0 || new_items[new_items.length-1].type=='dir'){  
+                    new_items.push(new_item)
+                  }else{
+                    for (k =0; k<new_items.length;k++){
+                      if (new_items[k].type=='file'){
+                        new_items.splice(k, 0, new_item);
+                        break;
+                      }
+                    }
+                  }
+                  struct[path_[j]]={id:k,items:[]}
+                }
+
+                rez=add_to_scruct(j+1,path_,item,struct[path_[j]].items,new_items[struct[path_[j]].id].items);
+                struct[path_[j]].items=rez[0]
+                new_items[struct[path_[j]].id].items=rez[1]
+              }
+              return [struct,new_items];
+            }
+            rez=add_to_scruct(0,path_,item,new_struct,new_items);
+            new_struct=rez[0]
+            new_items=rez[1]
+          }
+          items=new_items
+
+          var list = document.createElement("ul");
+          parent.appendChild(list);
+          var ll = items.length;
+          for(var i = 0; i < ll; i++){
+            var item = items[i];
+            var itemEl;
+            if(item.type === "file"){
+              itemEl = createTreeLeaf(path, item.name, item.size);
+            } else {
+              itemEl = createTreeBranch(path, item);
+            }
+            list.appendChild(itemEl);
+          }
+
+        }
+
         function isTextFile(path){
           var ext = /(?:\.([^.]+))?$/.exec(path)[1];
           if (ext !== undefined){
@@ -707,34 +776,57 @@ the sketch after each change to this file.
           return leaf;
         }
   
-        function createTreeBranch(parentPath, name, disabled){
+        function createTreeBranch(path, item, disabled){
           var leaf = document.createElement("li");
-          leaf.id = ((parentPath == "/")?"":parentPath)+"/"+name;          
           var check = document.createElement("input");
+          var name=item.name;
           check.type = "checkbox";
-          if (typeof disabled !== "undefined" && disabled) check.disabled = "disabled";
+          path=(((path == "/") ? "" : path) + "/" + name);//.toLowerCase();
+          check.id = path+"/";
+          if(typeof disabled !== "undefined" && disabled) check.disabled = "disabled";
           leaf.appendChild(check);
           var label = document.createElement("label");
-          label.textContent = name;
+          label.for = check.id;
+          label.textContent = name;//.toLowerCase();
           leaf.appendChild(label);
-          check.onchange = function(e){
-            if (check.checked){
-              httpList(leaf.id);
+
+          if(item.items){
+            var items=item.items;
+            var list = document.createElement("ul");
+            leaf.appendChild(list);
+            var ll = items.length;
+            for(var i = 0; i < ll; i++){
+              var item_ = items[i];
+              var itemEl;
+              if(item_.type === "file"){
+                itemEl = createTreeLeaf(path, item_.name, item_.size);
+              } else {
+                itemEl = createTreeBranch(path, item_);
+              }
+              list.appendChild(itemEl);
             }
-          };
+          }
+
+
+          /*check.onchange = function(e){
+            if(check.checked){
+              if(leaf.childNodes.length == 3) leaf.removeChild(leaf.childNodes[2]);
+              httpGet(leaf, check.id);
+            }
+          };*/
           label.onclick = function(e){
-            if (!check.checked){
+            if(!check.checked){
               check.checked = true;
-              httpList(leaf.id);
-            } 
-            else {
+              /*if(leaf.childNodes.length == 3) leaf.removeChild(leaf.childNodes[2]);
+              httpGet(leaf, check.id);*/
+            } else {
               check.checked = false;
             }
           };
-          leaf.oncontextmenu = function(e){
+          label.oncontextmenu = function(e){
             e.preventDefault();
             e.stopPropagation();
-            showContextMenu(e, leaf.id, false);
+            showContextMenu(e, check.id, false);
           }
           return leaf;
         }
@@ -827,21 +919,7 @@ the sketch after each change to this file.
             setLoading(false);
             if (req.status != 200) showHttpError(req);
             else {
-               // Remove previous child list, if any
-              var parentEl = document.getElementById(parentPath);
-              if (parentEl) {
-                var lastChild = parentEl.lastElementChild;
-                if (lastChild && lastChild.tagName == "UL") parentEl.removeChild(lastChild);
-              }
-              // And reinsert the received ones instead
-              addFileNodes(parentPath, JSON.parse(req.responseText));
-              if (document.getElementById(parentPath).childNodes[0].checked !== undefined) {
-                document.getElementById(parentPath).childNodes[0].checked = true;              
-              }
-              // If there are more folders to refresh, go ahead
-              if (remainingPaths && remainingPaths.length) {
-                listPaths(remainingPaths);
-              }
+              addList(document.getElementsByClassName('css-treeview')[0], '/', JSON.parse(xmlHttp.responseText));
             }
           }
         }

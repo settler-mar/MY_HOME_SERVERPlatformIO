@@ -33,7 +33,6 @@ void BaseModule::val(JsonDocument& root){
 }
 
 void addModel(BaseModule* model){
-    //Serial.println("add model");
     to_debug(3,"add model",model->get_name());
     if (!_lastModel) {
       _firstModel = model;
@@ -50,14 +49,11 @@ void addModel(BaseModule* model){
 void sensorModel(BaseModule* model){
     if(!model){
       _lastSensor = _firstModel;
-      //Serial.println("++++++++++++++++++++++");
       return;
     }
-    //Serial.println(model->get_name());
     if(model->sensor()){
       _lastSensor = model->next();
       if (!_lastSensor) _lastSensor = _firstModel;
-      //Serial.println(".....................");
     }else{
       sensorModel(model->next());
     }
@@ -66,10 +62,8 @@ void sensorModel(BaseModule* model){
 
 void loopModel(BaseModule* model){
     if(!model){
-      Serial.println("-------------");
       return;
     }
-    //Serial.println(model->get_name());
     model->loop();
     loopModel(model->next());
 }

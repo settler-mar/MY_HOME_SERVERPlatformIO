@@ -1,3 +1,5 @@
+#define ESP32
+
 #ifdef ESP32
   //#define CONFIG_DISABLE_HAL_LOCKS
   //#define TWO_CORE

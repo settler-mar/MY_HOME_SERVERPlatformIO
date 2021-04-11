@@ -937,7 +937,10 @@ void SCREEN::dataIn(String addr,String val,String addr08,byte j){
       Serial.print(i);
       Serial.print(" ");
       Serial.println(cmd[i]);*/
-
+      Serial.print("runCMD ");
+      Serial.print(v);
+      Serial.print(" ");
+      Serial.println(cmd[i]);
       if(v!=0 and cmd[i]!=""){
         runCMD(cmd[i]);
       }
