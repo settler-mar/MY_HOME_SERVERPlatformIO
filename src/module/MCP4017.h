@@ -65,7 +65,7 @@ void MCP4017::configJson(){
 void MCP4017::load(){
   File configFile = FileFS.open("/config/"+url+".json", "r");
   if (!configFile) {
-    to_debug(3,"Failed to open WS-DIDGI config file for reding");
+    to_debug(3,"Failed to open mcp4017 config file for reding");
     return;
   }
   
@@ -74,7 +74,7 @@ void MCP4017::load(){
   String line = configFile.readStringUntil('\n');
   deserializeJson(root, line);
   if (root.isNull()) {
-    to_debug(3,"WS didgi read cofig","parseObject() failed");
+    to_debug(3,"mcp4017 read cofig","parseObject() failed");
     return;
   }
 

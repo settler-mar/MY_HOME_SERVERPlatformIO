@@ -102,11 +102,7 @@ void DataSet(BaseModule* model,String addr,String val_s,String addr08,byte j){
 }
 
 void DataSetStart(String addr,String val_s, String  addr_str08,byte j){
-  if(FileFS.exists("/addr/"+addr)){
-    File file = FileFS.open("/addr/"+addr, "w");
-    file.print(val_s);
-    file.close();
-  }  
+  updateLocalStore(addr,val_s);
 
   DataSet(_firstModel,addr,val_s, addr_str08, j);
 }
@@ -181,6 +177,7 @@ String localValueBase[localAddrMaxCnt];
 int localValueCnt = 0;
 
 void startInitAddrArhive(){
+  loopInitAddrArhive(_firstModel);
 }
 
 int arhiveGetId(String addr){
@@ -193,11 +190,15 @@ int arhiveGetId(String addr){
 }
 
 void addAddrArhive(String addr,bool onLoad, String value){
+  Serial.print("-- addAddrArhive ");
+  Serial.println(addr);
   if(arhiveGetId(addr)==-1){
     if(localValueCnt==localAddrMaxCnt){
       to_debug(3,"Loacal store full!!!");
       return;
     }
+    Serial.print("-- add ");
+    Serial.println(addr);
     localAddrBase[localValueCnt]=addr;
     localValueBase[localValueCnt]=value;
     localValueCnt++;
@@ -210,6 +211,13 @@ String getAddrArhive(String addr){
     return "-";
   }
   return localValueBase[i];
+}
+
+void updateLocalStore(String addr, String val){
+  int i = arhiveGetId(addr);
+  if(i >= 0){
+    localValueBase[i] = val;
+  }
 }
 
 /*

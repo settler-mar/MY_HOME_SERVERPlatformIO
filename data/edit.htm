@@ -53,6 +53,9 @@ the sketch after each change to this file.
       .css-treeview input {
         position: absolute;
         opacity: 0;
+        outline: none;
+        text-decoration: none;
+        border: 0;
       }
       .css-treeview {
         font-size: 14px;
@@ -157,7 +160,7 @@ the sketch after each change to this file.
         width: 20%;
         padding: 8px;
         overflow: overlay;
-        background: #1d2021;
+        background: #444444;
       }
       #editor, #preview {
         position: absolute;
@@ -919,7 +922,12 @@ the sketch after each change to this file.
             setLoading(false);
             if (req.status != 200) showHttpError(req);
             else {
-              addList(document.getElementsByClassName('css-treeview')[0], '/', JSON.parse(xmlHttp.responseText));
+              var parentEl = document.getElementById(parentPath);
+              if (parentEl) {
+                var lastChild = parentEl.lastElementChild;
+                if (lastChild && lastChild.tagName == "UL") parentEl.removeChild(lastChild);
+              }
+              addList(parentEl, parentPath, JSON.parse(xmlHttp.responseText));
             }
           }
         }

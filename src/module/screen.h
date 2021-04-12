@@ -816,6 +816,7 @@ void SCREEN::drowMenu(JsonVariant& menu, bool isMenu){
 
 
 void SCREEN::initAddrArhive(){
+  Serial.println("--Start init screan--");
   #ifdef ESP32
     File dir = FileFS.open("/screen");
   #else
@@ -825,7 +826,7 @@ void SCREEN::initAddrArhive(){
     String data;
 
     #ifdef ESP32
-      File f = FileFS.open(dir.name(), "r");
+      File f = FileFS.open(file.name(), "r");
     #else
       File f = FileFS.open(dir.fileName(), "r");
     #endif
@@ -869,7 +870,6 @@ void SCREEN::loop(){
       loadScreen(standby_screen);
     }
   }
-
 }
 
 void SCREEN::menuItem(JsonDocument& root){

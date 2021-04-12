@@ -27,6 +27,7 @@ void startInitAddrArhive();
 void addAddrArhive(String addr,bool onLoad = true, String value = "-");
 String getAddrArhive(String addr);
 float getAddrArhiveF(String addr);
+void updateLocalStore(String, String);
 
 BaseModule*  _firstModel=nullptr;
 BaseModule*  _lastModel=nullptr;
