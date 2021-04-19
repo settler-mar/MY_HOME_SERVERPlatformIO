@@ -1,5 +1,16 @@
 #include <U8g2lib.h>
 
+#ifndef rotX
+  //#define cos_(x)x-x*x*x/6
+  #define rotXr(cx, r, rad) cx + (r) * cos(rad+PI)
+  #define rotX(cx, r, degrees) rotXr(cx,r,2 * PI * (degrees/2.0 + 90)/180)
+#endif
+
+#ifndef rotY
+  #define rotYr(cy, r, rad) cy + (r) * sin(rad+PI)
+  #define rotY(cy, r, degrees) rotYr(cy, r, 2 * PI * (degrees/2.0 + 90)/180);
+#endif
+
 //SCREEN_TYPE u8g2(SCREEN_ROTATE, /* clock=*/ SCL, /* data=*/ SDA, /* reset=*/ U8X8_PIN_NONE);
 // https://p3dt.net/post/2019/09/17/simple-ui-elements.html
 // https://p3dt.net/u8g2sim/
@@ -26,16 +37,17 @@ class SCREEN : public BaseModule {
     void renderJson(JsonVariant&);
     void drowWIFI(int x, int y);
     void drowMenu(JsonVariant& root,bool isMenu = true);
+    void drawDisc(uint8_t x,uint8_t y,uint8_t r,float a,float a1);
+    void drawArc(uint8_t x,uint8_t y,uint8_t r,float a,float a1);
+
     void addAddr(String);
     void setFont(int size = 5);
     void setFont(String);
-    void runCMD(String);
+    void setParamBtn(byte, byte, ArduinoJson::JsonObject&);
+    void runCMD(String,byte = 0);
 
-
-    int rotX(int cx, int r, int degrees);
-    int rotY(int cy, int r, int degrees);
-    void gauge(uint8_t x, uint8_t y, uint8_t r, uint8_t percent);
-    void gauge(uint8_t x, uint8_t y, uint8_t r, float minVal,float maxVal,float value);
+    void gauge(uint8_t x, uint8_t y, uint8_t r, float percent,float a,float a1,int mode);
+    void gauge(uint8_t x, uint8_t y, uint8_t r, float minVal,float maxVal,float value,int a,int a1,int mode);
 
     void button(int x, int y, int w, String str);
     void switch_(int x, int y, int w, int h, boolean val);
@@ -56,22 +68,23 @@ class SCREEN : public BaseModule {
     int standby_time = 0;
     int standby_timer = 0;
 
-    String btn[5];
-    String cmd[5];
+    String btn[SCREEN_BTN];
+    String cmd[SCREEN_BTN];
     int pageI = 0;
     int pageI_last = 0;
+    byte isMenu = 0;
 
     byte neadRedraw = 0;
 
     String screen_addr[30];
     byte addr_count = 0;
 
-    int cmdHere = -1;
-    float min = 0;
-    float max = 100;
-    float step =  10;
-    String cmdStr = "";
-    String cmdVal = "";
+    int cmdHere[SCREEN_BTN];
+    float min[SCREEN_BTN];
+    float max[SCREEN_BTN];
+    float step[SCREEN_BTN];
+    String cmdStr[SCREEN_BTN];
+    String cmdVal[SCREEN_BTN];
     //DynamicJsonDocument addrInScreen(1024);
 };
 
@@ -81,21 +94,29 @@ SCREEN::SCREEN(String _name){
   configJson();
   load();
   u8g2.begin();
+
+  Width = u8g2.getDisplayWidth();
+  Height = u8g2.getDisplayHeight();
+
   u8g2.clearBuffer();
 
   u8g2.setFont(u8g2_font_6x12_tr);
   u8g2.setDrawColor(1);
   u8g2.drawUTF8(2,10,"Loading...");
+  uint8_t x = Width/2;
+  uint8_t y = Height/2;
+  u8g2.drawCircle(x, y, 20, U8G2_DRAW_LOWER_LEFT);
+  u8g2.drawCircle(x, y, 20, U8G2_DRAW_LOWER_RIGHT);   
+  u8g2.drawTriangle(x-25,y-15, x-12,y-12, x-8,y);
+  u8g2.drawTriangle(x+25,y-15, x+12,y-12, x+8,y);
+  u8g2.drawTriangle(x-5,y-5, x+5,y-5, x,y+10);
   u8g2.sendBuffer();
-
-  Width = u8g2.getDisplayWidth();
-  Height = u8g2.getDisplayHeight();
 
   init();
 }
 
 void SCREEN::addAddr(String addr){
-  if(addr.length()<5)return;
+  if(addr.length() < 3)return;
   for (int i = 0; i < addr_count; i++){
     if(screen_addr[i]==addr){
       return;
@@ -124,6 +145,8 @@ void SCREEN::configJson(){
   JSON["url"]="/"+url;
 
   addProtocolList(JSON);
+  setMaxListLen(JSON,SCREEN_BTN);
+
   JsonObject variant = JSON.createNestedObject("variant_list");
   {
     JsonObject var = variant.createNestedObject("screens");
@@ -159,7 +182,7 @@ void SCREEN::configJson(){
 }
 
 void SCREEN::load(){
-  for(byte i = 0; i<5; i++){
+  for(byte i = 0; i<SCREEN_BTN; i++){
     btn[i] = "lbtn."+String(i);
   }
 
@@ -178,7 +201,7 @@ void SCREEN::load(){
     return;
   }
 
-  for(byte i = 0; i<5; i++){
+  for(byte i = 0; i<SCREEN_BTN; i++){
     btn[i] = root["btn_"+String(i)].as<String>();
   }
   standby_screen = root["standby_screen"].as<String>();
@@ -189,7 +212,7 @@ void SCREEN::load(){
 bool SCREEN::save(){
   DynamicJsonDocument root(1024);
 
-  for(byte i = 0; i<5; i++){
+  for(byte i = 0; i<SCREEN_BTN; i++){
     root["btn_"+String(i)] = btn[i];
   }
   root["standby_screen"] = standby_screen;
@@ -207,7 +230,7 @@ bool SCREEN::save(){
   return true;
 }
 
-void SCREEN::runCMD(String cmd){
+void SCREEN::runCMD(String cmd, byte i){
   if(cmd == "down"){
     pageI++;
     neadRedraw = 2;
@@ -219,41 +242,42 @@ void SCREEN::runCMD(String cmd){
     return;
   }
 
-  Serial.print(cmd+" "+String(cmdHere)+"  ");
-  if(cmd == "inc" and cmdHere == 1){
-    float val = getAddrArhiveF(cmdStr);
-    val += step;
-    if(val>max)val=max;
-    Serial.println(cmdStr+" "+String(val));
-    pub_value(cmdStr,String(val));
+  // Serial.print(cmd+" "+String(cmdHere[i])+"  ");
+  if(cmd == "inc" and cmdHere[i] == 1){
+    float val = getAddrArhiveF(cmdStr[i]);
+    val += step[i];
+    if(val>max[i])val=max[i];
+    // Serial.println(cmdStr[i]+" "+String(val));
+    pub_value(cmdStr[i],String(val));
     return;
   }
-  if(cmd == "dec" and cmdHere == 1){
-    float val = getAddrArhiveF(cmdStr);
-    val -= step;
-    if(val<min)val=min;
-    Serial.println(cmdStr+" "+String(val));
-    pub_value(cmdStr,String(val));
+  if(cmd == "dec" and cmdHere[i] == 1){
+    float val = getAddrArhiveF(cmdStr[i]);
+    val -= step[i];
+    if(val<min[i])val=min[i];
+    // Serial.println(cmdStr[i]+" "+String(val));
+    pub_value(cmdStr[i],String(val));
     return;
   }
   if(cmd == "enter"){
-    if(cmdHere == 2){
-      Serial.println(cmdStr+" "+cmdVal);
-      pub_value(cmdStr,cmdVal);
+    if(cmdHere[i] == 2){
+      // Serial.println(cmdStr[i]+" "+cmdVal[i]);
+      pub_value(cmdStr[i],cmdVal[i]);
     }
-    if(cmdHere == 3){
-      Serial.println(cmdStr);
-      loadScreen(cmdStr);
+    if(cmdHere[i] == 3){
+      // Serial.println(cmdStr[i]);
+      loadScreen(cmdStr[i]);
     }
-    if(cmdHere == 4){
-      float val = getAddrArhiveF(cmdStr);
-      Serial.println(cmdStr+" "+String(val));
-      pub_value(cmdStr,val==0?"255":"0");
+    if(cmdHere[i] == 4){
+      float val = getAddrArhiveF(cmdStr[i]);
+      // Serial.println(cmdStr[i]+" "+String(val));
+      pub_value(cmdStr[i],val==0?"255":"0");
     }
+    // Serial.println();
     return;
   }
 
-  Serial.println(" none");
+  // Serial.println(" none");
 }
 
 void SCREEN::loadScreen(String name){
@@ -262,15 +286,21 @@ void SCREEN::loadScreen(String name){
   }
   boolean inNewScreen = false;
   if(lastScreen != name){
-    Serial.print("loadScreen  ");
-    Serial.print(lastScreen);
-    Serial.print(" -> ");
-    Serial.println(name);
+    to_debug(3,"loadScreen",name);
     pageI = 0;
     pageI_last = -1;
-    cmdHere = -1;
     lastScreen = name;
     inNewScreen = true;
+    isMenu = 0;
+
+    for (byte j=0;j<SCREEN_BTN;j++){
+      cmdHere[j] = -1;
+      min[j] = 0;
+      max[j] = 100;
+      step[j] =  10;
+      cmdStr[j] = "";
+      cmdVal[j] = "";
+    }
   }
   //StaticJsonBuffer<200> jsonBuffer;
   //addrInScreen = jsonBuffer.createNestedArray();
@@ -292,9 +322,15 @@ void SCREEN::loadScreen(String name){
   addr_count = 0;
 
   if(inNewScreen){
-    for(byte i = 0; i<5; i++){
-      if(JSON.containsKey("cmd"+String(i))){
-        cmd[i] = JSON["cmd"+String(i)].as<String>();
+    for(byte i = 0; i<SCREEN_BTN; i++){
+      String key="btn"+String(i);
+      if(JSON.containsKey(key)){
+        cmd[i] = JSON[key]["cmd"].as<String>();
+        JsonObject item = JSON[key];
+        if (item.containsKey("type")){
+          byte type = StringToInt(item["type"].as<String>());
+          setParamBtn(i,type,item);
+        }
       }else{
         cmd[i] = "";
       }
@@ -324,6 +360,7 @@ void SCREEN::loadScreen(String name){
 
   if(JSON["type"]=="menu"){
     JsonVariant menu = JSON["menu"];
+    isMenu = 1;
     drowMenu(menu);
   }
   if(JSON["type"]=="list"){
@@ -365,7 +402,7 @@ void SCREEN::progressbar(int x, int y, int w, int h, float minVal,float maxVal,f
 
 void SCREEN::progressbar(int x, int y, int w, int h, float value) {
     u8g2.drawFrame(x, y, w,  h);
-    u8g2.drawBox(x + 2, y + 2, (w - 4) * value,  h - 3);
+    u8g2.drawBox(x + 2, y + 2, (w - 4) * value,  h - 4);
 }
 
 void SCREEN::renderJson(JsonVariant& array){
@@ -502,13 +539,16 @@ void SCREEN::renderJson(JsonVariant& array){
     }
 
     if(item["type"]=="gauge"){
-      uint8_t x = item.containsKey("x")?StringToInt(item["x"]):Width/2;
-      uint8_t y = item.containsKey("y")?StringToInt(item["y"]):Height-1;
-      uint8_t r = item.containsKey("r")?StringToInt(item["r"]):Height-2;
+      uint8_t x = item.containsKey("x")?StringToInt(item["x"]):Height-5;
+      uint8_t y = item.containsKey("y")?StringToInt(item["y"]):Width/2-5;
+      uint8_t r = item.containsKey("r")?StringToInt(item["r"]):Height-8;
       float minVal = item.containsKey("min")?StringToFloat(item["min"]):0;
       float maxVal = item.containsKey("max")?StringToFloat(item["max"]):100;
+      int a = item.containsKey("a0")?StringToInt(item["a0"]):0;
+      int a1 = item.containsKey("a1")?StringToInt(item["a1"]):180;
+      int mode = item.containsKey("mode")?StringToInt(item["mode"]):109;
       float v = StringToFloat(value);
-      gauge(x, y, r, minVal, maxVal, v);
+      gauge(x, y, r, minVal, maxVal, v, a, a1, mode);
       continue;
     }
 
@@ -534,60 +574,102 @@ void SCREEN::renderJson(JsonVariant& array){
   }
 }
 
-int SCREEN::rotX(int cx, int r, int degrees) {
-    return cx + (r - 2) * cos(2*PI * (degrees / 360) - PI);
-}
-int SCREEN::rotY(int cy, int r, int degrees) {
-    return cy + (r - 2) * sin(2*PI * (degrees / 360) - PI);
-}
-
-void SCREEN::gauge(uint8_t x, uint8_t y, uint8_t r, float minVal,float maxVal,float value) {
+void SCREEN::gauge(uint8_t x, uint8_t y, uint8_t r, float minVal,float maxVal,float value,int a,int a1,int mode) {
   if (value > maxVal) value = maxVal;
   if (value < minVal) value = minVal;
-  uint8_t degrees = 180 * (value-minVal) / (maxVal-minVal);
-  gauge(x, y,r,degrees);
+
+
+  float a_ = float(a)/57.32;
+  float a1_ = float(a1)/57.32;;
+
+  float degrees = a_ + (a1_-a_) * (value-minVal) / (maxVal-minVal);
+  gauge(x, y,r,degrees,a_,a1_,mode);
 }
 
-void SCREEN::gauge(uint8_t x, uint8_t y, uint8_t r, uint8_t degrees) {
-    uint8_t rx = x + r;
-    uint8_t ry = y + r;
- 
-    // draw the outer circle segments
-    u8g2.drawCircle(rx, ry, r, U8G2_DRAW_UPPER_LEFT);
-    u8g2.drawCircle(rx, ry, r, U8G2_DRAW_UPPER_RIGHT);
-    u8g2.drawCircle(rx, ry, r - (r/8), U8G2_DRAW_UPPER_LEFT);
-    u8g2.drawCircle(rx, ry, r - (r/8), U8G2_DRAW_UPPER_RIGHT);
- 
-    // draw the inner disc segments
-    u8g2.drawDisc(rx, ry, r/4, U8G2_DRAW_UPPER_RIGHT);
-    u8g2.drawDisc(rx, ry, r/4, U8G2_DRAW_UPPER_LEFT);
+void SCREEN::gauge(uint8_t x, uint8_t y, uint8_t r, float degrees, float a, float a1,int mode) {
 
     // the needle
-    uint8_t px = rotX(rx, r - r/8, degrees);
-    uint8_t py = rotY(ry, r - r/8, degrees);
-    u8g2.drawLine(rx, ry, px, py);
+    if (mode & 1){
+      uint8_t px = rotXr(x, r - r/8, degrees);
+      uint8_t py = rotYr(y, r - r/8, degrees);
 
-   
-    // long ticks
-    for (int n = 0; n <= 180; n+=30) {
-        int x1 = rotX(rx, r, n);
-        int y1 = rotY(ry, r, n);
-        int x2 = rotX(rx, r - (r/4), n);
-        int y2 = rotY(ry, r - (r/4), n);
+      uint8_t px1 = rotXr(x, r/3, degrees-0.2);
+      uint8_t py1 = rotYr(y, r/3, degrees-0.2);
 
-        u8g2.drawLine(x1, y1, x2, y2);
+      uint8_t px2 = rotXr(x, r/3, degrees+0.2);
+      uint8_t py2 = rotYr(y, r/3, degrees+0.2);
+
+      u8g2.drawTriangle(px,py, px1,py1, px2,py2);
+    }
+    
+    if (mode & 2){
+      uint8_t px = rotXr(x, r - r/8, degrees);
+      uint8_t py = rotYr(y, r - r/8, degrees);
+
+      u8g2.drawLine(x,y,px,py);
+    }
+    //u8g2.drawLine(0,y,100,y);
+    //u8g2.drawLine(x,100,x,0);
+
+    if (mode & 4){
+      // draw the outer circle segments
+      drawArc(x,y,r,a,a1);
+    // u8g2.drawCircle(rx, ry, r, U8G2_DRAW_UPPER_LEFT);
+    // u8g2.drawCircle(rx, ry, r, U8G2_DRAW_UPPER_RIGHT);      
+    }
+    if (mode & 8){
+      drawArc(x,y,r-r/8,a,a1);
+    // u8g2.drawCircle(rx, ry, r - (r/8), U8G2_DRAW_UPPER_LEFT);
+    // u8g2.drawCircle(rx, ry, r - (r/8), U8G2_DRAW_UPPER_RIGHT);      
     }
 
-    // short ticks
-    for (int n = 0; n <= 180; n+=5) {
-        int x1 = rotX(rx, r, n);
-        int y1 = rotY(ry, r, n);
-        int x2 = rotX(rx, r - (r/16), n);
-        int y2 = rotY(ry, r - (r/16), n);
+    if (mode & 16){
+      // draw the inner disc segments
+      //u8g2.drawDisc(rx, ry, r/4, U8G2_DRAW_UPPER_RIGHT);
+      //u8g2.drawDisc(rx, ry, r/4, U8G2_DRAW_UPPER_LEFT);
+      drawDisc(x,y,r/4,a,a1);
+    }
+  
+    if (mode & 32){
+      // long ticks
+      float d = (a1-a)/6;
+      if(d>0){
+        for (float n = a; n <= a1; n+=d) {
+            float x1 = rotXr(x, r, n);
+            float y1 = rotYr(y, r, n);
+            float x2 = rotXr(x, r - (r/4), n);
+            float y2 = rotYr(y, r - (r/4), n);
+            u8g2.drawLine(x1, y1, x2, y2);
+        }
+      }
+    }
 
-        u8g2.drawLine(x1, y1, x2, y2);
+    if (mode & 64){
+      // short ticks
+      float d=(a1-a)/26;
+      if(d>0){
+        for (float n = a; n <= a1; n+=d) {
+            float x1 = rotXr(x, r, n);
+            float y1 = rotYr(y, r, n);
+            float x2 = rotXr(x, r - 3, n);
+            float y2 = rotYr(y, r - 3, n);
+
+            u8g2.drawLine(x1, y1, x2, y2);
+        }
+      }
+    }
+
+    if (mode & 128){
+      for (int i = 1; i<6; i++) {
+        drawArc(x,y,r-i,a,degrees);
+      }
+    }
+
+    if (mode & 256){
+      drawDisc(x,y,r-2,a,degrees);
     }
 }
+
 
 void SCREEN::setFont(String name){
 
@@ -654,6 +736,45 @@ void SCREEN::drowWIFI(int x, int y){
   for (byte i = 0; i < value; i++) {
     u8g2.drawCircle(x,y,i*3, U8G2_DRAW_UPPER_RIGHT);
   }
+}
+
+void SCREEN::drawArc(uint8_t x,uint8_t y,uint8_t r,float a,float a1) {
+    float d = (float)r / 200;
+    if (d==0)return;
+    uint8_t x1 = rotXr(x,r,a);
+    uint8_t y1 = rotYr(y,r,a);
+    uint8_t x2 = x1;
+    uint8_t y2 = y1;
+
+    for(a+=d;a<a1;a+=d){
+        x1 = rotXr(x,r,a);
+        y1 = rotYr(y,r,a);
+        u8g2.drawLine(x1,y1,x2,y2);
+        x2 = x1;
+        y2 = y1;
+    }
+    x1 = rotXr(x,r,a1);
+    y1 = rotYr(y,r,a1);
+    u8g2.drawLine(x1,y1,x2,y2);
+}
+
+void SCREEN::drawDisc(uint8_t x,uint8_t y,uint8_t r,float a,float a1) {
+    float d = (float)r / 80;
+    if (d==0)return;
+    uint8_t x1 = rotXr(x,r,a);
+    uint8_t y1 = rotYr(y,r,a);
+    uint8_t x2 = x1;
+    uint8_t y2 = y1;
+    for(a+=d;a<a1;a+=d){
+        x1 = rotXr(x,r,a);
+        y1 = rotYr(y,r,a);
+        u8g2.drawTriangle(x1,y1,x2,y2, x,y);
+        x2 = x1;
+        y2 = y1;
+    }
+    x1 = rotXr(x,r,a1);
+    y1 = rotYr(y,r,a1);
+    u8g2.drawTriangle(x1,y1,x2,y2, x,y);
 }
 
 void SCREEN::drowMenu(JsonVariant& menu, bool isMenu){
@@ -787,36 +908,38 @@ void SCREEN::drowMenu(JsonVariant& menu, bool isMenu){
     y+=lineH;
     
     if(isMenu and pageI==i and pageI != pageI_last){
-      cmdHere = selEl;
-      //item.printTo(Serial);
-      //Serial.println("Set cmdHere "+String(cmdHere));
-      if(selEl==0) continue;
-
-      if(selEl==1){
-        min = item.containsKey("min")?StringToFloat(item["min"]):0;
-        max = item.containsKey("max")?StringToFloat(item["max"]):100;
-        step = item.containsKey("step")?StringToFloat(item["step"]):10;
-        cmdStr = item.containsKey("addr")?item["addr"].as<String>():"";        
-      }
-      if(selEl==2){
-        cmdStr = item.containsKey("addres")?item["addres"].as<String>():"";
-        cmdVal = item.containsKey("val")?item["val"].as<String>():"";  
-      }
-      if(selEl==3){
-        cmdStr = item.containsKey("screen")?item["screen"].as<String>():"";
-      }
-
-      if(selEl==4){
-        cmdStr = item.containsKey("addr")?item["addr"].as<String>():"";
-      }
+      setParamBtn(0,selEl,item);
     }
   }
   pageI_last = pageI;
 }
 
+void SCREEN::setParamBtn(byte i,byte selEl,JsonObject& item){
+  cmdHere[i] = selEl;
+  //item.printTo(Serial);
+  //Serial.println("Set cmdHere "+String(cmdHere));
+  if(selEl==0) return;
+
+  if(selEl==1){
+    min[i] = item.containsKey("min")?StringToFloat(item["min"]):0;
+    max[i] = item.containsKey("max")?StringToFloat(item["max"]):100;
+    step[i] = item.containsKey("step")?StringToFloat(item["step"]):10;
+    cmdStr[i] = item.containsKey("addr")?item["addr"].as<String>():"";        
+  }
+  if(selEl==2){
+    cmdStr[i] = item.containsKey("addres")?item["addres"].as<String>():"";
+    cmdVal[i] = item.containsKey("val")?item["val"].as<String>():"";  
+  }
+  if(selEl==3){
+    cmdStr[i] = item.containsKey("screen")?item["screen"].as<String>():"";
+  }
+  if(selEl==4){
+    cmdStr[i] = item.containsKey("addr")?item["addr"].as<String>():"";
+  }
+}
 
 void SCREEN::initAddrArhive(){
-  Serial.println("--Start init screan--");
+  //Serial.println("--Start init screan--");
   #ifdef ESP32
     File dir = FileFS.open("/screen");
   #else
@@ -884,16 +1007,29 @@ bool SCREEN::config_http(String url_){
   DynamicJsonDocument root(1024);
 
   if (server.hasArg("standby_screen")){
-    for(byte i = 0; i<5; i++){
-      btn[i] = server.arg("btn_"+String(i));
+    for(byte i = 0; i<SCREEN_BTN; i++){
+      btn[i] = "";
     }
+    int btn_cnt = 0;
+    for (byte i = 0; i < server.args(); i++ ) {
+      String name_t = server.argName ( i );
+
+      if(name_t=="btn" || name_t=="btn[]"){
+        btn[btn_cnt] = server.arg ( i );
+        btn_cnt++;
+        if (btn_cnt>=SCREEN_BTN) break;
+        continue;
+      }      
+    }
+
     lastScreen = server.arg("lastScreen");
     standby_screen = server.arg("standby_screen");
     standby_time = StringToInt(server.arg("standby_time"));
   }
 
-  for(byte i = 0; i<5; i++){
-    root["btn_"+String(i)] = btn[i];
+  JsonArray btns = root.createNestedArray("btn");
+  for(byte i = 0; i<SCREEN_BTN; i++){
+    btns.add(btn[i]);
   }
   root["lastScreen"] = lastScreen;
   root["standby_screen"] = standby_screen;
@@ -927,29 +1063,22 @@ void SCREEN::val(JsonDocument& root){
 }
 
 void SCREEN::dataIn(String addr,String val,String addr08,byte j){
-  for(byte i = 0; i<5; i++){
+  for(byte i = 0; i<SCREEN_BTN; i++){
     if(btn[i]==addr){
       int v = StringToInt(val);
-      /*Serial.print(addr);
-      Serial.print(" ");
-      Serial.print(v!=0?"true":"false");
-      Serial.print(" ");
-      Serial.print(i);
-      Serial.print(" ");
-      Serial.println(cmd[i]);*/
-      Serial.print("runCMD ");
-      Serial.print(v);
-      Serial.print(" ");
-      Serial.println(cmd[i]);
       if(v!=0 and cmd[i]!=""){
-        runCMD(cmd[i]);
+        if(cmdHere[i] < 1 && isMenu){
+          runCMD(cmd[i]);
+        }else{
+          runCMD(cmd[i], i);
+        }
       }
       standby_timer = standby_time*T_PERIOD;
       return;
     };
   }
 
-  if(addr.length()<5)return;
+  if(addr.length()<3)return;
   for (int i = 0; i < addr_count; i++){
     if(screen_addr[i]==addr){
       neadRedraw = 2;

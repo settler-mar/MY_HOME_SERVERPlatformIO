@@ -1,10 +1,10 @@
 {
   "type":"menu",
-  "cmd0":"dec",
-  "cmd1":"up",
-  "cmd2":"enter",
-  "cmd3":"down",
-  "cmd4":"inc",
+  "btn0":{"cmd":"dec"},
+  "btn1":{"cmd":"up"},
+  "btn2":{"cmd":"enter"},
+  "btn3":{"cmd":"down"},
+  "btn4":{"cmd":"inc"},
   "menu":{
     "items":[
       {"title":"Время","addr":"lclock.time"},

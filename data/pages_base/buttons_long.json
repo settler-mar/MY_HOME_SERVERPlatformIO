@@ -1,0 +1,60 @@
+{
+  "type":"form",
+  "url":"modes",
+  "types":{
+    "input":[
+      {
+        "type":"addr_out",
+        "title":"addr",
+        "name": "@parent"
+      },
+      {
+        "type":"input",
+        "title":"off state",
+        "name":"off_st"
+      }
+    ]
+  },
+  "data":[
+    {
+      "type":"addr_out",
+      "title":"addr out state",
+      "name":"addr_out"
+    },
+    {
+      "type":"multiinput",
+      "title":"Button",
+      "name":"input",
+      "maxLine":3,
+      "subtype":"input"
+    },
+    {
+      "type" :"select",
+      "title":"Send on click",
+      "variant":{
+        "0":"OFF",
+        "1":"ON"
+      },
+      "name":"start_send"
+      },
+    {
+      "type":"select",
+      "title":"Send method",
+      "name":"method_send",
+      "variant":{
+        "0":"address",
+        "1":"value"
+      }
+    },
+    {
+      "type":"input",
+      "title":"long press time",
+      "name":"long_after"
+    },
+    {
+      "type":"input",
+      "title":"period on long press",
+      "name":"long_period"
+    }
+  ]
+}

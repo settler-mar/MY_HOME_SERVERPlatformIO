@@ -12,6 +12,11 @@
       "name":"time_addr"
     },
     {
+      "type":"addr_out",
+      "title":"time short addres",
+      "name":"time_short_addr"
+    },
+    {
       "type":"text",
       "title":"date",
       "name":"date"
@@ -28,7 +33,7 @@
     },
     {
       "type":"addr_out",
-      "title":"date addres",
+      "title":"date time addres",
       "name":"datetime_addr"
     },
     {

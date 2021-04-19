@@ -190,15 +190,15 @@ int arhiveGetId(String addr){
 }
 
 void addAddrArhive(String addr,bool onLoad, String value){
-  Serial.print("-- addAddrArhive ");
-  Serial.println(addr);
+  //Serial.print("-- addAddrArhive ");
+  //Serial.println(addr);
   if(arhiveGetId(addr)==-1){
     if(localValueCnt==localAddrMaxCnt){
       to_debug(3,"Loacal store full!!!");
       return;
     }
-    Serial.print("-- add ");
-    Serial.println(addr);
+    // Serial.print("-- add ");
+    // Serial.println(addr);
     localAddrBase[localValueCnt]=addr;
     localValueBase[localValueCnt]=value;
     localValueCnt++;

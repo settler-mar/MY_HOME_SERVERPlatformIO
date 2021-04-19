@@ -8,6 +8,7 @@
 //#define NOT_DEVISE_ON_DEBUG // Не грузить перефирию при деаг режиме
 #define SSDP_MODE
 #define HTTP_PORT 80
+//#define TWO_CORE
 
 #define wifi_ssid "MHOME-AP"
 #define wifi_password "12345678"
@@ -51,13 +52,15 @@
 //#define PROGRESS_BAR_NAME {"Progressbar"}
 
 //Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия
-//#define RESENDER {"Resender"}
+#define RESENDER {"Resender"}
 
 // Планировщик
 //#define CRONE_NAME "CRONE"
 
 //Управление кнопками
-//#define BUTTON_CTRL {"test"}
+#define BTN_MIN_INTERVAL 2
+// #define BUTTON_CTRL {"BTN"}
+#define BUTTON_LONG {"BTN LONG"}
 
 // 1 - SI4703
 // 2 - TEA5767
@@ -116,6 +119,7 @@
 
 //PinA PinB Name="encoder"; PinA with interapt
 #define ENCODER_CNT 1
+#define ENCODER_TYPE2
 //#define ENCODER {{13,10,"энкодер"}}
 #define ENCODER {{16,17,"энкодер"}}
 
@@ -184,7 +188,7 @@
 //http://www.kosmodrom.com.ua/el.php?name=MCP4017T-502E_LT
 //http://www.kosmodrom.com.ua/el.php?name=MCP4018T-103E-LT
 //http://www.kosmodrom.com.ua/el.php?name=MCP4017T-503ELT
-#define MCP4017_INIT
+// #define MCP4017_INIT
 //#define MCP4017_NAME "Resist"
 
 //Датчик освещенности
@@ -225,13 +229,14 @@
 //#define ROLLER_BLINDS {{6,8,14,false,11,false,"roller blinds 2"}}
 
 
-//#define TIME_C 2
+#define TIME_C 0 //2
 // 0 - NO RTC
 // URTCLIB_MODEL_DS1307 1
 // URTCLIB_MODEL_DS3231 2
 // URTCLIB_MODEL_DS3232 3
 //#define TIME_C_ADDR 0x68
 
+#define SCREEN_BTN 5
 //#define SCREEN_NAME "OLED"
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_F_SW_I2C - белая полоса справа в 2 px
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_1_SW_I2C - белая полоса справа в 2 px + режит горизонталь

@@ -8,7 +8,7 @@
       "type": "HLine"
     },{
       "type":"text",
-      "addr":"lclock.time",
+      "addr":"lclock.time_sh",
       "font-size": 5,
       "x":5
     }

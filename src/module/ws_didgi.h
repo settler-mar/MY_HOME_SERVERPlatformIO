@@ -38,7 +38,7 @@ class WS_DIDGI : public BaseModule {
 
     boolean dot_stat = false;
 
-    String addr_val = "m/ws_didgi/val";
+    String addr_val = "lclock.time_sh";
     String addr_color = "m/ws_didgi/color";
     String addr_dot = "m/ws_didgi/dot";
     String addr_br = "m/ws_didgi/br";

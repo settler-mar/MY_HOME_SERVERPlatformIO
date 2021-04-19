@@ -215,6 +215,10 @@ byte last_sec, t_sec;
   #include "module/buttons.h"
 #endif
 
+#ifdef BUTTON_LONG
+  #include "module/buttons_long.h"
+#endif
+
 #ifdef MQTT_CLIENT
   void loopMQTT();
   TickerM timerMQTT(loopMQTT, 10000);
@@ -366,6 +370,10 @@ void initModel(){
   #ifdef BUTTON_CTRL
     BUTTON_Model_init();
   #endif
+
+  #ifdef BUTTON_LONG
+    BUTTON_LONG_Model_init();
+  #endif
 }
 /*
 void printFiles() {
@@ -380,7 +388,7 @@ void printFiles() {
 void setup() {
   Serial.begin(UART_SPEAD);
   WiFi.mode(WIFI_OFF);
-  delay(500);
+  delay(20);
 
   //ESP.wdtDisable();
   #ifdef SDA && SCL
@@ -414,8 +422,8 @@ void setup() {
   #endif
   to_debug(3,"SDK version", system_get_sdk_version());
 
-  to_debug();
-  listNetworks();
+  // to_debug();
+  // listNetworks();
 
   to_debug(3,"Mounting FS...");
   to_debug(3,"FS type",FS_Name);
@@ -457,17 +465,13 @@ void setup() {
       timerMQTT.start();
       mqtt_init();
     #endif 
-  }
-  server_init();
 
+    loopModel(_firstModel);
+  }
+  
   #ifdef wifi_ota
     OTA_init();
   #endif
-
-  to_debug(3);
-  to_debug(3,"webSocket init");
-  webSocket.begin();
-  webSocket.onEvent(webSocketEvent);
 
   #ifdef TWO_CORE 
     xTaskCreatePinnedToCore(
@@ -502,6 +506,8 @@ void setup() {
   }else{
     WiFi_STA_begin ();
   }
+
+  server_init();
 
   #ifdef Multicast
     mDNS_init();

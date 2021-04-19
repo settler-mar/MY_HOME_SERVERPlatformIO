@@ -7,20 +7,36 @@ struct EncoderMY_STRUCT {
   String name;
 };
 int EncoderMY_counter[ENCODER_CNT];
+uint8_t EncoderMY_firstPin[ENCODER_CNT];
 uint8_t EncoderMY_secondPin[ENCODER_CNT];
 
-#define EncoderMY_INTERRUPT_SETUP(f1,i)\
-    case i:\
-      attachInterrupt ( digitalPinToInterrupt (conf.pinA), f1, RISING);\
-      break;
+#ifdef ENCODER_TYPE2
+  #define EncoderMY_INTERRUPT_SETUP(i)\
+      case i:\
+        attachInterrupt ( digitalPinToInterrupt (conf.pinA), EncoderMY_interrupt_counter##i, CHANGE);\
+        break;
 
-#define EncoderMY_INTERRUPT_CB(f1,i)\
-  static void ISR_PREFIX f1(){\
-    if (digitalRead(EncoderMY_secondPin[i]))\
-      EncoderMY_counter[i]++; \
-    else \
-      EncoderMY_counter[i]--;\
-  };
+  #define EncoderMY_INTERRUPT_CB(i)\
+    static void ISR_PREFIX EncoderMY_interrupt_counter##i(){\
+      if (digitalRead(EncoderMY_secondPin[i])^digitalRead(EncoderMY_firstPin[i]))\
+        EncoderMY_counter[i]++; \
+      else \
+        EncoderMY_counter[i]--;\
+    };
+#else
+  #define EncoderMY_INTERRUPT_SETUP(i)\
+      case i:\
+        attachInterrupt ( digitalPinToInterrupt (conf.pinA), EncoderMY_interrupt_counter##i, RISING);\
+        break;
+
+  #define EncoderMY_INTERRUPT_CB(i)\
+    static void ISR_PREFIX EncoderMY_interrupt_counter##i(){\
+      if (digitalRead(EncoderMY_secondPin[i]))\
+        EncoderMY_counter[i]++; \
+      else \
+        EncoderMY_counter[i]--;\
+    };
+#endif
 
 class EncoderMY : public BaseModule { 
   public:  
@@ -50,12 +66,12 @@ class EncoderMY : public BaseModule {
 
 EncoderMY* encoder_models[ENCODER_CNT];
 
-EncoderMY_INTERRUPT_CB(EncoderMY_interrupt_counter0,0)
+EncoderMY_INTERRUPT_CB(0)
 #if ENCODER_CNT>1 
-  EncoderMY_INTERRUPT_CB(EncoderMY_interrupt_counter1,_interrupt_end1,1)
+  EncoderMY_INTERRUPT_CB(1)
 #endif
 #if ENCODER_CNT>2 
-  EncoderMY_INTERRUPT_CB(EncoderMY_interrupt_counter2,_interrupt_end2,2)
+  EncoderMY_INTERRUPT_CB(2)
 #endif
 
 
@@ -115,15 +131,16 @@ EncoderMY::EncoderMY(EncoderMY_STRUCT conf,byte num){
   pinMode(conf.pinA, INPUT);
   pinMode(conf.pinB, INPUT);
   index=num;
+  EncoderMY_firstPin[index]=conf.pinA;
   EncoderMY_secondPin[index]=conf.pinB;
   EncoderMY_counter[index]=0;
   switch (num){
-    EncoderMY_INTERRUPT_SETUP(EncoderMY_interrupt_counter0,0)
+    EncoderMY_INTERRUPT_SETUP(0)
     #if ENCODER_CNT>1 
-      EncoderMY_INTERRUPT_SETUP(EncoderMY_interrupt_counter1,1)
+      EncoderMY_INTERRUPT_SETUP(1)
     #endif
     #if ENCODER_CNT>2 
-      EncoderMY_INTERRUPT_SETUP(EncoderMY_interrupt_counter2,2)
+      EncoderMY_INTERRUPT_SETUP(2)
     #endif
   }
 
@@ -133,12 +150,12 @@ EncoderMY::EncoderMY(EncoderMY_STRUCT conf,byte num){
 }
 
 void EncoderMY::loopFast(){
-  //Serial.println(counter);
   // Serial.print(digitalRead(13)?"0":"1");
   // Serial.print(" ");
   // Serial.println(digitalRead(10)?"0":"1");
   // int32_t result = enc.readAndReset();
   if (EncoderMY_counter[index]) {
+    // Serial.println(EncoderMY_counter[index]);
     boolean dir = EncoderMY_counter[index]<0;
     byte cnt = dir?-EncoderMY_counter[index]:EncoderMY_counter[index];
     EncoderMY_counter[index]=0;

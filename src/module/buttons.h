@@ -1,4 +1,7 @@
 #define btn_max_list 3
+#ifndef BTN_MIN_INTERVAL
+  #define BTN_MIN_INTERVAL 2
+#endif
 
 class BUTTON_Model : public BaseModule { 
   public:  
@@ -159,15 +162,15 @@ void BUTTON_Model::loop(){
       if(wait_pause==0){
         if(has_pressed==0){
           if(isPress or isLong){
-            // Serial.print("!"); //не нужно слать
+            //  Serial.print("!"); //не нужно слать
           }else{
-            //Serial.print("end: ");
+            // Serial.print("end: ");
             print();
           }
           init();
-          //Serial.println();
+          // Serial.println();
         }else{
-          //Serial.print("start_press: ");
+          // Serial.print("start_press: ");
           isPress=true;
           print();
         }
@@ -196,7 +199,6 @@ bool BUTTON_Model::config_http(String url_){
 
   if (server.hasArg("addr_out")){
     addr_out = server.arg("addr_out");
-    //dot = StringToInt(server.arg("dot"));
     serverGetInt(long_after,"long_after");
     serverGetInt(long_period,"long_period");
     serverGetInt(max_pause,"max_pause");
@@ -272,9 +274,9 @@ void BUTTON_Model::dataIn(String addr,String val,String addr08,byte j){
   for (byte i = 0; i < btn_cnt; i++ ) {
     if(addr==btn_addr[i]){
       if(val==off_str[i]){
-        //Serial.print("up:");
-        //Serial.print(is_pressed[i]!=-1?"+":"-");
-        //Serial.println(i);
+        // Serial.print("up:");
+        // Serial.print(is_pressed[i]!=-1?"+":"-");
+        // Serial.println(i);
         if(is_pressed[i]!=-1){
           is_pressed[i]=-1;
           wait_pause=max_pause;
@@ -289,13 +291,13 @@ void BUTTON_Model::dataIn(String addr,String val,String addr08,byte j){
           }
         }
       }else{
-        if(is_pressed[i]==-1 && processed_i<MIN_INTERVAL){
+        if(is_pressed[i]==-1 && processed_i<BTN_MIN_INTERVAL){
           if(isPress){
             processed_i--;
           }
           if(isDouble) return;
-          //Serial.print("down:");
-          //Serial.println(i);
+          // Serial.print("down:");
+          // Serial.println(i);
           last_key=i;
           is_pressed[i]=processed_i;
           time_click=0;

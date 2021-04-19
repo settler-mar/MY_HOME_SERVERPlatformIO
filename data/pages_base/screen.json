@@ -1,5 +1,14 @@
 {
   "type":"form",
+  "types":{
+    "addr_list":[
+      {
+        "type": "addr_in",
+        "title":"addr from",
+        "name": "@parent"
+      }
+    ]
+  },
   "data":[
     {
       "type":"select",
@@ -19,29 +28,11 @@
       "type":"input"
     },
     {
-      "type":"addr_in",
-      "title":"Button 0",
-      "name":"btn_0"
-    },
-    {
-      "type":"addr_in",
-      "title":"Button 1",
-      "name":"btn_1"
-    },
-    {
-      "type":"addr_in",
-      "title":"Button 2",
-      "name":"btn_2"
-    },
-    {
-      "type":"addr_in",
-      "title":"Button 3",
-      "name":"btn_3"
-    },
-    {
-      "type":"addr_in",
-      "title":"Button 4",
-      "name":"btn_4"
-    }    
+      "type":"multiinput",
+      "title":"Кнопки",
+      "name":"btn",
+      "maxLine":10,
+      "subtype":"addr_list"
+    }
   ]
 }

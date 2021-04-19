@@ -609,5 +609,10 @@ void server_init(){
     server.onNotFound ( HTTP_route );
   #endif
   server.begin();
+
+  to_debug(3);
+  to_debug(3,"webSocket init");
+  webSocket.begin();
+  webSocket.onEvent(webSocketEvent);
 }
 #endif

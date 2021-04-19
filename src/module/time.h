@@ -35,12 +35,16 @@ class TIME_Module : public BaseModule {
     byte zone = 2*60;
 
     String time_addr = "m/clock/time";
+    String time_short_addr = "m/clock/time_short";
     String date_addr = "m/clock/date";
     String datetime_addr = "m/clock/datetime";
     String timestamp_addr = "m/clock/timestamp";
     String set_addr = "m/clock/set";
     String temp_addr = "m/clock/temp";
     String server_url = "pool.ntp.org";
+
+    String old_time_short = "";
+    String old_date = "";
 
     WiFiUDP ntpUDP;
     NTPClient timeClient = NTPClient(ntpUDP);
@@ -232,6 +236,7 @@ void TIME_Module::load(){
   }
 
   time_addr = root["time_addr"].as<String>();
+  time_short_addr = root["time_short_addr"].as<String>();
   date_addr = root["date_addr"].as<String>();
   datetime_addr = root["datetime_addr"].as<String>();
   timestamp_addr = root["timestamp_addr"].as<String>();
@@ -248,6 +253,7 @@ bool TIME_Module::save(){
   DynamicJsonDocument root(1024);
 
   root["time_addr"] = time_addr;
+  root["time_short_addr"] = time_short_addr;
   root["date_addr"] = date_addr;
   root["datetime_addr"] = datetime_addr;
   root["timestamp_addr"] = timestamp_addr;
@@ -347,10 +353,20 @@ void TIME_Module::loop(){
     String t = timeClient.getFormattedTime();
     ModelSetLocalStart(url+".time",t);
     pub_value(time_addr,t);
+    
+    t = t.substring(0,5);
+    if(old_time_short!=t){
+      ModelSetLocalStart(url+".time_sh",t);
+      pub_value(time_short_addr,t);
+      old_time_short=t;
+    }
   
     String d = timeClient.getFormattedDate();
-    ModelSetLocalStart(url+".date",d);
-    pub_value(date_addr,d);
+    if(old_date!=d){
+      ModelSetLocalStart(url+".date",d);
+      pub_value(date_addr,d);
+      old_date=d;
+    }
 
     ModelSetLocalStart(url+".datetime",d+" "+t);
     pub_value(datetime_addr,d+" "+t);
@@ -395,6 +411,7 @@ bool TIME_Module::config_http(String url_){
 
   if (server.hasArg("summer_time")){
     time_addr = server.arg("time_addr");
+    time_short_addr = server.arg("time_short_addr");
     date_addr = server.arg("date_addr");
     datetime_addr = server.arg("datetime_addr");
     timestamp_addr = server.arg("timestamp_addr");
@@ -417,6 +434,7 @@ bool TIME_Module::config_http(String url_){
   //задаем параметры с хначениями в массив
   root["time"] = timeClient.getFormattedTime();
   root["time_addr"] = time_addr;
+  root["time_short_addr"] = time_short_addr;
   root["date"] = timeClient.getFormattedDate();
   root["date_addr"] = date_addr;
   root["datetime_addr"] = datetime_addr;
@@ -462,6 +480,13 @@ void TIME_Module::val(JsonDocument& root){
     data["type"]="in.text";
     data["val"]=timeClient.getFormattedTime();
     data["mqtt"]=time_addr;
+  }
+  {
+    JsonObject data = array2.createNestedObject();
+    data["code"]=url+".time_sh";
+    data["type"]="in.text";
+    data["val"]=timeClient.getFormattedTime().substring(0,5);
+    data["mqtt"]=time_short_addr;
   }
   {
     JsonObject data = array2.createNestedObject();

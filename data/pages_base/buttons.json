@@ -29,7 +29,7 @@
       "subtype":"input"
     },
     {
-      "type":"input",
+      "type":"select",
       "title":"Send method",
       "name":"method_send",
       "variant":{

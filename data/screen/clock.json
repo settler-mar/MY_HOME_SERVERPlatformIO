@@ -1,23 +1,64 @@
 {
   "fullscreen":true,
   "type":"custom",
+  "btn0":{
+    "cmd":"enter",
+    "type":3,
+    "screen":"test"
+  },
+  "btn1":{
+    "cmd":"dec",
+    "min":0,
+    "max":100,
+    "step":2,
+    "addr":"ltest",
+    "type":1,
+    "screen":"index"
+  },
+  "btn2":{
+    "cmd":"enter",
+    "type":3,
+    "screen":"index"
+  },
+  "btn3":{
+    "cmd":"inc",
+    "min":0,
+    "max":100,
+    "step":2,
+    "addr":"ltest",
+    "type":1,
+    "screen":"index"
+  },
   "data":[
     {
       "type":"wifi",
       "addr":"lrssi" 
     },{
       "type":"text",
-      "addr":"lclock.time",
+      "addr":"lclock.time_sh",
       "substr":[0,5],
       "font-size": 24,
       "x":12,
-      "y":30
+      "y":28
     },{
       "type":"text",
       "addr":"lclock.date",
       "font-size": 10,
       "x":12,
-      "y":50
+      "y":43
+    },
+    {
+      "type":"progressbar",
+      "y":50,
+      "addr":"ltest"
+    },
+    {
+      "type":"text",
+      "y":59,
+      "x":10,
+      "addr":"ltest",
+      "draw-color": 2,
+      "font-size": 6
     }
   ]
 }
