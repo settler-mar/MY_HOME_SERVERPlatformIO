@@ -33,7 +33,7 @@
 
       "type":"input",
       "title":"Интервал обновления (в секундах. Минимум 3.)",
-      "name":"intrval"
+      "name":"interval"
     }
   ]
 }

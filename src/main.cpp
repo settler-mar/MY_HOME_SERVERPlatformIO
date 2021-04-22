@@ -178,6 +178,10 @@ byte last_sec, t_sec;
   #include "module/bh1750.h"
 #endif
 
+#ifdef VL53L0X_
+  #include "module/vl53l0x.h"
+#endif
+
 #ifdef DIMER_ZC
   #include "module/dimer.h"
 #endif
@@ -233,11 +237,13 @@ void loopMain();
 void loopCore0(void * parameter ){
  for (;;) {
   loopProcessing();
+  delayMicroseconds(10);
  }
 }
 void loopCore1(void * parameter ){
  for (;;) {
   loopMain();
+  delayMicroseconds(10);
  }
 }
 #endif
@@ -266,6 +272,10 @@ void initModel(){
   #ifdef BH1750_ADDR
     BH1750Model_init();
   #endif 
+
+  #ifdef VL53L0X_
+    VL53L0X_init();
+  #endif
   
   #ifdef BME_280
     Bme280Model_init();
@@ -488,7 +498,7 @@ void setup() {
       "loopCore1", //Имя задачи (строка)
       40000, //Размер стека под задачу в word(1 word = 2bytes)
       NULL, //Входящий параметр задачи (может быть NULL)
-      0, //Приоритет задачи (0 самый маленький)
+      2, //Приоритет задачи (0 самый маленький)
       NULL,//Описатель задачи (может быть NULL)
       1); //Идентификатор ядра, на котором будет выполняться задача (0 или 1)
   #else
@@ -588,9 +598,8 @@ void loopProcessing(){
   if(!start_s) return;
 
   t_sec = millis() / (1000 / T_PERIOD);
-  local_pub_reset();
-
   if(t_sec!=last_sec){
+    local_pub_reset();
     last_sec=t_sec;
     loopDo();
     sensorDo();
@@ -600,6 +609,9 @@ void loopProcessing(){
 }
 
 void loopMain() {
+  if(!wifiIsConnected){
+    return;
+  }
   if(start_s)  {
     #ifdef MQTT_CLIENT
       if(wifiIsConnected){
@@ -614,6 +626,7 @@ void loopMain() {
     #ifdef Multicast
       mDNS_update();
     #endif
+    return;
   }
 
   webSocket.loop();
@@ -627,7 +640,7 @@ void loopMain() {
 void loop() {
   #ifdef TWO_CORE 
     WiFi_STA_test();
-    delay(1000);
+    delay(5000);
   #else
     if(start_s)  {
       loopProcessing();

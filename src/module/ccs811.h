@@ -39,7 +39,7 @@ class CCS811Model : public BaseModule {
     String addr_temp = "lSI7021.temp";
 
     boolean active;
-    int intrval;
+    int interval;
 };
 
 void CCS811Model::configJson(){
@@ -85,7 +85,7 @@ void CCS811Model::init(){
   //float temp = ccs.calculatetvocerature();
   //ccs.settvocOffset( temp-25.0);
 
-  intrval=3;
+  interval=3;
   mqtt_eco2 = "/home/"+url+"/eco2";
   mqtt_tvoc = "/home/"+url+"/tvoc";
 
@@ -106,8 +106,8 @@ void CCS811Model::init(){
     mqtt_eco2 = root["mqtt_eco2"].as<String>();
     addr_hum = root["addr_hum"].as<String>();
     addr_temp = root["addr_temp"].as<String>();
-    intrval=StringToInt(root["intrval"].as<String>());
-    if(intrval<MIN_INTERVAL)intrval=3;
+    interval=StringToInt(root["interval"].as<String>());
+    if(interval<MIN_INTERVAL)interval=3;
     active = true;
 
     subscribe_value(addr_hum);
@@ -128,13 +128,13 @@ bool CCS811Model::config_http(String url_){
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("intrval")){
+  if (server.hasArg("interval")){
     mqtt_tvoc = server.arg("mqtt_tvoc");
     mqtt_eco2 = server.arg("mqtt_eco2");
     addr_hum = server.arg("addr_hum");
     addr_temp = server.arg("addr_temp");
-    intrval = StringToInt(server.arg("intrval"));
-    if(intrval<MIN_INTERVAL)intrval=3;
+    interval = StringToInt(server.arg("interval"));
+    if(interval<MIN_INTERVAL)interval=3;
     active = true;
     subscribe_value(addr_hum);
     subscribe_value(addr_temp);
@@ -144,9 +144,9 @@ bool CCS811Model::config_http(String url_){
   root["mqtt_tvoc"] = mqtt_tvoc;
   root["addr_hum"] = addr_hum;
   root["addr_temp"] = addr_temp;
-  root["intrval"]=intrval;
+  root["interval"]=interval;
 
-  if (server.hasArg("intrval")){
+  if (server.hasArg("interval")){
     File configFile = FileFS.open("/config/"+url+".json", "w");
     if (!configFile) {
       to_debug(3,"Failed to open config file for writing");
@@ -175,7 +175,7 @@ bool CCS811Model::config_http(String url_){
 }
 
 boolean CCS811Model::sensor(){
-  sensor_test(intrval);
+  sensor_test(interval);
 
   ccs.calculateTemperature();
   if(ccs.available()){

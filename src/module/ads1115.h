@@ -163,7 +163,7 @@ bool ADS1115Model::config_http(String url_){
 }
 
 boolean ADS1115Model::sensor(){
-  sensor_test(intrval);
+  sensor_test(interval);
 
   int16_t adc0;
   for(byte i=0;i<4;i++){

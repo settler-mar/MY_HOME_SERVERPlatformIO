@@ -2,7 +2,7 @@
 
 #ifdef ESP32
   //#define CONFIG_DISABLE_HAL_LOCKS
-  //#define TWO_CORE
+  #define TWO_CORE
   #include <esp_wifi.h>
   #include <WiFi.h>
   #include <WiFiClient.h>

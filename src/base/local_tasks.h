@@ -146,6 +146,11 @@ void ModelSetLocalStart(String adress,int val){
   ModelSetLocalStart(adress,String(val));
 }
 
+void ModelSetLocalStart(String adress,uint32_t val){
+    //Serial.println("webSocketEvent local pub float");
+  ModelSetLocalStart(adress,String(val));
+}
+
 void ModelSetLocalStart(String adress,float val){
     //Serial.println("webSocketEvent local pub float");
   ModelSetLocalStart(adress,String(val));

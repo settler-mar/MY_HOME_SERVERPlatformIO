@@ -195,6 +195,13 @@
 #define BH1750_ADDR {0}
 //#define BH1750_NAME {"BH1750*"}/**/
 
+//Датчик растояния
+#define VL53L0X_
+//#define VL53L0X_NAME "VL53L0X"
+#define VL53L0X_TimingBudget 20000 // default = 33000; HIGH_SPEED = 20000; HIGH_ACCURACY = 200000
+#define VL53L0X_LONG_RANGE
+
+
 //PWM
 //#define PCA9685_ADDR {0}
 //#define PCA9685_NAME {"PCA9685"}/**/

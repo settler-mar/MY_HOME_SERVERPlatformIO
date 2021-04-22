@@ -28,7 +28,7 @@ class HDC1080Model : public BaseModule {
     String mqtt_hum;
 
     boolean active;
-    int intrval;
+    int interval;
 };
 
 void HDC1080Model::configJson(){
@@ -68,7 +68,7 @@ void HDC1080Model::init(){
   //  active = false;
   //}/**/
 
-  intrval=3;
+  interval=3;
   mqtt_temp = "/home/"+url+"/temp";
   mqtt_hum = "/home/"+url+"/hum";
 
@@ -90,8 +90,8 @@ void HDC1080Model::init(){
     mqtt_temp = root["mqtt_temp"].as<String>();
     mqtt_hum = root["mqtt_hum"].as<String>();
 
-    intrval=StringToInt(root["intrval"].as<String>());
-    if(intrval<MIN_INTERVAL)intrval=3;
+    interval=StringToInt(root["interval"].as<String>());
+    if(interval<MIN_INTERVAL)interval=3;
     active = true;
   }
 
@@ -109,20 +109,20 @@ bool HDC1080Model::config_http(String url_){
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("intrval")){
+  if (server.hasArg("interval")){
     mqtt_temp = server.arg("mqtt_temp");
     mqtt_hum = server.arg("mqtt_hum");
 
-    intrval = StringToInt(server.arg("intrval"));
-    if(intrval<MIN_INTERVAL)intrval=3;
+    interval = StringToInt(server.arg("interval"));
+    if(interval<MIN_INTERVAL)interval=3;
     active = true;
   }
 
   root["mqtt_temp"] = mqtt_temp;
   root["mqtt_hum"] = mqtt_hum;
-  root["intrval"]=intrval;
+  root["interval"]=interval;
 
-  if (server.hasArg("intrval")){
+  if (server.hasArg("interval")){
     File configFile = FileFS.open("/config/"+url+".json", "w");
     if (!configFile) {
       to_debug(3,"Failed to open config file for writing");
@@ -152,7 +152,7 @@ bool HDC1080Model::config_http(String url_){
 }
 
 boolean HDC1080Model::sensor(){
-  sensor_test(intrval);
+  sensor_test(interval);
 
   temp=sensor.readTemperature();
   

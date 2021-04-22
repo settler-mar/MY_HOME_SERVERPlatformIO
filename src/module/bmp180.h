@@ -26,7 +26,7 @@ class Bmp180Model : public BaseModule {
     String mqtt_pre;
 
     boolean active;
-    int intrval;
+    int interval;
 };
 
 void Bmp180Model::configJson(){
@@ -65,7 +65,7 @@ void Bmp180Model::init(){
     active = false;
   }
 
-  intrval=3;
+  interval=3;
   mqtt_temp = "/home/"+url+"/temp";
   mqtt_pre = "/home/"+url+"/pre";
 
@@ -91,8 +91,8 @@ void Bmp180Model::init(){
     mqtt_temp = root["mqtt_temp"].as<String>();
     mqtt_pre = root["mqtt_pre"].as<String>();
 
-    intrval=StringToInt(root["intrval"].as<String>());
-    if(intrval<MIN_INTERVAL)intrval=3;
+    interval=StringToInt(root["interval"].as<String>());
+    if(interval<MIN_INTERVAL)interval=3;
     active = true;
   }
 
@@ -117,19 +117,19 @@ bool Bmp180Model::config_http(String url_){
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("intrval")){
+  if (server.hasArg("interval")){
     mqtt_temp = server.arg("mqtt_temp");
     mqtt_pre = server.arg("mqtt_pre");
-    intrval = StringToInt(server.arg("intrval"));
-    if(intrval<MIN_INTERVAL)intrval=3;
+    interval = StringToInt(server.arg("interval"));
+    if(interval<MIN_INTERVAL)interval=3;
     active = true;
   }
 
   root["mqtt_temp"] = mqtt_temp;
   root["mqtt_pre"] = mqtt_pre;
-  root["intrval"]=intrval;
+  root["interval"]=interval;
 
-  if (server.hasArg("intrval")){
+  if (server.hasArg("interval")){
     File configFile = FileFS.open("/config/"+url+".json", "w");
     if (!configFile) {
       to_debug(3,"Failed to open config file for writing");
@@ -156,7 +156,7 @@ bool Bmp180Model::config_http(String url_){
 }
 
 boolean Bmp180Model::sensor(){
-  sensor_test(intrval);
+  sensor_test(interval);
 
   temp=bme.readTemperature();
   

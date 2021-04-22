@@ -28,7 +28,7 @@ class Bme280Model : public BaseModule {
     String mqtt_hum;
 
     boolean active;
-    int intrval;
+    int interval;
 };
 
 void Bme280Model::configJson(){
@@ -67,7 +67,7 @@ void Bme280Model::init(){
     active = false;
   }
 
-  intrval=3;
+  interval=3;
   mqtt_temp = "/home/"+url+"/temp";
   mqtt_pre = "/home/"+url+"/pre";
   mqtt_hum = "/home/"+url+"/hum";
@@ -95,8 +95,8 @@ void Bme280Model::init(){
     mqtt_pre = root["mqtt_pre"].as<String>();
     mqtt_hum = root["mqtt_hum"].as<String>();
 
-    intrval=StringToInt(root["intrval"].as<String>());
-    if(intrval<MIN_INTERVAL)intrval=3;
+    interval=StringToInt(root["interval"].as<String>());
+    if(interval<MIN_INTERVAL)interval=3;
     active = true;
   }
 
@@ -121,13 +121,13 @@ bool Bme280Model::config_http(String url_){
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("intrval")){
+  if (server.hasArg("interval")){
     mqtt_temp = server.arg("mqtt_temp");
     mqtt_pre = server.arg("mqtt_pre");
     mqtt_hum = server.arg("mqtt_hum");
 
-    intrval = StringToInt(server.arg("intrval"));
-    if(intrval<MIN_INTERVAL)intrval=3;
+    interval = StringToInt(server.arg("interval"));
+    if(interval<MIN_INTERVAL)interval=3;
     active = true;
   }
 
@@ -135,9 +135,9 @@ bool Bme280Model::config_http(String url_){
   root["mqtt_pre"] = mqtt_pre;
   root["mqtt_hum"] = mqtt_hum;
 
-  root["intrval"]=intrval;
+  root["interval"]=interval;
 
-  if (server.hasArg("intrval")){
+  if (server.hasArg("interval")){
     File configFile = FileFS.open("/config/"+url+".json", "w");
     if (!configFile) {
       to_debug(3,"Failed to open config file for writing");
@@ -166,7 +166,7 @@ bool Bme280Model::config_http(String url_){
 }
 
 boolean Bme280Model::sensor(){
-  sensor_test(intrval);
+  sensor_test(interval);
 
   temp=bme.readTemperature();
   hum=bme.readHumidity();

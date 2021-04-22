@@ -157,7 +157,7 @@ bool AnalogModel::config_http(String url_){
 }
 
 boolean AnalogModel::sensor(){
-  sensor_test(intrval);
+  sensor_test(interval);
 
   level = analogRead(pin);
 

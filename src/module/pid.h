@@ -44,7 +44,7 @@ class PIDModel : public BaseModule {
     String name;
     String url;
 
-    int intrval;
+    int interval;
 };
 
 void PIDModel::configJson(){

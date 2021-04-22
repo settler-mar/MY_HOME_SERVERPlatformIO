@@ -23,7 +23,7 @@ class BH1750Model : public BaseModule {
 
     String mqtt;
     boolean active;
-    int intrval;
+    int interval;
 };
 
 void BH1750Model::configJson(){
@@ -67,7 +67,7 @@ void BH1750Model::init(){
     active = false;
   }
 
-  intrval=3;
+  interval=3;
   mqtt = "/home/"+url;
 
   configJson();
@@ -86,8 +86,8 @@ void BH1750Model::init(){
     to_debug(3,"BH1750 read cofig","parseObject() failed");
   }else{
     mqtt = root["mqtt"].as<String>();
-    intrval=StringToInt(root["intrval"].as<String>());
-    if(intrval<MIN_INTERVAL)intrval=3;
+    interval=StringToInt(root["interval"].as<String>());
+    if(interval<MIN_INTERVAL)interval=3;
     active = true;
   }
 
@@ -112,18 +112,18 @@ bool BH1750Model::config_http(String url_){
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("intrval")){
+  if (server.hasArg("interval")){
     mqtt = server.arg("mqtt");
-    intrval = StringToInt(server.arg("intrval"));
-    if(intrval<MIN_INTERVAL)intrval=3;
+    interval = StringToInt(server.arg("interval"));
+    if(interval<MIN_INTERVAL)interval=3;
     active = true;
   }
 
   root["mqtt"] = mqtt;
-  root["intrval"]=intrval;
+  root["interval"]=interval;
 
 
-  if (server.hasArg("intrval")){
+  if (server.hasArg("interval")){
     File configFile = FileFS.open("/config/"+url+".json", "w");
     if (!configFile) {
       to_debug(3,"Failed to open config file for writing");
@@ -145,7 +145,7 @@ bool BH1750Model::config_http(String url_){
 }
 
 boolean BH1750Model::sensor(){
-  sensor_test(intrval);
+  sensor_test(interval);
 
   lux = bme.readLightLevel();
 

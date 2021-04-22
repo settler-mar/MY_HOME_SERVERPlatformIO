@@ -2,9 +2,9 @@ class ds18b20 : public OWModule {
     public:
       ds18b20(OneWire  ds_,byte* addr_,JsonVariant& conf): OWModule( ds_,addr_,conf){
         loadStr(mqtt,"mqtt",conf);
-        loadInt(intrval,"intrval",conf);
-        if (intrval<MIN_INTERVAL){
-          intrval=MIN_INTERVAL;
+        loadInt(interval,"interval",conf);
+        if (interval<MIN_INTERVAL){
+          interval=MIN_INTERVAL;
         }
 
         local_name="ds_temp."+String(getAddr(1))+":"+String(getAddr(6))+":"+String(getAddr(7));
@@ -30,7 +30,7 @@ class ds18b20 : public OWModule {
     private:
       void getTemp();
       float celsius;
-      int intrval;
+      int interval;
 
       String mqtt;
 
@@ -40,13 +40,13 @@ class ds18b20 : public OWModule {
 void ds18b20::setParamsServer(){
   mqtt = server.arg("mqtt");
 
-  intrval=StringToInt(server.arg("intrval"));
-  if(intrval<MIN_INTERVAL)intrval=MIN_INTERVAL;
+  interval=StringToInt(server.arg("interval"));
+  if(interval<MIN_INTERVAL)interval=MIN_INTERVAL;
 }
 
 void ds18b20::configParams(JsonVariant& c,byte is_local){
   c["mqtt"]= mqtt;
-  c["intrval"]= intrval;
+  c["interval"]= interval;
 
   if(is_local){
       c["local_name"] = local_name;
@@ -122,7 +122,7 @@ void ds18b20::getTemp(){
 }
 
 void ds18b20::loop(){
-  byte temp_period=(t_sec % (intrval*T_PERIOD));
+  byte temp_period=(t_sec % (interval*T_PERIOD));
   if(temp_period!=0) return;
   getTemp();
 
