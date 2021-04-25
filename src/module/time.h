@@ -9,6 +9,7 @@ class TIME_Module : public BaseModule {
   public:  
     TIME_Module();  
     void loop();
+    void loopSecond();
     void menuItem(JsonDocument& root);
     bool config_http(String url);
     void val(JsonDocument& root);
@@ -53,6 +54,7 @@ class TIME_Module : public BaseModule {
     byte upd,upd_last = 0;
 
     boolean first_init = true;
+    byte errUpd=0;
 
     #if(TIME_C > 0)
       byte upd_t = 0;
@@ -304,7 +306,7 @@ void TIME_Module::printRTC(){
 
 void TIME_Module::init(){
   timeClient.setPoolServerName(StringToCharH(server_url));
-  timeClient.setUpdateInterval(updateInterval);
+  timeClient.setUpdateInterval(updateInterval*60);
   timeClient.hasSammerTime = summer_time;
   timeClient.setTimeOffset(zone);
   neadUpdateRTC = true;
@@ -331,20 +333,30 @@ void TIME_Module::init(){
   }
 }
 
-void TIME_Module::loop(){
-  if (neadUpdateRTC){
-    ETS_GPIO_INTR_DISABLE();
-    if(wifiMulti.run()== WL_CONNECTED){
-      #if(TIME_C > 0)
-        if(timeClient.forceUpdate())updateRTC();
-      #else
-        timeClient.forceUpdate();
-      #endif
-      neadUpdateRTC = false;
-    }
-    ETS_GPIO_INTR_ENABLE();
+void TIME_Module::loopSecond(){
+  if(!wifiIsConnected){
+    return;
   }
 
+  if(neadUpdateRTC){
+    timeClient.setPoolServerName(StringToCharH(server_url));
+    ETS_GPIO_INTR_DISABLE();
+    timeClient.forceUpdate();
+    neadUpdateRTC=false;
+    ETS_GPIO_INTR_ENABLE();
+  }else{
+    ETS_GPIO_INTR_DISABLE();
+    timeClient.setPoolServerName(StringToCharH(server_url));
+    #if(TIME_C > 0)
+      if(timeClient.update())updateRTC();
+    #else
+      timeClient.update();
+    #endif
+    ETS_GPIO_INTR_ENABLE();
+  }
+}
+
+void TIME_Module::loop(){
   upd=millis() / 1000;
   if(upd!=upd_last){
     upd_last = upd;
@@ -373,17 +385,6 @@ void TIME_Module::loop(){
 
     ModelSetLocalStart(url+".timestamp",String(timeClient.getTimestamp()));
     pub_value(timestamp_addr,timeClient.getTimestamp());
-
-    ETS_GPIO_INTR_DISABLE();
-    if(wifiMulti.run()== WL_CONNECTED){
-      timeClient.setPoolServerName(StringToCharH(server_url));
-      #if(TIME_C > 0)
-        if(timeClient.update())updateRTC();
-      #else
-        timeClient.update();
-      #endif
-    }
-    ETS_GPIO_INTR_ENABLE();
 
     #if(TIME_C > 0)
       upd_t++;

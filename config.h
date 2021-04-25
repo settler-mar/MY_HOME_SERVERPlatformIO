@@ -45,6 +45,7 @@
 //#define PID_NAME {"Kotel PID"}
 //#define TERMOSTAT_NAME {"test"}
 
+
 //постраничная настройка параметров
 //#define MODES_NAME {"MODES"}
 

@@ -2,7 +2,7 @@
 
 
 //Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия
-#define RESENDER {"Resender"}
+//#define RESENDER {"Resender"}
 
 // Планировщик
 #define CRONE_NAME "CRONE"
@@ -21,3 +21,9 @@
 // URTCLIB_MODEL_DS3231 2
 // URTCLIB_MODEL_DS3232 3
 // #define TIME_C_ADDR 0x68
+
+#define ONE_WIRE_PORT { D4 }
+//#define ONE_WIRE_NAME {"ONE WIRE"}/**/
+
+//постраничная настройка параметров
+#define MODES_NAME {"MODES"}

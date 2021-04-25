@@ -391,6 +391,8 @@ void WS_DIDGI::dataIn(String addr,String val){
 
   if(addr=="l"+url+".txt" or addr == addr_val){
     val.replace(":", "");
+    val.replace(".", "");
+    val.replace(",", "");
     value = val.substring(0,4);
     redraw();
     return;

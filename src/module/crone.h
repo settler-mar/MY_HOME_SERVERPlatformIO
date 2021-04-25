@@ -287,11 +287,6 @@ void CRONE::test_crome(String str){
 }
 
 boolean CRONE::testValue(byte t,String patern){
-  Serial.print("Test val ");
-  Serial.print(t);
-  Serial.print(" ");
-  Serial.println(patern);
-
   if(patern=="*") return true; // *
   if(patern.length()<3)return StringToInt(patern)==t; // единичная цифра
   

@@ -3,6 +3,7 @@ class BaseModule   // название класса
   public:
     virtual void loop(){}
     virtual void loopFast(){}
+    virtual void loopSecond(){}
     virtual boolean sensor(){return false;}
     virtual void menuItem(JsonDocument& root);
     virtual bool config_http(String url);
@@ -59,7 +60,6 @@ void sensorModel(BaseModule* model){
     }
 }
 
-
 void loopModel(BaseModule* model){
     if(!model){
       return;
@@ -72,6 +72,12 @@ void loopModelFast(BaseModule* model){
     if(!model)return;
     model->loopFast();
     loopModelFast(model->next());
+}
+
+void loopSecondModel(BaseModule* model){
+    if(!model)return;
+    model->loopSecond();
+    loopSecondModel(model->next());
 }
 
 void navModel(BaseModule* model,JsonDocument& root){

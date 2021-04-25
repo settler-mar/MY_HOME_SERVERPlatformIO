@@ -20,7 +20,7 @@
 #include "base/local_tasks.h"
 #include "base/debuger.h"
 
-byte last_sec, t_sec;
+uint16_t last_sec,last_sec2, t_sec;
 
 #ifdef SSDP_MODE
   #ifdef ESP32
@@ -237,13 +237,11 @@ void loopMain();
 void loopCore0(void * parameter ){
  for (;;) {
   loopProcessing();
-  delayMicroseconds(10);
  }
 }
 void loopCore1(void * parameter ){
  for (;;) {
   loopMain();
-  delayMicroseconds(10);
  }
 }
 #endif
@@ -458,9 +456,11 @@ void setup() {
   to_debug(3,"Hostname ",config.hostname);
 
   init_global();
-  start_s = !debug_mode;
+
   #ifndef NOT_DEVISE_ON_DEBUG
     start_s = true;
+  #else
+    start_s = !debug_mode;
   #endif
   if(start_s){
     //timerLoop.start();
@@ -470,13 +470,17 @@ void setup() {
     #endif
     
     initModel();
+    to_debug(3, "start addr arhive");
     startInitAddrArhive();
+
     #ifdef MQTT_CLIENT
       timerMQTT.start();
       mqtt_init();
     #endif 
-
+    
+    to_debug(3, "start first loop");
     loopModel(_firstModel);
+    to_debug(3, "model init finish");
   }
   
   #ifdef wifi_ota
@@ -484,6 +488,7 @@ void setup() {
   #endif
 
   #ifdef TWO_CORE 
+    to_debug(3, "multi core init start");
     xTaskCreatePinnedToCore(
       loopCore0, // Имя функции для задачи
       "loopCore0", //Имя задачи (строка)
@@ -498,7 +503,7 @@ void setup() {
       "loopCore1", //Имя задачи (строка)
       40000, //Размер стека под задачу в word(1 word = 2bytes)
       NULL, //Входящий параметр задачи (может быть NULL)
-      2, //Приоритет задачи (0 самый маленький)
+      0, //Приоритет задачи (0 самый маленький)
       NULL,//Описатель задачи (может быть NULL)
       1); //Идентификатор ядра, на котором будет выполняться задача (0 или 1)
   #else
@@ -517,6 +522,7 @@ void setup() {
     WiFi_STA_begin ();
   }
 
+  to_debug(3, "server start");
   server_init();
 
   #ifdef Multicast
@@ -560,7 +566,11 @@ void loopDo(){
 
   longInterval++;
   if(longInterval>100){
-    config.rssi = (String)WiFi.RSSI();
+    if (wifiIsConnected){
+      config.rssi = (String)WiFi.RSSI();
+    }else{
+      config.rssi = -100;
+    }
     pub_value("lrssi", config.rssi);
     longInterval = 0;
   }
@@ -598,8 +608,9 @@ void loopProcessing(){
   if(!start_s) return;
 
   t_sec = millis() / (1000 / T_PERIOD);
+  local_pub_reset();
+
   if(t_sec!=last_sec){
-    local_pub_reset();
     last_sec=t_sec;
     loopDo();
     sensorDo();
@@ -609,6 +620,11 @@ void loopProcessing(){
 }
 
 void loopMain() {
+  if(last_sec2 != t_sec){
+    last_sec2 = t_sec;
+    loopSecondModel(_firstModel);
+  }
+
   if(!wifiIsConnected){
     return;
   }
@@ -626,7 +642,6 @@ void loopMain() {
     #ifdef Multicast
       mDNS_update();
     #endif
-    return;
   }
 
   webSocket.loop();

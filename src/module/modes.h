@@ -34,8 +34,8 @@ class MODES : public BaseModule {
     float val_max[maxLineCount];
     float val_min[maxLineCount];
     float val_delta[maxLineCount];
-    float val_old[maxLineCount];
-    float val_now[maxLineCount];
+    String val_old[maxLineCount];
+    String val_now[maxLineCount];
 };
 
 void MODES::configJson(){
@@ -49,7 +49,7 @@ void MODES::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON(1024);
+  DynamicJsonDocument JSON(2048);
   deserializeJson(JSON, buf.get());
 
 
@@ -273,10 +273,10 @@ void MODES::gotoMode(byte k){
 }
 
 void MODES::dataIn(String mqtt_str,String val_s){
-  to_debug(3,mqtt_str, val_s);
+  //to_debug(3,mqtt_str, val_s);
   for (int j=0;j<mode_cnt;j++){
     if(addr[j]==mqtt_str){
-      val_now[j]=StringToFloat(val_s);
+      val_now[j] = val_s;
       val_old[j] = val_now[j];
       ModelSetLocalStart(url+".val."+String(j),val_now[j]);
     }
@@ -303,9 +303,11 @@ void MODES::dataIn(String mqtt_str,String val_s){
   };
 
   if(mqtt_up==mqtt_str){
-    val_now[mode_select]=val_now[mode_select]+val_delta[mode_select];
-    if(val_now[mode_select]>val_max[mode_select])
-      val_now[mode_select]=val_max[mode_select];
+    float val = StringToFloat(val_now[mode_select]);
+    val=val+val_delta[mode_select];
+    if(val>val_max[mode_select])
+      val=val_max[mode_select];
+    val_now[mode_select] = String(val);
 
     ModelSetLocalStart(url+".val."+String(mode_select),val_now[mode_select]); 
     
@@ -318,9 +320,11 @@ void MODES::dataIn(String mqtt_str,String val_s){
   };
 
   if(mqtt_down==mqtt_str){
-    val_now[mode_select]=val_now[mode_select]-val_delta[mode_select];
-    if(val_now[mode_select]<val_min[mode_select])
-      val_now[mode_select]=val_min[mode_select];
+    float val = StringToFloat(val_now[mode_select]);
+    val=val-val_delta[mode_select];
+    if(val<val)
+      val=val_min[mode_select];
+    val_now[mode_select] = String(val);
 
     ModelSetLocalStart(url+".val."+String(mode_select),val_now[mode_select]); 
     
