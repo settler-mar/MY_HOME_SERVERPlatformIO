@@ -21,7 +21,7 @@ class SCREEN : public BaseModule {
     void menuItem(JsonDocument& root);
     bool config_http(String url);
     void val(JsonDocument& root);
-    void dataIn(String,String,String,byte);
+    void dataIn(String,String);
     void initAddrArhive();
     String get_name(){return url;};
 
@@ -248,7 +248,7 @@ void SCREEN::runCMD(String cmd, byte i){
     val += step[i];
     if(val>max[i])val=max[i];
     // Serial.println(cmdStr[i]+" "+String(val));
-    pub_value(cmdStr[i],String(val));
+    pub_value_t(cmdStr[i],String(val));
     return;
   }
   if(cmd == "dec" and cmdHere[i] == 1){
@@ -256,13 +256,13 @@ void SCREEN::runCMD(String cmd, byte i){
     val -= step[i];
     if(val<min[i])val=min[i];
     // Serial.println(cmdStr[i]+" "+String(val));
-    pub_value(cmdStr[i],String(val));
+    pub_value_t(cmdStr[i],String(val));
     return;
   }
   if(cmd == "enter"){
     if(cmdHere[i] == 2){
       // Serial.println(cmdStr[i]+" "+cmdVal[i]);
-      pub_value(cmdStr[i],cmdVal[i]);
+      pub_value_t(cmdStr[i],cmdVal[i]);
     }
     if(cmdHere[i] == 3){
       // Serial.println(cmdStr[i]);
@@ -271,7 +271,7 @@ void SCREEN::runCMD(String cmd, byte i){
     if(cmdHere[i] == 4){
       float val = getAddrArhiveF(cmdStr[i]);
       // Serial.println(cmdStr[i]+" "+String(val));
-      pub_value(cmdStr[i],val==0?"255":"0");
+      pub_value_t(cmdStr[i],val==0?"255":"0");
     }
     // Serial.println();
     return;
@@ -1062,7 +1062,7 @@ void SCREEN::val(JsonDocument& root){
   //data["mqtt"]=addr;
 }
 
-void SCREEN::dataIn(String addr,String val,String addr08,byte j){
+void SCREEN::dataIn(String addr,String val){
   for(byte i = 0; i<SCREEN_BTN; i++){
     if(btn[i]==addr){
       int v = StringToInt(val);

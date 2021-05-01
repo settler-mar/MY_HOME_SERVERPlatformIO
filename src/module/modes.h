@@ -284,7 +284,7 @@ void MODES::dataIn(String mqtt_str,String val_s){
 
   if(mqtt_status==mqtt_str){
     gotoMode(StringToInt(val_s));
-    pub_value(mqtt_out,val_now[mode_select]);
+    pub_value_t(mqtt_out,val_now[mode_select]);
   };
 
   if(StringToInt(val_s)!=255){
@@ -293,13 +293,13 @@ void MODES::dataIn(String mqtt_str,String val_s){
 
   if(mqtt_next==mqtt_str){
     gotoMode(mode_select+1);
-    pub_value(mqtt_status,mode_select); 
-    pub_value(mqtt_out,val_now[mode_select]);
+    pub_value_t(mqtt_status,mode_select); 
+    pub_value_t(mqtt_out,val_now[mode_select]);
   };
 
   if(mqtt_send==mqtt_str){
     val_old[mode_select] = val_now[mode_select];
-    pub_value(addr[mode_select],val_now[mode_select]);
+    pub_value_t(addr[mode_select],val_now[mode_select]);
   };
 
   if(mqtt_up==mqtt_str){
@@ -313,10 +313,10 @@ void MODES::dataIn(String mqtt_str,String val_s){
     
     if(mode[mode_select]==1){
       val_old[mode_select] = val_now[mode_select];
-      pub_value(addr[mode_select],val_now[mode_select]);
+      pub_value_t(addr[mode_select],val_now[mode_select]);
     }
 
-    pub_value(mqtt_out,val_now[mode_select]);
+    pub_value_t(mqtt_out,val_now[mode_select]);
   };
 
   if(mqtt_down==mqtt_str){
@@ -330,10 +330,10 @@ void MODES::dataIn(String mqtt_str,String val_s){
     
     if(mode[mode_select]==1){
       val_old[mode_select] = val_now[mode_select];
-      pub_value(addr[mode_select],val_now[mode_select]);
+      pub_value_t(addr[mode_select],val_now[mode_select]);
     }
 
-    pub_value(mqtt_out,val_now[mode_select]);
+    pub_value_t(mqtt_out,val_now[mode_select]);
   };
 }
 

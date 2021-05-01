@@ -50,7 +50,7 @@ void ReSender::delay_process(){
   for(int i=0;i<maxLineCount;i++){
     if(delay_time[i]>0){
       if(delay_time[i]<millis()){
-        pub_value(to_[i],delay_value[i]);
+        pub_value_t(to_[i],delay_value[i]);
         delay_time[i] = 0;
       }else{
         w_do = true;
@@ -81,7 +81,7 @@ void ReSender::fade_process(){
           }
         }
 
-        pub_value(to_[i],String(values_t[i]));
+        pub_value_t(to_[i],String(values_t[i]));
       }
     }
   }
@@ -332,6 +332,7 @@ void ReSender::dataIn(String addr,String val_s){
         if(!result) continue;
       }
     }
+
     if(val[i]!=""){
       val_ = val[i];
     }else{
@@ -393,7 +394,7 @@ void ReSender::dataIn(String addr,String val_s){
       delay_value[i]=val_;
       delay_time[i]=millis()+JSON["delay"].as<int>(); 
     }else{
-      pub_value(to_[i],val_);
+      pub_value_t(to_[i],val_);
     }
   }
 }

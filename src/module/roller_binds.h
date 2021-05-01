@@ -27,7 +27,7 @@ class ROLLER_BLINDS_MODULE : public BaseModule {
     void menuItem(JsonDocument& root);
     bool config_http(String url);
     void val(JsonDocument& root);
-    void dataIn(String,String,String,byte);
+    void dataIn(String,String);
     
     static void _interrupt_counter0();
     void static _interrupt_end0();
@@ -346,7 +346,7 @@ void ROLLER_BLINDS_MODULE::val(JsonDocument& root){
   data["max"]=255;
 }
 
-void ROLLER_BLINDS_MODULE::dataIn(String addr,String val,String addr08,byte j){
+void ROLLER_BLINDS_MODULE::dataIn(String addr,String val){
   if(addr==addr_pos or addr=="l"+url+".pos"){
     setPos(StringToInt(val),addr!=addr_pos);
   }

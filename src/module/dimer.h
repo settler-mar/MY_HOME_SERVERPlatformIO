@@ -29,7 +29,7 @@ class DIMER_Model : public BaseModule {
     void menuItem(JsonDocument& root);
     bool config_http(String url);
     void val(JsonDocument& root);
-    void dataIn(String,String,String,byte);
+    void dataIn(String,String);
     String get_name(){return url;};
 
     void update_power();
@@ -258,7 +258,7 @@ void DIMER_Model::val(JsonDocument& root){
   }
 }
 
-void DIMER_Model::dataIn(String addr,String val,String addr08,byte j){
+void DIMER_Model::dataIn(String addr,String val){
   if(addr08=="l"+url or addr08==addr_val){
     if(j<DIMER_OUT_CNT){
       power[j]=StringToInt(val);

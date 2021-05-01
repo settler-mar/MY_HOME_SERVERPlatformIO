@@ -19,6 +19,10 @@ void pub_value(String addr,unsigned char val){
 void pub_value(String addr,int val){
   pub_value(addr,255,String(val));
 }
+void pub_value_t(String addr,unsigned int val);
+void pub_value_t(String addr,String val);
+void pub_value_t(String addr,byte j,String val);
+void pub_value_t_send();
 void DataSetStart(String ,String , String,byte);
 void DataSet(BaseModule*, String, String, String, byte);
 

@@ -178,13 +178,13 @@ void PIDModel::dataIn(String mqtt_str,String val_s){
         //сильное охлаждение
         if(pid_out_t<pid_out-pid_out_d && pid_relay_status==0){
             pid_relay_status=255;
-            pub_value(pid_out_relay_mqtt,255);
+            pub_value_t(pid_out_relay_mqtt,255);
         }
 
         //перегрев
         if(pid_out_t>pid_out+pid_out_d && pid_relay_status!=0){
         pid_relay_status=0;
-            pub_value(pid_out_relay_mqtt,0);
+            pub_value_t(pid_out_relay_mqtt,0);
         }
     }
 }

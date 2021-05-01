@@ -349,7 +349,7 @@ void TIME_Module::loopSecond(){
     timeClient.setPoolServerName(StringToCharH(server_url));
     #if(TIME_C > 0)
       if(timeClient.update())updateRTC();
-    #else
+    #else 
       timeClient.update();
     #endif
     ETS_GPIO_INTR_ENABLE();
@@ -365,14 +365,7 @@ void TIME_Module::loop(){
     String t = timeClient.getFormattedTime();
     ModelSetLocalStart(url+".time",t);
     pub_value(time_addr,t);
-    
-    t = t.substring(0,5);
-    if(old_time_short!=t){
-      ModelSetLocalStart(url+".time_sh",t);
-      pub_value(time_short_addr,t);
-      old_time_short=t;
-    }
-  
+     
     String d = timeClient.getFormattedDate();
     if(old_date!=d){
       ModelSetLocalStart(url+".date",d);
@@ -383,9 +376,15 @@ void TIME_Module::loop(){
     ModelSetLocalStart(url+".datetime",d+" "+t);
     pub_value(datetime_addr,d+" "+t);
 
+    t = t.substring(0,5);
+    if(old_time_short!=t){
+      ModelSetLocalStart(url+".time_sh",t);
+      pub_value(time_short_addr,t);
+      old_time_short=t;
+    }
+
     ModelSetLocalStart(url+".timestamp",String(timeClient.getTimestamp()));
     pub_value(timestamp_addr,timeClient.getTimestamp());
-
     #if(TIME_C > 0)
       upd_t++;
       if(upd_t>=10){

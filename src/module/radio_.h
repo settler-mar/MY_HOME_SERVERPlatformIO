@@ -27,7 +27,7 @@ class RADIO_Model : public BaseModule {
     void menuItem(JsonDocument& root);
     bool config_http(String url);
     void val(JsonDocument& root);
-    void dataIn(String,String,String,byte);
+    void dataIn(String,String);
     String get_name(){return url;};
 
     void sendName(String name){
@@ -272,7 +272,7 @@ void RADIO_Model::val(JsonDocument& root){
   }
 }
 
-void RADIO_Model::dataIn(String addr,String val,String addr08,byte j){
+void RADIO_Model::dataIn(String addr,String val){
   if(addr=="l"+url+".f" or addr==addr_volume){
     fre = StringToInt(val);
     if(fre != radio_.getFrequency()){

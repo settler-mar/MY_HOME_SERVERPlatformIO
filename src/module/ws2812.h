@@ -13,7 +13,7 @@ class WS2812Model : public BaseModule {
     void menuItem(JsonDocument& root);
     bool config_http(String url);
     void val(JsonDocument& root);
-    void dataIn(String,String,String,byte);
+    void dataIn(String,String);
     String get_name(){return url;};
 
   private:
@@ -462,7 +462,7 @@ void WS2812Model::ws_efect(boolean is_big){
   }*/
 }
 
-void WS2812Model::dataIn(String addr,String val,String addr08,byte j){
+void WS2812Model::dataIn(String addr,String val){
     testInData(addr,val);
 }
 

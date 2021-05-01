@@ -5,7 +5,7 @@ class CRONE : public BaseModule {
     CRONE(String _name);  
     void menuItem(JsonDocument& root);
     bool config_http(String url);
-    void dataIn(String,String,String,byte);
+    void dataIn(String,String);
     String get_name(){return url;};
 
   private:
@@ -223,13 +223,8 @@ boolean CRONE::parsePattren(byte i){
   return true;
 };
 
-void CRONE::dataIn(String addr,String val,String addr08,byte j){
+void CRONE::dataIn(String addr,String val){
   if(addr == time_addr){
-    /*Serial.println("test");
-    Serial.println(doWeekCalc(2020,9,14)); //1
-    Serial.println(doWeekCalc(2020,1,1)); //3
-    Serial.println(doWeekCalc(1970,9,1));//2
-    Serial.println(doWeekCalc(2000,9,1));//5*/
     test_crome(val);
     return;
   }  
@@ -281,7 +276,7 @@ void CRONE::test_crome(String str){
   for (byte j=0; j<mode_cnt;j++){
     if (!st[j]) continue;
     if(testValue(wd, pattern_d[j][5])){
-      pub_value(addr_out[j],vals[j]);
+      pub_value_t(addr_out[j],vals[j]);
     }
   }
 }

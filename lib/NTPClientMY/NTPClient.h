@@ -23,6 +23,7 @@ class NTPClient {
 
     unsigned long _currentEpoc    = 0;      // In s
     unsigned long _lastUpdate     = 0;      // In ms
+    unsigned long _startUpdate    = 0; 
 
     byte          _packetBuffer[NTP_PACKET_SIZE];
 

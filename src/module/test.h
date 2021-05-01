@@ -5,7 +5,7 @@ class BUTTON_Model : public BaseModule {
     void menuItem(JsonDocument& root);
     bool config_http(String url);
     void val(JsonDocument& root);
-    void dataIn(String,String,String,byte);
+    void dataIn(String,String);
     String get_name(){return url;};
 
   private:
@@ -118,7 +118,7 @@ void BUTTON_Model::val(JsonDocument& root){
   //data["mqtt"]=addr;
 }
 
-void BUTTON_Model::dataIn(String addr,String val,String addr08,byte j){
+void BUTTON_Model::dataIn(String addr,String val){
   
 }
 

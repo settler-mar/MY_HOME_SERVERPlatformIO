@@ -7,7 +7,7 @@ class TM1637 : public BaseModule {
     void menuItem(JsonDocument& root);
     bool config_http(String url);
     void val(JsonDocument& root);
-    void dataIn(String,String,String,byte);
+    void dataIn(String,String);
     String get_name(){return url;};
 
   private:
@@ -147,7 +147,7 @@ void TM1637::val(JsonDocument& root){
   data["mqtt"]=addr;
 }
 
-void TM1637::dataIn(String addr_,String val,String addr08,byte j){
+void TM1637::dataIn(String addr_,String val){
   if(addr_!=addr && addr_!="l"+url)return;
   float val_ = StringToFloat(val);
   tm1637.showNumberDec(val_,false);

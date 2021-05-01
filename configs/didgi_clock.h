@@ -2,7 +2,7 @@
 
 
 //Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия
-//#define RESENDER {"Resender"}
+#define RESENDER {"Resender"}
 
 // Планировщик
 #define CRONE_NAME "CRONE"

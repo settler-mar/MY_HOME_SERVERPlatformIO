@@ -11,7 +11,7 @@ class BaseModule   // название класса
     virtual void mqttIn(String,String,byte,String);
 
     virtual void dataIn(String,String){};
-    virtual void dataIn(String ,String ,String ,byte){}
+    virtual void dataIn(String ,String ,String ,byte){};
 
     virtual String get_name(){return "NONAME";};
 
@@ -102,9 +102,11 @@ void valModel(BaseModule* model,JsonDocument& root){
 
 void DataSet(BaseModule* model,String addr,String val_s,String addr08,byte j){
     if(!model)return;
-    model->dataIn(addr, val_s, addr08, j);
+    if(j!=255)
+      model->dataIn(addr, val_s, addr08, j);
     model->dataIn(addr, val_s);
     DataSet(model->next(), addr, val_s, addr08, j);
+    ESP.wdtFeed();
 }
 
 void DataSetStart(String addr,String val_s, String  addr_str08,byte j){
@@ -117,10 +119,7 @@ void pub_value(String addr,byte j,String val){
   String type=addr.substring(0,1); 
   addr=addr.substring(1);
   if(addr=="")return;
-  String addrF = addr;
-  if(j!=255){
-    addrF=addrF+"/"+String(j);
-  }
+  String addrF = j!=255? addr : addr+"/"+String(j);
 
   #ifdef MQTT_CLIENT
     if(type=="m"){
@@ -149,11 +148,42 @@ void pub_value(String addr,byte j,String val){
 
 void pub_value(String addr,unsigned int val){
   pub_value(addr,255,String(val));
+  /*Serial.print("pub_value ");
+  Serial.print(addr);
+  Serial.print(" ");
+  Serial.println(val);*/
 }
 
 void pub_value(String addr,String val){
   pub_value(addr,255,val);
 }
+
+void pub_value_t(String addr,unsigned int val){
+  pub_value_t(addr,255,String(val));
+}
+void pub_value_t(String addr,String val){
+  pub_value_t(addr,255,val);
+}
+unsigned int pub_value_t_last = 0;
+String pub_value_t_addr[30];
+byte pub_value_t_j[30];
+String pub_value_t_val[30];
+void pub_value_t(String addr,byte j,String val){
+  if (pub_value_t_last>=30) return;
+  pub_value_t_addr[pub_value_t_last]=addr;
+  pub_value_t_j[pub_value_t_last]=j;
+  pub_value_t_val[pub_value_t_last]=val;
+  pub_value_t_last++;
+}
+void pub_value_t_send(){
+  if(pub_value_t_last==0)return;
+  ESP.wdtFeed();
+  for (unsigned int j=0;j<pub_value_t_last;j++){
+     pub_value(pub_value_t_addr[j],pub_value_t_j[j],pub_value_t_val[j]);
+  }
+  pub_value_t_last=0;
+}
+
 
 void subscribe_value(String addr){   
   addr=addr.substring(1);

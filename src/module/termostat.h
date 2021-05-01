@@ -131,13 +131,13 @@ void TERMOSTATModel::dataIn(String mqtt_str,String val_s){
 void TERMOSTATModel::recalc(){
     if(temp_z+out_d<temp_v){
       relay = type?255:0;
-      pub_value(out_relay_mqtt,relay);
+      pub_value_t(out_relay_mqtt,relay);
     }
     if(temp_z-out_d>temp_v){
       relay = type?0:255;
-      pub_value(out_relay_mqtt,relay);
+      pub_value_t(out_relay_mqtt,relay);
     }
-    pub_value(out_relay_mqtt,relay);
+    pub_value_t(out_relay_mqtt,relay);
 }
 
 bool TERMOSTATModel::save(){

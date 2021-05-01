@@ -98,29 +98,30 @@ void NTPClient::step1() {
   // flush any existing packets
   if(this->_udp->parsePacket() != 0){
     this->_udp->flush();
+  }else{
     this->upd_step = 2;
     this->timeout = 0;
+    this->_startUpdate = millis();
 
-    this->sendNTPPacket();
+    this->sendNTPPacket();   
   }
 }
 
 bool NTPClient::step2() {
-  int cb = 0;
-  cb = this->_udp->parsePacket();
-  if (cb!=0){
+  int cb = this->_udp->parsePacket();
+  if (this->timeout > 70){
+    this->upd_step = 0;
+    return false; // timeout after 1000 ms
+  }
+  if (cb){
     this->upd_step = 3;
     return true;
-  }
-  if(this->timeout > 200){
-      Serial.println("err nd");
-      return false;
-  }
-  timeout++;
+  } 
+  this->timeout++;
 }
 
 bool NTPClient::step3() {
-  this->_lastUpdate = millis() - (10 * (timeout + 1)); // Account for delay in reading the time
+  this->_lastUpdate = this->_startUpdate; // Account for delay in reading the time
   this->_udp->read(this->_packetBuffer, NTP_PACKET_SIZE);
   
   unsigned long highWord = word(this->_packetBuffer[40], this->_packetBuffer[41]);
@@ -130,23 +131,23 @@ bool NTPClient::step3() {
   unsigned long secsSince1900 = highWord << 16 | lowWord;
 
   this->_currentEpoc = secsSince1900 - SEVENZYYEARS;
-  Serial.println(this->_currentEpoc);
 
   this->upd_step = 0;
   return true;  // return true after successful update
 }
 
 bool NTPClient::update() {
-  if ((millis() - this->_lastUpdate >= this->_updateInterval)     // Update after _updateInterval
-    || this->_lastUpdate == 0) {                                // Update if there was no update yet.
-    if (!this->_udpSetup) this->begin();                         // setup the UDP client if needed
-    this->forceUpdate();
-  }
-
   if(this->upd_step){
     if(this->upd_step==1)step1();
     if(this->upd_step==2)step2();
     if(this->upd_step==3)return step3();
+    return false;
+  }
+
+  if ((millis() - this->_startUpdate >= this->_updateInterval)     // Update after _updateInterval
+    || this->_lastUpdate == 0) {                                // Update if there was no update yet.
+    if (!this->_udpSetup) this->begin();                         // setup the UDP client if needed
+    this->forceUpdate();
   }
   return false;   // return false if update does not occur
 }

@@ -4,7 +4,7 @@ class MCP4017 : public BaseModule {
     void menuItem(JsonDocument& root);
     bool config_http(String url);
     void val(JsonDocument& root);
-    void dataIn(String,String,String,byte);
+    void dataIn(String,String);
     String get_name(){return url;};
 
   private:
@@ -161,7 +161,7 @@ void MCP4017::setValue(){
   Wire.endTransmission();
 }
 
-void MCP4017::dataIn(String addr,String val,String addr08,byte j){
+void MCP4017::dataIn(String addr,String val){
   if(addr == "l" + url or addr == addr_val){
     value  = StringToFloat(val);
     setValue();

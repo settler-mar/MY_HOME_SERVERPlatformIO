@@ -71,6 +71,14 @@ uint16_t last_sec,last_sec2, t_sec;
 #include "base/base_module.h"
 //#include "module/test.h"
 
+#ifdef WS2812_PINS
+  #include "module/ws2812.h"
+#endif
+
+#ifdef WS_DIDGI_PINS
+  #include "module/ws_didgi.h"
+#endif
+
 #ifdef PID_NAME
   #include "module/pid.h"
 #endif
@@ -195,14 +203,6 @@ uint16_t last_sec,last_sec2, t_sec;
   #include "module/pca9685_.h"
 #endif
 
-#ifdef WS2812_PINS
-  #include "module/ws2812.h"
-#endif
-
-#ifdef WS_DIDGI_PINS
-  #include "module/ws_didgi.h"
-#endif
-
 #ifdef TIME_C
   #include "module/time.h"
 #endif
@@ -247,6 +247,19 @@ void loopCore1(void * parameter ){
 #endif
 
 void initModel(){
+  #ifdef WS2812_PINS
+    WS2812Model_init();
+  #endif
+
+  #ifdef WS_DIDGI_PINS
+    WS_DIDGI_Model_init();
+  #endif
+  
+  #ifdef SCREEN_TYPE
+    SCREEN_Model_init();
+  #endif  
+
+
   #ifdef ANALOG_PINS
     AnalogModel_init();
   #endif
@@ -355,14 +368,6 @@ void initModel(){
     TERMOSTATModel_init();
   #endif
 
-  #ifdef WS2812_PINS
-    WS2812Model_init();
-  #endif
-
-  #ifdef WS_DIDGI_PINS
-    WS_DIDGI_Model_init();
-  #endif
-
   #ifdef TIME_C
     TIME_Model_init();
   #endif
@@ -370,10 +375,6 @@ void initModel(){
   #ifdef ROLLER_BLINDS
     ROLLER_BLINDS_init();
   #endif
-
-  #ifdef SCREEN_TYPE
-    SCREEN_Model_init();
-  #endif  
 
   #ifdef BUTTON_CTRL
     BUTTON_Model_init();
@@ -614,13 +615,15 @@ void loopProcessing(){
     last_sec=t_sec;
     loopDo();
     sensorDo();
+  }else{
+    pub_value_t_send();
   }
 
   loopModelFast(_firstModel);
 }
 
 void loopMain() {
-  if(last_sec2 != t_sec){
+  if(start_s and last_sec2 != t_sec){
     last_sec2 = t_sec;
     loopSecondModel(_firstModel);
   }

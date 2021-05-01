@@ -9,7 +9,7 @@ class CCS811Model : public BaseModule {
     bool config_http(String url);
     void val(JsonDocument& root);
 
-    void dataIn(String,String,String,byte);
+    void dataIn(String,String);
     String get_name(){return url;};
 
   private:
@@ -231,7 +231,7 @@ void CCS811Model::val(JsonDocument& root){
   }
 }
 
-void CCS811Model::dataIn(String addr,String val,String addr08,byte j){
+void CCS811Model::dataIn(String addr,String val){
     testInData(addr,val);
 }
 

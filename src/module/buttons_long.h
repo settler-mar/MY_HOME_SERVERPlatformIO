@@ -7,7 +7,7 @@ class BUTTON_LONG_Model : public BaseModule {
     void menuItem(JsonDocument& root);
     bool config_http(String url);
     void val(JsonDocument& root);
-    void dataIn(String,String,String,byte);
+    void dataIn(String,String);
     String get_name(){return url;};
 
   private:
@@ -208,7 +208,7 @@ void BUTTON_LONG_Model::val(JsonDocument& root){
   data["mqtt"]=addr_out;
 }
 
-void BUTTON_LONG_Model::dataIn(String addr,String val,String addr08,byte j){
+void BUTTON_LONG_Model::dataIn(String addr,String val){
   for (byte i = 0; i < btn_cnt; i++ ) {
     if(addr==btn_addr[i]){
       if(val==off_str[i]){
