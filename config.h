@@ -45,6 +45,7 @@
 //#define PID_NAME {"Kotel PID"}
 //#define TERMOSTAT_NAME {"test"}
 
+#define WATCH_DOG {"WatchDog"}
 
 //постраничная настройка параметров
 //#define MODES_NAME {"MODES"}
@@ -53,15 +54,15 @@
 //#define PROGRESS_BAR_NAME {"Progressbar"}
 
 //Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия
-#define RESENDER {"Resender"}
+// #define RESENDER {"Resender"}
 
 // Планировщик
 //#define CRONE_NAME "CRONE"
 
 //Управление кнопками
-#define BTN_MIN_INTERVAL 2
+// #define BTN_MIN_INTERVAL 2
 // #define BUTTON_CTRL {"BTN"}
-#define BUTTON_LONG {"BTN LONG"}
+// #define BUTTON_LONG {"BTN LONG"}
 
 // 1 - SI4703
 // 2 - TEA5767
@@ -104,7 +105,7 @@
 
 // esp32
 //#define DIDGI_PINS  { 4,16,0,17,18,5 }
-#define DIDGI_PINS  {4,0,18,5}
+// #define DIDGI_PINS  {4,0,18,5}
 
 //dimer 220V
 //#define DIMER_ZC D5
@@ -119,14 +120,14 @@
 
 
 //PinA PinB Name="encoder"; PinA with interapt
-#define ENCODER_CNT 1
-#define ENCODER_TYPE2
+// #define ENCODER_CNT 1
+// #define ENCODER_TYPE2
 //#define ENCODER {{13,10,"энкодер"}}
-#define ENCODER {{16,17,"энкодер"}}
+// #define ENCODER {{16,17,"энкодер"}}
 
 //*
 //датчик температуры, влажности, давления. питание 3.3В(платки 6 пинов); питание 5В(платки 4 пинов)
-#define BME_280 { 0x76 }
+// #define BME_280 { 0x76 }
 //#define BME_280_NAME {"BME_280"}/**/
 
 
@@ -142,7 +143,7 @@
 
 
 //влажности и температуры SHT21/SI7021
-#define SI7021_ADDR 
+// #define SI7021_ADDR 
 //#define SI7021_NAME "SI7021*"/**/
 
 /*
@@ -193,14 +194,14 @@
 //#define MCP4017_NAME "Resist"
 
 //Датчик освещенности
-#define BH1750_ADDR {0}
+// #define BH1750_ADDR {0}
 //#define BH1750_NAME {"BH1750*"}/**/
 
 //Датчик растояния
-#define VL53L0X_
+// #define VL53L0X_
 //#define VL53L0X_NAME "VL53L0X"
-#define VL53L0X_TimingBudget 20000 // default = 33000; HIGH_SPEED = 20000; HIGH_ACCURACY = 200000
-#define VL53L0X_LONG_RANGE
+// #define VL53L0X_TimingBudget 20000 // default = 33000; HIGH_SPEED = 20000; HIGH_ACCURACY = 200000
+// #define VL53L0X_LONG_RANGE
 
 
 //PWM
@@ -237,14 +238,14 @@
 //#define ROLLER_BLINDS {{6,8,14,false,11,false,"roller blinds 2"}}
 
 
-#define TIME_C 0 //2
+// #define TIME_C 0 //2
 // 0 - NO RTC
 // URTCLIB_MODEL_DS1307 1
 // URTCLIB_MODEL_DS3231 2
 // URTCLIB_MODEL_DS3232 3
 //#define TIME_C_ADDR 0x68
 
-#define SCREEN_BTN 5
+// #define SCREEN_BTN 5
 //#define SCREEN_NAME "OLED"
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_F_SW_I2C - белая полоса справа в 2 px
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_1_SW_I2C - белая полоса справа в 2 px + режит горизонталь
@@ -255,8 +256,8 @@
 //#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_SW_I2C
 //#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0, /* clock=*/ SCL, /* data=*/ SDA, /* reset=*/ U8X8_PIN_NONE)
 
-#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_HW_I2C
-#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0);
+// #define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_HW_I2C
+// #define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0);
 
 //интересные идеи
 //https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-guides/mesh.html

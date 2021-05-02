@@ -1,0 +1,67 @@
+{
+  "type":"form",
+  "url":"wd",
+  "types":{
+    "mode":[
+      {
+        "type" :"select",
+        "title":"method",
+        "variant":{
+          "0":"WIFI",
+          "1":"PING_IP",
+          "2":"PING_URL"
+        },
+        "name":"method"
+      },
+      {
+        "type": "input",
+        "title":"params",
+        "name": "@parent"
+      },
+      {
+        "type" :"select",
+        "title":"todo",
+        "variant":{
+          "0":"watch",
+          "1":"indicator",
+          "2":"stop watch other if OFF",
+          "3":"stop watch other if ON"
+        },
+        "name":"todo"
+      },
+      {
+        "type": "input",
+        "title":"status out",
+        "name": "addr"
+      }
+    ]
+  },
+  "data":[
+    {
+      "type":"hidden",
+      "name":"id"
+    },
+    {
+      "type":"multiinput",
+      "title":"Задачи",
+      "name":"task",
+      "maxLine":10,
+      "subtype":"mode"
+    },
+    {
+      "type": "input",
+      "title": "relay addr",
+      "name":"addr_out"     
+    },
+    {
+      "type": "input",
+      "title": "off time",
+      "name":"off_time"     
+    },
+    {
+      "type": "input",
+      "title": "white after on time",
+      "name":"stop_time"     
+    }
+  ]
+}

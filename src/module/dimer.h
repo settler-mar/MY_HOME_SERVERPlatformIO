@@ -56,7 +56,7 @@ DIMER_Model* DIMER_Model_el;
 
 void ISR_PREFIX DIMER_handleInterrupt(){
   detachInterrupt(digitalPinToInterrupt(DIMER_ZC));
-  ESP.wdtFeed();
+  wdtFeed();
   dimer_val=255;
   if(dimer_has_new_power){
     for (byte i=0;i<DIMER_OUT_CNT;i++){

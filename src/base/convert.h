@@ -135,6 +135,12 @@ String clearString(String inp){
   return out;
 }
 
+IPAddress StringToIp(String ip_addr){
+  IPAddress local_IP;
+  bool x= local_IP.fromString(ip_addr);
+  return local_IP;
+}
+
 float StringToFloat(String chislo){
   char simw;
   String tmp="";

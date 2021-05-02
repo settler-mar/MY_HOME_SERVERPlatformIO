@@ -71,6 +71,10 @@ uint16_t last_sec,last_sec2, t_sec;
 #include "base/base_module.h"
 //#include "module/test.h"
 
+#ifdef WATCH_DOG
+  #include "module/watch_dog.h"
+#endif
+
 #ifdef WS2812_PINS
   #include "module/ws2812.h"
 #endif
@@ -259,6 +263,10 @@ void initModel(){
     SCREEN_Model_init();
   #endif  
 
+
+  #ifdef WATCH_DOG
+    WATCH_DOG_Model_init();
+  #endif
 
   #ifdef ANALOG_PINS
     AnalogModel_init();

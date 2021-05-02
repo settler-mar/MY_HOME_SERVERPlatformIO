@@ -301,16 +301,57 @@ boolean comparison(float v1, String symbol,float v2){
   #define loadInt(var,param,arr)if(arr.containsKey(param))var = arr[param].as<int>();
 #endif
 
+#ifndef loadIntMin
+  #define loadIntMin(var,param,arr, minV)if(arr.containsKey(param)){\
+    var = arr[param].as<int>();\
+    if (var < minV) var = minV;}
+#endif
+
 #ifndef varToDict
   #define varToDict(var,param,arr)arr[param]=var;
+#endif
+
+#ifndef varToDictArr
+  #define varToDictArr(var,param,cnt,arr){\
+    JsonArray param_ = arr.createNestedArray(param);\
+    for (byte i = 0; i < cnt; i++ ) {\
+      param_.add(var[i]);\
+    }\
+  }
 #endif
 
 #ifndef serverGetInt
   #define serverGetInt(var,param)var = StringToInt(server.arg(param));
 #endif
 
+#ifndef serverGetIntMin
+  #define serverGetIntMin(var,param,minV)var = StringToInt(server.arg(param));\
+    if (var < minV) var = minV;
+#endif
+
 #ifndef serverGetStr
   #define serverGetStr(var,param)var = server.arg(param);
+#endif
+
+#ifndef serverGetArrInt
+  #define serverGetArrInt(var, name,name2, var_cnt) var_cnt=0; \
+    for (byte i = 0; i < server.args(); i++ ) {\
+      if(server.argName (i)==name || server.argName (i)==name2){\
+        var[var_cnt] = StringToInt(server.arg(i));\
+        var_cnt++;\
+      }\
+    }
+#endif
+
+#ifndef serverGetArrStr
+  #define serverGetArrStr(var, name,name2, var_cnt) var_cnt=0; \
+    for (byte i = 0; i < server.args(); i++ ) {\
+      if(server.argName (i)==name || server.argName (i)==name2){\
+        var[var_cnt] = server.arg(i);\
+        var_cnt++;\
+        continue;\
+      }\
+    }
 #endif
 
 #ifndef menuItemAdd

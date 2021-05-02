@@ -106,7 +106,7 @@ void DataSet(BaseModule* model,String addr,String val_s,String addr08,byte j){
       model->dataIn(addr, val_s, addr08, j);
     model->dataIn(addr, val_s);
     DataSet(model->next(), addr, val_s, addr08, j);
-    ESP.wdtFeed();
+    wdtFeed();
 }
 
 void DataSetStart(String addr,String val_s, String  addr_str08,byte j){
@@ -177,7 +177,7 @@ void pub_value_t(String addr,byte j,String val){
 }
 void pub_value_t_send(){
   if(pub_value_t_last==0)return;
-  ESP.wdtFeed();
+  wdtFeed();
   for (unsigned int j=0;j<pub_value_t_last;j++){
      pub_value(pub_value_t_addr[j],pub_value_t_j[j],pub_value_t_val[j]);
   }

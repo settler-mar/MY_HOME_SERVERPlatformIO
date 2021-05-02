@@ -64,6 +64,8 @@
   #define ETS_GPIO_INTR_ENABLE() {}
 
   #define set_host(host) WiFi.setHostname(StringToChar(host))
+
+  #define wdtFeed() {}
 #else
 
   #include <ESP8266WiFi.h>
@@ -100,6 +102,8 @@
   #define ISR_PREFIX ICACHE_RAM_ATTR
 
   #define set_host WiFi.hostname
+
+  #define wdtFeed() ESP.wdtFeed()
 #endif
 
 
