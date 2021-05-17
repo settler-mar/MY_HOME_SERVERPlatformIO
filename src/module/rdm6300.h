@@ -8,7 +8,6 @@ class RDM6300Model : public BaseModule {
     String get_name(){return url;};
    
   private:
-   
     void configJson();
     String baseJson="/pages_base/rdm6300.json";
     String name;
@@ -56,9 +55,8 @@ RDM6300Model::RDM6300Model(String name_){
   if(debug_lavel<2){
     debug_lavel = 2;
   }
-  Serial.begin(9600);
+  RDM6300_.begin(9600);
   
-
   mqtt="/RDM6300";
   configJson();
 
@@ -86,9 +84,9 @@ RDM6300Model::RDM6300Model(String name_){
 }
 
 bool RDM6300Model::config_http(String url_){
-    Serial.println();
+    /*Serial.println();
     Serial.println(url_);
-    Serial.println(url);
+    Serial.println(url);*/
   if(url_!="/"+url) return false;
 
   DynamicJsonDocument root(1024);
@@ -128,8 +126,8 @@ bool RDM6300Model::config_http(String url_){
 void RDM6300Model::loop(){
   byte buf;
   String value_;
-  while (Serial.available() > 0) {    
-    buf=Serial.read();
+  while (RDM6300_.available() > 0) {    
+    buf=RDM6300_.read();
 
     if(buf==0x03){
       value_=buff;

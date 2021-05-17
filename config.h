@@ -45,7 +45,7 @@
 //#define PID_NAME {"Kotel PID"}
 //#define TERMOSTAT_NAME {"test"}
 
-#define WATCH_DOG {"WatchDog"}
+//#define WATCH_DOG {"WatchDog"}
 
 //постраничная настройка параметров
 //#define MODES_NAME {"MODES"}
@@ -102,6 +102,8 @@
 //#define DIDGI_NAME {"D0","D2"}/**/
 //#define DIDGI_PINS  {9,0,10,14,2,13,12}
 
+//#define DIDGI_PINS  {14,12,13,0} //WatchDog
+
 
 // esp32
 //#define DIDGI_PINS  { 4,16,0,17,18,5 }
@@ -120,10 +122,11 @@
 
 
 //PinA PinB Name="encoder"; PinA with interapt
-// #define ENCODER_CNT 1
+#define ENCODER_CNT 1
 // #define ENCODER_TYPE2
 //#define ENCODER {{13,10,"энкодер"}}
 // #define ENCODER {{16,17,"энкодер"}}
+#define ENCODER {{18,19,"энкодер"}}
 
 //*
 //датчик температуры, влажности, давления. питание 3.3В(платки 6 пинов); питание 5В(платки 4 пинов)
@@ -212,8 +215,8 @@
 //#define RC433_NAME {"RC433"}/**/
 
 //RFID считыватель 
-//#define RDM6300_ 
-//#define RDM6300_NAME "RDM6300*"/**/
+#define RDM6300_  Serial2
+#define RDM6300_NAME "RDM6300*"/**/
 
 //#define WS2812_PINS {D3}
 //#define WS2812_NAME "WS2812*"

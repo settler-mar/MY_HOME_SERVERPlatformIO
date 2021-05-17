@@ -241,11 +241,13 @@ void loopMain();
 void loopCore0(void * parameter ){
  for (;;) {
   loopProcessing();
+  delay(10);
  }
 }
 void loopCore1(void * parameter ){
  for (;;) {
   loopMain();
+  delay(10);
  }
 }
 #endif
@@ -666,6 +668,7 @@ void loopMain() {
 void loop() {
   #ifdef TWO_CORE 
     WiFi_STA_test();
+    vTaskDelete(NULL);
     delay(5000);
   #else
     if(start_s)  {
