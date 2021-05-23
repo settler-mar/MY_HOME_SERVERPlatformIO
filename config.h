@@ -51,8 +51,7 @@
 //постраничная настройка параметров
 //#define MODES_NAME {"MODES"}
 
-//#define PROGRESS_BAR {23}
-//#define PROGRESS_BAR_NAME {"Progressbar"}
+#define PROGRESS_BAR_NAME {"Progressbar"}
 
 //Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия
 // #define RESENDER {"Resender"}

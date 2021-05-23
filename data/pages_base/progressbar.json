@@ -65,6 +65,26 @@
       "type":"input",
       "title":"Яркость",
       "name":"br"
+    },
+    {
+      "type":"addr_out",
+      "title":"Аддрес для вывода",
+      "name":"addr_out"
+    },
+    {
+      "type":"addr_out",
+      "title":"Аддрес для вывода яркости",
+      "name":"addr_br"
+    },
+    {
+      "type":"input",
+      "title":"Сдвиг вывода",
+      "name":"led_d"
+    },
+    {
+      "type":"input",
+      "title":"Число точек",
+      "name":"led_cnt"
     }
   ]
 }

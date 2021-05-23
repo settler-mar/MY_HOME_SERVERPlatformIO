@@ -141,7 +141,7 @@ uint16_t last_sec,last_sec2, t_sec;
   #include "module/modes.h"
 #endif
 
-#ifdef PROGRESS_BAR
+#ifdef PROGRESS_BAR_NAME
   #include "module/progressbar.h"
 #endif
 
@@ -370,7 +370,7 @@ void initModel(){
     MODES_init();
   #endif
 
-  #ifdef PROGRESS_BAR
+  #ifdef PROGRESS_BAR_NAME
     Progressbar_Model_init();
   #endif
 

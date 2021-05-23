@@ -157,24 +157,14 @@ void pub_value(String addr,byte j,String val){
             addr += '.'+String(j);
           }
           if (j==255){
-            model->dataIn(addr, val)
+            model->dataIn(addr, val);
           }else{
             model->dataIn(addr, val, addr08, j);
           }
           return;
         }
         model = model->next();
-      }
-      return;
-    }
-}
-
-void DataSetStart(String addr,String val_s, String  addr_str08,byte j){
-  updateLocalStore(addr,val_s);
-
-  DataSet(_firstModel,addr,val_s, addr_str08, j);
-}
-      
+      }     
       return;
     }
   #endif

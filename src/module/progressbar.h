@@ -1,5 +1,3 @@
-#include <Adafruit_NeoPixel.h>
-
 class Progressbar : public BaseModule { 
   public:  
     Progressbar(uint8_t p,String name_="Progress bar");  
@@ -8,21 +6,16 @@ class Progressbar : public BaseModule {
     void menuItem(JsonDocument& root);
     bool config_http(String url);
     void val(JsonDocument& root);
-    void addrIn(String,String,String,byte);
-    #ifdef MQTT_CLIENT
-      void mqttIn(String,String,byte,String);
-    #endif
-    String get_name(){return url;};
+    void dataIn(String,String);
 
+    String get_name(){return url;};
   private:
     void configJson();
     void load();
     void init();
 
-    void dataIn(String,String);
+    void update_p(byte, int);
     void renderMode();
-
-    Adafruit_NeoPixel *pixels;
 
     String baseJson="/pages_base/progressbar.json";
     uint8_t pin;
@@ -30,8 +23,11 @@ class Progressbar : public BaseModule {
     String url;
 
     byte led_cnt = 8;
+    byte led_d = 0;
 
     String mqtt_status = "m/modes/status";
+    String addr_out = "m/modes/out";
+    String addr_br = "m/modes/br";
 
     byte mode_cnt=0;
     byte mode_active=0;
@@ -40,9 +36,9 @@ class Progressbar : public BaseModule {
     String addr[maxLineCount];
     float val_min[maxLineCount];
     float val_max[maxLineCount];
-    long color_min[maxLineCount];
-    long color_max[maxLineCount];
-    long color_val[maxLineCount];
+    int color_min[maxLineCount];
+    int color_max[maxLineCount];
+    int color_val[maxLineCount];
     float val_mode[maxLineCount];
     byte br = 7;
 };
@@ -109,9 +105,11 @@ void Progressbar::load(){
     return;
   }
 
-  mqtt_status = root["mqtt_status"].as<String>();
-  br = StringToInt(root["br"].as<String>());
-
+  loadStr(addr_out,"addr_out",root);
+  loadStr(addr_br,"addr_br",root);
+  loadStr(mqtt_status,"mqtt_status",root);
+  loadInt(br,"br",root);
+  loadInt(led_cnt,"led_cnt",root);
 
   mode_cnt = root["addr"].size();
   for ( byte i = 0; i < mode_cnt; i++ ) {
@@ -130,17 +128,7 @@ void Progressbar::loop(){
 }
 
 void Progressbar::init(){
-  pixels = new Adafruit_NeoPixel(led_cnt, pin, NEO_GRB + NEO_KHZ800);
-  //pixels.updateLength(led_cnt);
-  //pixels.updateType(NEO_GRB + NEO_KHZ800);
-  //pixels.setPin(pin);
-  pixels->begin();
-
-  pixels->setBrightness(br);
-  for(int j=0;j<led_cnt;j++){
-    pixels->setPixelColor(j, pixels->Color(200,150,0));
-  }
-  pixels->show();
+  //Разослать значение яркости
 };
 
 void Progressbar::menuItem(JsonDocument& root){
@@ -158,10 +146,11 @@ bool Progressbar::config_http(String url_){
   if (server.hasArg("id")){
     mode_cnt=0;
 
-    mqtt_status = (String)server.arg("mqtt_status");
-    br = StringToInt((String)server.arg("br"));
-    pixels->setBrightness(br);
-    pixels->show();
+    serverGetStr(addr_out,"addr_out");
+    serverGetStr(addr_br,"addr_br");
+    serverGetStr(mqtt_status,"mqtt_status");
+    serverGetInt(br,"br");
+    serverGetInt(led_cnt,"led_cnt");
 
     byte cnt_mode=0;
     byte cnt_a=0;
@@ -230,10 +219,14 @@ bool Progressbar::config_http(String url_){
         cnt_c3++;
       }
     }
+    init();
   }
 
-  root["mqtt_status"]=mqtt_status;
-  root["br"]=br;
+  varToDict(addr_out,"addr_out",root);
+  varToDict(addr_br,"addr_br",root);
+  varToDict(mqtt_status,"mqtt_status",root);
+  varToDict(br,"br",root);
+  varToDict(led_cnt,"led_cnt",root);
 
   JsonArray mode_min = root.createNestedArray("mode_min");
   JsonArray mode_max = root.createNestedArray("mode_max");
@@ -276,11 +269,15 @@ bool Progressbar::config_http(String url_){
   for (int j=0;j<mode_cnt;j++){
     data.add(addr[j]);
     data_m.add(mode[j]);
-    mode_color1.add(longToColorString(color_min[j]));
-    mode_color2.add(longToColorString(color_max[j]));
-    mode_color3.add(longToColorString(color_val[j]));
+    mode_color1.add(color_min[j]);
+    mode_color2.add(color_max[j]);
+    mode_color3.add(color_val[j]);
   }
-  root["mqtt_status"]=mqtt_status;
+  varToDict(addr_out,"addr_out",root);
+  varToDict(addr_br,"addr_br",root);
+  varToDict(mqtt_status,"mqtt_status",root);
+  varToDict(br,"br",root);
+  varToDict(led_cnt,"led_cnt",root);
 
   root["id"]="progressbar";
   
@@ -291,6 +288,15 @@ bool Progressbar::config_http(String url_){
 }
 
 void Progressbar::val(JsonDocument& root){
+}
+
+void Progressbar::update_p(byte j, int val){
+  if(val<0){
+    pub_value(addr_br,j,String(0));
+  }else{
+    pub_value(addr_br,j,String(br));
+    pub_value(addr_out,j,String(br));
+  }
 }
 
 void Progressbar::renderMode(){
@@ -323,28 +329,31 @@ void Progressbar::renderMode(){
   int j=0;
   for(;j<index;j++){
     if(color_min[mode_active]!=-1){
-      pixels->setPixelColor(j, color_min[mode_active]);
+      update_p(j,color_min[mode_active]);
+      // pixels->setPixelColor(j, color_min[mode_active]);
     }else{
-      pixels->setPixelColor(j, 0);
+      update_p(j,-1);
+      // pixels->setPixelColor(j, 0);
     }
   }
 
   if(color_val[mode_active]!=-1){
-    pixels->setPixelColor(j, color_val[mode_active]);
+    update_p(j,color_val[mode_active]);
+    // pixels->setPixelColor(j, color_val[mode_active]);
     j++;
   }
 
 
   for(;j<led_cnt;j++){
     if(color_max[mode_active]!=-1){
-      pixels->setPixelColor(j, color_max[mode_active]);
+      update_p(j,color_val[mode_active]);
+      // pixels->setPixelColor(j, color_max[mode_active]);
     }else{
-      pixels->setPixelColor(j, 0);
+      update_p(j,-1);
+      // pixels->setPixelColor(j, 0);
     }
   }
-  pixels->show();
-
-  to_debug(3,"progress",index);
+  // to_debug(3,"progress",index);
 }
 
 void Progressbar::dataIn(String mqtt_str,String val_s){
@@ -373,30 +382,10 @@ void Progressbar::dataIn(String mqtt_str,String val_s){
   };
 }
 
-#ifdef MQTT_CLIENT
-void Progressbar::mqttIn(String mqtt_str,String mqtt08,byte index,String val_s){
-    mqtt_str="m"+mqtt_str;
-    dataIn(mqtt_str,val_s);
-}
-#endif
-
-void Progressbar::addrIn(String addr,String val,String addr08,byte j){
-    addr="l"+addr;
-    dataIn(addr,val);
-}
-
 void Progressbar_Model_init()  {
-  constexpr uint8_t  PINS_[] = PROGRESS_BAR;
-  #ifdef PROGRESS_BAR_NAME
-    const String NAME_[] = PROGRESS_BAR_NAME;
-  #endif
-
-  int cnt=COUNT(PINS_);
+  const String NAME_[] = PROGRESS_BAR_NAME;
+  int cnt=COUNT(NAME_);
   for(int i=0;i<cnt;i++){
-    #ifdef PROGRESS_BAR_NAME
-      addModel(new Progressbar(PINS_[i],NAME_[i]));
-    #else
-      addModel(new Progressbar(PINS_[i]));
-    #endif
+    addModel(new Progressbar(i,NAME_[i]));
   }
 }
