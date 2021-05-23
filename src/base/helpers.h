@@ -49,7 +49,10 @@ void addProtocolList(DynamicJsonDocument& array1){
         variant["m"] = "MQTT";
       #endif
       #ifdef NARODMON_CLIENT
-        variant["n"] = "narodmon";
+        variant["n"] = "narodmon (only out)";
+      #endif
+      #ifdef MODULE2MODULE
+        variant["e"] = "module2module(only out)";
       #endif
     }
     {
@@ -70,6 +73,9 @@ void addProtocolList(DynamicJsonDocument& array1){
       #endif
       #ifdef NARODMON_CLIENT
         variant["n"] = "narodmon";
+      #endif
+      #ifdef MODULE2MODULE
+        variant["e"] = "module2module";
       #endif
     }
     {

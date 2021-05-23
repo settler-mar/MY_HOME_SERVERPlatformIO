@@ -40,7 +40,6 @@
 //#define MQTT_CLIENT //+
 //#define NARODMON_CLIENT //+
 #define MODULE2MODULE
-#define NOT_SEND
 
 
 #ifndef CONFIG_FILE

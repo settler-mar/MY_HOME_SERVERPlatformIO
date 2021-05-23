@@ -137,6 +137,43 @@ void pub_value(String addr,byte j,String val){
 
   #ifdef MODULE2MODULE
     if(type=="e"){
+      byte i = addr.indexOf(":");
+      if (i<5) return;
+      String name = addr.substring(1,i);
+      addr = 'l'+ addr.substring(i+1);
+      BaseModule* model = _firstModel;
+      while (model){
+        if (model->get_name()==name){
+          String addr08="";
+          if (j==255){
+            j = addr.lastIndexOf(".");
+
+            if(j>0 && addr.length()-4<j){ //что б ограничить 2-мя знаками 
+                addr08 = addr.substring(0, j);
+                j= StringToInt(addr.substring(j+1));
+            }
+          }else{
+            addr08 = addr;
+            addr += '.'+String(j);
+          }
+          if (j==255){
+            model->dataIn(addr, val)
+          }else{
+            model->dataIn(addr, val, addr08, j);
+          }
+          return;
+        }
+        model = model->next();
+      }
+      return;
+    }
+}
+
+void DataSetStart(String addr,String val_s, String  addr_str08,byte j){
+  updateLocalStore(addr,val_s);
+
+  DataSet(_firstModel,addr,val_s, addr_str08, j);
+}
       
       return;
     }
@@ -171,6 +208,7 @@ void pub_value_t(String addr,unsigned int val){
 void pub_value_t(String addr,String val){
   pub_value_t(addr,255,val);
 }
+
 unsigned int pub_value_t_last = 0;
 String pub_value_t_addr[30];
 byte pub_value_t_j[30];
