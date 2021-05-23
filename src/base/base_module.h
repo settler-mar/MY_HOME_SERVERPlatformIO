@@ -135,6 +135,13 @@ void pub_value(String addr,byte j,String val){
     }
   #endif
 
+  #ifdef MODULE2MODULE
+    if(type=="e"){
+      
+      return;
+    }
+  #endif
+
   if(type=="l"){
     if(j!=255){
       String str_p08 = addr+"."+String(j);

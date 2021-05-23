@@ -39,6 +39,8 @@
 //Протаколы
 //#define MQTT_CLIENT //+
 //#define NARODMON_CLIENT //+
+#define MODULE2MODULE
+#define NOT_SEND
 
 
 #ifndef CONFIG_FILE
@@ -50,7 +52,7 @@
 //постраничная настройка параметров
 //#define MODES_NAME {"MODES"}
 
-//#define PROGRESS_BAR {D3}
+//#define PROGRESS_BAR {23}
 //#define PROGRESS_BAR_NAME {"Progressbar"}
 
 //Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия
@@ -215,15 +217,25 @@
 //#define RC433_NAME {"RC433"}/**/
 
 //RFID считыватель 
-#define RDM6300_  Serial2
-#define RDM6300_NAME "RDM6300*"/**/
+//#define RDM6300_  Serial2
+//#define RDM6300_NAME "RDM6300*"/**/
+
+
+#define WS_COLOR_ORDER GRB
+#define WS_CHIPSET     WS2811
 
 //#define WS2812_PINS {D3}
+//#define WS2812_PINS {}
 //#define WS2812_NAME "WS2812*"
 
 //Семсигметный вывод на основе WS2812
-//#define WS_DIDGI_PINS D3
-//#define WS_DIDGI_NAME "ws-Clock"
+// #define WS_DIDGI_PINS D3
+// #define WS_DIDGI_PINS 23
+// #define WS_DIDGI_NAME "ws-Clock"
+
+#define WS_INDICATOR_PINS 23
+#define WS_INDICATOR_LESD 5
+#define WS_INDICATOR_NAME "ws-indicator"
 
 
 /** управление роликовыми ролетами
@@ -248,7 +260,7 @@
 // URTCLIB_MODEL_DS3232 3
 //#define TIME_C_ADDR 0x68
 
-// #define SCREEN_BTN 5
+//#define SCREEN_BTN 5
 //#define SCREEN_NAME "OLED"
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_F_SW_I2C - белая полоса справа в 2 px
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_1_SW_I2C - белая полоса справа в 2 px + режит горизонталь
@@ -256,11 +268,16 @@
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_2_SW_I2C - белая полоса справа в 2 px
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_2_HW_I2C  - не работвет
 
+
 //#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_SW_I2C
 //#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0, /* clock=*/ SCL, /* data=*/ SDA, /* reset=*/ U8X8_PIN_NONE)
 
-// #define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_HW_I2C
-// #define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0);
+//#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_HW_I2C
+//#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0);
+
+//#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_HW_I2C
+//#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R2)
+
 
 //интересные идеи
 //https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-guides/mesh.html

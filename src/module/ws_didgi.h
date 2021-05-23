@@ -1,4 +1,4 @@
-#include <Adafruit_NeoPixel.h>
+#include <FastLED.h>
 #include "Ticker.h"
 
 class WS_DIDGI : public BaseModule { 
@@ -14,7 +14,8 @@ class WS_DIDGI : public BaseModule {
   private:
     void dotUpdate();
 
-    Adafruit_NeoPixel pixels = Adafruit_NeoPixel(100, 0, NEO_GRB + NEO_KHZ800);
+    #define WS_DIDGI_LESD 7*4+2
+    CRGB leds[WS_DIDGI_LESD];
 
     void configJson();
     void load();
@@ -33,8 +34,6 @@ class WS_DIDGI : public BaseModule {
     byte br = 200;
     byte pos = 0;
     byte dot_time;
-
-    byte WS_LEN = 7*4+2;
 
     boolean dot_stat = false;
 
@@ -90,9 +89,9 @@ void WS_DIDGI::dotUpdate(){
   if(dot<4){
     dot_stat = false;
     ModelSetLocalStart(url+".dot_st",dot>0);
-    pixels.setPixelColor(14, dot % 2?colorRGB:0);
-    pixels.setPixelColor(15, dot>1?colorRGB:0);
-    pixels.show();  
+    leds[14] = dot % 2?colorRGB:0;
+    leds[15] = dot>1?colorRGB:0;
+    FastLED.show();  
     return;
   }
   
@@ -104,31 +103,31 @@ void WS_DIDGI::dotUpdate(){
 
   if(dot_stat){
     if(t == 3){
-      pixels.setPixelColor(14, colorRGB);
-      pixels.setPixelColor(15, 0);
+      leds[14] = colorRGB;
+      leds[15] = 0;
     }else{
-      pixels.setPixelColor(14, 0);
-      pixels.setPixelColor(15, 0);
+      leds[14] = 0;
+      leds[15] = 0;
     }
   }else{
     if(t == 0){
-      pixels.setPixelColor(14, colorRGB);
-      pixels.setPixelColor(15, colorRGB);
+      leds[14] = colorRGB;
+      leds[15] = colorRGB;
     }else if(t == 1){
-      pixels.setPixelColor(14, 0);
-      pixels.setPixelColor(15, colorRGB);
+      leds[14] = 0;
+      leds[15] = colorRGB;
     }else if(t == 2){
-      pixels.setPixelColor(14, colorRGB);
-      pixels.setPixelColor(15, 0);
+      leds[14] = colorRGB;
+      leds[15] = 0;
     }else{
-      pixels.setPixelColor(14, 0);
-      pixels.setPixelColor(15, colorRGB);
+      leds[14] = 0;
+      leds[15] = colorRGB;
     }
   }
   
   dot_stat = not dot_stat;
   ModelSetLocalStart(url+".dot_st",dot_stat);
-  pixels.show();
+  FastLED.show();
 }
 
 void WS_DIDGI::redraw(){
@@ -136,7 +135,7 @@ void WS_DIDGI::redraw(){
   displaySegments(7, 2);
   displaySegments(16, 1);    
   displaySegments(23, 0);
-  pixels.show();
+  FastLED.show();
 }
 
 void WS_DIDGI::load(){
@@ -239,7 +238,7 @@ void WS_DIDGI::displaySegments(int startindex, int number) {
   };
 
   if(pos==1){
-    startindex = WS_LEN - startindex - 7;
+    startindex = WS_DIDGI_LESD - startindex - 7;
   }
 
   for (int i = 0; i < 7; i++) {
@@ -249,7 +248,7 @@ void WS_DIDGI::displaySegments(int startindex, int number) {
         k=(k+3) % 6;
       }
     }
-    pixels.setPixelColor(k + startindex, ((numbers[number] & 1 << i) == 1 << i) ? colorRGB : 0);
+    leds[k + startindex] = ((numbers[number] & 1 << i) == 1 << i) ? colorRGB : 0;
   } 
 }
 
@@ -259,12 +258,13 @@ void WS_DIDGI::init(){
   subscribe_value(addr_color);
   subscribe_value(addr_dot);
 
-  pixels.setPin(WS_DIDGI_PINS);
-  pixels.updateLength(WS_LEN);
+  FastLED.addLeds<WS_CHIPSET, WS_DIDGI_PINS, WS_COLOR_ORDER>(leds, WS_DIDGI_LESD).setCorrection( TypicalLEDStrip );
+  //pixels.setPin(WS_DIDGI_PINS);
+  //pixels.updateLength(WS_DIDGI_LESD);
   //pixels.updateType(NEO_GRB + NEO_KHZ800);
   //pixels.setPin(pin);
-  pixels.begin();
-  pixels.setBrightness(255);
+  //pixels.begin();
+  FastLED.setBrightness(255);
 
   colorRGB = color_wheel_br(color ,br);
   dotUpdate();

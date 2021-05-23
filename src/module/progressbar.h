@@ -75,7 +75,7 @@ void Progressbar::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON(1024);
+  DynamicJsonDocument JSON(2048);
   deserializeJson(JSON, buf.get());
 
 

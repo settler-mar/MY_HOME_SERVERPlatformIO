@@ -1,0 +1,15 @@
+{
+  "type":"form",
+  "data":[
+    {
+      "type":"color",
+      "title":"Color",
+      "name":"color"
+    },
+    {
+      "name":"addr_br",
+      "title":"Удаленная установка яркости",
+      "type":"addr_in"
+    }
+  ]
+}

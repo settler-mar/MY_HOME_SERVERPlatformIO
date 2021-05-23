@@ -83,6 +83,10 @@ uint16_t last_sec,last_sec2, t_sec;
   #include "module/ws_didgi.h"
 #endif
 
+#ifdef WS_INDICATOR_PINS
+  #include "module/ws_indicator.h"
+#endif
+
 #ifdef PID_NAME
   #include "module/pid.h"
 #endif
@@ -259,6 +263,10 @@ void initModel(){
 
   #ifdef WS_DIDGI_PINS
     WS_DIDGI_Model_init();
+  #endif
+
+  #ifdef WS_INDICATOR_PINS
+    WS_INDICATOR_Model_init();
   #endif
   
   #ifdef SCREEN_TYPE
