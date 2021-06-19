@@ -1,7 +1,7 @@
 #define VCC 3.3
 //#define wifi_ota //Не файла
 //#define wifi_update
-//#define WEB_REBOOT 
+//#define WEB_REBOOT
 #define WEB_DEBUG
 //#define Multicast
 //#define NetBios
@@ -21,15 +21,15 @@
 //#define SCL 22
 
 //#define DEBUG_ENABLE
-#define UN_drebizg 2// //
-#define MIN_INTERVAL 1 //минимальный интервал в секундах
-#define T_PERIOD 10 //период кратности для опроса датчиков (раз в секунду)
+#define UN_drebizg 2      // //
+#define MIN_INTERVAL 1    //минимальный интервал в секундах
+#define T_PERIOD 10       //период кратности для опроса датчиков (раз в секунду)
 #define UART_SPEAD 115200 //
-#define pulse_perion 10 //Через сколько опросов датчика/выключить включенный вывод
-#define maxLineCount 30 //ограничение количества в списках
+#define pulse_perion 10   //Через сколько опросов датчика/выключить включенный вывод
+#define maxLineCount 30   //ограничение количества в списках
 
 #ifndef localAddrMaxCnt
-  #define localAddrMaxCnt 100 //максимальное количество сохранных адресов
+#define localAddrMaxCnt 100 //максимальное количество сохранных адресов
 #endif
 
 //#define PRESSURE_TYPE 2 //единица имерения давления 1-Pa 2-mm.rt.st
@@ -37,10 +37,9 @@
 //#define ESP_auth_def
 
 //Протаколы
-//#define MQTT_CLIENT //+
+#define MQTT_CLIENT //+
 //#define NARODMON_CLIENT //+
 #define MODULE2MODULE
-
 
 #ifndef CONFIG_FILE
 //#define PID_NAME {"Kotel PID"}
@@ -54,7 +53,7 @@
 #define PROGRESS_BAR_NAME {"Progressbar"}
 
 //Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия
-// #define RESENDER {"Resender"}
+#define RESENDER {"Resender"}
 
 // Планировщик
 //#define CRONE_NAME "CRONE"
@@ -72,7 +71,6 @@
 //#define TM1637_PINS {{12,14}}
 //#define TM1637_NAME {"TM1637"}/**/
 
-
 // #define ANALOG_PINS  { A0 }
 // #define ANALOG_NAME {"А1"}/**/
 // https://www.thinksrs.com/downloads/programs/Therm%20Calc/NTCCalibrator/NTCcalculator.htm
@@ -84,7 +82,7 @@
 // 0 - без конвертации
 // 1 - to U
 // 2 - ADC to U to R to temp
-// 3 - ADC to temp 
+// 3 - ADC to temp
 
 //#define ANALOG_TO_TEMPERATURE_MODE {2}
 //#define ANALOG_TO_TEMPERATURE_A 3.822592456
@@ -92,7 +90,6 @@
 //#define ANALOG_TO_TEMPERATURE_C -9.693597682
 //#define ANALOG_TO_TEMPERATURE_R 10000 //in om
 //#define ANALOG_TO_TEMPERATURE_R_balast 470 //in om
-
 
 //cant use GPIO 6,7,8,11 for esp8266
 //#define DIDGI_PINS  {0,14}
@@ -103,7 +100,6 @@
 //#define DIDGI_PINS  {9,0,10,14,2,13,12}
 
 //#define DIDGI_PINS  {14,12,13,0} //WatchDog
-
 
 // esp32
 //#define DIDGI_PINS  { 4,16,0,17,18,5 }
@@ -120,7 +116,6 @@
 //#define SERVO_PINS {0}
 //#define SERVO_NAME {"D0"}
 
-
 //PinA PinB Name="encoder"; PinA with interapt
 #define ENCODER_CNT 1
 // #define ENCODER_TYPE2
@@ -133,20 +128,17 @@
 // #define BME_280 { 0x76 }
 //#define BME_280_NAME {"BME_280"}/**/
 
-
 //датчик температуры, давления
 //#define BMP_180 { 0x76 }
 //#define BMP_180_NAME {"BMP_180"}/**/
-
 
 //HDC1080
 //влажности и температуры. 3.3v
 //#define hdc1080_ADDR { 0x40 }
 //#define HDC1080_NAME {"hdc1080"}
 
-
 //влажности и температуры SHT21/SI7021
-// #define SI7021_ADDR 
+// #define SI7021_ADDR
 //#define SI7021_NAME "SI7021*"/**/
 
 /*
@@ -156,10 +148,9 @@
 #define DHT_NAME {"DHT11"}/**/
 
 //  DHT_TYPE:
-//  DHT11     // DHT 11 
+//  DHT11     // DHT 11
 //  DHT22     // DHT 22 (AM2302)
 //  DHT21     // DHT 21 (AM2301)
-
 
 //#define ONE_WIRE_PORT { D3 }
 //#define ONE_WIRE_NAME {"ONE WIRE"}/**/
@@ -187,7 +178,7 @@
 // 0 - без конвертации
 // 1 - to U
 // 2 - ADC to U to R to temp
-// 3 - ADC to temp 
+// 3 - ADC to temp
 
 //ЦАП
 //http://www.kosmodrom.com.ua/el.php?name=MCP4017T-502E_LT
@@ -206,7 +197,6 @@
 // #define VL53L0X_TimingBudget 20000 // default = 33000; HIGH_SPEED = 20000; HIGH_ACCURACY = 200000
 // #define VL53L0X_LONG_RANGE
 
-
 //PWM
 //#define PCA9685_ADDR {0}
 //#define PCA9685_NAME {"PCA9685"}/**/
@@ -214,13 +204,12 @@
 //#define RC433_PINS {D7}
 //#define RC433_NAME {"RC433"}/**/
 
-//RFID считыватель 
+//RFID считыватель
 //#define RDM6300_  Serial2
 //#define RDM6300_NAME "RDM6300*"/**/
 
-
 #define WS_COLOR_ORDER GRB
-#define WS_CHIPSET     WS2811
+#define WS_CHIPSET WS2811
 
 //#define WS2812_PINS {D3}
 //#define WS2812_PINS {}
@@ -235,7 +224,6 @@
 #define WS_INDICATOR_LESD 5
 #define WS_INDICATOR_NAME "ws-indicator"
 
-
 /** управление роликовыми ролетами
  * параметры: pin_moto_dir, pin_moto_on, pin_move_counter, Interrupt_method_counter, end_min_stop, Interrupt_method_end,name 
  * 
@@ -249,7 +237,6 @@
 //#define ROLLER_BLINDS {{7,9,0,false,10,false,"roller blinds 1"}}
 //#define ROLLER_BLINDS {{6,8,14,false,11,false,"roller blinds 2"}}
 //#define ROLLER_BLINDS {{6,8,14,false,11,false,"roller blinds 2"}}
-
 
 // #define TIME_C 0 //2
 // 0 - NO RTC
@@ -266,7 +253,6 @@
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_2_SW_I2C - белая полоса справа в 2 px
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_2_HW_I2C  - не работвет
 
-
 //#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_SW_I2C
 //#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0, /* clock=*/ SCL, /* data=*/ SDA, /* reset=*/ U8X8_PIN_NONE)
 
@@ -275,7 +261,6 @@
 
 //#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_HW_I2C
 //#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R2)
-
 
 //интересные идеи
 //https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-guides/mesh.html

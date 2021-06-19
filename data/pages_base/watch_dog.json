@@ -1,67 +1,74 @@
 {
-  "type":"form",
-  "url":"wd",
-  "types":{
-    "mode":[
+  "type": "form",
+  "url": "wd",
+  "types": {
+    "mode": [
       {
-        "type" :"select",
-        "title":"method",
-        "variant":{
-          "0":"WIFI",
-          "1":"PING_IP",
-          "2":"PING_URL"
+        "type": "select",
+        "title": "method",
+        "variant": {
+          "0": "WIFI",
+          "1": "PING_IP",
+          "2": "PING_URL",
+          "3": "ADDR IN TIMER",
+          "4": "MQTT CONNECT"
         },
-        "name":"method"
+        "name": "method"
       },
       {
         "type": "input",
-        "title":"params",
+        "title": "params",
         "name": "@parent"
       },
       {
-        "type" :"select",
-        "title":"todo",
-        "variant":{
-          "0":"watch",
-          "1":"indicator",
-          "2":"stop watch other if OFF",
-          "3":"stop watch other if ON"
+        "type": "select",
+        "title": "todo",
+        "variant": {
+          "0": "watch",
+          "1": "indicator",
+          "2": "stop watch other if OFF",
+          "3": "stop watch other if ON"
         },
-        "name":"todo"
+        "name": "todo"
       },
       {
         "type": "input",
-        "title":"status out",
+        "title": "status out",
         "name": "addr"
+      },
+      {
+        "type": "input",
+        "title": "status params(int)",
+        "name": "params"
       }
     ]
   },
-  "data":[
+  "data": [
     {
-      "type":"hidden",
-      "name":"id"
+      "type": "hidden",
+      "name": "id"
     },
     {
-      "type":"multiinput",
-      "title":"Задачи",
-      "name":"task",
-      "maxLine":10,
-      "subtype":"mode"
+      "type": "multiinput",
+      "title": "Задачи",
+      "name": "task",
+      "maxLine": 10,
+      "subtype": "mode"
     },
     {
       "type": "input",
       "title": "relay addr",
-      "name":"addr_out"     
+      "name": "addr_out"
     },
     {
       "type": "input",
       "title": "off time",
-      "name":"off_time"     
+      "name": "off_time"
     },
     {
       "type": "input",
       "title": "white after on time",
-      "name":"stop_time"     
+      "name": "stop_time"
     }
   ]
 }

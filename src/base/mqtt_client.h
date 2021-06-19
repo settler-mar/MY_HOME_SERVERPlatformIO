@@ -81,7 +81,9 @@ void mqtt_init(){
 }
 
 void mqtt_add_out(String txt){
-  if(txt.length()<5)return;
+  if(txt.length()<4)return;
+  Serial.print("Subscribe add");
+  Serial.println(txt);
   for (int i = 0; i < mqtt_count; i++){
     if(mqtt_output[i]==txt){
       return;

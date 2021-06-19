@@ -756,7 +756,8 @@ function genControl(data_, json, source) {
   }
   if (data.type == "href") {
     href = value
-    txt = json[data.description] || href
+    description = ("parentName" in data?data.parentName+"_":"")+(data.description||"")
+    txt = json[description] || href
 
     if (href) out += '<a href="' + href + '">'
 
