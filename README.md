@@ -23,6 +23,12 @@ https://github.com/tzapu/WiFiManager
  ESP_auth_def - авторизация для веб конфигурации
  ANALOGS {a1}- аналоговый вход
 
+## Протоколы
+- l - Локальный
+- m - MQTT
+- n - NARODMON
+- e - MODULE2MODULE (e<module_local_url>:<local_addr>) - только передача 
+
  ## CRONE - отпрака сообщений по расписанию
  пример `* * * * * *`
  Содержит последовательно

@@ -69,6 +69,16 @@
       "type": "input",
       "title": "white after on time",
       "name": "stop_time"
+    },
+    {
+      "type": "select",
+      "title": "log type",
+      "name": "log",
+      "variant": {
+        "0": "off",
+        "1": "time from millis",
+        "2": "time from RTC (lclock.datetime)"
+      }
     }
   ]
 }

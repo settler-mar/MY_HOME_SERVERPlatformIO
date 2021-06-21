@@ -21,14 +21,14 @@ void updateMQTT(String mqtt_str,String val_s){
 void mqtt_pub(String mqtt_addr,String data){
   if(mqtt_addr.length()<5)return;
   if(start_init) return;
-  to_debug(2,mqtt_addr,data);
+  // to_debug(2,mqtt_addr,data);
   if (mqtt_connect) {
     mqtt.publish(mqtt_addr,data);
   }
 }
 
 void messageReceived(String &topic, String &payload) {
-  to_debug(2,"incoming: "+topic,payload);
+  //to_debug(2,"incoming: "+topic,payload);
   updateMQTT(topic,payload);
 }
 

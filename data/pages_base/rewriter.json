@@ -1,61 +1,56 @@
 {
-  "type":"form",
-  "url":"modes",
-  "types":{
-    "mode":[
+  "type": "form",
+  "url": "modes",
+  "types": {
+    "mode": [
       {
-        "type":"select",
-        "name":"type",
-        "variant":{
-          "1":"transit",
-          "2":"didgi invert",
-          "3":"min-max",
-          "4":"triger",
-          "5":"fade time",
-          "6":"fade step",
-          "20":"a*(x+b)+c",
-          "21":"a/(x+b)+c"
+        "type": "select",
+        "name": "type",
+        "variant": {
+          "1": "transit",
+          "2": "didgi invert",
+          "3": "min-max",
+          "4": "triger",
+          "5": "fade",
+          "20": "formula (a,b,c: x)",
+          "30": "case"
         }
       },
       {
         "type": "addr_in",
-        "title":"addr from",
+        "title": "addr from",
         "name": "@parent"
       },
       {
-        "type":"addr_out",
-        "title":"addr to",
-        "name":"addr_to"
+        "type": "hidden",
+        "title": "name",
+        "name": "name"
       },
       {
-        "type":"input",
-        "title":"check",
-        "name":"check"
+        "type": "href",
+        "title": "",
+        "name": "href",
+        "description": "name"
       },
       {
-        "type":"input",
-        "title":"value",
-        "name":"val"
-      },
-      {
-        "type":"input",
-        "title":"params",
-        "name":"params",
-        "isJson":true
+        "type": "input",
+        "title": "params",
+        "name": "param",
+        "isJson": true
       }
     ]
   },
-  "data":[
+  "data": [
     {
-      "type":"hidden",
-      "name":"id"
+      "type": "hidden",
+      "name": "id"
     },
     {
-      "type":"multiinput",
-      "title":"Режимы",
-      "name":"mode",
-      "maxLine":10,
-      "subtype":"mode"
+      "type": "multiinput",
+      "title": "Режимы",
+      "name": "mode",
+      "maxLine": 10,
+      "subtype": "mode"
     }
   ]
 }

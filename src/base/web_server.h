@@ -61,6 +61,9 @@ boolean isStatic(String filename) {
   else if (filename.endsWith(".ico")) return true;
   else if (filename.endsWith(".html")) return  true;
   else if (filename.endsWith(".json")) return  true;
+  else if (filename.endsWith(".txt")) return  true;
+  else if (filename.endsWith(".htm")) return  true;
+  else if (filename.endsWith(".csv")) return  true;
   return false;
 }
 
@@ -282,24 +285,24 @@ void main_values(){
 #endif
 
 void main_info(){
-  String out="{\n\"fr_name:\":\""+(String)FR_NAME+"\",\n";
-  out+="\"version:\":\""+(String)VERSION+"\",\n";
-  out+="\"name:\":\""+config.name+"\",\n";
-  out+="\"chip_id:\":\""+getChipId()+"\",\n";
-  out+="\"flesh_size:\":\""+(String)getFlashSize()+"\",\n";
-  out+="\"flash_chip_speed:\":\""+(String)ESP.getFlashChipSpeed()+"\",\n";
-  out+="\"flash_chip_revision:\":\""+(String)getChipRevision()+"\",\n";
-  out+="\"ssid:\":\""+(String)WiFi.SSID()+"\",\n";
-  out+="\"rssi:\":\""+(String)WiFi.RSSI()+"\",\n";
-  out+="\"mac:\":\""+GetMacAddress()+"\",\n";
+  String out="{\n\"fr_name\":\""+(String)FR_NAME+"\",\n";
+  out+="\"version\":\""+(String)VERSION+"\",\n";
+  out+="\"name\":\""+config.name+"\",\n";
+  out+="\"chip_id\":\""+getChipId()+"\",\n";
+  out+="\"flesh_size\":\""+(String)getFlashSize()+"\",\n";
+  out+="\"flash_chip_speed\":\""+(String)ESP.getFlashChipSpeed()+"\",\n";
+  out+="\"flash_chip_revision\":\""+(String)getChipRevision()+"\",\n";
+  out+="\"ssid\":\""+(String)WiFi.SSID()+"\",\n";
+  out+="\"rssi\":\""+(String)WiFi.RSSI()+"\",\n";
+  out+="\"mac\":\""+GetMacAddress()+"\",\n";
 
-  out+="\"flash_counter:\":\""+(String)__COUNTER__+"\",\n";
-  out+="\"flash_date:\":\""+(String)__DATE__+"\",\n";
-  out+="\"flash_timestamp:\":\""+(String)__TIMESTAMP__+"\",\n";
-  out+="\"flash_heap:\":\""+getHeap+"\",\n";
-  out+="\"fs_name:\":\""+(String)FS_Name+"\",\n";
-  out+="\"config_name:\":\""+(String)CONFIG_FILE+"\",\n";
-  out+="\"run_time:\":"+(String)millis()+"\n";
+  out+="\"flash_counter\":\""+(String)__COUNTER__+"\",\n";
+  out+="\"flash_date\":\""+(String)__DATE__+"\",\n";
+  out+="\"flash_timestamp\":\""+(String)__TIMESTAMP__+"\",\n";
+  out+="\"flash_heap\":\""+getHeap+"\",\n";
+  out+="\"fs_name\":\""+(String)FS_Name+"\",\n";
+  out+="\"config_name\":\""+(String)CONFIG_FILE+"\",\n";
+  out+="\"run_time\":"+(String)millis()+"\n";
   //out+=PLATFORMIO_CORE_DIR+"\n";
   out+="}";
   server.send ( 200, "text/html", out);

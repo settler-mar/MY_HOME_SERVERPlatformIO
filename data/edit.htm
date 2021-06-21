@@ -45,6 +45,15 @@ the sketch after each change to this file.
       .contextMenu li:hover { background: #444; }
       .contextMenu li:hover span { color: #EEE; }
     
+      .css-treeview ul{
+        display: flex;
+        flex-direction: column;
+      }
+
+      .css-treeview .dir{
+        order: -1;
+      }
+
       .css-treeview ul, .css-treeview li {
         padding: 0;
         margin: 0;
@@ -210,17 +219,15 @@ the sketch after each change to this file.
 
       #loading {
         position:absolute;
-        // note: changing between block and none cancels the opacity anim, so we move it in and out of screen instead by changing the top value
-        // maybe see https://www.impressivewebs.com/animate-display-block-none/ for another approach
-        display:block; 
-        top: -100vh;
-        left: 0;
-        width: 100vw;
-        height: 100vh;
+        display:block;
+        right: 0;
+        width: calc(80vw - 16px);
+        height: calc(100vh - 20px);
         z-index: 100;
         background-color: rgba(0, 0, 0, 0.5);
         opacity: 0;
         transition: opacity 500ms ease-in-out;
+        margin-top: 20px;
       }
       #loading.shown {
         top: 0;
@@ -540,16 +547,13 @@ the sketch after each change to this file.
           var ll = items.length;
           new_struct={};
           new_items=[]
-          new_items_dir=[]
           for(var i = 0; i < ll; i++){
             var item = items[i];
             var path_=item.name.split('/')
             function add_to_scruct(j,path_,item,struct,new_items){
               if(path_.length-1==j){
-                if(item.type=='file'){
-                  item['name']=path_[j];
-                  new_items.push(item)
-                }
+                item['name']=path_[j];
+                new_items.push(item)
               }else{
                 if(!struct[path_[j]]){
                   new_item = {
@@ -582,6 +586,11 @@ the sketch after each change to this file.
             new_items=rez[1]
           }
           items=new_items
+          items.sort(function(a, b) {
+            if (a.name > b.name) return 1;
+            if (a.name < b.name) return -1;
+            return 0;
+          });
 
           var list = document.createElement("ul");
           parent.appendChild(list);
@@ -762,7 +771,7 @@ the sketch after each change to this file.
         
         function createTreeLeaf(parentPath, name, size){
           var leaf = document.createElement("li");
-          leaf.id = ((parentPath == "/")?"":parentPath)+"/"+name;
+          leaf.id = (((parentPath == "/")?"":parentPath)+"/"+name).replace('//','/');
           var span = document.createElement("span");
           if (isTextFile(name)) span.classList.add("txt");
           else if (isImageFile(name)) span.classList.add("img");
@@ -783,9 +792,11 @@ the sketch after each change to this file.
           var leaf = document.createElement("li");
           var check = document.createElement("input");
           var name=item.name;
+          leaf.classList.add('dir')
+
           check.type = "checkbox";
-          path=(((path == "/") ? "" : path) + "/" + name);//.toLowerCase();
-          check.id = path+"/";
+          path=(((path == "/") ? "" : path) + "/" + name).replace('//','/');//.toLowerCase();
+          check.setAttribute('dir', path+"/");
           if(typeof disabled !== "undefined" && disabled) check.disabled = "disabled";
           leaf.appendChild(check);
           var label = document.createElement("label");
@@ -811,17 +822,17 @@ the sketch after each change to this file.
           }
 
 
-          /*check.onchange = function(e){
+          check.onchange = function(e){
             if(check.checked){
               if(leaf.childNodes.length == 3) leaf.removeChild(leaf.childNodes[2]);
-              httpGet(leaf, check.id);
+              httpList(check.getAttribute('dir'));
             }
-          };*/
+          };
           label.onclick = function(e){
             if(!check.checked){
               check.checked = true;
-              /*if(leaf.childNodes.length == 3) leaf.removeChild(leaf.childNodes[2]);
-              httpGet(leaf, check.id);*/
+              if(leaf.childNodes.length == 3) leaf.removeChild(leaf.childNodes[2]);
+              httpList(check.getAttribute('dir'));
             } else {
               check.checked = false;
             }
@@ -925,7 +936,15 @@ the sketch after each change to this file.
               var parentEl = document.getElementById(parentPath);
               if (parentEl) {
                 var lastChild = parentEl.lastElementChild;
-                if (lastChild && lastChild.tagName == "UL") parentEl.removeChild(lastChild);
+                if (lastChild && lastChild.tagName == 'UL') parentEl.removeChild(lastChild);
+              }else{
+                rootEl = document.querySelector('[dir="'+parentPath+'"]')
+                if (!rootEl) return
+
+                rootEl = rootEl.parentNode
+                parentEl = document.createElement('ul');
+                parentEl.id = parentPath
+                rootEl.append(parentEl)
               }
               addList(parentEl, parentPath, JSON.parse(xmlHttp.responseText));
             }
@@ -978,7 +997,6 @@ the sketch after each change to this file.
 
 
         // Requests        
-        
         function httpList(parentPath, remainingPaths){
           setLoading(true, "Listing '" + parentPath + "'...");         
           // Fetch an updated list

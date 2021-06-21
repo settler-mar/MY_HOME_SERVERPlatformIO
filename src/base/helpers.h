@@ -401,3 +401,12 @@ boolean comparison(float v1, String symbol,float v2){
   if (t_sec - prev_period < interval*T_PERIOD && t_sec > prev_period) return false;\
   prev_period = t_sec;
 #endif
+
+#ifndef add_log
+  #define add_log(actualTime, type, txt)\
+    File tempLog = FileFS.open("/logs/"+url+".txt", "a");\
+    tempLog.print(actualTime);\
+    tempLog.print(',');\
+    tempLog.println(txt);\
+    tempLog.close();
+#endif

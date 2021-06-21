@@ -15,6 +15,7 @@ public:
   void val(JsonDocument &root);
   void dataIn(String, String);
   String get_name() { return url; };
+  void initAddrArhive();
 
 private:
   unsigned long prev_period;
@@ -32,6 +33,7 @@ private:
   String addr_out = "off_btn";
   unsigned int off_time = 5;
   unsigned int stop_time = 120;
+  byte log_mode = 0;
   byte task_cnt = 0;
   String task[maxLineCount];
   String task_addr[maxLineCount];
@@ -60,6 +62,10 @@ WATCH_DOG_Model::WATCH_DOG_Model(String _name, byte j)
   init();
 }
 
+void WATCH_DOG_Model::initAddrArhive(){
+  addAddrArhive("lclock.datetime");
+}
+
 boolean WATCH_DOG_Model::configJson()
 {
   tryLoad("WATCH_DOG page", baseJson, JSON, 2024);
@@ -86,6 +92,7 @@ boolean WATCH_DOG_Model::load()
   loadStr(addr_out, "addr_out", root);
   loadIntMin(off_time, "off_time", root, 1);
   loadIntMin(stop_time, "stop_time", root, off_time * 10);
+  loadIntMin(log_mode, "log", root, 0);
 
   task_cnt = root["tasks"].size();
   for (byte i = 0; i < task_cnt; i++)
@@ -106,6 +113,7 @@ bool WATCH_DOG_Model::save()
   varToDict(addr_out, "addr_out", root);
   varToDict(off_time, "off_time", root);
   varToDict(stop_time, "stop_time", root);
+  varToDict(log_mode, "log", root);
 
   JsonArray tasks = root.createNestedArray("tasks");
   for (byte i = 0; i < task_cnt; i++)
@@ -171,7 +179,6 @@ boolean WATCH_DOG_Model::sensor()
   sensor_test(2);
   bool result_enable = true;
   bool result_on = true;
-
   for (byte j = 0; j < task_cnt; j++)
   {
     byte new_st;
@@ -193,7 +200,7 @@ boolean WATCH_DOG_Model::sensor()
     }
     else if (task_method[j] == 4)
     {
-      new_st = mqtt_count;
+      new_st = mqtt_connect;
     }
 
     if (task_todo[j] == 0)
@@ -205,11 +212,11 @@ boolean WATCH_DOG_Model::sensor()
     }
     else if (task_todo[j] == 2)
     { // отмена отслеживания если false
-      result_enable = result_enable & !new_st;
+      result_enable = result_enable & new_st;
     }
     else if (task_todo[j] == 3)
     { // отмена отслеживания если true
-      result_enable = result_enable & new_st;
+      result_enable = result_enable & !new_st;
     }
 
     if (task_st[j] != new_st)
@@ -219,10 +226,20 @@ boolean WATCH_DOG_Model::sensor()
         ModelSetLocalStart(task_addr[j], new_st ? 255 : 0);
       ModelSetLocalStart(url + ".st_" + String(j), new_st ? 255 : 0);
     }
+
+    //Дополнительная задержка если нужна при появлении сбоя
+    if (task_method[j] !=3 && task_params[j]!=0){
+      if (new_st){
+        task_timer_wd[j] = millis() + task_params[j] * 1000;
+      }else{
+        new_st = task_timer_wd[j] > millis();
+      }
+    }
   }
   if (!result_enable)
   {
-    // можно добавить сброс таймера ожидания
+    // сброс таймера ожидания
+    task_timer = millis() + off_time * 1000;
     return false;
   }
 
@@ -233,6 +250,18 @@ boolean WATCH_DOG_Model::sensor()
     task_out = 0;
     reset_cnt++;
     task_timer = millis() + off_time * 1000;
+
+    String st=""; 
+    for (byte j = 0; j < task_cnt; j++){
+      st+=(String)task_st[j];
+    }
+    to_debug(3,"WD reset:",st);
+
+    if(log_mode==1){
+      add_log((String)millis(),"reset",st);
+    }else if (log_mode==2){
+      add_log(getAddrArhive("lclock.datetime"),"reset",st);
+    }
   }
 }
 
@@ -250,6 +279,7 @@ menuItemAdd(WATCH_DOG_Model)
     serverGetStr(addr_out, "addr_out");
     serverGetIntMin(off_time, "off_time", 2);
     serverGetIntMin(stop_time, "stop_time", off_time * 10);
+    serverGetIntMin(log_mode, "log", 0);
 
     serverGetArrStr(task, "task", "task[]", task_cnt);
     byte serverGetArrInt(task_method, "task_method", "task_method[]", task_cnt_t);
@@ -276,6 +306,7 @@ menuItemAdd(WATCH_DOG_Model)
   varToDict(addr_out, "addr_out", root);
   varToDict(off_time, "off_time", root);
   varToDict(stop_time, "stop_time", root);
+  varToDict(log_mode, "log", root);
 
   varToDictArr(task, "task", task_cnt, root);
   varToDictArr(task_method, "task_method", task_cnt, root);
@@ -328,7 +359,6 @@ void WATCH_DOG_Model::dataIn(String addr, String val)
     if (task_method[j] == 3 && addr == task[j])
     {
       task_timer_wd[j] = millis() + task_params[j] * 1000;
-      Serial.println(task[j]);
     }
   }
 }
