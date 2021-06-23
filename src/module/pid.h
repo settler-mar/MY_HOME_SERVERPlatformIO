@@ -58,7 +58,7 @@ void PIDModel::configJson(){
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
-  DynamicJsonDocument JSON(1024);
+  DynamicJsonDocument JSON(3064);
   deserializeJson(JSON, buf.get());
 
 
@@ -83,7 +83,7 @@ PIDModel::PIDModel(uint8_t p,String name_){
 
   PIDtemp.config(&pid_in, &pid_out, &pid_z, 2.0, 5.0, 1.0);
 
-  for (int j=0;jmaxLineCount;j++){
+  for (int j=0;j<maxLineCount;j++){
     pid_temp_in_mqtt[j]="";
     pid_temp_in[j]=0;
   }
@@ -123,7 +123,7 @@ void PIDModel::upd(){
 } 
 
 void PIDModel::load(){
-  DynamicJsonDocument root(1024);
+  DynamicJsonDocument root(2048);
 
   File configFile = FileFS.open("/config/"+url+".json", "r");
   if (!configFile) {
@@ -170,7 +170,7 @@ void PIDModel::dataIn(String mqtt_str,String val_s){
     if((pid_z_mqtt==mqtt_str) || (mqtt_str=="l"+url+".temp_z")){
         pid_z=StringToFloat(val_s);
         save();
-        ModelSetLocalStart(url+".temp_z",pid_z); 
+        ModelSetLocalStart(url+".temp_z",String(pid_z)); 
     }
 
     if(pid_out_mqtt==mqtt_str){
@@ -190,7 +190,7 @@ void PIDModel::dataIn(String mqtt_str,String val_s){
 }
 
 bool PIDModel::save(){
-  DynamicJsonDocument root(1024);
+  DynamicJsonDocument root(3048);
 
   root["pid_z"]=pid_z;
   root["pid_temp_in_v"]=pid_temp_in_v;
@@ -227,7 +227,7 @@ bool PIDModel::save(){
 bool PIDModel::config_http(String url_){
   if(url_!="/"+url) return false;
 
-  DynamicJsonDocument root(1024);
+  DynamicJsonDocument root(2048);
 
   if (server.hasArg("pid_z_mqtt")){
     pid_temp_in_cnt=0;
@@ -320,11 +320,11 @@ void PIDModel::loop(){
     Serial.println(pid_relay_status);
     Serial.println();*/
     pub_value(pid_out_mqtt_z,pid_out);
-    ModelSetLocalStart(url+".temp_out",pid_out); 
+    ModelSetLocalStart(url+".temp_out",String(pid_out)); 
     pub_value(pid_temp_in_v,pid_in);
-    ModelSetLocalStart(url+".temp_sr",pid_in); 
+    ModelSetLocalStart(url+".temp_sr",String(pid_in)); 
     pub_value(pid_z_mqtt,pid_z);
-    ModelSetLocalStart(url+".temp_z",pid_z); 
+    ModelSetLocalStart(url+".temp_z",String(pid_z)); 
         
     //сильное охлаждение
     if(pid_out_t<pid_out-pid_out_d /*&& pid_relay_status==0*/){
