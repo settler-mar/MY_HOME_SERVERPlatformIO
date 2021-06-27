@@ -233,7 +233,6 @@ uint16_t last_sec, last_sec2, t_sec;
 
 #ifdef MQTT_CLIENT
 void loopMQTT();
-TickerM timerMQTT(loopMQTT, 10000);
 #endif
 
 boolean start_s;
@@ -503,7 +502,6 @@ void setup()
     startInitAddrArhive();
 
 #ifdef MQTT_CLIENT
-    timerMQTT.start();
     mqtt_init();
 #endif
 
@@ -675,7 +673,7 @@ void loopMain()
   {
     last_sec2 = t_sec;
     loopSecondModel(_firstModel);
-  }
+  }`1`
 
   if (!wifiIsConnected)
   {
@@ -686,7 +684,7 @@ void loopMain()
 #ifdef MQTT_CLIENT
     if (wifiIsConnected)
     {
-      timerMQTT.update();
+      loopMQTT();
     }
 #endif
 

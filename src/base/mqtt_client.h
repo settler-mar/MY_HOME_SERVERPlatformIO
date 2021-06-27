@@ -14,7 +14,6 @@ void updateMQTT(String mqtt_str,String val_s){
   }else{
     j=-1;
   }
-
   DataSetStart("m"+mqtt_str,val_s, "m"+mqtt_str08, j);
 }
 
@@ -28,7 +27,7 @@ void mqtt_pub(String mqtt_addr,String data){
 }
 
 void messageReceived(String &topic, String &payload) {
-  //to_debug(2,"incoming: "+topic,payload);
+  // to_debug(2,"incoming: "+topic,payload);
   updateMQTT(topic,payload);
 }
 

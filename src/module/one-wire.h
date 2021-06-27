@@ -118,7 +118,7 @@ void oneWireModel::addOW(byte* addr){
 }
 
 boolean oneWireModel::configJson(String file,String url){
-  tryLoad("DIMER page",baseJson+file+".json", JSON, 2024);
+  tryLoad("One-wire page",baseJson+file+".json", JSON, 2024);
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
@@ -151,7 +151,7 @@ void oneWireModel::init(){
   configJson("ds2438");
   configJson("ds2450");   
   
-  DynamicJsonDocument root(1024);
+  DynamicJsonDocument root(2048);
   File configFile = FileFS.open("/config/"+url+".json", "r");
   if (!configFile) {
     File configFile = FileFS.open("/ds.json", "r");
@@ -172,7 +172,7 @@ void oneWireModel::init(){
     for(int j=0;j<8;j++){
       new_addr[j]=root["addr"][j];
     }
-    DynamicJsonDocument root_(1024);
+    DynamicJsonDocument root_(3064);
     JsonVariant r = root_.createNestedObject("t");
     for (JsonPair kv : root.as<JsonObject>()) {
         r[kv.key()]=kv.value();
@@ -261,7 +261,7 @@ void oneWireModel::config_http_main(){
   String href;
   boolean has_ws = false;
 
-  DynamicJsonDocument outArray(1024);
+  DynamicJsonDocument outArray(2048);
   //Serial.println("config_http_main");
 
   ds.reset_search();

@@ -42,7 +42,7 @@ class ds2408 : public OWModule {
 				byte last_satate_dreb[UN_drebizg];
 			#endif
 
-  		String mqtt="/home/room1/ds_didgi";
+  		String mqtt="m/home/room1/ds_didgi";
 
 			byte a0=0;
 			String local_name;
@@ -137,7 +137,7 @@ void ds2408::configParams(JsonVariant& c,byte is_local){
 }
 
 void ds2408::saveParams(File configFile){
-  DynamicJsonDocument root_(1024);
+  DynamicJsonDocument root_(2048);
   JsonVariant root = root_.createNestedObject("t");
 
 	JsonArray data = root.createNestedArray("addr");

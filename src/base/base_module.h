@@ -138,6 +138,11 @@ void DataSet(BaseModule *model, String addr, String val_s, String addr08, byte j
 
 void DataSetStart(String addr, String val_s, String addr_str08, byte j)
 {
+  // Serial.print("DataSetStart: ");
+  // Serial.print(addr);Serial.print(" ");
+  // Serial.print(val_s);Serial.print(" ");
+  // Serial.print(addr_str08);Serial.print(" ");
+  // Serial.println(j);
   updateLocalStore(addr, val_s);
 
   DataSet(_firstModel, addr, val_s, addr_str08, j);
@@ -149,7 +154,8 @@ void pub_value(String addr, byte j, String val)
   addr = addr.substring(1);
   if (addr == "")
     return;
-  String addrF = j != 255 ? addr : addr + "/" + String(j);
+  
+  String addrF = (j == 255) ? addr : addr + "/" + String(j);
 
 #ifdef MQTT_CLIENT
   if (type == "m")
