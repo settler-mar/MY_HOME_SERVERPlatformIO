@@ -59,7 +59,6 @@ void ServoModel::configJson(){
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
-  addProtocolList(JSON);
 
   #ifndef MQTT_CLIENT
     removeItemByName(JSON["data"],"mqtt_analog");

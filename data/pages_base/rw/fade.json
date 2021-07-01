@@ -1,0 +1,19 @@
+{
+  "type": "form",
+  "data": [
+    {
+      "type": "select",
+      "title": "type",
+      "name": "mode",
+      "variant":{
+        "0":"time",
+        "1":"delta"
+      }
+    },
+    {
+      "type": "input",
+      "title": "param value",
+      "name": "param"
+    }
+  ]
+}

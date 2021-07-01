@@ -98,7 +98,6 @@ void TIME_Module::configJson(){
   JSON["title"]=name;
   JSON["url"]="/"+url;
 
-  addProtocolList(JSON);
 
   #if(TIME_C < 2 )
     JsonArray root = JSON["data"];

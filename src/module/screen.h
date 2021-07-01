@@ -144,7 +144,6 @@ void SCREEN::configJson(){
   JSON["title"]=name;
   JSON["url"]="/"+url;
 
-  addProtocolList(JSON);
   setMaxListLen(JSON,SCREEN_BTN);
 
   JsonObject variant = JSON.createNestedObject("variant_list");

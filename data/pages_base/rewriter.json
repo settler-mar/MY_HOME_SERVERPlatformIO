@@ -12,8 +12,7 @@
           "3": "min-max",
           "4": "triger",
           "5": "fade",
-          "20": "formula (a,b,c: x)",
-          "30": "case"
+          "6": "formula (a,b,c,d: x)"
         }
       },
       {

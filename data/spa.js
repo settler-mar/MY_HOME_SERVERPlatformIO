@@ -1,7 +1,14 @@
 var rule_list = {};
 var js_after_render = false;
+var base_types = {};
 
-var spa_page = (function() {
+getPost('base_types', '', function (data) {
+  try {
+    base_types = JSON.parse(data)
+  } catch { }
+});
+
+var spa_page = (function () {
   var base_url = '/';
   var option = {
     all_section: false,
@@ -26,7 +33,7 @@ var spa_page = (function() {
 
   function show(pageName, param) {
     this.all_section = document.querySelectorAll('section');
-    this.all_section.forEach(function(el) {
+    this.all_section.forEach(function (el) {
       el.classList.remove("show");
       content = el.getElementsByClassName('content')
       content[0].innerHTML = "";
@@ -39,7 +46,7 @@ var spa_page = (function() {
 
       this.all_section = document.querySelectorAll('section');
     }
-    getPost('pages/' + pageName + '.json', '', function(data) {
+    getPost('pages/' + pageName + '.json', '', function (data) {
       data = JSON.parse(data)
       if (data.title) {
         var this_page_title = this_page.querySelectorAll('h2 .text')[0]
@@ -60,24 +67,24 @@ var spa_page = (function() {
       }
 
       if (data['sub-menu']) {
-        getPost(data['sub-menu'], '', function(json) {
+        getPost(data['sub-menu'], '', function (json) {
           json = JSON.parse(json)
           render_sub.bind(this)(pageName, data, json, url)
         }.bind(this))
       }
 
-      if (data.info && this_page.getElementsByClassName('info_blk').length==0) {
+      if (data.info && this_page.getElementsByClassName('info_blk').length == 0) {
         var this_content = this_page.getElementsByClassName('content')[0];
-        var info_blk=document.createElement('div')
+        var info_blk = document.createElement('div')
         info_blk.classList.add('info_blk')
-        info_blk.innerHTML = typeof(data.info)=="string"?data.info:data.info.join('<br>');
+        info_blk.innerHTML = typeof (data.info) == "string" ? data.info : data.info.join('<br>');
         this_content.parentNode.insertBefore(info_blk, this_content);
       }
-      
+
       if (data.url) {
         url = data.url;
         if (param && param != undefined) url += '?' + param;
-        getPost(url, '', function(json) {
+        getPost(url, '', function (json) {
           json = JSON.parse(json)
           render_blk.bind(this)(pageName, data, json, url)
         }.bind(this))
@@ -130,7 +137,7 @@ var spa_page = (function() {
   }
 
   function set_menu(data) {
-    if (typeof(data) == "object") {
+    if (typeof (data) == "object") {
       html = '';
       var nav = document.querySelectorAll(this.nav)[0];
       for (i = 0; i < data.length; i++) {
@@ -142,7 +149,7 @@ var spa_page = (function() {
 
     if (data && data != undefined && this.nav_url_last != data) {
       this.nav_url_last = data
-      getPost(data, '', function(data) {
+      getPost(data, '', function (data) {
         data = JSON.parse(data)
         this.fn.set_menu(data)
       }.bind(this))
@@ -161,7 +168,7 @@ var spa_page = (function() {
       }
       if (!params.costume_function ||
         !params.costume_function.base_url ||
-        typeof(params.costume_function.base_url) == "undefined") {
+        typeof (params.costume_function.base_url) == "undefined") {
         base_url = "/";
       } else {
         base_url = params.costume_function.base_url;
@@ -212,16 +219,16 @@ function getPost(url, data, callback, type) {
   if (url[0] == '/') {
     url = url.substring(1);
   }
-  if (!base_url || typeof(base_url) == "undefined") {
+  if (!base_url || typeof (base_url) == "undefined") {
     var base_url = "/";
   }
   xmlhttp.open(type || 'POST', base_url + url, true);
   xmlhttp.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-  if (typeof(data) != "string") {
+  if (typeof (data) != "string") {
     data = arrayToQueryString(data);
   }
   xmlhttp.send(data);
-  xmlhttp.onreadystatechange = function() {
+  xmlhttp.onreadystatechange = function () {
     if (xmlhttp.readyState == 4) {
       if (xmlhttp.status == 200) {
         callback(xmlhttp.responseText);
@@ -244,8 +251,8 @@ function getPost(url, data, callback, type) {
 function arrayToQueryString(array_in) {
   var out = new Array();
   for (var key in array_in) {
-    if(key.length<2)continue;
-    if (typeof(array_in[key]) == "object") {
+    if (key.length < 2) continue;
+    if (typeof (array_in[key]) == "object") {
       for (var k in array_in[key]) {
         out.push(key + '[]=' + encodeURIComponent(array_in[key][k]));
       }
@@ -266,7 +273,7 @@ function generateTable(pageName, data, json, echo) {
     if (data[i].type == "btn") {
       var btn_f = data[i].fn ? data[i].fn : "";
       out += "<th type='btn' fn='" + btn_f + "'  name='" + (data[i].name || "") + "'>";
-      if (typeof(json) == "string") {
+      if (typeof (json) == "string") {
         out += '<button class="refresh" onclick="refreshTable(\'' + pageName + '\',\'' + json + '\')">refresh</button>';
         js_after_render = 'refreshTable(\'' + pageName + '\',\'' + json + '\')'
       }
@@ -277,7 +284,7 @@ function generateTable(pageName, data, json, echo) {
   }
   out += "</tr></thead><tbody>"
 
-  if (typeof(json) == "string") {
+  if (typeof (json) == "string") {
 
   } else {
     for (var j = 0; j < json.length; j++) {
@@ -291,7 +298,7 @@ function generateTable(pageName, data, json, echo) {
     }
   }
   out += "</tbody>";
-  var table_id = typeof(json) == "string" ? " id=" + pageName : '';
+  var table_id = typeof (json) == "string" ? " id=" + pageName : '';
   out = '<table' + table_id + '>' + out + '</table>'
   if (echo) {
     input_blk.innerHTML = out
@@ -314,7 +321,7 @@ function generateGrid(pageName, data, json, echo) {
     var out = "";
     for (var i = 0; i < data.length; i++) {
       if (
-        (!data[i].name || typeof(json[data[i].name]) == "undefined") &&
+        (!data[i].name || typeof (json[data[i].name]) == "undefined") &&
         data[i].type != "ctrl"
       ) continue;
 
@@ -368,9 +375,9 @@ function generateForm(pageName, data, json, source) {
   var input_blk = document.querySelectorAll('#' + pageName + " .content")[0];
   var out = "<form method='post' action=" + url + ">";
   for (var i = 0; i < data.length; i++) {
-    json[data[i].name] = typeof(json[data[i].name]) != "undefined" ? json[data[i].name] : typeof(data[i].default) != "undefined" ? data[i].default : "";
+    json[data[i].name] = typeof (json[data[i].name]) != "undefined" ? json[data[i].name] : typeof (data[i].default) != "undefined" ? data[i].default : "";
     if (data[i].type == "table") {
-      if (typeof(data[i].url != "undefined"))
+      if (typeof (data[i].url != "undefined"))
         json[data[i].name] = data[i].url;
       out += generateTable(data[i].name, data[i].data, json[data[i].name], false)
       continue;
@@ -387,15 +394,15 @@ function generateForm(pageName, data, json, source) {
       baze_tag = "div"
     }
 
-    
+
     out += "<" + baze_tag + " class=label"
     if (data[i].title) out += " text='" + data[i].title + "'"
     if (data[i].maxLine) out += " data-max-line=" + data[i].maxLine
     out += ">"
-    
-    if(data[i].info){
+
+    if (data[i].info) {
       out += "<div class=info_blk>"
-      out += typeof(data[i].info)=="string"?data[i].info:data[i].info.join('<br>');
+      out += typeof (data[i].info) == "string" ? data[i].info : data[i].info.join('<br>');
       out += "</div>"
     }
 
@@ -417,15 +424,15 @@ function generateForm(pageName, data, json, source) {
 
   test_rule();
   var form = input_blk.querySelectorAll('form')[0]
-  form.onsubmit = function(e) {
+  form.onsubmit = function (e) {
     e.preventDefault()
     form = this;
     post = serlise_form(form);
     form.classList.add("loading");
-    getPost(url, post, function(json) {
+    getPost(url, post, function (json) {
       form.classList.remove("loading");
       json = JSON.parse(json)
-      if (typeof(json_alert) != "undefined") {
+      if (typeof (json_alert) != "undefined") {
         json_alert.analis(json)
       } else {
         if (json.msg) {
@@ -442,14 +449,14 @@ function generateForm(pageName, data, json, source) {
 }
 
 function genControl(data_, json, source) {
-  var types = source ? (source.types || {}) : {};
+  var types = Object.assign({}, base_types, source ? source.types || {} : {});
 
   function genInput(data, json, dop_attr) {
     var is_multi = false;
     var value = 0;
     var dop = "";
     if (!dop_attr) {
-      value = (typeof(json[data.name])!='undefined'?json[data.name]: "");
+      value = (typeof (json[data.name]) != 'undefined' ? json[data.name] : "");
       if (data.event) {
         dop += " " + data.event
       }
@@ -462,17 +469,17 @@ function genControl(data_, json, source) {
       }
     }
     dop += " type=";
-    dop += data.type && data.type!="input" ? data.type : "text";
+    dop += data.type && data.type != "input" ? data.type : "text";
 
     if (data.class) {
       dop += " class='" + data.class + "'";
     }
 
-    if(data.isJson){
+    if (data.isJson) {
       dop += " json onfocus='changeToTextArea(this)'"
     }
-    
-    if (data.update) dop+=" update="+data.update
+
+    if (data.update) dop += " update=" + data.update
 
     var out = "";
     var css = "";
@@ -481,10 +488,14 @@ function genControl(data_, json, source) {
       css += "multiinput_wrap";
       var tt = types[data.subtype];
       var json_ = {};
-      json_[data.name]=value;
+      json_[data.name] = value;
       for (var j = 0; j < tt.length; j++) {
-        if (typeof(tt[j].title) != "undefined") {
-          out += '<span title="' + tt[j].title + '">';
+        if (typeof (tt[j].title) != "undefined") {
+          out += '<span title="' + tt[j].title + '"';
+          if(tt[j].isJson){
+            out += ' big '  
+          }
+          out += '>'
         }
         if (tt[j].type == "parent") {
           out += base;
@@ -493,15 +504,15 @@ function genControl(data_, json, source) {
           var n = tt[j].name;
           tt[j].name = data.name + "_" + tt[j].name;
 
-          var val = typeof(json[tt[j].name]) != "undefined" ? json[tt[j].name] : (is_multi ? [] : "");;
+          var val = typeof (json[tt[j].name]) != "undefined" ? json[tt[j].name] : (is_multi ? [] : "");;
           if (is_multi) {
-            val = (typeof(val) == "object") && typeof(val[dop_attr.index]) != "undefined" ? val[dop_attr.index] : "";
+            val = (typeof (val) == "object") && typeof (val[dop_attr.index]) != "undefined" ? val[dop_attr.index] : "";
           };
 
           if (tt[j].type == "checkbox") {
             tt[j].title = Math.pow(2, dop_attr.index);
             var v = 0;
-            if (typeof(json[tt[j].name]) !== "undefined") {
+            if (typeof (json[tt[j].name]) !== "undefined") {
               if (json[tt[j].name].indexOf(tt[j].title) >= 0) {
                 v = 1;
               }
@@ -514,7 +525,7 @@ function genControl(data_, json, source) {
           out += genControl(tt[j], json_, source);
           tt[j].name = n;
         }
-        if (typeof(tt[j].title) != "undefined") {
+        if (typeof (tt[j].title) != "undefined") {
           out += '</span>';
         }
       }
@@ -543,7 +554,7 @@ function genControl(data_, json, source) {
       /*if(type[0]=="in"){
         data.type="text";
       }*/
-      if (typeof(json.min) != "undefined" && typeof(json.max) != "undefined") {
+      if (typeof (json.min) != "undefined" && typeof (json.max) != "undefined") {
         data.type = "progressbar";
         data.min = json.min;
         data.max = json.max;
@@ -572,12 +583,12 @@ function genControl(data_, json, source) {
       data.title = type[0];
     }
 
-    if(!data.type){
+    if (!data.type) {
       data.type = type[1];
-      if(!data.name){
-        data.name=json.code
+      if (!data.name) {
+        data.name = json.code
       }
-      if(!json[data.name]){
+      if (!json[data.name]) {
         json[data.name] = json.val
       }
     }
@@ -591,7 +602,7 @@ function genControl(data_, json, source) {
     data = data_;
   }
 
-  var value = typeof(json[data.name])!='undefined'?json[data.name]:data.value
+  var value = typeof (json[data.name]) != 'undefined' ? json[data.name] : data.value
 
   if (data.update) data.update_name = data.update;
   if (data.type == "flash") {
@@ -599,16 +610,16 @@ function genControl(data_, json, source) {
     out += "<span class='flash' update='" + data.update + "'>";
     out += "</span>";
   }
-  
+
   if (data.type == "color") {
     var dop_attr = "update=" + data.update
-    if(data.name){
-      out+='<input type=hidden value="'+value+'" name='+data.name+'>'  
+    if (data.name) {
+      out += '<input type=hidden value="' + value + '" name=' + data.name + '>'
     }
-    out += "<span class='color_box' update='" + data.update + "' style='background:"+colFromNum(value)+"'>";
+    out += "<span class='color_box' update='" + data.update + "' style='background:" + colFromNum(value) + "'>";
     out += "</span>";
-    if(data.enabled  !== false){
-      out+=getColorLine()
+    if (data.enabled !== false) {
+      out += getColorLine()
     }
   }
   if (data.type == "text") {
@@ -669,7 +680,7 @@ function genControl(data_, json, source) {
   }
   if (data.type == "multiinput") {
     var value = value || "";
-    if (typeof(value) != "object") {
+    if (typeof (value) != "object") {
       value = [value];
     }
     if (value.length == 0 || value[value.length - 1].length != 0) {
@@ -679,7 +690,7 @@ function genControl(data_, json, source) {
         value.push("")
       }
     }
-    if (typeof(data.minLine) !== "undefined" && data.minLine > value.length) {
+    if (typeof (data.minLine) !== "undefined" && data.minLine > value.length) {
       for (var j = value.length; j < data.minLine; j++) {
         value.push("")
       }
@@ -739,10 +750,10 @@ function genControl(data_, json, source) {
       out += "<span " + dop_to_span + ">" + txt + "</span>"
       out += "</label>"
     }
-    if (typeof(value) == "object") {
+    if (typeof (value) == "object") {
       for (var j in data.value) {
         j = parseInt(j);
-        if (typeof(val) == "object") {
+        if (typeof (val) == "object") {
           ch = val.indexOf(j) >= 0;
         } else {
           ch = val == j;
@@ -756,7 +767,7 @@ function genControl(data_, json, source) {
   }
   if (data.type == "href") {
     href = value
-    description = ("parentName" in data?data.parentName+"_":"")+(data.description||"")
+    description = ("parentName" in data ? data.parentName + "_" : "") + (data.description || "")
     txt = json[description] || href
 
     if (href) out += '<a href="' + href + '">'
@@ -775,7 +786,7 @@ function genControl(data_, json, source) {
   if (data.type == "select") {
     var value = value;
     out += "<select name=" + data.name + ">";
-    if(data.variant_list && source.variant_list && source.variant_list[data.variant_list]){
+    if (data.variant_list && source.variant_list && source.variant_list[data.variant_list]) {
       data.variant = source.variant_list[data.variant_list]
     }
     for (var prop in data.variant) {
@@ -783,7 +794,7 @@ function genControl(data_, json, source) {
     }
     out += "</select>";
   }
-  if (data.type && data.type.substr(0,4) == "addr") {
+  if (data.type && data.type.substr(0, 4) == "addr") {
     var value = value;
     if (!value) {
       value = "";
@@ -829,7 +840,7 @@ function genControl(data_, json, source) {
 function showAlert(txt) {
   alert = '<div class="alert">' + txt + '</div>'
   document.querySelectorAll('header')[0].innerHTML += alert;
-  setTimeout(function() {
+  setTimeout(function () {
     alert = document.querySelectorAll('.alert')[0];
     alert.remove()
   }, 2000)
@@ -840,7 +851,7 @@ function serlise_form(form) {
 
   els = form.querySelectorAll('select,[type=text],[type=hidden],[type=password],[type=radio]:checked,[type=checkbox]:checked')
   for (i = 0; i < els.length; i++) {
-    if (typeof(els[i].value) == "undefined") continue;
+    if (typeof (els[i].value) == "undefined") continue;
     var add = els[i].value.length > 0;
     if (!add) {
       var name = els[i].name.split('_');
@@ -854,10 +865,10 @@ function serlise_form(form) {
       }
     }
     if (add) {
-      if (typeof(out[els[i].name]) == "undefined") {
+      if (typeof (out[els[i].name]) == "undefined") {
         out[els[i].name] = els[i].value
       } else {
-        if (typeof(out[els[i].name]) == "object") {
+        if (typeof (out[els[i].name]) == "object") {
           out[els[i].name].push(els[i].value);
         } else {
           out[els[i].name] = [out[els[i].name], els[i].value]
@@ -897,21 +908,21 @@ function test_multiinput(el_s, not_del) {
   if (!not_del && el != mt_arr[mt_arr.length - 1] && el_s.value.length < 1) {
     var els = el_s.closest('.multiinput_wrap').querySelectorAll('input[type=input]');
     var has_val = false;
-    for(var i=0;els.length>i;i++){
-      if(els[i].value.length >0 ){
-        has_val=true;
+    for (var i = 0; els.length > i; i++) {
+      if (els[i].value.length > 0) {
+        has_val = true;
         break;
       }
     }
-    if(!has_val){
+    if (!has_val) {
       animateAndRemove(el, 'anim_hide')
       return;
     }
   }
 
   if (el == mt_arr[mt_arr.length - 1] && el_s.value.length > 0) {
-    el_wr=el_s.closest('.multiinput_wrap').parentNode;
-    
+    el_wr = el_s.closest('.multiinput_wrap').parentNode;
+
     if (el_wr.dataset.maxLine && mt_arr.length >= el_wr.dataset.maxLine) return
 
     clone_el = mt_arr[0].cloneNode()
@@ -937,13 +948,13 @@ function addClassWithCalback(element, className, callback) {
 }
 
 function animateAndRemove(element, className) {
-  var remove_el = function() {
+  var remove_el = function () {
     this.remove()
   }
   addClassWithCalback(element, className, remove_el)
 }
 
-HTMLElement.prototype.hasClass = function(cls) {
+HTMLElement.prototype.hasClass = function (cls) {
   var i;
   var classes = this.className.split(" ");
   for (i = 0; i < classes.length; i++) {
@@ -973,23 +984,23 @@ function ws_test(el) {
     if (el.parentElement.classList.value == "colorLine") {
       par = el.parentElement.parentElement
       val = el.attributes['value'].value
-      
+
       var box = el.parentElement.parentElement.getElementsByClassName('color_box')[0]
       addr = box.attributes['update'].value;
-      box.style.backgroundColor =  colFromNum(val)
+      box.style.backgroundColor = colFromNum(val)
     }
   } else {
     return;
   }
-  
-  if(par){
+
+  if (par) {
     inputs = par.getElementsByTagName('input')
-    for(input of inputs){
+    for (input of inputs) {
       input.value = val
     }
   }
-  
-  if(addr=='undefined')return false;
+
+  if (addr == 'undefined') return false;
 
   str = addr + "#" + val;
   ws.send(str);
@@ -1001,7 +1012,7 @@ function refreshTable(table, url) {
   if (box.hasClass('loading')) return false;
   box.classList.add('loading');
   box.getElementsByTagName('tbody')[0].innerHTML = '';
-  getPost(url, '', function(data) {
+  getPost(url, '', function (data) {
     table = this.toString();
     var box = document.getElementById(table);
     box.classList.remove('loading');
@@ -1019,7 +1030,7 @@ function refreshTable(table, url) {
         var type = !!col.attributes.type ? col.attributes.type["value"] : "";
         var name = !!col.attributes.name ? col.attributes.name["value"] : "";
         var fn = !!col.attributes.fn ? col.attributes.fn["value"] : "";
-        var val = (typeof(data[i][name]) != "undefined") ? data[i][name] : "";
+        var val = (typeof (data[i][name]) != "undefined") ? data[i][name] : "";
         if (type == "counter") {
           out += (i + 1);
         } else if (type == "btn") {
@@ -1036,81 +1047,81 @@ function refreshTable(table, url) {
   return false;
 }
 
-document.body.onchange = function(event) {
+document.body.onchange = function (event) {
   if (!event.srcElement.parentElement.hasClass('group-addr')) return;
   var parent = event.srcElement.parentElement;
   var els = parent.querySelectorAll('input,select');
   els[0].value = els[1].value + els[2].value
 }
 
-function colFromNum(pos){
-  function toHex(a){
-    return (a<16?'0':'')+a.toString(16)
+function colFromNum(pos) {
+  function toHex(a) {
+    return (a < 16 ? '0' : '') + a.toString(16)
   }
-  var r=0;
-  var g=0;
-  var b=0;
-  if(pos==256){
-    r=255;
-    g=255;
-    b=255;
-  }else{
-    pos=pos % 255;
+  var r = 0;
+  var g = 0;
+  var b = 0;
+  if (pos == 256) {
+    r = 255;
+    g = 255;
+    b = 255;
+  } else {
+    pos = pos % 255;
     pos = pos * 6;
-    if (pos<=255){
-      b=pos;
-      r=255;
-    }else if(pos<510){
-      pos=510-pos;
-      r=pos;
-      b=255;
-    }else if(pos<765){
-      pos=pos-510;
-      g=pos;
-      b=255;
-    }else if(pos<1020){
-      pos=1020-pos
-      b=pos
-      g=255
-    }else if(pos<1275){
-      pos=pos-1020
-      r=pos
-      g=255
-    }else {
-      pos=1530-pos
-      g=pos
-      r=255
+    if (pos <= 255) {
+      b = pos;
+      r = 255;
+    } else if (pos < 510) {
+      pos = 510 - pos;
+      r = pos;
+      b = 255;
+    } else if (pos < 765) {
+      pos = pos - 510;
+      g = pos;
+      b = 255;
+    } else if (pos < 1020) {
+      pos = 1020 - pos
+      b = pos
+      g = 255
+    } else if (pos < 1275) {
+      pos = pos - 1020
+      r = pos
+      g = 255
+    } else {
+      pos = 1530 - pos
+      g = pos
+      r = 255
     }
   }
 
-  return ('#' + toHex(r)+toHex(g)+toHex(b)).toUpperCase()
+  return ('#' + toHex(r) + toHex(g) + toHex(b)).toUpperCase()
 }
 
-function getColorLine(){
-  out='<div class="colorLine">'
-  w=98/257;
-  for(i=0;i<257;i++){
-    style='';
-    style+= (i<256)?'width:'+w.toFixed(3)+'%;':'flex-grow: 2;'
-    style+='background:'+colFromNum(i)+';';
-    out+='<div style="'+style+'" onclick=\"ws_test(this)\" value='+i+'></div>';
+function getColorLine() {
+  out = '<div class="colorLine">'
+  w = 98 / 257;
+  for (i = 0; i < 257; i++) {
+    style = '';
+    style += (i < 256) ? 'width:' + w.toFixed(3) + '%;' : 'flex-grow: 2;'
+    style += 'background:' + colFromNum(i) + ';';
+    out += '<div style="' + style + '" onclick=\"ws_test(this)\" value=' + i + '></div>';
   }
-  out+='</div>'
+  out += '</div>'
   return out;
 }
 
-function changeToTextArea(el){
- if(!el.parentNode.getElementsByTagName('textarea').length){
-   ta=document.createElement('textarea')
-   ta.classList.add('popup_editor')
-   el.parentNode.append(ta)
-   ta.onblur = function(){
-    this.parentNode.getElementsByTagName('input')[0].value = this.value
-   }
- }else{
-   ta=el.parentNode.getElementsByTagName('textarea')[0]
- }
- ta.value=el.value
- setTimeout(function(ta){ta.focus()},200,ta)
- ta.focus()
+function changeToTextArea(el) {
+  if (!el.parentNode.getElementsByTagName('textarea').length) {
+    ta = document.createElement('textarea')
+    ta.classList.add('popup_editor')
+    el.parentNode.append(ta)
+    ta.onblur = function () {
+      this.parentNode.getElementsByTagName('input')[0].value = this.value
+    }
+  } else {
+    ta = el.parentNode.getElementsByTagName('textarea')[0]
+  }
+  ta.value = el.value
+  setTimeout(function (ta) { ta.focus() }, 200, ta)
+  ta.focus()
 }

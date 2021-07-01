@@ -7,6 +7,7 @@ public:
   virtual boolean sensor() { return false; }
   virtual void menuItem(JsonDocument &root);
   virtual bool config_http(String url);
+  virtual bool json(String url){return false;}
   virtual void val(JsonDocument &root);
   virtual void mqttIn(String, String, byte, String);
 
@@ -114,6 +115,16 @@ bool httpModel(BaseModule *model, String url)
   if (model->config_http(url))
     return true;
   httpModel(model->next(), url);
+}
+
+bool jsonModel(BaseModule *model, String url)
+{
+  if (!model)
+    return false;
+
+  if (model->json(url))
+    return true;
+  jsonModel(model->next(), url);
 }
 
 void valModel(BaseModule *model, JsonDocument &root)

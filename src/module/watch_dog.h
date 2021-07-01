@@ -72,7 +72,6 @@ boolean WATCH_DOG_Model::configJson()
 
   JSON["title"] = name;
   JSON["url"] = "/" + url;
-  // addProtocolList(JSON);
   setMaxListLen(JSON, maxLineCount);
 
   configFile = FileFS.open("/pages/" + url + ".json", "w");

@@ -6,6 +6,10 @@
   #define COUNT(a) sizeof(a)/sizeof(*a)
 #endif
 
+#ifndef elif
+  #define elif else if
+#endif
+
 // Check the Values is between 0-255
 boolean checkRange(String Value)
 {
@@ -29,76 +33,6 @@ String formatBytes(size_t bytes){
     return String(bytes/1024.0/1024.0)+"MB";
   } else {
     return String(bytes/1024.0/1024.0/1024.0)+"GB";
-  }
-}
-
-void addProtocolList(DynamicJsonDocument& array1){
-  if(!array1.containsKey("types")){
-    array1.createNestedObject("types");
-  }
-  JsonObject array2 = array1["types"];
-  {
-    JsonArray resurce = array2.createNestedArray("addr_all");
-    {
-      JsonObject data = resurce.createNestedObject();
-      data["type"] = "select";
-      data["name"] = "mode";
-      JsonObject variant = data.createNestedObject("variant");
-      variant["l"] = "Local";
-      #ifdef MQTT_CLIENT
-        variant["m"] = "MQTT";
-      #endif
-      #ifdef NARODMON_CLIENT
-        variant["n"] = "narodmon (only out)";
-      #endif
-      #ifdef MODULE2MODULE
-        variant["e"] = "module2module(only out)";
-      #endif
-    }
-    {
-      JsonObject data = resurce.createNestedObject();
-      data["type"] = "parent";
-    }
-  }
-  {
-    JsonArray resurce = array2.createNestedArray("addr_out");
-    {
-      JsonObject data = resurce.createNestedObject();
-      data["type"] = "select";
-      data["name"] = "mode";
-      JsonObject variant = data.createNestedObject("variant");
-      variant["l"] = "Local";
-      #ifdef MQTT_CLIENT
-        variant["m"] = "MQTT";
-      #endif
-      #ifdef NARODMON_CLIENT
-        variant["n"] = "narodmon";
-      #endif
-      #ifdef MODULE2MODULE
-        variant["e"] = "module2module";
-      #endif
-    }
-    {
-      JsonObject data = resurce.createNestedObject();
-      data["type"] = "parent";
-    }
-  }
-  {
-    JsonArray resurce = array2.createNestedArray("addr_in");
-    {
-      JsonObject data = resurce.createNestedObject();
-      data["type"] = "select";
-      data["name"] = "mode";
-      JsonObject variant = data.createNestedObject("variant");
-      variant["l"] = "Local";
-      #ifdef MQTT_CLIENT
-        variant["m"] = "MQTT";
-      #endif
-    }
-    {
-      JsonObject data = resurce.createNestedObject();
-      data["type"] = "parent";
-    }
   }
 }
 
@@ -410,3 +344,21 @@ boolean comparison(float v1, String symbol,float v2){
     tempLog.println(txt);\
     tempLog.close();
 #endif
+
+boolean isFloat(String tString) {
+  String tBuf;
+  boolean decPt = false;
+  
+  if(tString.charAt(0) == '+' || tString.charAt(0) == '-') tBuf = &tString[1];
+  else tBuf = tString;  
+
+  for(int x=0;x<tBuf.length();x++)
+  {
+    if(tBuf.charAt(x) == '.') {
+      if(decPt) return false;
+      else decPt = true;  
+    }    
+    else if(tBuf.charAt(x) < '0' || tBuf.charAt(x) > '9') return false;
+  }
+  return true;
+}

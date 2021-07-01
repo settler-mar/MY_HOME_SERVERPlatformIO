@@ -1,132 +1,131 @@
 {
-  "type":"form",
-  "data":[
+  "type": "form",
+  "data": [
     {
-      "type":"text",
-      "title":"",
-      "name":"code",
-      "prefix":"Code: "
+      "type": "text",
+      "title": "",
+      "name": "code",
+      "prefix": "Code: "
     },
     {
-        "type":"checkbox",
-        "title":"Val",
-        "value":{
-          "1":"",
-          "2":"",
-          "4":"",
-          "8":"",
-          "16":"",
-          "32":"",
-          "64":"",
-          "128":""
-        },
-        "state":{
-            "on":"ON",
-            "off":"OFF"
-        },
-        "width":"40px",
-        "name":"val",
-        "enabled":false,
-        "update_name":"local_name"
+      "type": "checkbox",
+      "title": "Val",
+      "value": {
+        "1": "",
+        "2": "",
+        "4": "",
+        "8": "",
+        "16": "",
+        "32": "",
+        "64": "",
+        "128": ""
       },
-    {
-      "type":"checkbox",
-      "title":"Role",
-      "value":{
-        "1":"",
-        "2":"",
-        "4":"",
-        "8":"",
-        "16":"",
-        "32":"",
-        "64":"",
-        "128":""
+      "state": {
+        "on": "ON",
+        "off": "OFF"
       },
-      "state":{
-        "on":"In",
-        "off":"Out"
-      },
-      "width":"40px",
-      "name":"role"
+      "width": "40px",
+      "name": "val",
+      "enabled": false,
+      "update_name": "local_name"
     },
     {
-      "type":"checkbox",
-      "title":"Invert",
-      "value":{
-        "1":"",
-        "2":"",
-        "4":"",
-        "8":"",
-        "16":"",
-        "32":"",
-        "64":"",
-        "128":""
+      "type": "checkbox",
+      "title": "Role",
+      "value": {
+        "1": "",
+        "2": "",
+        "4": "",
+        "8": "",
+        "16": "",
+        "32": "",
+        "64": "",
+        "128": ""
       },
-      "state":{
-        "on":"on",
-        "off":"off"
+      "state": {
+        "on": "In",
+        "off": "Out"
       },
-      "width":"40px",
-      "name":"invert_"
+      "width": "40px",
+      "name": "role"
     },
     {
-      "type":"checkbox",
-      "title":"Start",
-      "value":{
-        "1":"",
-        "2":"",
-        "4":"",
-        "8":"",
-        "16":"",
-        "32":"",
-        "64":"",
-        "128":""
+      "type": "checkbox",
+      "title": "Invert",
+      "value": {
+        "1": "",
+        "2": "",
+        "4": "",
+        "8": "",
+        "16": "",
+        "32": "",
+        "64": "",
+        "128": ""
       },
-      "state":{
-        "on":"1",
-        "off":"0"
+      "state": {
+        "on": "on",
+        "off": "off"
       },
-      "width":"40px",
-      "name":"start"
+      "width": "40px",
+      "name": "invert_"
     },
-
     {
-        "type":"checkbox",
-        "title":"mode",
-        "value":{
-          "1":"",
-          "2":"",
-          "4":"",
-          "8":"",
-          "16":"",
-          "32":"",
-          "64":"",
-          "128":""
-        },
-        "state":{
-          "off":"Triger",
-          "on":"Pulse"
-        },
-        "width":"40px",
-        "name":"mode"
+      "type": "checkbox",
+      "title": "Start",
+      "value": {
+        "1": "",
+        "2": "",
+        "4": "",
+        "8": "",
+        "16": "",
+        "32": "",
+        "64": "",
+        "128": ""
       },
+      "state": {
+        "on": "1",
+        "off": "0"
+      },
+      "width": "40px",
+      "name": "start"
+    },
     {
-        "type":"hidden",
-        "name":"code"
+      "type": "checkbox",
+      "title": "mode",
+      "value": {
+        "1": "",
+        "2": "",
+        "4": "",
+        "8": "",
+        "16": "",
+        "32": "",
+        "64": "",
+        "128": ""
       },
-      {
-        "type":"hidden",
-        "name":"id"
+      "state": {
+        "off": "Triger",
+        "on": "Pulse"
       },
-      {
-        "type":"hidden",
-        "name":"pin"
-      },
+      "width": "40px",
+      "name": "mode"
+    },
     {
-      "type":"addr_all",
-      "title":"adress",
-      "name":"mqtt",
-      "default":"/room1/didgi"
+      "type": "hidden",
+      "name": "code"
+    },
+    {
+      "type": "hidden",
+      "name": "id"
+    },
+    {
+      "type": "hidden",
+      "name": "pin"
+    },
+    {
+      "type": "addr_all",
+      "title": "adress",
+      "name": "mqtt",
+      "default": "/room1/didgi"
     }
   ]
 }

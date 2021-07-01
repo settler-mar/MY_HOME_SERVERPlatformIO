@@ -42,7 +42,6 @@ boolean VL53L0X_Model::configJson(){
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
-  addProtocolList(JSON);
 
   configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {

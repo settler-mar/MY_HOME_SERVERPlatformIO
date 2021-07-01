@@ -4,6 +4,7 @@ void loopModel(BaseModule* );
 void loopModelFast(BaseModule* );
 void navModel(BaseModule* ,JsonDocument& );
 bool httpModel(BaseModule* , String );
+bool jsonModel(BaseModule* , String );
 void valModel(BaseModule* ,JsonDocument& );
 void pub_value(String,String);
 void pub_value(String,byte,String);

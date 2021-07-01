@@ -81,7 +81,6 @@ void GPIO_EXP_Model::configJson(){
   JSON["title"]=name;
   JSON["url"]="/"+url;
 
-  addProtocolList(JSON);
 
   for(byte i = 0;i<JSON["data"].size();i++){
     if(JSON["data"][i]["type"]=="checkbox"){

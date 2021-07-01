@@ -48,7 +48,6 @@ void Bme280Model::configJson(){
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
-  addProtocolList(JSON);
 
   configFile = FileFS.open("/pages/"+url+".json", "w");
   if (!configFile) {

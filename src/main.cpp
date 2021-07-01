@@ -422,7 +422,7 @@ void setup()
   delay(20);
 
 //ESP.wdtDisable();
-#ifdef SDA &&SCL
+#ifdef SDA
   Wire.begin(SDA, SCL);
 #else
   Wire.begin();
@@ -673,7 +673,7 @@ void loopMain()
   {
     last_sec2 = t_sec;
     loopSecondModel(_firstModel);
-  }`1`
+  }
 
   if (!wifiIsConnected)
   {
@@ -697,9 +697,9 @@ void loopMain()
 #endif
   }
 
-  #ifdef DELAY_SEND
-    delaySendLoopStart();
-  #endif
+#ifdef DELAY_SEND
+  delaySendLoopStart();
+#endif
   webSocket.loop();
   server.handleClient();
 

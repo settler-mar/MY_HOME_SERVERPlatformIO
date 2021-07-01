@@ -50,7 +50,7 @@
 //постраничная настройка параметров
 //#define MODES_NAME {"MODES"}
 
-#define PROGRESS_BAR_NAME {"Progressbar"}
+//#define PROGRESS_BAR_NAME {"Progressbar"}
 
 //Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия
 #define RESENDER {"Resender"}
@@ -117,11 +117,11 @@
 //#define SERVO_NAME {"D0"}
 
 //PinA PinB Name="encoder"; PinA with interapt
-#define ENCODER_CNT 1
+//#define ENCODER_CNT 1
 // #define ENCODER_TYPE2
 //#define ENCODER {{13,10,"энкодер"}}
 // #define ENCODER {{16,17,"энкодер"}}
-#define ENCODER {{18,19,"энкодер"}}
+//#define ENCODER {{18,19,"энкодер"}}
 
 //*
 //датчик температуры, влажности, давления. питание 3.3В(платки 6 пинов); питание 5В(платки 4 пинов)
@@ -208,8 +208,8 @@
 //#define RDM6300_  Serial2
 //#define RDM6300_NAME "RDM6300*"/**/
 
-#define WS_COLOR_ORDER GRB
-#define WS_CHIPSET WS2811
+//#define WS_COLOR_ORDER GRB
+//#define WS_CHIPSET WS2811
 
 //#define WS2812_PINS {D3}
 //#define WS2812_PINS {}
@@ -220,9 +220,9 @@
 // #define WS_DIDGI_PINS 23
 // #define WS_DIDGI_NAME "ws-Clock"
 
-#define WS_INDICATOR_PINS 23
-#define WS_INDICATOR_LESD 5
-#define WS_INDICATOR_NAME "ws-indicator"
+//#define WS_INDICATOR_PINS 23
+//#define WS_INDICATOR_LESD 5
+//#define WS_INDICATOR_NAME "ws-indicator"
 
 /** управление роликовыми ролетами
  * параметры: pin_moto_dir, pin_moto_on, pin_move_counter, Interrupt_method_counter, end_min_stop, Interrupt_method_end,name 

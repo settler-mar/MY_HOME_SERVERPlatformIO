@@ -123,7 +123,6 @@ boolean oneWireModel::configJson(String file,String url){
   JSON["title"]=name;
   JSON["url"]="/"+url;
 
-  addProtocolList(JSON);
 
   //removeItemByName(JSON["data"],"mqtt");
   //removeItemByName(JSON["data"],"mqtt_temp");

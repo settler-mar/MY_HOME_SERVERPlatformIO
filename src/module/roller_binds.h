@@ -180,7 +180,6 @@ boolean ROLLER_BLINDS_MODULE::configJson(){
 
   JSON["title"]=name;
   JSON["url"]="/"+url;
-  addProtocolList(JSON);
   setParamToInput(JSON,"max_pos","update",url+".mp");
 
   configFile = FileFS.open("/pages/"+url+".json", "w");

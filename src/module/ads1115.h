@@ -103,7 +103,6 @@ bool ADS1115Model::configJson(){
   removeItemByName(JSON["data"],"code");
   removeItemByName(JSON["data"],"id");
   removeItemByName(JSON["data"],"pin");
-  addProtocolList(JSON);
 
   trySave("ADS1115 page","/pages/"+url+".json", JSON);
   return true;

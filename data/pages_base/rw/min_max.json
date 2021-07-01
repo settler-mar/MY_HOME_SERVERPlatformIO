@@ -1,0 +1,25 @@
+{
+  "type": "form",
+  "data": [
+    {
+      "type": "input",
+      "title": "min input",
+      "name": "in_min"
+    },
+    {
+      "type": "input",
+      "title": "max input",
+      "name": "in_max"
+    },
+    {
+      "type": "input",
+      "title": "min output",
+      "name": "out_min"
+    },
+    {
+      "type": "input",
+      "title": "max output",
+      "name": "out_max"
+    }
+  ]
+}

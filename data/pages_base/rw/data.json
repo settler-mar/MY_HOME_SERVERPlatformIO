@@ -1,0 +1,46 @@
+[
+  {
+    "type": "hidden",
+    "name": "type"
+  },
+  {
+    "type": "hidden",
+    "name": "id"
+  },
+  {
+    "type": "addr_out",
+    "title": "addr to",
+    "name": "addr_out"
+  },
+  {
+    "type": "input",
+    "title": "check",
+    "name": "check"
+  },
+  {
+    "type": "input",
+    "title": "value",
+    "name": "val"
+  },
+  {
+    "type": "input",
+    "title": "send delay",
+    "name": "delay"
+  },
+  {
+    "type": "select",
+    "title": "if mode",
+    "name":"is_or",
+    "variant":{
+      "0":"and",
+      "1":"or"
+    }
+  },
+  {
+    "type":"multiinput",
+    "title":"run if",
+    "name":"if",
+    "maxLine":10,
+    "subtype":"if_input"
+  }
+]
