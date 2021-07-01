@@ -42,7 +42,7 @@ void defaultConfig()
 
 void saveConfigWiFi()
 {
-  File configFile = FileFS.open("/config/wifi.json", "w");
+  File configFile = FileFS.open("/config/wifi.jsonl", "w");
 
   for (int i = 0; i < wifi_cnt; i++)
   {
@@ -216,7 +216,7 @@ void loadConfigAuth()
 void loadConfigWIFI()
 {
   wifi_cnt = 0;
-  String path = "/config/wifi.json";
+  String path = "/config/wifi.jsonl";
   File configFile = FileFS.open(path, "r");
   if (!configFile)
   {

@@ -746,6 +746,7 @@ void nav_menu()
     root.add(data);
   }
 #endif
+
 #ifdef wifi_update
   {
     DynamicJsonDocument data(128);

@@ -1,6 +1,6 @@
 #define VCC 3.3
-//#define wifi_ota //Не файла
-//#define wifi_update
+// #define wifi_ota //Не файла
+#define wifi_update
 //#define WEB_REBOOT
 #define WEB_DEBUG
 //#define Multicast

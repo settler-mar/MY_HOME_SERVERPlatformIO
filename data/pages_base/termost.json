@@ -1,45 +1,46 @@
 {
-  "type":"form",
-  "types":{
-  "data":[
-    {
-      "type":"addr_in",
-      "title":"Адрес температуры регулируемая",
-      "name":"temp_mqtt"
-    },
-    {
-      "type":"addr_in",
-      "title":"Адрес задания температуры",
-      "name":"z_mqtt"
-    },
-    {
-      "type":"input",
-      "title":"Заданная температура",
-      "name":"temp_z"
-    },
-    {
-        "type":"select",
-        "title":"Тип регулировния",
-        "name":"type",
-        "variant":{
-          "0":"Up",
-          "1":"Down"
+  "type": "form",
+  "types": {
+    "data": [
+      {
+        "type": "addr_in",
+        "title": "Адрес температуры регулируемая",
+        "name": "temp_mqtt"
+      },
+      {
+        "type": "addr_in",
+        "title": "Адрес задания температуры",
+        "name": "z_mqtt"
+      },
+      {
+        "type": "input",
+        "title": "Заданная температура",
+        "name": "temp_z"
+      },
+      {
+        "type": "select",
+        "title": "Тип регулировния",
+        "name": "type",
+        "variant": {
+          "0": "Up",
+          "1": "Down"
         }
-    },
-    {
-      "type":"input",
-      "title":"Допустимая отклоенени температуры носителя",
-      "name":"out_d"
-    },
-    {
-      "type":"addr_out",
-      "title":"Адрес реле включения нагрева насителя(управоение воздействием)",
-      "name":"out_relay_mqtt"
-    },
-    {
-      "type":"input",
-      "title":"Интервал обновления",
-      "name":"interval_"
-    }
-  ]
+      },
+      {
+        "type": "input",
+        "title": "Допустимая отклоенени температуры носителя",
+        "name": "out_d"
+      },
+      {
+        "type": "addr_out",
+        "title": "Адрес реле включения нагрева насителя(управоение воздействием)",
+        "name": "out_relay_mqtt"
+      },
+      {
+        "type": "input",
+        "title": "Интервал обновления",
+        "name": "interval_"
+      }
+    ]
+  }
 }
