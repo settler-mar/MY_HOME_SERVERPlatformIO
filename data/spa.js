@@ -492,8 +492,8 @@ function genControl(data_, json, source) {
       for (var j = 0; j < tt.length; j++) {
         if (typeof (tt[j].title) != "undefined") {
           out += '<span title="' + tt[j].title + '"';
-          if(tt[j].isJson){
-            out += ' big '  
+          if (tt[j].isJson) {
+            out += ' big '
           }
           out += '>'
         }

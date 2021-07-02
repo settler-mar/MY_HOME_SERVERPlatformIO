@@ -1,7 +1,7 @@
 #ifdef ESP32
-  #include <ESP32httpUpdate.h>
+#include <ESP32httpUpdate.h>
 #else
-  #include <ESP8266httpUpdate.h>
+#include <ESP8266httpUpdate.h>
 #endif
 
 void auto_update_init()

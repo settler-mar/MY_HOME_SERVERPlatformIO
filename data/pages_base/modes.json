@@ -1,78 +1,78 @@
 {
-  "type":"form",
-  "types":{
-    "mode":[
+  "type": "form",
+  "types": {
+    "mode": [
       {
-        "type":"select",
-        "name":"mode",
-        "variant":{
-          "1":"on change",
-          "2":"on click"
+        "type": "select",
+        "name": "mode",
+        "variant": {
+          "1": "on change",
+          "2": "on click"
         }
       },
       {
         "type": "addr_out",
-        "title":"addr from",
+        "title": "addr from",
         "name": "@parent"
       },
       {
-        "type":"input",
-        "title":"min/left",
-        "name":"min"
+        "type": "input",
+        "title": "min/left",
+        "name": "min"
       },
       {
-        "type":"input",
-        "title":"max/rigth",
-        "name":"max"
+        "type": "input",
+        "title": "max/rigth",
+        "name": "max"
       },
       {
-        "type":"input",
-        "title":"delta",
-        "name":"delta"
+        "type": "input",
+        "title": "delta",
+        "name": "delta"
       }
     ]
   },
-  "data":[
+  "data": [
     {
-      "type":"hidden",
-      "name":"id"
+      "type": "hidden",
+      "name": "id"
     },
     {
-      "type":"multiinput",
-      "title":"Режимы",
-      "name":"mode",
-      "maxLine":10,
-      "subtype":"mode"
+      "type": "multiinput",
+      "title": "Режимы",
+      "name": "mode",
+      "maxLine": 10,
+      "subtype": "mode"
     },
     {
-      "type":"addr_in",
-      "title":"Следующий режим",
-      "name":"mqtt_next"
+      "type": "addr_in",
+      "title": "Следующий режим",
+      "name": "mqtt_next"
     },
     {
-      "type":"addr_all",
-      "title":"Текущий режим",
-      "name":"mqtt_status"
+      "type": "addr_all",
+      "title": "Текущий режим",
+      "name": "mqtt_status"
     },
     {
-      "type":"addr_out",
-      "title":"Отправить значение текущего параметра",
-      "name":"mqtt_out"
+      "type": "addr_out",
+      "title": "Отправить значение текущего параметра",
+      "name": "mqtt_out"
     },
     {
-      "type":"addr_out",
-      "title":"Отправить значение(команда)",
-      "name":"mqtt_send"
+      "type": "addr_out",
+      "title": "Отправить значение(команда)",
+      "name": "mqtt_send"
     },
     {
-      "type":"addr_in",
-      "title":"Увеличить значение(команда)",
-      "name":"mqtt_up"
+      "type": "addr_in",
+      "title": "Увеличить значение(команда)",
+      "name": "mqtt_up"
     },
     {
-      "type":"addr_in",
-      "title":"Уменьшить значение(команда)",
-      "name":"mqtt_down"
+      "type": "addr_in",
+      "title": "Уменьшить значение(команда)",
+      "name": "mqtt_down"
     }
   ]
 }

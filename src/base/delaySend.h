@@ -10,11 +10,11 @@ public:
     val = _val;
     delay_time = millis() + delay;
   };
-  
+
   delaySend *next() { return _next; };
   delaySend *prev() { return _prev; };
-  void next(delaySend *r){ _next = r; };
-  void prev(delaySend *r){ _prev = r; };
+  void next(delaySend *r) { _next = r; };
+  void prev(delaySend *r) { _prev = r; };
 
   bool test()
   {
@@ -39,19 +39,25 @@ delaySend *delaySendLast = nullptr;
 void delaySendAdd(int delay, String addr, String val)
 {
   delaySend *d = new delaySend(delay, addr, val);
-  if (not delaySendFirst){
+  if (not delaySendFirst)
+  {
     delaySendFirst = d;
     delaySendLast = d;
-  }else{
+  }
+  else
+  {
     delaySendLast->next(d);
     d->prev(delaySendLast);
-    delaySendLast=d;
+    delaySendLast = d;
   }
 }
 
-void delaySendLoop(delaySend *r){
-  if (not r) return;
-  if (r->test()){
+void delaySendLoop(delaySend *r)
+{
+  if (not r)
+    return;
+  if (r->test())
+  {
     r->prev()->next(r->next());
     r->next()->prev(r->prev());
     delaySendLoop(r->next());
@@ -61,10 +67,9 @@ void delaySendLoop(delaySend *r){
   delaySendLoop(r->next());
 }
 
-
-void delaySendLoopStart(){
+void delaySendLoopStart()
+{
   delaySendLoop(delaySendFirst);
 }
-
 
 #endif

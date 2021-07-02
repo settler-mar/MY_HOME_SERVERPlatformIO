@@ -1,81 +1,81 @@
 {
-  "type":"form",
-  "types":{
-    "addr_list":[
+  "type": "form",
+  "types": {
+    "addr_list": [
       {
         "type": "addr_in",
-        "title":"addr from",
+        "title": "addr from",
         "name": "@parent"
       }
     ]
   },
-  "data":[
+  "data": [
     {
-      "type":"multiinput",
-      "title":"Данные регулируемой температуры (до 10 датчиков)",
-      "name":"pid_temp_in_mqtt",
-      "maxLine":10,
-      "subtype":"addr_list"
+      "type": "multiinput",
+      "title": "Данные регулируемой температуры (до 10 датчиков)",
+      "name": "pid_temp_in_mqtt",
+      "maxLine": 10,
+      "subtype": "addr_list"
     },
     {
-      "type":"addr_out",
-      "title":"Вывод в параметр средней расчетной температуры",
-      "name":"pid_temp_in_v"
+      "type": "addr_out",
+      "title": "Вывод в параметр средней расчетной температуры",
+      "name": "pid_temp_in_v"
     },
     {
-      "type":"addr_in",
-      "title":"Адрес задания температуры",
-      "name":"pid_z_mqtt"
+      "type": "addr_in",
+      "title": "Адрес задания температуры",
+      "name": "pid_z_mqtt"
     },
     {
-      "type":"input",
-      "title":"Заданная температура",
-      "name":"pid_z"
+      "type": "input",
+      "title": "Заданная температура",
+      "name": "pid_z"
     },
     {
-      "type":"addr_in",
-      "title":"Температуры насителя(воздействия)(измерение)",
-      "name":"pid_out_mqtt"
+      "type": "addr_in",
+      "title": "Температуры насителя(воздействия)(измерение)",
+      "name": "pid_out_mqtt"
     },
     {
-      "type":"addr_in",
-      "title":"Температура насителя(воздействия)(задание)",
-      "name":"pid_out_mqtt_z"
+      "type": "addr_in",
+      "title": "Температура насителя(воздействия)(задание)",
+      "name": "pid_out_mqtt_z"
     },
     {
-      "type":"addr_out",
-      "title":"Адрес реле включения нагрева насителя(управоение воздействием)",
-      "name":"pid_out_relay_mqtt"
+      "type": "addr_out",
+      "title": "Адрес реле включения нагрева насителя(управоение воздействием)",
+      "name": "pid_out_relay_mqtt"
     },
     {
-      "type":"input",
-      "title":"Допустимая отклоенени температуры носителя",
-      "name":"pid_out_d"
+      "type": "input",
+      "title": "Допустимая отклоенени температуры носителя",
+      "name": "pid_out_d"
     },
     {
-      "type":"input",
-      "title":"Максимум воздействия",
-      "name":"pid_out_max"
+      "type": "input",
+      "title": "Максимум воздействия",
+      "name": "pid_out_max"
     },
     {
-      "type":"input",
-      "title":"Kp-насколько агрессивно PID реагирует на текущую величину ошибки (Proportional)",
-      "name":"pid_p"
+      "type": "input",
+      "title": "Kp-насколько агрессивно PID реагирует на текущую величину ошибки (Proportional)",
+      "name": "pid_p"
     },
     {
-      "type":"input",
-      "title":"Ki-насколько агрессивно PID реагирует на ошибку с течением времени (Integral)",
-      "name":"pid_i"
+      "type": "input",
+      "title": "Ki-насколько агрессивно PID реагирует на ошибку с течением времени (Integral)",
+      "name": "pid_i"
     },
     {
-      "type":"input",
-      "title":"Kd-насколько агрессивно PID реагирует на изменение ошибки (Derivative)",
-      "name":"pid_d"
+      "type": "input",
+      "title": "Kd-насколько агрессивно PID реагирует на изменение ошибки (Derivative)",
+      "name": "pid_d"
     },
     {
-      "type":"input",
-      "title":"Интервал обновления PID",
-      "name":"pid_t"
+      "type": "input",
+      "title": "Интервал обновления PID",
+      "name": "pid_t"
     }
   ]
 }

@@ -1,27 +1,25 @@
 {
-    "type":"form",
-    "data":[
-      {
-        "type":"text",
-        "title":"Value",
-        "name":"val"
-      },
-      {
-        "type":"text",
-        "title":"Local adress",
-        "name":"local_name"
-      },
-      {
-        "type":"addr_out",
-        "title":"Out address",
-        "name":"mqtt"
-      },{
-  
-        "type":"input",
-        "title":"Интервал обновления (в секундах. Минимум 3.)",
-        "name":"interval"
-      }
-    ]
-  }
-  
-  
+  "type": "form",
+  "data": [
+    {
+      "type": "text",
+      "title": "Value",
+      "name": "val"
+    },
+    {
+      "type": "text",
+      "title": "Local adress",
+      "name": "local_name"
+    },
+    {
+      "type": "addr_out",
+      "title": "Out address",
+      "name": "mqtt"
+    },
+    {
+      "type": "input",
+      "title": "Интервал обновления (в секундах. Минимум 3.)",
+      "name": "interval"
+    }
+  ]
+}

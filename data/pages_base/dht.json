@@ -1,39 +1,40 @@
 {
-  "type":"form",
-  "data":[
+  "type": "form",
+  "data": [
     {
-      "type":"text",
-      "title":"Value temp",
-      "name":"val_temp"
-    },  
-    {
-      "type":"text",
-      "title":"Value hum",
-      "name":"val_hum"
-    },  
-    {
-      "type":"text",
-      "title":"Local adress temp",
-      "name":"local_name_temp"
+      "type": "text",
+      "title": "Value temp",
+      "name": "val_temp"
     },
     {
-      "type":"text",
-      "title":"Local adress hum",
-      "name":"local_name_hum"
+      "type": "text",
+      "title": "Value hum",
+      "name": "val_hum"
     },
     {
-      "type":"addr_out",
-      "title":"MQTT for tem",
-      "name":"mqtt_temp"
-    },{
-      "type":"addr_out",
-      "title":"MQTT fot humidity",
-      "name":"mqtt_hum"
-    },{
-
-      "type":"input",
-      "title":"Интервал обновления (в секундах. Минимум 3.)",
-      "name":"interval"
+      "type": "text",
+      "title": "Local adress temp",
+      "name": "local_name_temp"
+    },
+    {
+      "type": "text",
+      "title": "Local adress hum",
+      "name": "local_name_hum"
+    },
+    {
+      "type": "addr_out",
+      "title": "MQTT for tem",
+      "name": "mqtt_temp"
+    },
+    {
+      "type": "addr_out",
+      "title": "MQTT fot humidity",
+      "name": "mqtt_hum"
+    },
+    {
+      "type": "input",
+      "title": "Интервал обновления (в секундах. Минимум 3.)",
+      "name": "interval"
     }
   ]
 }

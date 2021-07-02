@@ -1,33 +1,35 @@
 {
-  "type":"form",
-  "data":[
+  "type": "form",
+  "data": [
     {
-      "type":"text",
-      "title":"",
-      "name":"code",
-      "prefix":"Code: "
-    }, 
-    {
-      "type":"addr_out",
-      "title":"adress",
-      "name":"mqtt",
-      "default":"/room1/temp"
-    },{
-      "type":"input",
-      "title":"Интервал обновления (в секундах. Минимум 3.)",
-      "name":"interval",
-      "default":5
-    },{
-      "type":"hidden",
-      "name":"code"
+      "type": "text",
+      "title": "",
+      "name": "code",
+      "prefix": "Code: "
     },
     {
-      "type":"hidden",
-      "name":"id"
+      "type": "addr_out",
+      "title": "adress",
+      "name": "mqtt",
+      "default": "/room1/temp"
     },
     {
-      "type":"hidden",
-      "name":"pin"
+      "type": "input",
+      "title": "Интервал обновления (в секундах. Минимум 3.)",
+      "name": "interval",
+      "default": 5
+    },
+    {
+      "type": "hidden",
+      "name": "code"
+    },
+    {
+      "type": "hidden",
+      "name": "id"
+    },
+    {
+      "type": "hidden",
+      "name": "pin"
     }
   ]
 }

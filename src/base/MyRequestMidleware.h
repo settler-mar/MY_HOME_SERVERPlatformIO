@@ -1,16 +1,19 @@
-class RequestMidleware : public RequestHandler {
+class RequestMidleware : public RequestHandler
+{
 public:
-    RequestMidleware(WebServer::THandlerFunction fn): _fn(fn){}
+  RequestMidleware(WebServer::THandlerFunction fn) : _fn(fn) {}
 
-    bool canHandle(HTTPMethod requestMethod, String requestUri) override  {
-      return true;
-    }
+  bool canHandle(HTTPMethod requestMethod, String requestUri) override
+  {
+    return true;
+  }
 
-    bool handle(WebServer& server, HTTPMethod requestMethod, String requestUri) override {
-      _fn();
-      return true;
-    }
+  bool handle(WebServer &server, HTTPMethod requestMethod, String requestUri) override
+  {
+    _fn();
+    return true;
+  }
 
 protected:
-    WebServer::THandlerFunction _fn;
+  WebServer::THandlerFunction _fn;
 };

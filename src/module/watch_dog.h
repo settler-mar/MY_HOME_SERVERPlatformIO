@@ -62,7 +62,8 @@ WATCH_DOG_Model::WATCH_DOG_Model(String _name, byte j)
   init();
 }
 
-void WATCH_DOG_Model::initAddrArhive(){
+void WATCH_DOG_Model::initAddrArhive()
+{
   addAddrArhive("lclock.datetime");
 }
 
@@ -227,10 +228,14 @@ boolean WATCH_DOG_Model::sensor()
     }
 
     //Дополнительная задержка если нужна при появлении сбоя
-    if (task_method[j] !=3 && task_params[j]!=0){
-      if (new_st){
+    if (task_method[j] != 3 && task_params[j] != 0)
+    {
+      if (new_st)
+      {
         task_timer_wd[j] = millis() + task_params[j] * 1000;
-      }else{
+      }
+      else
+      {
         new_st = task_timer_wd[j] > millis();
       }
     }
@@ -250,16 +255,20 @@ boolean WATCH_DOG_Model::sensor()
     reset_cnt++;
     task_timer = millis() + off_time * 1000;
 
-    String st=""; 
-    for (byte j = 0; j < task_cnt; j++){
-      st+=(String)task_st[j];
+    String st = "";
+    for (byte j = 0; j < task_cnt; j++)
+    {
+      st += (String)task_st[j];
     }
-    to_debug(3,"WD reset:",st);
+    to_debug(3, "WD reset:", st);
 
-    if(log_mode==1){
-      add_log((String)millis(),"reset",st);
-    }else if (log_mode==2){
-      add_log(getAddrArhive("lclock.datetime"),"reset",st);
+    if (log_mode == 1)
+    {
+      add_log((String)millis(), "reset", st);
+    }
+    else if (log_mode == 2)
+    {
+      add_log(getAddrArhive("lclock.datetime"), "reset", st);
     }
   }
 }

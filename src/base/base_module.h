@@ -7,7 +7,7 @@ public:
   virtual boolean sensor() { return false; }
   virtual void menuItem(JsonDocument &root);
   virtual bool config_http(String url);
-  virtual bool json(String url){return false;}
+  virtual bool json(String url) { return false; }
   virtual void val(JsonDocument &root);
   virtual void mqttIn(String, String, byte, String);
 
@@ -165,7 +165,7 @@ void pub_value(String addr, byte j, String val)
   addr = addr.substring(1);
   if (addr == "")
     return;
-  
+
   String addrF = (j == 255) ? addr : addr + "/" + String(j);
 
 #ifdef MQTT_CLIENT
@@ -298,7 +298,6 @@ void subscribe_value(String addr)
   addr = addr.substring(1);
   if (addr == "")
     return;
-
 
 #ifdef MQTT_CLIENT
   if (type == "m")

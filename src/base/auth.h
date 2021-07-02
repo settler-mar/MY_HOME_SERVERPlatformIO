@@ -1,62 +1,76 @@
 //Check if header is present and correct
-bool is_authentified(){
+bool is_authentified()
+{
 
-  #ifdef DEBUG_ENABLE
-    if(debug_mode) return true;
-  #endif
-  
+#ifdef DEBUG_ENABLE
+  if (debug_mode)
+    return true;
+#endif
+
   String addr = server.client().remoteIP().toString();
-  #ifdef MQTT_CLIENT
-    if(addr==config.mqtt_server)return true;
-  #endif
+#ifdef MQTT_CLIENT
+  if (addr == config.mqtt_server)
+    return true;
+#endif
 
-  if(auth_ip==addr)return true;
+  if (auth_ip == addr)
+    return true;
 
-  return false;  
+  return false;
 }
 
-
-void handleLogin(String uri){
+void handleLogin(String uri)
+{
   //if(uri=="/main"){
-  if(!uri.endsWith(".html")&&!uri.endsWith(".htm")){
+  if (!uri.endsWith(".html") && !uri.endsWith(".htm"))
+  {
     int method = server.method();
-    if(method == HTTP_POST && server.hasArg("user") && server.hasArg("password")){
+    if (method == HTTP_POST && server.hasArg("user") && server.hasArg("password"))
+    {
 
       DynamicJsonDocument root(512);
-  
-      if(
-        (server.arg ("user")==config.www_login || config.www_login=="") && 
-        (server.arg ( "password" ) == config.www_password || config.www_password=="")
-      ){
-          root["msg"]="Login ok. Please reload page.";
-          root["reload"]=true;
-          auth_ip=server.client().remoteIP().toString();
-      }else{
-          root["msg"]="Login error.";
+
+      if (
+          (server.arg("user") == config.www_login || config.www_login == "") &&
+          (server.arg("password") == config.www_password || config.www_password == ""))
+      {
+        root["msg"] = "Login ok. Please reload page.";
+        root["reload"] = true;
+        auth_ip = server.client().remoteIP().toString();
+      }
+      else
+      {
+        root["msg"] = "Login error.";
       }
 
       String out;
       serializeJson(root, out);
-      server.send ( 200, "text/html", out );
+      server.send(200, "text/html", out);
     }
   }
-  
-  if(!handleFileRead("/index.html")){
+
+  if (!handleFileRead("/index.html"))
+  {
     server.send(404, "text/plain", "FileNotFound");
   }
 }
 
-void loginRoute(){
+void loginRoute()
+{
   String uri = server.uri();
-  if(isStatic(uri)){
-    if(!handleFileRead(uri)){
+  if (isStatic(uri))
+  {
+    if (!handleFileRead(uri))
+    {
       server.send(404, "text/plain", "FileNotFound");
     }
     return;
   }
- 
-  if(uri.endsWith(".json")){
-    if(!handleFileRead("/pages/login.json")){
+
+  if (uri.endsWith(".json"))
+  {
+    if (!handleFileRead("/pages/login.json"))
+    {
       server.send(404, "text/plain", "FileNotFound");
     }
     return;

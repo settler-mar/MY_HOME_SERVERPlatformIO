@@ -1,66 +1,66 @@
 {
-  "type":"form",
-  "url":"modes",
-  "types":{
-    "input":[
+  "type": "form",
+  "url": "modes",
+  "types": {
+    "input": [
       {
-        "type":"addr_out",
-        "title":"addr",
+        "type": "addr_out",
+        "title": "addr",
         "name": "@parent"
       },
       {
-        "type":"input",
-        "title":"off state",
-        "name":"off_st"
+        "type": "input",
+        "title": "off state",
+        "name": "off_st"
       }
     ]
   },
-  "data":[
+  "data": [
     {
-      "type":"addr_out",
-      "title":"addr out state",
-      "name":"addr_out"
+      "type": "addr_out",
+      "title": "addr out state",
+      "name": "addr_out"
     },
     {
-      "type":"multiinput",
-      "title":"Button",
-      "name":"input",
-      "maxLine":3,
-      "subtype":"input"
+      "type": "multiinput",
+      "title": "Button",
+      "name": "input",
+      "maxLine": 3,
+      "subtype": "input"
     },
     {
-      "type":"select",
-      "title":"Send method",
-      "name":"method_send",
-      "variant":{
-        "0":"address",
-        "1":"value"
+      "type": "select",
+      "title": "Send method",
+      "name": "method_send",
+      "variant": {
+        "0": "address",
+        "1": "value"
       }
     },
     {
-      "type":"select",
-      "title":"Send long method",
-      "name":"method_long",
-      "variant":{
-        "0":"all (L1_2_L0)",
-        "1":"before (L1_2_0)",
-        "2":"none (1_2_0)"
+      "type": "select",
+      "title": "Send long method",
+      "name": "method_long",
+      "variant": {
+        "0": "all (L1_2_L0)",
+        "1": "before (L1_2_0)",
+        "2": "none (1_2_0)"
       }
     },
     {
-      "type":"input",
-      "title":"long press time",
-      "name":"long_after"
+      "type": "input",
+      "title": "long press time",
+      "name": "long_after"
     },
     {
-      "type":"input",
-      "title":"period on long press",
-      "name":"long_period"
+      "type": "input",
+      "title": "period on long press",
+      "name": "long_period"
     },
     {
-      "type":"input",
-      "title":"max pause",
-      "name":"max_pause"
+      "type": "input",
+      "title": "max pause",
+      "name": "max_pause"
     }
   ]
 }

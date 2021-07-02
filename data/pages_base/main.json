@@ -1,33 +1,32 @@
 {
-    "type":"grid",
-    "title":"Status",
-    "url":"/values",
-    "data":[
-      {
-        "type":"href",
-        "title":"📝",
-        "name":"href",
-        "description":"title",
-        "class":"item_title"
-      },
-      {
-        "type":"ctrl",
-        "title":"",
-        "name":"val",
-        "class":"item_control"
-      },
-      {
-        "type":"text",
-        "title":"",
-        "name":"code",
-        "class":"local_icon"
-      },
-      {
-        "type":"text",
-        "title":"",
-        "name":"mqtt",
-        "class":"mqtt_icon"
-      }
-    ]
-  }
-  
+  "type": "grid",
+  "title": "Status",
+  "url": "/values",
+  "data": [
+    {
+      "type": "href",
+      "title": "📝",
+      "name": "href",
+      "description": "title",
+      "class": "item_title"
+    },
+    {
+      "type": "ctrl",
+      "title": "",
+      "name": "val",
+      "class": "item_control"
+    },
+    {
+      "type": "text",
+      "title": "",
+      "name": "code",
+      "class": "local_icon"
+    },
+    {
+      "type": "text",
+      "title": "",
+      "name": "mqtt",
+      "class": "mqtt_icon"
+    }
+  ]
+}

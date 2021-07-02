@@ -1,90 +1,90 @@
 {
-  "type":"form",
-  "title":"modes",
-  "url":"modes",
-  "types":{
-    "mode":[
+  "type": "form",
+  "title": "modes",
+  "url": "modes",
+  "types": {
+    "mode": [
       {
-        "type":"select",
-        "name":"mode",
-        "variant":{
-          "1":"mode 1",
-          "2":"mode 2"
+        "type": "select",
+        "name": "mode",
+        "variant": {
+          "1": "mode 1",
+          "2": "mode 2"
         }
       },
       {
         "type": "addr_in",
-        "title":"addr from",
+        "title": "addr from",
         "name": "@parent"
       },
       {
-        "type":"input",
-        "title":"min",
-        "name":"min"
+        "type": "input",
+        "title": "min",
+        "name": "min"
       },
       {
-        "type":"input",
-        "title":"max",
-        "name":"max"
+        "type": "input",
+        "title": "max",
+        "name": "max"
       },
       {
-        "type":"input",
-        "title":"color min",
-        "name":"cmin"
+        "type": "input",
+        "title": "color min",
+        "name": "cmin"
       },
       {
-        "type":"input",
-        "title":"color max",
-        "name":"cmax"
+        "type": "input",
+        "title": "color max",
+        "name": "cmax"
       },
       {
-        "type":"input",
-        "title":"color val",
-        "name":"cval"
+        "type": "input",
+        "title": "color val",
+        "name": "cval"
       }
     ]
   },
-  "data":[
+  "data": [
     {
-      "type":"hidden",
-      "name":"id"
+      "type": "hidden",
+      "name": "id"
     },
     {
-      "type":"multiinput",
-      "title":"Режимы",
-      "name":"mode",
-      "maxLine":10,
-      "subtype":"mode"
+      "type": "multiinput",
+      "title": "Режимы",
+      "name": "mode",
+      "maxLine": 10,
+      "subtype": "mode"
     },
     {
-      "type":"addr_in",
-      "title":"Текущий режим",
-      "name":"mqtt_status"
+      "type": "addr_in",
+      "title": "Текущий режим",
+      "name": "mqtt_status"
     },
     {
-      "type":"input",
-      "title":"Яркость",
-      "name":"br"
+      "type": "input",
+      "title": "Яркость",
+      "name": "br"
     },
     {
-      "type":"addr_out",
-      "title":"Аддрес для вывода",
-      "name":"addr_out"
+      "type": "addr_out",
+      "title": "Аддрес для вывода",
+      "name": "addr_out"
     },
     {
-      "type":"addr_out",
-      "title":"Аддрес для вывода яркости",
-      "name":"addr_br"
+      "type": "addr_out",
+      "title": "Аддрес для вывода яркости",
+      "name": "addr_br"
     },
     {
-      "type":"input",
-      "title":"Сдвиг вывода",
-      "name":"led_d"
+      "type": "input",
+      "title": "Сдвиг вывода",
+      "name": "led_d"
     },
     {
-      "type":"input",
-      "title":"Число точек",
-      "name":"led_cnt"
+      "type": "input",
+      "title": "Число точек",
+      "name": "led_cnt"
     }
   ]
 }

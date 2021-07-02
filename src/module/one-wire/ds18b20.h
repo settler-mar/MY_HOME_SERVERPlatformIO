@@ -1,99 +1,110 @@
-class ds18b20 : public OWModule { 
-    public:
-      ds18b20(OneWire  ds_,byte* addr_,JsonVariant& conf): OWModule( ds_,addr_,conf){
-        loadStr(mqtt,"mqtt",conf);
-        loadInt(interval,"interval",conf);
-        if (interval<MIN_INTERVAL){
-          interval=MIN_INTERVAL;
-        }
+class ds18b20 : public OWModule
+{
+public:
+  ds18b20(OneWire ds_, byte *addr_, JsonVariant &conf) : OWModule(ds_, addr_, conf)
+  {
+    loadStr(mqtt, "mqtt", conf);
+    loadInt(interval, "interval", conf);
+    if (interval < MIN_INTERVAL)
+    {
+      interval = MIN_INTERVAL;
+    }
 
-        local_name="ds_temp."+String(getAddr(1))+":"+String(getAddr(6))+":"+String(getAddr(7));
+    local_name = "ds_temp." + String(getAddr(1)) + ":" + String(getAddr(6)) + ":" + String(getAddr(7));
 
-        selectThis();
-        ds_write(0, 1);
-        ds_write(0, 1);
-        //ds.write(0x1F, 1); //9 bit - 93ms - 0.5*C
-        ds_write(0x3F, 1); //10 bit - 187 ms - 0.25*C
-        //ds.write(0x5F, 1); //11 bit - 375 ms - 0.125*C
-        //ds.write(0x7F, 1); //12 bit - 750 ms - 0.0625*C
+    selectThis();
+    ds_write(0, 1);
+    ds_write(0, 1);
+    //ds.write(0x1F, 1); //9 bit - 93ms - 0.5*C
+    ds_write(0x3F, 1); //10 bit - 187 ms - 0.25*C
+    //ds.write(0x5F, 1); //11 bit - 375 ms - 0.125*C
+    //ds.write(0x7F, 1); //12 bit - 750 ms - 0.0625*C
 
-        selectThis();
-        ds_write(0x48); // copy scratchpad to EEPROM
-        delay(15); // wait for end of write
-      }
+    selectThis();
+    ds_write(0x48); // copy scratchpad to EEPROM
+    delay(15);      // wait for end of write
+  }
 
-      virtual void setParamsServer();
-      virtual void configParams(JsonVariant&,byte is_local = 255);
-      virtual void saveParams(File);
-      virtual void loop();
-      virtual void val(JsonVariant&);
-    private:
-      void getTemp();
-      float celsius;
-      int interval;
+  virtual void setParamsServer();
+  virtual void configParams(JsonVariant &, byte is_local = 255);
+  virtual void saveParams(File);
+  virtual void loop();
+  virtual void val(JsonVariant &);
 
-      String mqtt;
+private:
+  void getTemp();
+  float celsius;
+  int interval;
 
-      String local_name;
+  String mqtt;
+
+  String local_name;
 };
 
-void ds18b20::setParamsServer(){
+void ds18b20::setParamsServer()
+{
   mqtt = server.arg("mqtt");
 
-  interval=StringToInt(server.arg("interval"));
-  if(interval<MIN_INTERVAL)interval=MIN_INTERVAL;
+  interval = StringToInt(server.arg("interval"));
+  if (interval < MIN_INTERVAL)
+    interval = MIN_INTERVAL;
 }
 
-void ds18b20::configParams(JsonVariant& c,byte is_local){
-  c["mqtt"]= mqtt;
-  c["interval"]= interval;
+void ds18b20::configParams(JsonVariant &c, byte is_local)
+{
+  c["mqtt"] = mqtt;
+  c["interval"] = interval;
 
-  if(is_local){
-      c["local_name"] = local_name;
-      c["val"]=celsius;
+  if (is_local)
+  {
+    c["local_name"] = local_name;
+    c["val"] = celsius;
   }
 }
 
-void ds18b20::saveParams(File configFile){
+void ds18b20::saveParams(File configFile)
+{
   DynamicJsonDocument root_(1024);
   JsonVariant root = root_.createNestedObject("t");
   getAddr(root);
 
-  configParams(root,0);
+  configParams(root, 0);
 
   serializeJson(root, configFile);
   configFile.println();
 }
 
-void ds18b20::getTemp(){
+void ds18b20::getTemp()
+{
   byte type_s;
   byte data[12];
 
- 
-  switch (getAddr(0)) {
-    case 0x10:
-      //Chip = DS18S20
-      type_s = 1;
-      break;
-    case 0x28:
-      //Chip = ds18b20
-      type_s = 0;
-      break;
-    case 0x22:
-      //Chip = DS1822;
-      type_s = 0;
-      break;
-    default:
-      return ;
-  } 
-  
+  switch (getAddr(0))
+  {
+  case 0x10:
+    //Chip = DS18S20
+    type_s = 1;
+    break;
+  case 0x28:
+    //Chip = ds18b20
+    type_s = 0;
+    break;
+  case 0x22:
+    //Chip = DS1822;
+    type_s = 0;
+    break;
+  default:
+    return;
+  }
+
   //calculate_temp();
   //delay(1000);     // maybe 750ms is enough, maybe not
 
   selectThis();
-  ds_write(0xBE);         // Read Scratchpad
-  
-  for (byte i = 0; i < 9; i++) {           // we need 9 bytes
+  ds_write(0xBE); // Read Scratchpad
+
+  for (byte i = 0; i < 9; i++)
+  { // we need 9 bytes
     data[i] = ds_read();
   }
   // Convert the data to actual temperature
@@ -101,46 +112,56 @@ void ds18b20::getTemp(){
   // be stored to an "int16_t" type, which is always 16 bits
   // even when compiled on a 32 bit processor.
   int16_t raw = (data[1] << 8) | data[0];
-  if (type_s) {
+  if (type_s)
+  {
     raw = raw << 3; // 9 bit resolution default
-    if (data[7] == 0x10) {
+    if (data[7] == 0x10)
+    {
       // "count remain" gives full 12 bit resolution
       raw = (raw & 0xFFF0) + 12 - data[6];
     }
-  } else {
+  }
+  else
+  {
     byte cfg = (data[4] & 0x60);
     // at lower res, the low bits are undefined, so let's zero them
-    if (cfg == 0x00) raw = raw & ~7;  // 9 bit resolution, 93.75 ms
-    else if (cfg == 0x20) raw = raw & ~3; // 10 bit res, 187.5 ms
-    else if (cfg == 0x40) raw = raw & ~1; // 11 bit res, 375 ms
+    if (cfg == 0x00)
+      raw = raw & ~7; // 9 bit resolution, 93.75 ms
+    else if (cfg == 0x20)
+      raw = raw & ~3; // 10 bit res, 187.5 ms
+    else if (cfg == 0x40)
+      raw = raw & ~1; // 11 bit res, 375 ms
     //// default is 12 bit resolution, 750 ms conversion time
   }
-  
+
   celsius = (float)raw / 16.0;
- 
+
   return;
 }
 
-void ds18b20::loop(){
-  byte temp_period=(t_sec % (interval*T_PERIOD));
-  if(temp_period!=0) return;
+void ds18b20::loop()
+{
+  byte temp_period = (t_sec % (interval * T_PERIOD));
+  if (temp_period != 0)
+    return;
   getTemp();
 
-  if(celsius>124 || celsius<-54) return;
-  
-  pub_value(mqtt,celsius);
-  ModelSetLocalStart(local_name,celsius);
-  
+  if (celsius > 124 || celsius < -54)
+    return;
+
+  pub_value(mqtt, celsius);
+  ModelSetLocalStart(local_name, celsius);
 }
 
-void ds18b20::val(JsonVariant& root){
+void ds18b20::val(JsonVariant &root)
+{
   JsonObject data = root;
 
-  data["code"]=local_name;
-  data["type"]="in.analog";
-  data["val"]=celsius;
-  data["units"]="*C";
-  data["min"]="-85";
-  data["max"]="125";
-  data["mqtt"]=mqtt;
+  data["code"] = local_name;
+  data["type"] = "in.analog";
+  data["val"] = celsius;
+  data["units"] = "*C";
+  data["min"] = "-85";
+  data["max"] = "125";
+  data["mqtt"] = mqtt;
 }

@@ -1,32 +1,33 @@
 {
-  "type":"form",
-  "data":[
+  "type": "form",
+  "data": [
     {
-      "type":"text",
-      "title":"",
-      "name":"code",
-      "prefix":"Code: "
+      "type": "text",
+      "title": "",
+      "name": "code",
+      "prefix": "Code: "
     },
     {
-      "type":"addr_out",
-      "title":"adress temp",
-      "name":"mqtt_t",
-      "default":"/room1/temp"
+      "type": "addr_out",
+      "title": "adress temp",
+      "name": "mqtt_t",
+      "default": "/room1/temp"
     },
     {
-      "type":"addr_out",
-      "title":"adress analog",
-      "name":"mqtt_v",
-      "default":"/room1/analog"
-    },{
-      "type":"input",
-      "title":"Интервал обновления (в секундах. Минимум 3.)",
-      "name":"interval",
-      "default":5
+      "type": "addr_out",
+      "title": "adress analog",
+      "name": "mqtt_v",
+      "default": "/room1/analog"
     },
     {
-      "type":"hidden",
-      "name":"code"
+      "type": "input",
+      "title": "Интервал обновления (в секундах. Минимум 3.)",
+      "name": "interval",
+      "default": 5
+    },
+    {
+      "type": "hidden",
+      "name": "code"
     }
   ]
 }

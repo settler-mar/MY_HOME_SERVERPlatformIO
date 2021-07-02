@@ -1,19 +1,19 @@
 {
-    "type":"form",
-    "data":[
-      {
-        "type":"hidden",
-        "name":"id"
-      },
-      {
-        "type":"addr_out",
-        "title":"Step left",
-        "name":"mqtt_left"
-      },
-      {
-        "type":"addr_out",
-        "title":"Step right",
-        "name":"mqtt_right"
-      }
-    ]
-  }
+  "type": "form",
+  "data": [
+    {
+      "type": "hidden",
+      "name": "id"
+    },
+    {
+      "type": "addr_out",
+      "title": "Step left",
+      "name": "mqtt_left"
+    },
+    {
+      "type": "addr_out",
+      "title": "Step right",
+      "name": "mqtt_right"
+    }
+  ]
+}

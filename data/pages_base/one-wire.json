@@ -1,20 +1,20 @@
 {
-  "type":"table",
-  "data":[
+  "type": "table",
+  "data": [
     {
-      "type":"counter",
-      "title":"#"
+      "type": "counter",
+      "title": "#"
     },
     {
-      "type":"href",
-      "title":"Type",
-      "name":"href",
-      "description":"type"
+      "type": "href",
+      "title": "Type",
+      "name": "href",
+      "description": "type"
     },
     {
-      "type":"text",
-      "title":"CODE",
-      "name":"code"
+      "type": "text",
+      "title": "CODE",
+      "name": "code"
     }
   ]
 }

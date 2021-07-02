@@ -1,55 +1,57 @@
 #define VERSION "3.4.6"
 #define FR_NAME "MHOME"
 
- //период кратности для опроса датчиков (раз в секунду)
+//период кратности для опроса датчиков (раз в секунду)
 #ifndef T_PERIOD
-    #define T_PERIOD 10
+#define T_PERIOD 10
 #endif
 
 //Скорость uart
 #ifndef UART_SPEAD
-    #define UART_SPEAD 115200
+#define UART_SPEAD 115200
 #endif
 
 #ifndef WIFI_MAX_TRY
-  #define WIFI_MAX_TRY 60
+#define WIFI_MAX_TRY 60
 #endif
 
 #ifndef CONFIG_FILE
-  #define CONFIG_FILE "base"
+#define CONFIG_FILE "base"
 #endif
 
 #ifndef CONF_H
 #define CONF_H
 
-struct Config_srtuct {
+struct Config_srtuct
+{
   String mac;
   String my_ip;
   String ssid;
   String rssi;
   String hostname;
-  
+
   int temp_interval;
-  #ifdef MQTT_CLIENT
-    String mqtt_server;
-    String mqtt_user;
-    String mqtt_pass;
-  #endif
+#ifdef MQTT_CLIENT
+  String mqtt_server;
+  String mqtt_user;
+  String mqtt_pass;
+#endif
   String name;
   String update_dir;
   String update_file;
-  
-  #ifdef ESP_auth_def
-    char* www_login;
-    char* www_password;
-  #endif
+
+#ifdef ESP_auth_def
+  char *www_login;
+  char *www_password;
+#endif
 } config;
 
-#ifdef ESP_auth_def 
-  String auth_ip ="";
+#ifdef ESP_auth_def
+String auth_ip = "";
 #endif
 
-struct Config_wifi {
+struct Config_wifi
+{
   String ssid;
   String password;
 } wifi_cfg[10];
@@ -60,24 +62,24 @@ void main_config();
 #endif
 
 #ifndef PRESSURE_TYPE
-  #define PRESSURE_TYPE 2
+#define PRESSURE_TYPE 2
 #endif
 
-const String PRESSURE_TXT=(PRESSURE_TYPE==2?"mm.rt.st.":"Pa");
+const String PRESSURE_TXT = (PRESSURE_TYPE == 2 ? "mm.rt.st." : "Pa");
 
 #ifdef ESP32
 
 #else
-  #ifndef PIN_WIRE_SDA
-    #define PIN_WIRE_SDA (4)
-    #define PIN_WIRE_SCL (5)
-  #endif
+#ifndef PIN_WIRE_SDA
+#define PIN_WIRE_SDA (4)
+#define PIN_WIRE_SCL (5)
+#endif
 
-  #ifndef LED_BUILTIN
-    #define LED_BUILTIN 16
-  #endif
+#ifndef LED_BUILTIN
+#define LED_BUILTIN 16
+#endif
 
-  /*#ifndef D0
+/*#ifndef D0
     #define D0    16
     #define D1    5
     #define D2    4

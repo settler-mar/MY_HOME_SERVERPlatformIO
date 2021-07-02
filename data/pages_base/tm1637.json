@@ -1,25 +1,25 @@
 {
-  "type":"form",
-  "data":[
+  "type": "form",
+  "data": [
     {
-      "type":"text",
-      "title":"Value",
-      "name":"val"
+      "type": "text",
+      "title": "Value",
+      "name": "val"
     },
     {
-      "type":"text",
-      "title":"Local adress",
-      "name":"local_name"
+      "type": "text",
+      "title": "Local adress",
+      "name": "local_name"
     },
     {
-      "type":"addr_in",
-      "title":"addr",
-      "name":"addr"
+      "type": "addr_in",
+      "title": "addr",
+      "name": "addr"
     },
     {
-      "type":"input",
-      "title":"Яркость(0-255)",
-      "name":"br"
+      "type": "input",
+      "title": "Яркость(0-255)",
+      "name": "br"
     }
   ]
 }

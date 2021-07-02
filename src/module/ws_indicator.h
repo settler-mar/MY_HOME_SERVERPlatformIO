@@ -70,7 +70,6 @@ void WS_INDICATOR::configJson()
   JSON["title"] = name;
   JSON["url"] = "/" + url;
 
-
   configFile = FileFS.open("/pages/" + url + ".json", "w");
   if (!configFile)
   {

@@ -1,19 +1,56 @@
 {
-  "type":"menu",
-  "btn0":{"cmd":"dec"},
-  "btn1":{"cmd":"up"},
-  "btn2":{"cmd":"enter"},
-  "btn3":{"cmd":"down"},
-  "btn4":{"cmd":"inc"},
-  "menu":{
-    "items":[
-      {"title":"Время","addr":"lclock.time"},
-      {"title":"Дата","addr":"lclock.date"},
-      {"title":"Ip","addr":"lip"},
-      {"title":"cnt","addr":"ltest","min":0,"max":100,"step":2,"numAfterDecimal":0},
-      {"title":"screen","screen":"clock"},
-      {"title":"send","addres":"ltest","val":"150"},
-      {"title":"Подсвeтка","addr":"lled","type":"switch"}
+  "type": "menu",
+  "btn0": {
+    "cmd": "dec"
+  },
+  "btn1": {
+    "cmd": "up"
+  },
+  "btn2": {
+    "cmd": "enter"
+  },
+  "btn3": {
+    "cmd": "down"
+  },
+  "btn4": {
+    "cmd": "inc"
+  },
+  "menu": {
+    "items": [
+      {
+        "title": "Время",
+        "addr": "lclock.time"
+      },
+      {
+        "title": "Дата",
+        "addr": "lclock.date"
+      },
+      {
+        "title": "Ip",
+        "addr": "lip"
+      },
+      {
+        "title": "cnt",
+        "addr": "ltest",
+        "min": 0,
+        "max": 100,
+        "step": 2,
+        "numAfterDecimal": 0
+      },
+      {
+        "title": "screen",
+        "screen": "clock"
+      },
+      {
+        "title": "send",
+        "addres": "ltest",
+        "val": "150"
+      },
+      {
+        "title": "Подсвeтка",
+        "addr": "lled",
+        "type": "switch"
+      }
     ]
   }
 }

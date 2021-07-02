@@ -1,50 +1,50 @@
-{  
-   "type":"form",
-   "data":[  
-           {
-      "name":"addr_temp",
-      "title":"Адрес входной температуры",
-      "type":"addr_in"
+{
+  "type": "form",
+  "data": [
+    {
+      "name": "addr_temp",
+      "title": "Адрес входной температуры",
+      "type": "addr_in"
     },
-        {
-      "name":"addr_hum",
-      "title":"Адрес входной влажности",
-      "type":"addr_in"
+    {
+      "name": "addr_hum",
+      "title": "Адрес входной влажности",
+      "type": "addr_in"
     },
-      {  
-         "type":"text",
-         "title":"Value eCO2",
-         "name":"val_eco2"
-      },
-      {  
-         "type":"text",
-         "title":"Value VOC",
-         "name":"val_tvoc"
-      },
-      {  
-         "type":"text",
-         "title":"Local adress eCO2",
-         "name":"local_name_eco2"
-      },
-      {  
-         "type":"text",
-         "title":"Local adress VOC",
-         "name":"local_name_tvoc"
-      },
-      {  
-         "type":"addr_out",
-         "title":"Out for eCO2",
-         "name":"mqtt_eco2"
-      },
-      {  
-         "type":"addr_out",
-         "title":"OUT fot VOC",
-         "name":"mqtt_tvoc"
-      },
-      {  
-         "type":"input",
-         "title":"Интервал обновления (в секундах. Минимум 3.)",
-         "name":"interval"
-      }
-   ]
+    {
+      "type": "text",
+      "title": "Value eCO2",
+      "name": "val_eco2"
+    },
+    {
+      "type": "text",
+      "title": "Value VOC",
+      "name": "val_tvoc"
+    },
+    {
+      "type": "text",
+      "title": "Local adress eCO2",
+      "name": "local_name_eco2"
+    },
+    {
+      "type": "text",
+      "title": "Local adress VOC",
+      "name": "local_name_tvoc"
+    },
+    {
+      "type": "addr_out",
+      "title": "Out for eCO2",
+      "name": "mqtt_eco2"
+    },
+    {
+      "type": "addr_out",
+      "title": "OUT fot VOC",
+      "name": "mqtt_tvoc"
+    },
+    {
+      "type": "input",
+      "title": "Интервал обновления (в секундах. Минимум 3.)",
+      "name": "interval"
+    }
+  ]
 }

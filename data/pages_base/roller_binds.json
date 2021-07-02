@@ -1,39 +1,39 @@
 {
-  "type":"form",
-  "data":[
+  "type": "form",
+  "data": [
     {
-      "type":"input",
-      "title":"Максимальная позиция",
-      "name":"max_pos"
+      "type": "input",
+      "title": "Максимальная позиция",
+      "name": "max_pos"
     },
     {
-      "type":"addr_out",
-      "title":"addr up",
-      "name":"addr_up"
+      "type": "addr_out",
+      "title": "addr up",
+      "name": "addr_up"
     },
     {
-      "type":"addr_out",
-      "title":"addr down",
-      "name":"addr_down"
+      "type": "addr_out",
+      "title": "addr down",
+      "name": "addr_down"
     },
     {
-      "type":"select",
-      "title":"калибровка",
-      "name":"calibration",
-      "variant":{
-        "0":"Оставить текущие значение",
-        "1":"Запустить"
+      "type": "select",
+      "title": "калибровка",
+      "name": "calibration",
+      "variant": {
+        "0": "Оставить текущие значение",
+        "1": "Запустить"
       }
     },
     {
-      "type":"addr_in",
-      "title":"Аддрес для задания позиции",
-      "name":"addr_pos"
+      "type": "addr_in",
+      "title": "Аддрес для задания позиции",
+      "name": "addr_pos"
     },
     {
-      "type":"input",
-      "title":"позиция(0-255)",
-      "name":"count"
+      "type": "input",
+      "title": "позиция(0-255)",
+      "name": "count"
     }
   ]
 }

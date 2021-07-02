@@ -1,61 +1,61 @@
 {
-  "type":"form",
-  "data":[
-     {
-        "type":"hidden",
-        "name":"id"
-     },
-     {
-        "type":"checkbox",
-        "title":"Value",
-        "name":"val",
-        "enabled":false,
-        "state":{
-           "on":"ON",
-           "off":"off"
-        },
-        "width":"40px",
-        "update_name":"code"
-     },
-     {
-        "type":"text",
-        "title":"Local adress",
-        "name":"local_name"
-     },
-     {
-        "type":"checkbox",
-        "title":"Role",
-        "state":{
-           "on":"In",
-           "off":"Out"
-        },
-        "width":"40px",
-        "name":"role"
-     },
-     {
-        "type":"checkbox",
-        "title":"Invert",
-        "state":{
-           "on":"on",
-           "off":"off"
-        },
-        "width":"40px",
-        "name":"invert_"
-     },
-     {
-        "type":"checkbox",
-        "title":"Mode",
-        "state":{
-           "off":"Triger",
-           "on":"Pulse"
-        },
-        "width":"40px",
-        "name":"mode"
-     },
-     {
-        "type":"addr_all",
-        "title":"adress",
-        "name":"mqtt"
-     }
+  "type": "form",
+  "data": [
+    {
+      "type": "hidden",
+      "name": "id"
+    },
+    {
+      "type": "checkbox",
+      "title": "Value",
+      "name": "val",
+      "enabled": false,
+      "state": {
+        "on": "ON",
+        "off": "off"
+      },
+      "width": "40px",
+      "update_name": "code"
+    },
+    {
+      "type": "text",
+      "title": "Local adress",
+      "name": "local_name"
+    },
+    {
+      "type": "checkbox",
+      "title": "Role",
+      "state": {
+        "on": "In",
+        "off": "Out"
+      },
+      "width": "40px",
+      "name": "role"
+    },
+    {
+      "type": "checkbox",
+      "title": "Invert",
+      "state": {
+        "on": "on",
+        "off": "off"
+      },
+      "width": "40px",
+      "name": "invert_"
+    },
+    {
+      "type": "checkbox",
+      "title": "Mode",
+      "state": {
+        "off": "Triger",
+        "on": "Pulse"
+      },
+      "width": "40px",
+      "name": "mode"
+    },
+    {
+      "type": "addr_all",
+      "title": "adress",
+      "name": "mqtt"
+    }
   ]
 }

@@ -1,49 +1,49 @@
 {
-  "type":"form",
-  "data":[
+  "type": "form",
+  "data": [
     {
-    "type":"text",
-    "title":"Local adress analog",
-    "name":"addr_analog"
+      "type": "text",
+      "title": "Local adress analog",
+      "name": "addr_analog"
     },
     {
-      "type":"addr_in",
-      "title":"adress analog",
-      "name":"mqtt_analog"
+      "type": "addr_in",
+      "title": "adress analog",
+      "name": "mqtt_analog"
     },
     {
-      "type":"text",
-      "title":"Local adress didgital",
-      "name":"addr_d"
+      "type": "text",
+      "title": "Local adress didgital",
+      "name": "addr_d"
     },
     {
-      "type":"addr_in",
-      "title":"addr логического состояния на выходе",
-      "name":"mqtt_d"
+      "type": "addr_in",
+      "title": "addr логического состояния на выходе",
+      "name": "mqtt_d"
     },
     {
-      "name":"mode",
-      "type":"radio",
-      "title":"Mode",
-      "value":{
-        "0":"Triger",
-        "1":"Pulse"
+      "name": "mode",
+      "type": "radio",
+      "title": "Mode",
+      "value": {
+        "0": "Triger",
+        "1": "Pulse"
       },
-      "width":"80px"
+      "width": "80px"
     },
     {
-        "name":"invert",
-        "type":"radio",
-        "title":"Invert",
-        "value":{
-          "0":"no",
-          "1":"yes"
-        },
-        "width":"80px"
+      "name": "invert",
+      "type": "radio",
+      "title": "Invert",
+      "value": {
+        "0": "no",
+        "1": "yes"
       },
+      "width": "80px"
+    },
     {
-      "type":"hidden",
-      "name":"id"
+      "type": "hidden",
+      "name": "id"
     }
   ]
 }

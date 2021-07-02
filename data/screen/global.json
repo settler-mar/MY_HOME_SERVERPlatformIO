@@ -1,16 +1,18 @@
 {
-  "titleH":8,
-  "data":[
+  "titleH": 8,
+  "data": [
     {
-      "type":"wifi",
-      "addr":"lrssi" 
-    },{
+      "type": "wifi",
+      "addr": "lrssi"
+    },
+    {
       "type": "HLine"
-    },{
-      "type":"text",
-      "addr":"lclock.time_sh",
+    },
+    {
+      "type": "text",
+      "addr": "lclock.time_sh",
       "font-size": 5,
-      "x":5
+      "x": 5
     }
   ]
 }

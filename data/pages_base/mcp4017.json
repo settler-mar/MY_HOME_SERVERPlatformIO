@@ -1,25 +1,25 @@
 {
-  "type":"form",
-  "data":[
+  "type": "form",
+  "data": [
     {
-      "type":"text",
-      "title":"Value",
-      "name":"val"
+      "type": "text",
+      "title": "Value",
+      "name": "val"
     },
     {
-      "type":"addr_in",
-      "title":"addr",
-      "name":"addr"
+      "type": "addr_in",
+      "title": "addr",
+      "name": "addr"
     },
     {
-      "type":"input",
-      "title":"min",
-      "name":"min"
+      "type": "input",
+      "title": "min",
+      "name": "min"
     },
     {
-      "type":"input",
-      "title":"max",
-      "name":"max"
+      "type": "input",
+      "title": "max",
+      "name": "max"
     }
   ]
 }

@@ -1,48 +1,48 @@
 {
-  "type":"form",
-  "title":"Configuration - Base",
-  "url":"/config",
-  "sub-menu":"/nav_config.json",
-  "data":[
+  "type": "form",
+  "title": "Configuration - Base",
+  "url": "/config",
+  "sub-menu": "/nav_config.json",
+  "data": [
     {
-      "type":"text",
-      "title":"MAC",
-      "name":"mac"
+      "type": "text",
+      "title": "MAC",
+      "name": "mac"
     },
     {
-      "type":"text",
-      "title":"IP",
-      "name":"ip"
+      "type": "text",
+      "title": "IP",
+      "name": "ip"
     },
     {
-      "type":"text",
-      "title":"narodmon name",
-      "name":"nm_name"
+      "type": "text",
+      "title": "narodmon name",
+      "name": "nm_name"
     },
     {
-      "type":"input",
-      "title":"Название",
-      "name":"name"
+      "type": "input",
+      "title": "Название",
+      "name": "name"
     },
     {
-      "type":"input",
-      "title":"hostname",
-      "name":"hostname"
+      "type": "input",
+      "title": "hostname",
+      "name": "hostname"
     },
     {
-      "type":"input",
-      "title":"Интервал обновления температуры (в секундах. Минимум 3.)",
-      "name":"temp_interval"
+      "type": "input",
+      "title": "Интервал обновления температуры (в секундах. Минимум 3.)",
+      "name": "temp_interval"
     },
     {
-      "type":"input",
-      "title":"Папка с обновлениями",
-      "name":"update_dir"
+      "type": "input",
+      "title": "Папка с обновлениями",
+      "name": "update_dir"
     },
     {
-      "type":"input",
-      "title":"Название конфигурации",
-      "name":"update_file"
+      "type": "input",
+      "title": "Название конфигурации",
+      "name": "update_file"
     }
   ]
 }

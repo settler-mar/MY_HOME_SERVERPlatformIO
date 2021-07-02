@@ -1,38 +1,38 @@
 {
-  "type":"form",
-  "types":{
-    "addr_list":[
+  "type": "form",
+  "types": {
+    "addr_list": [
       {
         "type": "addr_in",
-        "title":"addr from",
+        "title": "addr from",
         "name": "@parent"
       }
     ]
   },
-  "data":[
+  "data": [
     {
-      "type":"select",
-      "variant_list":"screens",
-      "title":"active screen",
-      "name":"lastScreen"
+      "type": "select",
+      "variant_list": "screens",
+      "title": "active screen",
+      "name": "lastScreen"
     },
     {
-      "type":"select",
-      "variant_list":"screens",
-      "title":"standby screen",
-      "name":"standby_screen"
+      "type": "select",
+      "variant_list": "screens",
+      "title": "standby screen",
+      "name": "standby_screen"
     },
     {
-      "name":"standby_time",
-      "title":"standby time",
-      "type":"input"
+      "name": "standby_time",
+      "title": "standby time",
+      "type": "input"
     },
     {
-      "type":"multiinput",
-      "title":"Кнопки",
-      "name":"btn",
-      "maxLine":10,
-      "subtype":"addr_list"
+      "type": "multiinput",
+      "title": "Кнопки",
+      "name": "btn",
+      "maxLine": 10,
+      "subtype": "addr_list"
     }
   ]
 }

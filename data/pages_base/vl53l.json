@@ -1,27 +1,27 @@
 {
-  "type":"form",
-  "title":"",
-  "url":"",
-  "data":[
-     {
-        "type":"text",
-        "title":"Value",
-        "name":"val"
-     },
-     {
-        "type":"text",
-        "title":"Local adress",
-        "name":"local_name"
-     },
-     {
-        "type":"addr_out",
-        "title":"Addr",
-        "name":"addr"
-     },
-     {
-        "type":"input",
-        "title":"Интервал обновления (в секундах)",
-        "name":"interval"
-     }
+  "type": "form",
+  "title": "",
+  "url": "",
+  "data": [
+    {
+      "type": "text",
+      "title": "Value",
+      "name": "val"
+    },
+    {
+      "type": "text",
+      "title": "Local adress",
+      "name": "local_name"
+    },
+    {
+      "type": "addr_out",
+      "title": "Addr",
+      "name": "addr"
+    },
+    {
+      "type": "input",
+      "title": "Интервал обновления (в секундах)",
+      "name": "interval"
+    }
   ]
 }

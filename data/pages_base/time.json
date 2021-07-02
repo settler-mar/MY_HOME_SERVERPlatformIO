@@ -1,94 +1,94 @@
 {
-  "type":"form",
-  "data":[
+  "type": "form",
+  "data": [
     {
-      "type":"text",
-      "title":"time",
-      "name":"time"
+      "type": "text",
+      "title": "time",
+      "name": "time"
     },
     {
-      "type":"addr_out",
-      "title":"time addres",
-      "name":"time_addr"
+      "type": "addr_out",
+      "title": "time addres",
+      "name": "time_addr"
     },
     {
-      "type":"addr_out",
-      "title":"time short addres",
-      "name":"time_short_addr"
+      "type": "addr_out",
+      "title": "time short addres",
+      "name": "time_short_addr"
     },
     {
-      "type":"text",
-      "title":"date",
-      "name":"date"
+      "type": "text",
+      "title": "date",
+      "name": "date"
     },
     {
-      "type":"addr_out",
-      "title":"date addres",
-      "name":"date_addr"
+      "type": "addr_out",
+      "title": "date addres",
+      "name": "date_addr"
     },
     {
-      "type":"text",
-      "title":"date time",
-      "name":"datetime"
+      "type": "text",
+      "title": "date time",
+      "name": "datetime"
     },
     {
-      "type":"addr_out",
-      "title":"date time addres",
-      "name":"datetime_addr"
+      "type": "addr_out",
+      "title": "date time addres",
+      "name": "datetime_addr"
     },
     {
-      "type":"text",
-      "title":"timestamp",
-      "name":"timestamp"
+      "type": "text",
+      "title": "timestamp",
+      "name": "timestamp"
     },
     {
-      "type":"addr_out",
-      "title":"timestamp",
-      "name":"timestamp_addr"
+      "type": "addr_out",
+      "title": "timestamp",
+      "name": "timestamp_addr"
     },
     {
-      "type":"input",
-      "title":"set time and/or date",
-      "name":"set"
+      "type": "input",
+      "title": "set time and/or date",
+      "name": "set"
     },
     {
-      "type":"addr_in",
-      "title":"dateset addres",
-      "name":"set_addr"
+      "type": "addr_in",
+      "title": "dateset addres",
+      "name": "set_addr"
     },
     {
-      "type":"select",
-      "title":"Летнее время",
-      "name":"summer_time",
-      "variant":{
-        "0":"Не переходить",
-        "1":"переходить"
+      "type": "select",
+      "title": "Летнее время",
+      "name": "summer_time",
+      "variant": {
+        "0": "Не переходить",
+        "1": "переходить"
       }
     },
     {
-      "type":"input",
-      "title":"time zone",
-      "name":"time_zone"
+      "type": "input",
+      "title": "time zone",
+      "name": "time_zone"
     },
     {
-      "type":"input",
-      "title":"time server",
-      "name":"server"
+      "type": "input",
+      "title": "time server",
+      "name": "server"
     },
     {
-      "type":"input",
-      "title":"time server update interval",
-      "name":"updateInterval"
+      "type": "input",
+      "title": "time server update interval",
+      "name": "updateInterval"
     },
     {
-      "type":"text",
-      "title":"temperature",
-      "name":"temp_val"
+      "type": "text",
+      "title": "temperature",
+      "name": "temp_val"
     },
     {
-      "type":"addr_out",
-      "title":"temperature addr",
-      "name":"temp_addr"
+      "type": "addr_out",
+      "title": "temperature addr",
+      "name": "temp_addr"
     }
   ]
 }

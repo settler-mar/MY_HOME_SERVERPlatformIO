@@ -1,24 +1,25 @@
 {
-  "type":"form",
-  "data":[
+  "type": "form",
+  "data": [
     {
-      "type":"text",
-      "title":"Value",
-      "name":"val"
+      "type": "text",
+      "title": "Value",
+      "name": "val"
     },
     {
-      "type":"text",
-      "title":"Local adress",
-      "name":"local_name"
+      "type": "text",
+      "title": "Local adress",
+      "name": "local_name"
     },
     {
-      "type":"addr_out",
-      "title":"addr",
-      "name":"mqtt"
-    },{
-      "type":"input",
-      "title":"Интервал обновления (в секундах. Минимум 3.)",
-      "name":"interval"
+      "type": "addr_out",
+      "title": "addr",
+      "name": "mqtt"
+    },
+    {
+      "type": "input",
+      "title": "Интервал обновления (в секундах. Минимум 3.)",
+      "name": "interval"
     }
   ]
 }
