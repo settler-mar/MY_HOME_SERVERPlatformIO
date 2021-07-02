@@ -1,11 +1,11 @@
 #define VCC 3.3
-// #define wifi_ota //Не файла
+#define wifi_ota //Нет файла
 #define wifi_update
 //#define WEB_REBOOT
 #define WEB_DEBUG
 //#define Multicast
 //#define NetBios
-//#define NOT_DEVISE_ON_DEBUG // Не грузить перефирию при деаг режиме
+//#define NOT_DEVISE_ON_DEBUG // Не грузить перефирию при дебаг режиме
 #define SSDP_MODE
 #define HTTP_PORT 80
 //#define TWO_CORE
@@ -29,7 +29,7 @@
 #define maxLineCount 30   //ограничение количества в списках
 
 #ifndef localAddrMaxCnt
-#define localAddrMaxCnt 100 //максимальное количество сохранных адресов
+  #define localAddrMaxCnt 100 //максимальное количество сохранных адресов
 #endif
 
 //#define PRESSURE_TYPE 2 //единица имерения давления 1-Pa 2-mm.rt.st
