@@ -14,13 +14,13 @@ void OTA_init()
   // (по умолчанию никакой аутентификации не будет):
   // ArduinoOTA.setPassword((const char *)"123");
 
+  //  "Начало OTA-апдейта"
   ArduinoOTA.onStart([]()
-                     {
-                       Serial.println("Start"); //  "Начало OTA-апдейта"
-                     });
+                     { Serial.println("Start"); });
+
+  //  "Завершение OTA-апдейта"
   ArduinoOTA.onEnd([]()
-                   {
-    Serial.println("\nEnd");  //  "Завершение OTA-апдейта" });
+                   { Serial.println("\nEnd"); });
   ArduinoOTA.onProgress([](unsigned int progress, unsigned int total)
                         { Serial.printf("Progress: %u%%\r", (progress / (total / 100))); });
   ArduinoOTA.onError([](ota_error_t error)

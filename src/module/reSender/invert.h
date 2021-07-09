@@ -1,7 +1,9 @@
 class RSInvertModel : public ReSenderMod
 {
 public:
-  RSInvertModel(String _addr, byte i, byte _mode) : ReSenderMod(_addr, i, _mode) {}
+  RSInvertModel(String _addr, byte i, byte _mode) : ReSenderMod(_addr, i, _mode) {
+    name = "invert";
+  }
   void _dataIn(String val_s);
 
 private:

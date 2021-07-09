@@ -1,0 +1,45 @@
+{
+  "type": "form",
+  "types": {
+    "codes": [
+      {
+        "type": "input",
+        "title": "value in",
+        "name": "in"
+      },
+      {
+        "type": "input",
+        "title": "code",
+        "name": "@parent"
+      },
+      {
+        "type": "input",
+        "title": "count",
+        "name": "count"
+      },
+      {
+        "type": "input",
+        "title": "pause before",
+        "name": "pause"
+      }
+    ]
+  },
+  "data": [
+    {
+      "type": "input",
+      "title": "base time",
+      "name": "tact"
+    },{
+      "type": "input",
+      "title": "pause",
+      "name": "tact"
+    },
+    {
+      "type": "multiinput",
+      "title": "codes",
+      "name": "codes",
+      "maxLine": 20,
+      "subtype": "codes"
+    }
+  ]
+}

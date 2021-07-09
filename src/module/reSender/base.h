@@ -9,7 +9,7 @@ public:
       delete _next;
     }
   };
-  void loop(){};
+  virtual void loop(){};
 
   ReSenderMod *next() { return _next; }
   void next(ReSenderMod *r) { _next = r; }
@@ -21,9 +21,13 @@ public:
   void setParams(String param);
   virtual void _setParams(String param){};
   byte getIndex() { return index; }
+  String getName() { return name; }
 
   void dataIn(String addr, String val_s);
-  void _dataIn(String val_s) { send(addr_out, val_s); };
+  virtual void _dataIn(String val_s) { 
+    Serial.println("!!!base!!!");
+    send(addr_out, val_s);
+  };
 
   virtual bool _isArrParam(String name) { return false; };
   virtual bool _isIntParam(String name) { return false; };
@@ -52,6 +56,7 @@ protected:
   String addr_out = "";
   int delay = 0;
   String val = "";
+  String name = "";
 };
 
 #include "invert.h"
@@ -59,6 +64,8 @@ protected:
 #include "triger.h"
 #include "fade.h"
 #include "formula.h"
+#include "case.h"
+#include "morze.h"
 
 ReSenderMod::ReSenderMod(String _addr, byte i, byte _mode)
 {
@@ -70,7 +77,7 @@ ReSenderMod::ReSenderMod(String _addr, byte i, byte _mode)
 
 void ReSenderMod::setParams(String params)
 {
-  DynamicJsonDocument r(2048);
+  DynamicJsonDocument r(4060);
   deserializeJson(r, params);
 
   loadStr(check_input_value, "check", r);
@@ -87,6 +94,8 @@ void ReSenderMod::setParams(String params)
     {
       if_v1[i] = r["if_v1"][i].as<String>();
       if_v2[i] = r["if_v2"][i].as<String>();
+      ArrAddAddrArhiveIfStr(r["if_v1"][i]);
+      ArrAddAddrArhiveIfStr(r["if_v2"][i]);
       if_mode[i] = r["if_mode"][i].as<String>();
     }
   }
@@ -95,7 +104,7 @@ void ReSenderMod::setParams(String params)
 
 String ReSenderMod::getParams()
 {
-  DynamicJsonDocument params(2048);
+  DynamicJsonDocument params(4060);
 
   deserializeJson(params, _getParams());
   varToDict(check_input_value, "check", params);
@@ -206,6 +215,6 @@ void ReSenderDataIn(ReSenderMod *r, String addr, String val_s)
 {
   if (not r)
     return;
-  r->loop();
+  r->dataIn(addr, val_s);
   ReSenderDataIn(r->next(), addr, val_s);
 }

@@ -1,7 +1,9 @@
 class RSTrigerModel : public ReSenderMod
 {
 public:
-  RSTrigerModel(String _addr, byte i, byte _mode) : ReSenderMod(_addr, i, _mode) {}
+  RSTrigerModel(String _addr, byte i, byte _mode) : ReSenderMod(_addr, i, _mode) {
+    name = "triger";
+  }
   void _dataIn(String val_s);
 
 private:

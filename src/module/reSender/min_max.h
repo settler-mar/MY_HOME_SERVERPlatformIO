@@ -1,7 +1,9 @@
 class RSMinMaxModel : public ReSenderMod
 {
 public:
-  RSMinMaxModel(String _addr, byte i, byte _mode) : ReSenderMod(_addr, i, _mode) {}
+  RSMinMaxModel(String _addr, byte i, byte _mode) : ReSenderMod(_addr, i, _mode) {
+    name = "min_max";
+  }
   void _dataIn(String val_s);
   void _setParams(String param);
   String _getParams();

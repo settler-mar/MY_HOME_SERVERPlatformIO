@@ -1,0 +1,42 @@
+{
+  "type": "form",
+  "types": {
+    "case": [
+      {
+        "type": "input",
+        "title": "value in",
+        "name": "@parent"
+      },
+      {
+        "type": "input",
+        "title": "value out",
+        "name": "out"
+      }
+    ]
+  },
+  "data": [
+    {
+      "type": "input",
+      "title": "default",
+      "name": "def"
+    },
+    {
+      "type": "select",
+      "title": "type",
+      "name": "mode",
+      "variant": {
+        "0": "case else ignore",
+        "1": "case else default",
+        "2": "case min",
+        "3": "case max"
+      }
+    },
+    {
+      "type": "multiinput",
+      "title": "case",
+      "name": "case",
+      "maxLine": 20,
+      "subtype": "case"
+    }
+  ]
+}

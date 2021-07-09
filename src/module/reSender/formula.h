@@ -1,7 +1,9 @@
 class RSFormulaModel : public ReSenderMod
 {
 public:
-  RSFormulaModel(String _addr, byte i, byte _mode) : ReSenderMod(_addr, i, _mode) {}
+  RSFormulaModel(String _addr, byte i, byte _mode) : ReSenderMod(_addr, i, _mode) {
+    name = "formula";
+  }
   void _dataIn(String val_s);
   void _setParams(String param);
   String _getParams();
@@ -41,21 +43,21 @@ void RSFormulaModel::_setParams(String param)
 {
   DynamicJsonDocument r(2048);
   deserializeJson(r, param);
-  varToDict(mode, "mode", r);
-  varToDict(a, "a", r);
-  varToDict(b, "b", r);
-  varToDict(c, "c", r);
-  varToDict(d, "d", r);
-}
-
-String RSFormulaModel::_getParams()
-{
-  DynamicJsonDocument r(2048);
   loadInt(mode, "mode", r);
   loadFloat(a, "a", r);
   loadFloat(b, "b", r);
   loadFloat(c, "c", r);
   loadFloat(d, "d", r);
+}
+
+String RSFormulaModel::_getParams()
+{
+  DynamicJsonDocument r(2048);
+  varToDict(mode, "mode", r);
+  varToDict(a, "a", r);
+  varToDict(b, "b", r);
+  varToDict(c, "c", r);
+  varToDict(d, "d", r);
 
   String out;
   serializeJson(r, out);

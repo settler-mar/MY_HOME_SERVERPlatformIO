@@ -59,6 +59,10 @@ void ReSender::init(JsonArray &root)
         res = new RSFadeModel(addr, i, param["type"]);
     elif (param["type"] == 6)
         res = new RSFormulaModel(addr, i, param["type"]);
+    elif (param["type"] == 7)
+        res = new RSCaseModel(addr, i, param["type"]);
+    elif (param["type"] == 8)
+        res = new RSMorzeModel(addr, i, param["type"]);
     else continue;
     res->setParams(param["param"]);
 
@@ -145,12 +149,32 @@ bool ReSender::json(String url_)
   String pth = url_.substring(url.length() + 8, url_.length() - 5);
 
   String base_path = "empty";
-  if (pth == "2")
+  if (pth == "3")
     base_path = "min_max";
   if (pth == "5")
     base_path = "fade";
   if (pth == "6")
     base_path = "formula";
+  if (pth == "7")
+    base_path = "case";
+  if (pth == "8")
+    base_path = "morze";
+
+  String name = "transit";
+  if (pth == "2")
+    name = "didgi invert";
+  if (pth == "3")
+    name = "min-max";
+  if (pth == "4")
+    name = "triger";
+  if (pth == "5")
+    name = "fade";
+  if (pth == "6")
+    name = "formula (a,b,c,d: x)";
+  if (pth == "7")
+    name = "case";
+  if (pth == "8")
+    name = "morze";  
 
   DynamicJsonDocument JSON(3048);
 
@@ -181,7 +205,7 @@ bool ReSender::json(String url_)
   deserializeJson(data, buf2.get());
   configFile.close();
 
-  JSON["title"] = base_path;
+  JSON["title"] = name;
   JSON["url"] = "/" + url + "-" + pth;
 
   setMaxListLen(JSON, maxLineCount);
@@ -226,11 +250,13 @@ bool ReSender::config_http(String url_)
   byte j = 0;
   ReSenderMod *res = model;
   byte id = StringToInt(server.arg("id"));
-  while (res && id < j)
+
+  while (res && id > j)
   {
     res = res->next();
     j++;
   }
+
   if (!res || id != j || res->getType() != type)
     return false;
 
@@ -275,6 +301,8 @@ bool ReSender::config_http(String url_)
   deserializeJson(root, res->getParams());
   root["id"] = id;
   root["type"] = type;
+  root["href"] = "#" + url;
+  root["back"] = name;
 
   String out;
   serializeJson(root, out);

@@ -457,3 +457,33 @@ boolean isFloat(String tString)
   }
   return true;
 }
+
+#ifndef jsonSort
+#define jsonSort_(arr, size, key)                                  \
+  for (byte i = 1; i < size; i++)                                  \
+  {                                                                \
+    serializeJson(arr, Serial);                                    \
+    for (byte j = i; j > 0; j--)                                   \
+      if (arr[j - 1][key].as<double>() > arr[j][key].as<double>()) \
+      {                                                            \
+        JsonVariant tmp;                                           \
+        tmp.set(arr[j - 1]);                                       \
+        arr[j - 1].set(arr[j]);                                    \
+        arr[j].set(tmp);                                           \
+      }                                                            \
+  }
+
+#define jsonSort(arr, size, key)                                                            \
+  for (byte i = 1; i < size; i++)                                                           \
+  {                                                                                         \
+    for (byte j = i; j > 0 && arr[j - 1][key].as<double>() > arr[j][key].as<double>(); j--) \
+    {                                                                                       \
+      String tmp;                                                                           \
+      serializeJson(arr[j - 1], tmp);                                                       \
+      arr[j - 1].set(arr[j]);                                                               \
+      DynamicJsonDocument tmp_(512);                                                        \
+      deserializeJson(tmp_, tmp);                                                           \
+      arr[j].set(tmp_);                                                                     \
+    }                                                                                       \
+  }
+#endif
