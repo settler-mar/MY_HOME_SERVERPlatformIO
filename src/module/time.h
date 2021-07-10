@@ -5,15 +5,14 @@
 #include "uRTCLib.h"
 #endif
 
-class TIME_Module : public BaseModule
-{
+class TIME_Module : public BaseModule {
 public:
   TIME_Module();
   void loop();
   void loopSecond();
-  void menuItem(JsonDocument &root);
+  void menuItem(JsonDocument& root);
   bool config_http(String url);
-  void val(JsonDocument &root);
+  void val(JsonDocument& root);
   void dataIn(String, String, String, byte);
   String get_name() { return url; };
 
@@ -64,16 +63,14 @@ private:
 #endif
 };
 
-TIME_Module::TIME_Module()
-{
+TIME_Module::TIME_Module() {
   configJson();
   load();
   init();
 }
 
 #if (TIME_C > 0)
-void TIME_Module::updateRTC()
-{
+void TIME_Module::updateRTC() {
   to_debug(3, "set RTC");
   timeClient.fixedTime(false);
   timeClient.getFormattedDate();
@@ -82,11 +79,9 @@ void TIME_Module::updateRTC()
 }
 #endif
 
-void TIME_Module::configJson()
-{
+void TIME_Module::configJson() {
   File configFile = FileFS.open("/pages_base/time.json", "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open json file");
     return;
   }
@@ -108,22 +103,18 @@ void TIME_Module::configJson()
 #endif
 
   configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open JSON file for writing");
     return;
-  }
-  serializeJson(JSON, configFile);
+  }serializeJson(JSON, configFile);
   return;
 }
 
-unsigned int TIME_Module::TimeToTs(byte h, byte m, byte s)
-{
+unsigned int TIME_Module::TimeToTs(byte h, byte m, byte s) {
   return (h * 60 + m) * 60 + s;
 }
 
-unsigned int TIME_Module::DateToTs(byte d, byte m, int y)
-{
+unsigned int TIME_Module::DateToTs(byte d, byte m, int y) {
   if (y < 100)
     y += 2000;
   y -= 1970;
@@ -131,16 +122,14 @@ unsigned int TIME_Module::DateToTs(byte d, byte m, int y)
   d -= 1;
   byte leap = y % 4;
   unsigned int d_ = y / 4 * (365 * 4 + 1) + (y % 4) * 365 + (leap > 2 ? 1 : 0) + d;
-  for (; m > 0; m--)
-  {
+  for (; m > 0; m--) {
     d_ += timeClient.getDayInMonth(m - 1, leap == 2);
   }
 
   return d_;
 }
 
-unsigned int TIME_Module::parseTime(String str, unsigned int t)
-{
+unsigned int TIME_Module::parseTime(String str, unsigned int t) {
   if (str.length() != 8 && str.length() != 5)
     return t;
   int h = 0;
@@ -153,8 +142,7 @@ unsigned int TIME_Module::parseTime(String str, unsigned int t)
   h = StringToInt(str.substring(0, 2));
   m = StringToInt(str.substring(3, 5));
 
-  if (str.length() == 8)
-  {
+  if (str.length() == 8) {
     it = str.indexOf(":", 3);
     if (it != 5)
       return t;
@@ -164,8 +152,7 @@ unsigned int TIME_Module::parseTime(String str, unsigned int t)
   return TimeToTs(h, m, s);
 }
 
-unsigned int TIME_Module::parseDate(String str, unsigned int d_)
-{
+unsigned int TIME_Module::parseDate(String str, unsigned int d_) {
   if (str.length() != 8 && str.length() != 10)
     return d_;
   int d = 0;
@@ -185,8 +172,7 @@ unsigned int TIME_Module::parseDate(String str, unsigned int d_)
   return DateToTs(d, m, y);
 }
 
-void TIME_Module::parseDateTime(String str)
-{
+void TIME_Module::parseDateTime(String str) {
   timeClient.fixedTime();
 
   unsigned int t = timeClient.getTimestamp() % 86400;
@@ -197,27 +183,20 @@ void TIME_Module::parseDateTime(String str)
   int it = str.indexOf(":");
   int id = str.indexOf("/");
 
-  if (i > 0)
-  {
-    if (i > it && i < id)
-    {
+  if (i > 0) {
+    if (i > it && i < id) {
       t = parseTime(str.substring(0, i), t);
       d = parseDate(str.substring(i + 1), d);
-    }
-    else if (i < it && i > id)
-    {
+    } elif(i < it&& i > id) {
       t = parseTime(str.substring(i + 1), t);
       d = parseDate(str.substring(0, i), d);
-    }
-    d = d * 86400 + t;
+    }  d = d * 86400 + t;
     timeClient.setLocalTimeStamp(d);
 #if (TIME_C > 0)
     updateRTC();
 #endif
     return;
-  }
-  else if (it > 0)
-  {
+  } elif(it > 0) {
     t = parseTime(str, t);
     d = d * 86400 + t;
     timeClient.setLocalTimeStamp(d);
@@ -225,9 +204,7 @@ void TIME_Module::parseDateTime(String str)
     updateRTC();
 #endif
     return;
-  }
-  else if (id > 0)
-  {
+  } elif(id > 0) {
     d = parseDate(str, d);
     d = d * 86400 + t;
     timeClient.setLocalTimeStamp(d);
@@ -236,8 +213,7 @@ void TIME_Module::parseDateTime(String str)
 #endif
     return;
   }
-  else
-  {
+  else {
     d = strtoul(StringToChar(str), 0, 10);
     timeClient.setTimeStamp(d);
 #if (TIME_C > 0)
@@ -247,11 +223,9 @@ void TIME_Module::parseDateTime(String str)
   }
 }
 
-void TIME_Module::load()
-{
+void TIME_Module::load() {
   File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open Clock config file for reding");
     return;
   }
@@ -260,8 +234,7 @@ void TIME_Module::load()
 
   String line = configFile.readStringUntil('\n');
   deserializeJson(root, line);
-  if (root.isNull())
-  {
+  if (root.isNull()) {
     to_debug(3, "Clock read cofig", "parseObject() failed");
     return;
   }
@@ -281,8 +254,7 @@ void TIME_Module::load()
   updateInterval = StringToInt(root["updateInterval"].as<String>());
 }
 
-bool TIME_Module::save()
-{
+bool TIME_Module::save() {
   DynamicJsonDocument root(1024);
 
   root["time_addr"] = time_addr;
@@ -300,13 +272,11 @@ bool TIME_Module::save()
 #endif
 
   File configFile = FileFS.open("/config/" + url + ".json", "w");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open config file for writing");
     return false;
   }
-  else
-  {
+  else {
     serializeJson(root, configFile);
     configFile.close();
   }
@@ -316,38 +286,36 @@ bool TIME_Module::save()
 }
 /*
 void TIME_Module::printRTC(){
-	Serial.print("RTC DateTime: ");
+  Serial.print("RTC DateTime: ");
 
-	Serial.print(rtc.year());
-	Serial.print('/');
-	Serial.print(rtc.month());
-	Serial.print('/');
-	Serial.print(rtc.day());
+  Serial.print(rtc.year());
+  Serial.print('/');
+  Serial.print(rtc.month());
+  Serial.print('/');
+  Serial.print(rtc.day());
 
-	Serial.print(' ');
+  Serial.print(' ');
 
-	Serial.print(rtc.hour());
-	Serial.print(':');
-	Serial.print(rtc.minute());
-	Serial.print(':');
-	Serial.print(rtc.second());
+  Serial.print(rtc.hour());
+  Serial.print(':');
+  Serial.print(rtc.minute());
+  Serial.print(':');
+  Serial.print(rtc.second());
 
-	Serial.print(" - Temp: ");
-	Serial.print((float) rtc.temp() / 100);
+  Serial.print(" - Temp: ");
+  Serial.print((float) rtc.temp() / 100);
 
-	Serial.println();
+  Serial.println();
 }*/
 
-void TIME_Module::init()
-{
+void TIME_Module::init() {
   timeClient.setPoolServerName(StringToCharH(server_url));
   timeClient.setUpdateInterval(updateInterval * 60);
   timeClient.hasSammerTime = summer_time;
   timeClient.setTimeOffset(zone);
   neadUpdateRTC = true;
 
-  if (first_init)
-  {
+  if (first_init) {
 #if (TIME_C > 0)
 #ifdef TIME_C_ADDR
     rtc.set_rtc_address(TIME_C_ADDR);
@@ -358,8 +326,7 @@ void TIME_Module::init()
     unsigned int t = TimeToTs(rtc.hour(), rtc.minute(), rtc.second());
     unsigned int d = DateToTs(rtc.day(), rtc.month(), rtc.year());
     d = d * 86400 + t;
-    if (rtc.month() < 13 && rtc.day() < 32)
-    {
+    if (rtc.month() < 13 && rtc.day() < 32) {
       to_debug(3, "load RTC", d);
       //printRTC();
       timeClient.setTimeStamp(d);
@@ -370,23 +337,19 @@ void TIME_Module::init()
   }
 }
 
-void TIME_Module::loopSecond()
-{
-  if (!wifiIsConnected)
-  {
+void TIME_Module::loopSecond() {
+  if (!wifiIsConnected) {
     return;
   }
 
-  if (neadUpdateRTC)
-  {
+  if (neadUpdateRTC) {
     timeClient.setPoolServerName(StringToCharH(server_url));
     ETS_GPIO_INTR_DISABLE();
     timeClient.forceUpdate();
     neadUpdateRTC = false;
     ETS_GPIO_INTR_ENABLE();
   }
-  else
-  {
+  else {
     ETS_GPIO_INTR_DISABLE();
     timeClient.setPoolServerName(StringToCharH(server_url));
 #if (TIME_C > 0)
@@ -399,11 +362,9 @@ void TIME_Module::loopSecond()
   }
 }
 
-void TIME_Module::loop()
-{
+void TIME_Module::loop() {
   upd = millis() / 1000;
-  if (upd != upd_last)
-  {
+  if (upd != upd_last) {
     upd_last = upd;
     timeClient.fixedTime();
 
@@ -412,8 +373,7 @@ void TIME_Module::loop()
     pub_value(time_addr, t);
 
     String d = timeClient.getFormattedDate();
-    if (old_date != d)
-    {
+    if (old_date != d) {
       ModelSetLocalStart(url + ".date", d);
       pub_value(date_addr, d);
       old_date = d;
@@ -423,8 +383,7 @@ void TIME_Module::loop()
     pub_value(datetime_addr, d + " " + t);
 
     t = t.substring(0, 5);
-    if (old_time_short != t)
-    {
+    if (old_time_short != t) {
       ModelSetLocalStart(url + ".time_sh", t);
       pub_value(time_short_addr, t);
       old_time_short = t;
@@ -434,8 +393,7 @@ void TIME_Module::loop()
     pub_value(timestamp_addr, timeClient.getTimestamp());
 #if (TIME_C > 0)
     upd_t++;
-    if (upd_t >= 10)
-    {
+    if (upd_t >= 10) {
       upd_t = 0;
 
       float d = rtc.temp() / 100;
@@ -446,22 +404,19 @@ void TIME_Module::loop()
   }
 }
 
-void TIME_Module::menuItem(JsonDocument &root)
-{
+void TIME_Module::menuItem(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["url"] = "/#" + url;
 }
 
-bool TIME_Module::config_http(String url_)
-{
+bool TIME_Module::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
 
   DynamicJsonDocument root(2048);
 
-  if (server.hasArg("summer_time"))
-  {
+  if (server.hasArg("summer_time")) {
     time_addr = server.arg("time_addr");
     time_short_addr = server.arg("time_short_addr");
     date_addr = server.arg("date_addr");
@@ -479,8 +434,7 @@ bool TIME_Module::config_http(String url_)
     updateInterval = StringToInt(server.arg("updateInterval"));
   }
 
-  if (server.hasArg("set") && server.arg("set") != "")
-  {
+  if (server.hasArg("set") && server.arg("set") != "") {
     parseDateTime(server.arg("set"));
     timeClient.fixedTime();
   }
@@ -506,14 +460,11 @@ bool TIME_Module::config_http(String url_)
   root["temp_val"] = rtc.temp() / 100;
 #endif
 
-  if (server.hasArg("summer_time"))
-  {
-    if (save())
-    {
+  if (server.hasArg("summer_time")) {
+    if (save()) {
       root["msg"] = "Data updated.";
     }
-    else
-    {
+    else {
       root["err"] = "Data updated error.";
     }
   }
@@ -524,44 +475,38 @@ bool TIME_Module::config_http(String url_)
   return true;
 }
 
-void TIME_Module::val(JsonDocument &root)
-{
+void TIME_Module::val(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["href"] = "/#" + url;
 
   timeClient.fixedTime();
 
-  JsonArray array2 = data.createNestedArray("data");
-  {
+  JsonArray array2 = data.createNestedArray("data"); {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".time";
     data["type"] = "in.text";
     data["val"] = timeClient.getFormattedTime();
     data["mqtt"] = time_addr;
-  }
-  {
+  } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".time_sh";
     data["type"] = "in.text";
     data["val"] = timeClient.getFormattedTime().substring(0, 5);
     data["mqtt"] = time_short_addr;
-  }
-  {
+  } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".date";
     data["type"] = "in.text";
     data["val"] = timeClient.getFormattedDate();
     data["mqtt"] = date_addr;
-  }
-  {
+  } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".datetime";
     data["type"] = "in.text";
     data["val"] = timeClient.getFormattedDate() + " " + timeClient.getFormattedTime();
     data["mqtt"] = datetime_addr;
-  }
-  {
+  } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".timestamp";
     data["type"] = "in.text";
@@ -579,16 +524,13 @@ void TIME_Module::val(JsonDocument &root)
 #endif
 }
 
-void TIME_Module::dataIn(String addr, String val, String addr08, byte j)
-{
-  if (addr == set_addr)
-  {
+void TIME_Module::dataIn(String addr, String val, String addr08, byte j) {
+  if (addr == set_addr) {
     parseDateTime(val);
     return;
   }
 }
 
-void TIME_Model_init()
-{
+void TIME_Model_init() {
   addModel(new TIME_Module());
 }

@@ -1,13 +1,12 @@
 #include <RCSwitch.h>
 
-class RC433Model : public BaseModule
-{
+class RC433Model : public BaseModule {
 public:
   RC433Model(uint8_t p, String name_ = "RC433");
   void loop();
-  void menuItem(JsonDocument &root);
+  void menuItem(JsonDocument& root);
   bool config_http(String url);
-  void val(JsonDocument &root);
+  void val(JsonDocument& root);
   String get_name() { return url; };
 
 private:
@@ -25,11 +24,9 @@ private:
   String mqtt;
 };
 
-void RC433Model::configJson()
-{
+void RC433Model::configJson() {
   File configFile = FileFS.open(baseJson, "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open json file", baseJson);
     return;
   }
@@ -45,17 +42,14 @@ void RC433Model::configJson()
   JSON["url"] = "/" + url;
 
   configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open JSON file for writing");
     return;
-  }
-  serializeJson(JSON, configFile);
+  }serializeJson(JSON, configFile);
   return;
 }
 
-RC433Model::RC433Model(uint8_t p, String name_)
-{
+RC433Model::RC433Model(uint8_t p, String name_) {
   name = name_;
   pin = p;
   url = "rc433-" + String(pin);
@@ -67,24 +61,20 @@ RC433Model::RC433Model(uint8_t p, String name_)
   DynamicJsonDocument root(1024);
 
   File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     File configFile = FileFS.open("/rs433.json", "r");
-    if (!configFile)
-    {
+    if (!configFile) {
       to_debug(3, "Failed to open RC433 config file for reding");
       return;
-    }
-  }
+    }  
+}
 
   String line = configFile.readStringUntil('\n');
   deserializeJson(root, line);
-  if (root.isNull())
-  {
+  if (root.isNull()) {
     to_debug(3, "RC433 read cofig", "parseObject() failed");
   }
-  else
-  {
+  else {
     mqtt = root["mqtt"].as<String>();
     interval = StringToFloat(root["interval"].as<String>());
   }
@@ -92,15 +82,13 @@ RC433Model::RC433Model(uint8_t p, String name_)
   to_debug(2, "RC433 init", name_);
 }
 
-bool RC433Model::config_http(String url_)
-{
+bool RC433Model::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("id"))
-  {
+  if (server.hasArg("id")) {
     mqtt = server.arg("mqtt");
     interval = StringToFloat(server.arg("interval"));
   }
@@ -108,21 +96,18 @@ bool RC433Model::config_http(String url_)
   root["mqtt"] = mqtt;
   root["interval"] = interval;
 
-  if (server.hasArg("id"))
-  {
+  if (server.hasArg("id")) {
     File configFile = FileFS.open("/config/" + url + ".json", "w");
-    if (!configFile)
-    {
+    if (!configFile) {
       to_debug(3, "Failed to open config file for writing");
       root["err"] = "Data updated error.";
     }
-    else
-    {
+    else {
       serializeJson(root, configFile);
       configFile.close();
       root["msg"] = "Data updated.";
-    }
-  }
+    }  
+}
 
   root["val"] = value;
   root["id"] = url;
@@ -134,18 +119,14 @@ bool RC433Model::config_http(String url_)
   return true;
 }
 
-void RC433Model::loop()
-{
-  if (rc433.available())
-  {
+void RC433Model::loop() {
+  if (rc433.available()) {
 
     int value_ = rc433.getReceivedValue();
 
-    if (value_ == 0 || (value_ == value && time < pulse_perion * interval))
-    {
+    if (value_ == 0 || (value_ == value && time < pulse_perion * interval)) {
     }
-    else
-    {
+    else {
       value = value_;
       time = 0;
 
@@ -159,23 +140,20 @@ void RC433Model::loop()
       Serial.print("bit ");
       Serial.print("Protocol: ");
       Serial.println( rc433.getReceivedProtocol() );*/
-    }
-    rc433.resetAvailable();
+    }  rc433.resetAvailable();
   }
 
   if (time < pulse_perion * interval)
     time++;
 }
 
-void RC433Model::menuItem(JsonDocument &root)
-{
+void RC433Model::menuItem(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["url"] = "/#" + url;
 }
 
-void RC433Model::val(JsonDocument &root)
-{
+void RC433Model::val(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["href"] = "/#" + url;
@@ -185,8 +163,7 @@ void RC433Model::val(JsonDocument &root)
   data["mqtt"] = mqtt;
 }
 
-void RC433Model_init()
-{
+void RC433Model_init() {
   //#error "SERVO_DEACTIVATION_DELAY is deprecated. Use SERVO_DELAY instead."
   constexpr uint8_t RC433_PINS_[] = RC433_PINS;
 #ifdef RC433_NAME
@@ -194,8 +171,7 @@ void RC433Model_init()
 #endif
 
   int cnt = COUNT(RC433_PINS_);
-  for (int i = 0; i < cnt; i++)
-  {
+  for (int i = 0; i < cnt; i++) {
 #ifdef RC433_NAME
     addModel(new RC433Model(RC433_PINS_[i], RC433_NAME_[i]));
 #else

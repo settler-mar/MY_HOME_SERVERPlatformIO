@@ -1,13 +1,12 @@
 #include "ClosedCube_HDC1080.h"
 
-class HDC1080Model : public BaseModule
-{
+class HDC1080Model : public BaseModule {
 public:
   HDC1080Model(uint8_t addr_, String name_ = "HDC1080");
   boolean sensor();
-  void menuItem(JsonDocument &root);
+  void menuItem(JsonDocument& root);
   bool config_http(String url);
-  void val(JsonDocument &root);
+  void val(JsonDocument& root);
   String get_name() { return url; };
 
 private:
@@ -22,8 +21,8 @@ private:
   float temp = 0;
   float hum = 0;
 
-  //HDC1080 sensor;
-  ClosedCube_HDC1080 sensor;
+  // HDC1080 sensor;
+  ClosedCube_HDC1080 sensor_;
 
   String mqtt_temp;
   String mqtt_hum;
@@ -32,11 +31,9 @@ private:
   int interval;
 };
 
-void HDC1080Model::configJson()
-{
+void HDC1080Model::configJson() {
   File configFile = FileFS.open(baseJson, "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open json file");
     return;
   }
@@ -52,20 +49,17 @@ void HDC1080Model::configJson()
   JSON["url"] = "/" + url;
 
   configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open JSON file for writing");
     return;
-  }
-  serializeJson(JSON, configFile);
+  }serializeJson(JSON, configFile);
   return;
 }
 
-void HDC1080Model::init()
-{
+void HDC1080Model::init() {
   url = "HDC1080-" + PrintBytes(addr);
 
-  sensor.begin(addr);
+  sensor_.begin(addr);
   //if (!sensor.begin(addr)) {
   //  to_debug(3,"Could not find a valid HDC1080 sensor on "+PrintBytes(addr)+", check wiring! ");
   //  active = false;
@@ -80,20 +74,17 @@ void HDC1080Model::init()
   DynamicJsonDocument root(1024);
 
   File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open HDC1080 config file for reding");
     return;
   }
 
   String line = configFile.readStringUntil('\n');
   deserializeJson(root, line);
-  if (root.isNull())
-  {
+  if (root.isNull()) {
     to_debug(3, "HDC1080 read cofig", "parseObject() failed");
   }
-  else
-  {
+  else {
     mqtt_temp = root["mqtt_temp"].as<String>();
     mqtt_hum = root["mqtt_hum"].as<String>();
 
@@ -106,22 +97,19 @@ void HDC1080Model::init()
   to_debug(2, "HDC1080(" + PrintBytes(addr) + ") init", String(name));
 }
 
-HDC1080Model::HDC1080Model(uint8_t addr_, String name_)
-{
+HDC1080Model::HDC1080Model(uint8_t addr_, String name_) {
   name = name_;
   addr = addr_;
   init();
 }
 
-bool HDC1080Model::config_http(String url_)
-{
+bool HDC1080Model::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("interval"))
-  {
+  if (server.hasArg("interval")) {
     mqtt_temp = server.arg("mqtt_temp");
     mqtt_hum = server.arg("mqtt_hum");
 
@@ -135,28 +123,25 @@ bool HDC1080Model::config_http(String url_)
   root["mqtt_hum"] = mqtt_hum;
   root["interval"] = interval;
 
-  if (server.hasArg("interval"))
-  {
+  if (server.hasArg("interval")) {
     File configFile = FileFS.open("/config/" + url + ".json", "w");
-    if (!configFile)
-    {
+    if (!configFile) {
       to_debug(3, "Failed to open config file for writing");
       root["err"] = "Data updated error.";
     }
-    else
-    {
+    else {
       serializeJson(root, configFile);
       configFile.close();
       root["msg"] = "Data updated.";
-    }
-  }
+    }  
+}
 
   root["val_temp"] = temp;
   root["val_hum"] = hum;
 
   root["model"] = "HDC1080";
 
-  root["rev"] = sensor.readManufacturerId();
+  root["rev"] = sensor_.readManufacturerId();
 
   root["local_name_temp"] = url + ".temp";
   root["local_name_hum"] = url + ".hum";
@@ -167,45 +152,38 @@ bool HDC1080Model::config_http(String url_)
   return true;
 }
 
-boolean HDC1080Model::sensor()
-{
+boolean HDC1080Model::sensor() {
   sensor_test(interval);
 
-  temp = sensor.readTemperature();
+  temp = sensor_.readTemperature();
 
-  hum = sensor.readHumidity();
+  hum = sensor_.readHumidity();
 
-  if (active)
-  {
+  if (active) {
     pub_value(mqtt_temp, temp);
     pub_value(mqtt_hum, hum);
-  }
-  ModelSetLocalStart(url + ".temp", temp);
+  }ModelSetLocalStart(url + ".temp", temp);
   ModelSetLocalStart(url + ".hum", hum);
   return true;
 }
 
-void HDC1080Model::menuItem(JsonDocument &root)
-{
+void HDC1080Model::menuItem(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["url"] = "/#" + url;
 }
 
-void HDC1080Model::val(JsonDocument &root)
-{
+void HDC1080Model::val(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["href"] = "/#" + url;
   data["title"] = name;
-  JsonArray array2 = data.createNestedArray("data");
-  {
+  JsonArray array2 = data.createNestedArray("data"); {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".temp";
     data["type"] = "in.analog";
     data["val"] = temp;
     data["mqtt"] = mqtt_temp;
-  }
-  {
+  } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".hum";
     data["type"] = "in.analog";
@@ -214,16 +192,14 @@ void HDC1080Model::val(JsonDocument &root)
   }
 }
 
-void HDC1080Model_init()
-{
+void HDC1080Model_init() {
   constexpr uint8_t HDC1080_ADDR[] = hdc1080_ADDR;
 #ifdef HDC1080_NAME
   const String HDC1080_NAME_[] = HDC1080_NAME;
 #endif
 
   int cnt = COUNT(HDC1080_ADDR);
-  for (int i = 0; i < cnt; i++)
-  {
+  for (int i = 0; i < cnt; i++) {
 #ifdef HDC1080_NAME
     addModel(new HDC1080Model(HDC1080_ADDR[i], HDC1080_NAME_[i]));
 #else

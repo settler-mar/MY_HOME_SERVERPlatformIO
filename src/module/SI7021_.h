@@ -1,13 +1,12 @@
 #include "Adafruit_Si7021.h"
 
-class SI7021Model : public BaseModule
-{
+class SI7021Model : public BaseModule {
 public:
   SI7021Model(String name_ = "SI7021");
   boolean sensor();
-  void menuItem(JsonDocument &root);
+  void menuItem(JsonDocument& root);
   bool config_http(String url);
-  void val(JsonDocument &root);
+  void val(JsonDocument& root);
   String get_name() { return url; };
 
 private:
@@ -32,11 +31,9 @@ private:
   int interval;
 };
 
-void SI7021Model::configJson()
-{
+void SI7021Model::configJson() {
   File configFile = FileFS.open(baseJson, "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open json file");
     return;
   }
@@ -52,17 +49,14 @@ void SI7021Model::configJson()
   JSON["url"] = "/" + url;
 
   configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open JSON file for writing");
     return;
-  }
-  serializeJson(JSON, configFile);
+  }serializeJson(JSON, configFile);
   return;
 }
 
-void SI7021Model::init()
-{
+void SI7021Model::init() {
   url = "SI7021";
 
   /*if (!sens.begin()) {
@@ -79,20 +73,17 @@ void SI7021Model::init()
   DynamicJsonDocument root(1024);
 
   File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open SI7021 config file for reding");
     return;
   }
 
   String line = configFile.readStringUntil('\n');
   deserializeJson(root, line);
-  if (root.isNull())
-  {
+  if (root.isNull()) {
     to_debug(3, "SI7021 read cofig", "parseObject() failed");
   }
-  else
-  {
+  else {
     mqtt_temp = root["mqtt_temp"].as<String>();
     mqtt_hum = root["mqtt_hum"].as<String>();
 
@@ -105,21 +96,18 @@ void SI7021Model::init()
   to_debug(2, "SI7021(" + PrintBytes(addr) + ") init", String(name));
 }
 
-SI7021Model::SI7021Model(String name_)
-{
+SI7021Model::SI7021Model(String name_) {
   name = name_;
   init();
 }
 
-bool SI7021Model::config_http(String url_)
-{
+bool SI7021Model::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("interval"))
-  {
+  if (server.hasArg("interval")) {
     mqtt_temp = server.arg("mqtt_temp");
     mqtt_hum = server.arg("mqtt_hum");
 
@@ -133,27 +121,23 @@ bool SI7021Model::config_http(String url_)
   root["mqtt_hum"] = mqtt_hum;
   root["interval"] = interval;
 
-  if (server.hasArg("interval"))
-  {
+  if (server.hasArg("interval")) {
     File configFile = FileFS.open("/config/" + url + ".json", "w");
-    if (!configFile)
-    {
+    if (!configFile) {
       to_debug(3, "Failed to open config file for writing");
       root["err"] = "Data updated error.";
     }
-    else
-    {
+    else {
       serializeJson(root, configFile);
       configFile.close();
       root["msg"] = "Data updated.";
-    }
-  }
+    }  
+}
 
   root["val_temp"] = temp;
   root["val_hum"] = hum;
 
-  switch (sens.getModel())
-  {
+  switch (sens.getModel()) {
   case SI_Engineering_Samples:
     root["model"] = ("SI engineering samples");
     break;
@@ -169,8 +153,7 @@ bool SI7021Model::config_http(String url_)
   case SI_UNKNOWN:
   default:
     root["model"] = ("Unknown");
-  }
-  root["rev"] = sens.getRevision();
+  }root["rev"] = sens.getRevision();
 
   root["local_name_temp"] = url + ".temp";
   root["local_name_hum"] = url + ".hum";
@@ -181,45 +164,38 @@ bool SI7021Model::config_http(String url_)
   return true;
 }
 
-boolean SI7021Model::sensor()
-{
+boolean SI7021Model::sensor() {
   sensor_test(interval);
 
   temp = sens.readTemperature();
 
   hum = sens.readHumidity();
 
-  if (active)
-  {
+  if (active) {
     pub_value(mqtt_temp, String(temp));
     pub_value(mqtt_hum, String(hum));
-  }
-  ModelSetLocalStart(url + ".temp", temp);
+  }ModelSetLocalStart(url + ".temp", temp);
   ModelSetLocalStart(url + ".hum", hum);
   return true;
 }
 
-void SI7021Model::menuItem(JsonDocument &root)
-{
+void SI7021Model::menuItem(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["url"] = "/#" + url;
 }
 
-void SI7021Model::val(JsonDocument &root)
-{
+void SI7021Model::val(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["href"] = "/#" + url;
   data["title"] = name;
-  JsonArray array2 = data.createNestedArray("data");
-  {
+  JsonArray array2 = data.createNestedArray("data"); {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".temp";
     data["type"] = "in.analog";
     data["val"] = temp;
     data["mqtt"] = mqtt_temp;
-  }
-  {
+  } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".hum";
     data["type"] = "in.analog";
@@ -228,8 +204,7 @@ void SI7021Model::val(JsonDocument &root)
   }
 }
 
-void SI7021Model_init()
-{
+void SI7021Model_init() {
 #ifdef SI7021_NAME
   addModel(new SI7021Model(SI7021_NAME));
 #else

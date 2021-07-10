@@ -1,10 +1,9 @@
-class MCP4017 : public BaseModule
-{
+class MCP4017 : public BaseModule {
 public:
   MCP4017(String _name = "MCP4017");
-  void menuItem(JsonDocument &root);
+  void menuItem(JsonDocument& root);
   bool config_http(String url);
-  void val(JsonDocument &root);
+  void val(JsonDocument& root);
   void dataIn(String, String);
   String get_name() { return url; };
 
@@ -27,8 +26,7 @@ private:
   const byte FULL_SCALE = 0x7F;
 };
 
-MCP4017::MCP4017(String _name)
-{
+MCP4017::MCP4017(String _name) {
   name = _name;
 
   configJson();
@@ -36,11 +34,9 @@ MCP4017::MCP4017(String _name)
   setValue();
 }
 
-void MCP4017::configJson()
-{
+void MCP4017::configJson() {
   File configFile = FileFS.open("/pages_base/mcp4017.json", "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open json file");
     return;
   }
@@ -56,20 +52,16 @@ void MCP4017::configJson()
   JSON["url"] = "/" + url;
 
   configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open JSON file for writing");
     return;
-  }
-  serializeJson(JSON, configFile);
+  }serializeJson(JSON, configFile);
   return;
 }
 
-void MCP4017::load()
-{
+void MCP4017::load() {
   File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open mcp4017 config file for reding");
     return;
   }
@@ -78,8 +70,7 @@ void MCP4017::load()
 
   String line = configFile.readStringUntil('\n');
   deserializeJson(root, line);
-  if (root.isNull())
-  {
+  if (root.isNull()) {
     to_debug(3, "mcp4017 read cofig", "parseObject() failed");
     return;
   }
@@ -89,8 +80,7 @@ void MCP4017::load()
   maxV = StringToFloat(root["max"].as<String>());
 }
 
-bool MCP4017::save()
-{
+bool MCP4017::save() {
   DynamicJsonDocument root(1024);
 
   root["addr_in"] = addr_val;
@@ -98,13 +88,11 @@ bool MCP4017::save()
   root["max"] = maxV;
 
   File configFile = FileFS.open("/config/" + url + ".json", "w");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open config file for writing");
     return false;
   }
-  else
-  {
+  else {
     serializeJson(root, configFile);
     configFile.close();
   }
@@ -112,22 +100,19 @@ bool MCP4017::save()
   return true;
 }
 
-void MCP4017::menuItem(JsonDocument &root)
-{
+void MCP4017::menuItem(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["url"] = "/#" + url;
 }
 
-bool MCP4017::config_http(String url_)
-{
+bool MCP4017::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("addr"))
-  {
+  if (server.hasArg("addr")) {
     root["addr"] = server.arg("addr");
     root["min"] = StringToFloat(server.arg("min"));
     root["max"] = StringToFloat(server.arg("max"));
@@ -139,17 +124,14 @@ bool MCP4017::config_http(String url_)
   root["val"] = value;
   //задаем параметры с хначениями в массив
 
-  if (server.hasArg("addr"))
-  {
-    if (save())
-    {
+  if (server.hasArg("addr")) {
+    if (save()) {
       root["msg"] = "Data updated.";
     }
-    else
-    {
+    else {
       root["err"] = "Data updated error.";
-    }
-  }
+    }  
+}
 
   String out;
   serializeJson(root, out);
@@ -157,8 +139,7 @@ bool MCP4017::config_http(String url_)
   return true;
 }
 
-void MCP4017::val(JsonDocument &root)
-{
+void MCP4017::val(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["href"] = "/#" + url;
@@ -170,8 +151,7 @@ void MCP4017::val(JsonDocument &root)
   data["mqtt"] = addr_val;
 }
 
-void MCP4017::setValue()
-{
+void MCP4017::setValue() {
   if (value < minV)
     value = minV;
   if (value > maxV)
@@ -183,18 +163,15 @@ void MCP4017::setValue()
   Wire.endTransmission();
 }
 
-void MCP4017::dataIn(String addr, String val)
-{
-  if (addr == "l" + url or addr == addr_val)
-  {
+void MCP4017::dataIn(String addr, String val) {
+  if (addr == "l" + url or addr == addr_val) {
     value = StringToFloat(val);
     setValue();
     return;
   }
 }
 
-void MCP4017_init()
-{
+void MCP4017_init() {
 #ifdef MCP4017_NAME
   addModel(new MCP4017(MCP4017_NAME));
 #else

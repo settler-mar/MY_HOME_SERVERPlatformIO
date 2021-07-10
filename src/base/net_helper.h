@@ -4,11 +4,9 @@
 byte WIFI_conetcion_error = 0;
 bool wifiIsConnected = false;
 
-String printEncryptionType(int thisType)
-{
+String printEncryptionType(int thisType) {
   // read the encryption type and print out the name:
-  switch (thisType)
-  {
+  switch (thisType) {
 #ifdef ESP32
   case WIFI_AUTH_OPEN:
     return ("open");
@@ -39,8 +37,7 @@ String printEncryptionType(int thisType)
   }
 }
 
-String GetNmName()
-{
+String GetNmName() {
   String addr = GetMacAddress();
   addr.replace(":", "-");
 
@@ -48,13 +45,11 @@ String GetNmName()
 }
 
 // ---------------- сканирование сети на доступные точки доступа
-void handle_wifi_scan()
-{
+void handle_wifi_scan() {
   int n = WiFi.scanNetworks();
   DynamicJsonDocument json(2048);
   JsonArray networks = json.createNestedArray("networks");
-  for (int i = 0; i < n; i++)
-  {
+  for (int i = 0; i < n; i++) {
     JsonObject data = networks.createNestedObject();
     String enc = printEncryptionType(WiFi.encryptionType(i));
     data["ssid"] = WiFi.SSID(i);
@@ -63,22 +58,19 @@ void handle_wifi_scan()
     data["channel"] = WiFi.channel(i);
     data["BSSIDstr"] = WiFi.BSSIDstr(i);
     data["enc"] = enc;
-  }
-  String root;
+  }String root;
   serializeJson(json, root);
   server.send(200, "application/json", root);
 }
 
-void onSTAConnected()
-{
+void onSTAConnected() {
   to_debug(2, "Connected to ", WiFi.SSID());
   pub_value("lwifi", WiFi.SSID());
   config.ssid = WiFi.SSID();
 }
 
 // Start NTP only after IP network is connected
-void onSTAGotIP()
-{
+void onSTAGotIP() {
   config.my_ip = IpAddress2String(WiFi.localIP());
   config.mac = GetMacAddress();
 
@@ -97,8 +89,7 @@ void onSTAGotIP()
 }
 
 // Manage network disconnection
-void onSTADisconnected()
-{
+void onSTADisconnected() {
   //to_debug(3, "Disconnected from SSID: ", event_info.ssid.c_str ());
   //to_debug(3, "Reason: ", event_info.reason);
   //digitalWrite (ONBOARDLED, HIGH); // Turn off LED
@@ -114,28 +105,22 @@ void onSTADisconnected()
   //timer3.stop();
 }
 
-void WiFi_STA_test()
-{
+void WiFi_STA_test() {
   ETS_GPIO_INTR_DISABLE();
   boolean st = (wifiMulti.run() == WL_CONNECTED);
-  if (st != wifiIsConnected)
-  {
-    if (st)
-    {
+  if (st != wifiIsConnected) {
+    if (st) {
       onSTAConnected();
       onSTAGotIP();
     }
-    else
-    {
+    else {
       onSTADisconnected();
-    }
-    wifiIsConnected = st;
+    }  wifiIsConnected = st;
   };
   ETS_GPIO_INTR_ENABLE();
 }
 
-boolean WiFi_STA_begin()
-{
+boolean WiFi_STA_begin() {
   to_debug(2, "WiFi", "STA begin");
   WiFi.mode(WIFI_STA);
   to_debug(1);
@@ -151,8 +136,7 @@ boolean WiFi_STA_begin()
   //to_debug( 1,"Password",pass);
 }
 
-boolean WiFi_AP_begin()
-{
+boolean WiFi_AP_begin() {
   //wifiMulti.addAP(wifi_ssid, wifi_password);
   WiFi.mode(WIFI_AP);
   // Wait for connection
@@ -164,11 +148,10 @@ boolean WiFi_AP_begin()
   WiFi.softAPConfig(local_IP, local_IP, subnet);
 
   // Set these to your desired credentials.
-  const char *ssid = wifi_ssid;
-  const char *password = wifi_password;
+  const char* ssid = wifi_ssid;
+  const char* password = wifi_password;
 
-  if (!WiFi.softAP(ssid, password))
-  {
+  if (!WiFi.softAP(ssid, password)) {
     to_debug(3, "Failed stert WIFI");
   }
 
@@ -181,8 +164,7 @@ boolean WiFi_AP_begin()
   pub_value("lip", config.my_ip);
 }
 
-bool downloadFile(String url, String save_to)
-{
+bool downloadFile(String url, String save_to) {
   //Serial.println("[HTTP] Start download " + url + " >> " + save_to);
   bool out;
   out = false;
@@ -197,52 +179,44 @@ bool downloadFile(String url, String save_to)
   int httpCode = http.GET();
 
   // httpCode will be negative on error
-  if (httpCode > 0)
-  {
+  if (httpCode > 0) {
     // HTTP header has been send and Server response header has been handled
     //Serial.printf("[HTTP] GET... code: %d\n", httpCode);
 
     // file found at server
-    if (httpCode == HTTP_CODE_OK)
-    {
+    if (httpCode == HTTP_CODE_OK) {
       String payload = http.getString();
       //Serial.println(payload);
       //Serial.println("[HTTP] load - ok");
       to_debug(2, payload, "- load");
       File f = FileFS.open("/" + save_to, "w");
-      if (!f)
-      {
+      if (!f) {
         to_debug(2, "[HTTP] Failed to open file for writing");
         //Serial.println("[HTTP] Failed to open file for writing");
       }
-      else
-      {
-        //Serial.println("[HTTP] Save - ok");
-        //f.print(payload);
+      else {
+     //Serial.println("[HTTP] Save - ok");
+     //f.print(payload);
         http.writeToStream(&f);
         f.close();
         out = true;
       }
-    }
-  }
-  else
-  {
+    }  
+}
+  else {
     to_debug(2, "[HTTP] GET... failed", http.errorToString(httpCode).c_str());
     //Serial.printf("[HTTP] GET... failed, error: %s\n", http.errorToString(httpCode).c_str());
-  }
-  http.end();
+  }http.end();
   return out;
 }
 
-void listNetworks()
-{
+void listNetworks() {
   String out;
   // scan for nearby networks:
 
   to_debug(2, "** Scan Networks **");
   int numSsid = WiFi.scanNetworks();
-  if (numSsid == -1)
-  {
+  if (numSsid == -1) {
     to_debug(2, "Couldn't get a wifi connection");
     return;
   }
@@ -251,12 +225,10 @@ void listNetworks()
   to_debug(2, "number of available networks:", numSsid);
 
   // print the network number and name for each network found:
-  for (int thisNet = 0; thisNet < numSsid; thisNet++)
-  {
+  for (int thisNet = 0; thisNet < numSsid; thisNet++) {
     String enc = printEncryptionType(WiFi.encryptionType(thisNet));
     out += (String)WiFi.SSID(thisNet) + "\t" + (String)WiFi.RSSI(thisNet) + "\t" + (String)WiFi.channel(thisNet) + "\t" + (String)WiFi.BSSIDstr(thisNet) + "\t" + enc + "\n";
-    if (debug_lavel >= 2)
-    {
+    if (debug_lavel >= 2) {
       Serial.print(thisNet);
       Serial.print(") ");
       Serial.print(WiFi.SSID(thisNet));
@@ -265,9 +237,15 @@ void listNetworks()
       Serial.print(" dBm");
       Serial.print("\tEncryption: ");
       Serial.println(enc);
-    }
-  }
+    }  
+}
 
   server.send(200, "text/html", out);
+}
+
+String GetMacAddressL() {
+  String addr = GetMacAddress();
+  addr.replace(":", "");
+  return addr;
 }
 #endif

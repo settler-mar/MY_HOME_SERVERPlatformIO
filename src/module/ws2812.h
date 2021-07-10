@@ -2,18 +2,17 @@
 
 #define color_cnt 5
 #define BASE_COLORS_CNT 10
-const uint8_t BASE_COLORS[] = {0xFF0000, 0x00FF00, 0x0000FF, 0xFFFFFF, 0xFFFF00, 0x00FFFF, 0xFF00FF, 0x400080, 0xFF3000, 0x800000};
+const uint8_t BASE_COLORS[] = { 0xFF0000, 0x00FF00, 0x0000FF, 0xFFFFFF, 0xFFFF00, 0x00FFFF, 0xFF00FF, 0x400080, 0xFF3000, 0x800000 };
 #define BLACK 0x000000
 #define WHITE 0xFFFFFF
 
-class WS2812Model : public BaseModule
-{
+class WS2812Model : public BaseModule {
 public:
   WS2812Model(uint8_t p, String name_ = "WS2812");
   void loopFast();
-  void menuItem(JsonDocument &root);
+  void menuItem(JsonDocument& root);
   bool config_http(String url);
-  void val(JsonDocument &root);
+  void val(JsonDocument& root);
   void dataIn(String, String);
   String get_name() { return url; };
 
@@ -34,13 +33,13 @@ private:
   void testInData(String, String);
 
   void ws_efect(boolean),
-      ws_efect_candy(boolean),
-      ws_efect_run(boolean),
-      ws_efect_add(boolean),
-      ws_efect_raduga(),
-      ws_efect_flash_raduga(boolean),
-      ws_efect_rnd(),
-      ws_efect_wave(boolean);
+    ws_efect_candy(boolean),
+    ws_efect_run(boolean),
+    ws_efect_add(boolean),
+    ws_efect_raduga(),
+    ws_efect_flash_raduga(boolean),
+    ws_efect_rnd(),
+    ws_efect_wave(boolean);
 
   String baseJson = "/pages_base/ws2812.json";
   uint8_t pin;
@@ -88,8 +87,7 @@ private:
 
 #include "module/ws_efect.h"
 
-WS2812Model::WS2812Model(uint8_t p, String name_)
-{
+WS2812Model::WS2812Model(uint8_t p, String name_) {
   name = name_;
   pin = p;
   url = "ws2812-" + String(pin);
@@ -107,15 +105,11 @@ WS2812Model::WS2812Model(uint8_t p, String name_)
   init();
 }
 
-uint32_t WS2812Model::wave_color(byte i)
-{
+uint32_t WS2812Model::wave_color(byte i) {
   int r, g, b;
-  if (ws_sel_color > 4)
-  {
+  if (ws_sel_color > 4) {
     ws_sel_color = ws_sel_color % 4;
-  }
-  switch (ws_sel_color)
-  {
+  }switch (ws_sel_color) {
   case 0: //сине-березовый
     r = 0;
     g = random(0, 80);
@@ -142,13 +136,10 @@ uint32_t WS2812Model::wave_color(byte i)
     b = random(150, 255);
     ;
     break;
-  }
-  if (i > dim_step)
-  {
+  }if (i > dim_step) {
     return pixels.Color(lowByte(r), lowByte(g), lowByte(b));
   }
-  else
-  {
+  else {
     r = r * i / dim_step;
     g = g * i / dim_step;
     b = b * i / dim_step;
@@ -156,16 +147,12 @@ uint32_t WS2812Model::wave_color(byte i)
   }
 }
 
-void WS2812Model::ADDCounter()
-{
+void WS2812Model::ADDCounter() {
   //to_debug(3,"ADDCounter",run_counter);
-  if (run_cnt == 0)
-  {
+  if (run_cnt == 0) {
     return;
-  }
-  run_counter++;
-  if (run_counter >= run_cnt)
-  {
+  }run_counter++;
+  if (run_counter >= run_cnt) {
     run_counter = 0;
     off();
     //mqtt_pub(ws2812_mqtt_out,"end");
@@ -173,35 +160,27 @@ void WS2812Model::ADDCounter()
   }
 }
 
-void WS2812Model::setAllColor(uint32_t color)
-{
-  for (int j = 0; j < led_cnt; j++)
-  {
+void WS2812Model::setAllColor(uint32_t color) {
+  for (int j = 0; j < led_cnt; j++) {
     pixels.setPixelColor(j, color);
   }
 }
 
-void WS2812Model::setPixelColor(int i, uint32_t color)
-{
-  if (dir)
-  {
+void WS2812Model::setPixelColor(int i, uint32_t color) {
+  if (dir) {
     i = cnt - i - 1;
-  }
-  i = i % cnt;
+  }i = i % cnt;
   i = (led_d + i * led_z) % led_cnt;
   pixels.setPixelColor(i % led_cnt, color);
-  if (led_z > 1)
-  {
-    for (int j = 1; j < led_z; j++)
-    {
+  if (led_z > 1) {
+    for (int j = 1; j < led_z; j++) {
       i++;
       pixels.setPixelColor(i % led_cnt, color);
-    }
-  }
+    }  
+}
 }
 
-void WS2812Model::init()
-{
+void WS2812Model::init() {
   if (led_z < 1)
     led_z = 1;
   if (led_z > led_cnt)
@@ -223,32 +202,26 @@ void WS2812Model::init()
   pixels.begin();
 
   pixels.setBrightness(5);
-  if (run_cnt > 0)
-  {
+  if (run_cnt > 0) {
     off();
   }
 }
 
-void WS2812Model::load()
-{
+void WS2812Model::load() {
   DynamicJsonDocument root(1024);
 
   File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open WS RUN " + String(pin) + " config file for reding");
     return;
-  }
-  String line = configFile.readStringUntil('\n');
+  }String line = configFile.readStringUntil('\n');
   //Serial.println(line);
   deserializeJson(root, line);
-  if (root.isNull())
-  {
+  if (root.isNull()) {
     Serial.println("parseObject() failed");
     to_debug(3, "parseObject() failed WS RUN " + String(pin));
   }
-  else
-  {
+  else {
 
     mqtt_control = root["mqtt_control"].as<String>();
     mqtt_in_line = root["mqtt_in_line"].as<String>();
@@ -269,11 +242,9 @@ void WS2812Model::load()
   }
 }
 
-void WS2812Model::configJson()
-{
+void WS2812Model::configJson() {
   File configFile = FileFS.open(baseJson, "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open json file");
     return;
   }
@@ -289,17 +260,14 @@ void WS2812Model::configJson()
   JSON["url"] = "/" + url;
 
   configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open JSON file for writing");
     return;
-  }
-  serializeJson(JSON, configFile);
+  }serializeJson(JSON, configFile);
   return;
 }
 
-bool WS2812Model::save()
-{
+bool WS2812Model::save() {
   DynamicJsonDocument root(1024);
 
   root["mqtt_control"] = mqtt_control;
@@ -320,13 +288,11 @@ bool WS2812Model::save()
   root["run_cnt"] = run_cnt;
 
   File configFile = FileFS.open("/config/" + url + ".json", "w");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open config file for writing");
     return false;
   }
-  else
-  {
+  else {
     serializeJson(root, configFile);
     configFile.close();
   }
@@ -334,17 +300,14 @@ bool WS2812Model::save()
   return true;
 }
 
-void WS2812Model::off()
-{
+void WS2812Model::off() {
   //pixels.clear();
   //pixels.show();
   state = 0;
 }
 
-void WS2812Model::on()
-{
-  if (state != 1)
-  {
+void WS2812Model::on() {
+  if (state != 1) {
     state = 1;
     ws_step = 0;
     ws_step_cnt = 0;
@@ -353,19 +316,16 @@ void WS2812Model::on()
     ws_sel_color_cnt = 0;
     ws_effect_cnt = 0;  //счетчик внутри эффекта
     ws_effect_cnt2 = 0; //счетчик внутри
-  }
-  run_counter = 0;
+  }run_counter = 0;
 }
 
-bool WS2812Model::config_http(String url_)
-{
+bool WS2812Model::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("mqtt_control"))
-  {
+  if (server.hasArg("mqtt_control")) {
     mqtt_control = server.arg("mqtt_control");
     mqtt_in_line = server.arg("mqtt_in_line");
     mqtt_in_revers = server.arg("mqtt_in_revers");
@@ -383,15 +343,12 @@ bool WS2812Model::config_http(String url_)
     dir = StringToInt(server.arg("dir"));
     run_cnt = StringToInt(server.arg("run_cnt"));
 
-    if (save())
-    {
+    if (save()) {
       root["msg"] = "Data updated.";
     }
-    else
-    {
+    else {
       root["err"] = "Data updated error.";
-    }
-    init();
+    }  init();
     on();
   }
 
@@ -418,8 +375,7 @@ bool WS2812Model::config_http(String url_)
   return true;
 }
 
-void WS2812Model::loopFast()
-{
+void WS2812Model::loopFast() {
   //if(!ws2812_state)return;
 
   if (state == 0)
@@ -434,20 +390,17 @@ void WS2812Model::loopFast()
   //to_debug(3,"ws",effect);
 
   ws_micro_step_cnt++;
-  if (ws_micro_step_cnt >= step_d)
-  {
+  if (ws_micro_step_cnt >= step_d) {
     //отрисовка большого шага если надо
     ws_step_cnt++;
     ws_micro_step_cnt = 0;
     ws_efect(true);
   }
-  else
-  {
-    //отрисовка микро шага если надо и если не отрисовывали основной
+  else {
+ //отрисовка микро шага если надо и если не отрисовывали основной
     ws_micro_step_cnt++;
     ws_efect(false);
-  }
-  /*
+  }/*
   t=t/step_d;
   if(ws_step>=t){
     //ws_step!=t;
@@ -458,82 +411,61 @@ void WS2812Model::loopFast()
   }else{
     //отрисовка микро шага если надо и если не отрисовывали основной
     ws_micro_step_cnt++;
-    ws_efect(false); 
+    ws_efect(false);
   }*/
 }
 
-void WS2812Model::ws_efect(boolean is_big)
-{
-  if (effect == 0)
-  {
+void WS2812Model::ws_efect(boolean is_big) {
+  if (effect == 0) {
     ws_efect_run(is_big);
     return;
-  }
-  if (effect == 1)
-  {
+  }if (effect == 1) {
     //if(is_big){
     ws_efect_add(is_big);
-    //}
-    return;
-  }
-  if (effect == 2)
-  {
+    //}  return;
+  }if (effect == 2) {
     ws_efect_raduga();
     return;
-  }
-  if (effect == 3)
-  {
+  }if (effect == 3) {
     ws_efect_flash_raduga(is_big);
     return;
-  }
-  if (effect == 4)
-  {
+  }if (effect == 4) {
     ws_efect_rnd();
     return;
-  }
-  if (effect == 5)
-  {
+  }if (effect == 5) {
     ws_efect_candy(is_big);
     return;
-  }
-  if (effect == 6)
-  {
+  }if (effect == 6) {
     ws_efect_wave(is_big);
     return;
-  }
-  /*else if(effect==6){
+  }/*elif(effect==6){
     if(is_big){
       uint32_t color;
       color=color_wheel(ws_sel_color);
       for(byte i=0;i<ws_led_count;i++){
-        WSsetPixelColor(i, color); 
-      }
-      WSADDCounter();
+        WSsetPixelColor(i, color);
+      }    WSADDCounter();
       pixels.show();
-      return;   
-    } 
+      return;
+    }
   }*/
 }
 
-void WS2812Model::dataIn(String addr, String val)
-{
+void WS2812Model::dataIn(String addr, String val) {
   testInData(addr, val);
 }
 
-void WS2812Model::testInData(String addr, String val)
-{
+void WS2812Model::testInData(String addr, String val) {
   //дописать обработчик входящих данных
 }
 
-void WS2812Model::menuItem(JsonDocument &root)
-{
+void WS2812Model::menuItem(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["url"] = "/#" + url;
 }
 
-void WS2812Model::val(JsonDocument &root)
-{
+void WS2812Model::val(JsonDocument& root) {
   /*JsonArray array = root;
   JsonObject data = array.createNestedObject();
   data["title"]=name;
@@ -545,22 +477,20 @@ void WS2812Model::val(JsonDocument &root)
   }else{
     data["type"]="out.didgi";
   };
-  
+
   #ifdef MQTT_CLIENT
     data["mqtt"]=mqtt;
   #endif*/
 }
 
-void WS2812Model_init()
-{
+void WS2812Model_init() {
   constexpr uint8_t PINS_[] = WS2812_PINS;
 #ifdef WS2812_NAME
   const String NAME_[] = WS2812_NAME;
 #endif
 
   int cnt = COUNT(PINS_);
-  for (int i = 0; i < cnt; i++)
-  {
+  for (int i = 0; i < cnt; i++) {
 #ifdef WS2812_NAME
     addModel(new WS2812Model(PINS_[i], NAME_[i]));
 #else

@@ -24,8 +24,8 @@
 
 
 /** управление роликовыми ролетами
- * параметры: pin_moto_dir, pin_moto_on, pin_move_counter, Interrupt_method_counter, end_min_stop, Interrupt_method_end,name 
- * 
+ * параметры: pin_moto_dir, pin_moto_on, pin_move_counter, Interrupt_method_counter, end_min_stop, Interrupt_method_end,name
+ *
  * метод прерывания
  * false – чтение в ускоренном цикле контроллера(без прерывания с вклююченым анитидребезгом)
  * CHANGE – прерывание будет срабатывать всякий раз, когда меняется состояние вывода
@@ -34,5 +34,5 @@
 */
 #define ROLLER_BLINDS_COUNT 1
 //#define ROLLER_BLINDS {{0,false,10,false,"roller blinds 1"}}
-#define ROLLER_BLINDS {{14,RISING,9,RISING,"roller blinds 2"}}
+#define ROLLER_BLINDS {{14, RISING, 9, RISING, "roller blinds 2"}}
 

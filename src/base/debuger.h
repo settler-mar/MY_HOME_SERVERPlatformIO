@@ -1,5 +1,4 @@
-void to_debug(int lavel, String txt, String param)
-{
+void to_debug(int lavel, String txt, String param) {
 #ifdef WEB_DEBUG
   webSocket.broadcastTXT("console#" + txt + "    " + param);
 #endif
@@ -12,8 +11,7 @@ void to_debug(int lavel, String txt, String param)
   Serial.println(param);
 }
 
-void to_debug(int lavel, String txt, IPAddress param)
-{
+void to_debug(int lavel, String txt, IPAddress param) {
 #ifdef WEB_DEBUG
   webSocket.broadcastTXT("console#" + txt + "    " + param.toString());
 #endif
@@ -26,8 +24,7 @@ void to_debug(int lavel, String txt, IPAddress param)
   Serial.println(param);
 }
 
-void to_debug(int lavel, String txt, unsigned char param)
-{
+void to_debug(int lavel, String txt, unsigned char param) {
 #ifdef WEB_DEBUG
   webSocket.broadcastTXT("console#" + txt + "    " + param);
 #endif
@@ -40,24 +37,20 @@ void to_debug(int lavel, String txt, unsigned char param)
   Serial.println(param);
 }
 
-void to_debug_process(int lavel)
-{
+void to_debug_process(int lavel) {
   if (lavel <= debug_lavel)
     return;
   Serial.print(".");
 }
 
-void to_debug(int lavel, String txt)
-{
+void to_debug(int lavel, String txt) {
   to_debug(lavel, txt, "");
 }
 
-void to_debug()
-{
+void to_debug() {
   to_debug(3, "", "");
 }
 
-void to_debug(int lavel)
-{
+void to_debug(int lavel) {
   to_debug(lavel, "", "");
 }

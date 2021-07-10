@@ -2,8 +2,7 @@
 #define CONVERT_TYPE
 
 // convert a single hex digit character to its integer value (from https://code.google.com/p/avr-netino/)
-byte h2int(char c)
-{
+byte h2int(char c) {
   if (c == '0')
     return 0;
   if (c == '1')
@@ -41,47 +40,37 @@ byte h2int(char c)
 
 char c2h(char c) { return "0123456789ABCDEF"[0x0F & (unsigned char)c]; }
 
-String longToColorString(long c)
-{
+String longToColorString(long c) {
   String s;
-  if (c == -1)
-  {
+  if (c == -1) {
     return "";
-  }
-  s = String(c, HEX);
+  }s = String(c, HEX);
   s.toUpperCase();
-  while (s.length() < 6)
-  {
+  while (s.length() < 6) {
     s = "0" + s;
-  }
-  return s;
+  }return s;
 }
 
-long StringToInt(String txt)
-{
+long StringToInt(String txt) {
   long buf;
   buf = txt.toInt();
   return buf;
 }
 
-byte isTrue(String str)
-{
+byte isTrue(String str) {
   int v = StringToInt(str);
   return v > 0 ? 1 : 0;
 }
 
-word StringToWord(String txt)
-{
+word StringToWord(String txt) {
   word buf = 0;
   String t;
-  for (byte v = 0; v < txt.length(); v++)
-  {
+  for (byte v = 0; v < txt.length(); v++) {
     if (!isDigit(txt.charAt(v)))
       break;
     t = txt.charAt(v);
     buf = buf * 10 + t.toInt();
-  }
-  //buf=txt.toInt();
+  }//buf=txt.toInt();
   return buf;
 }
 
@@ -100,21 +89,17 @@ word StringToWord(String txt)
 
 //}
 
-String uint_8_toString(uint8_t *str)
-{
-  return String((char *)str);
+String uint_8_toString(uint8_t* str) {
+  return String((char*)str);
 }
 
-uint8_t red(uint32_t c)
-{
+uint8_t red(uint32_t c) {
   return 0xff & (c >> 8);
 }
-uint8_t green(uint32_t c)
-{
+uint8_t green(uint32_t c) {
   return 0xff & (c >> 16);
 }
-uint8_t blue(uint32_t c)
-{
+uint8_t blue(uint32_t c) {
   return 0xff & (c);
 }
 
@@ -125,8 +110,7 @@ uint8_t blue(uint32_t c)
 #define StringToCharH(txt) (const_cast<char *>(txt.c_str()))
 #endif
 
-uint16_t byte2word(uint8_t h, uint8_t l)
-{
+uint16_t byte2word(uint8_t h, uint8_t l) {
   return (h << 8) | l;
 }
 inline byte word2highByte(uint16_t data) { return (byte)(data >> 8); };
@@ -147,22 +131,17 @@ inline byte word2lowByte(uint16_t data) { return (byte)(data & 0x00FF); };
 //  return const_cast<char*>(txt.c_str());
 //}
 
-void parseBytes(const char *str, char sep, byte *bytes, int maxBytes, int base)
-{
-  for (int i = 0; i < maxBytes; i++)
-  {
+void parseBytes(const char* str, char sep, byte* bytes, int maxBytes, int base) {
+  for (int i = 0; i < maxBytes; i++) {
     bytes[i] = strtoul(str, NULL, base); // Convert byte
     str = strchr(str, sep);              // Find next separator
-    if (str == NULL || *str == '\0')
-    {
+    if (str == NULL || *str == '\0') {
       break; // No more separators, exit
-    }
-    str++; // Point to next character after separator
+    }  str++; // Point to next character after separator
   }
 }
 
-String clearString(String inp)
-{
+String clearString(String inp) {
   String out = inp;
   //for (int i = 0; i < maxBytes; i++) {
   //Serial.println(inp);
@@ -170,15 +149,13 @@ String clearString(String inp)
   return out;
 }
 
-IPAddress StringToIp(String ip_addr)
-{
+IPAddress StringToIp(String ip_addr) {
   IPAddress local_IP;
   bool x = local_IP.fromString(ip_addr);
   return local_IP;
 }
 
-float StringToFloat(String chislo)
-{
+float StringToFloat(String chislo) {
   char simw;
   String tmp = "";
   float tmp_f;
@@ -191,13 +168,10 @@ float StringToFloat(String chislo)
   //разбиваем число на целое и дробные части
   i = 0;
   simw = chislo[i];
-  while ((simw != '.') && (simw != ',') && (i < str_l))
-  {
+  while ((simw != '.') && (simw != ',') && (i < str_l)) {
     i++;
     simw = chislo[i];
-  }
-  if (str_l == i)
-  {
+  }if (str_l == i) {
     out = chislo.toInt();
     return out;
   }
@@ -218,105 +192,78 @@ float StringToFloat(String chislo)
   return out;
 }
 
-long StringHEXToInt(String txt)
-{
-  char *s = StringToChar(txt);
+long StringHEXToInt(String txt) {
+  char* s = StringToChar(txt);
   long x = 0;
-  for (byte i = 0; i < txt.length(); i++)
-  {
+  for (byte i = 0; i < txt.length(); i++) {
     char c = *s;
-    if (c >= '0' && c <= '9')
-    {
+    if (c >= '0' && c <= '9') {
       x *= 16;
       x += c - '0';
-    }
-    else if (c >= 'A' && c <= 'F')
-    {
+    } elif(c >= 'A' && c <= 'F') {
       x *= 16;
       x += (c - 'A') + 10;
-    }
-    else if (c >= 'a' && c <= 'f')
-    {
+    } elif(c >= 'a' && c <= 'f') {
       x *= 16;
       x += (c - 'a') + 10;
-    }
-    //else break;
+    }  //else break;
     s++;
-  }
-  return x;
+  }return x;
 }
 
-String IpAddress2String(const IPAddress &ipAddress)
-{
+String IpAddress2String(const IPAddress& ipAddress) {
   return String(ipAddress[0]) + String(".") +
-         String(ipAddress[1]) + String(".") +
-         String(ipAddress[2]) + String(".") +
-         String(ipAddress[3]);
+    String(ipAddress[1]) + String(".") +
+    String(ipAddress[2]) + String(".") +
+    String(ipAddress[3]);
 }
 
-uint32_t color_wheel_br(int pos, byte br)
-{
+uint32_t color_wheel_br(int pos, byte br) {
   byte r = 0;
   byte g = 0;
   byte b = 0;
-  if (pos == 256)
-  {
+  if (pos == 256) {
     r = 255;
     g = 255;
     b = 255;
   }
-  else
-  {
+  else {
     pos = pos % 255;
     pos = pos * 6;
-    if (pos <= 255)
-    {
+    if (pos <= 255) {
       b = pos;
       r = 255;
-    }
-    else if (pos < 510)
-    {
+    } elif(pos < 510) {
       pos = 510 - pos;
       r = pos;
       b = 255;
-    }
-    else if (pos < 765)
-    {
+    } elif(pos < 765) {
       pos = pos - 510;
       g = pos;
       b = 255;
-    }
-    else if (pos < 1020)
-    {
+    } elif(pos < 1020) {
       pos = 1020 - pos;
       b = pos;
       g = 255;
-    }
-    else if (pos < 1275)
-    {
+    } elif(pos < 1275) {
       pos = pos - 1020;
       r = pos;
       g = 255;
     }
-    else
-    {
+    else {
       pos = 1530 - pos;
       g = pos;
       r = 255;
     }
-  }
-  if (br < 255)
-  {
+  }if (br < 255) {
     r = br * r / 255;
     g = br * g / 255;
     b = br * b / 255;
   }
   return ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;
-  ;
 }
 
-uint32_t color_wheel(int pos)
-{
+uint32_t color_wheel(int pos) {
   return color_wheel_br(pos, 255);
 }
 #endif

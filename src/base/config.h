@@ -22,8 +22,7 @@
 #ifndef CONF_H
 #define CONF_H
 
-struct Config_srtuct
-{
+struct Config_srtuct {
   String mac;
   String my_ip;
   String ssid;
@@ -41,8 +40,8 @@ struct Config_srtuct
   String update_file;
 
 #ifdef ESP_auth_def
-  char *www_login;
-  char *www_password;
+  char* www_login;
+  char* www_password;
 #endif
 } config;
 
@@ -50,8 +49,7 @@ struct Config_srtuct
 String auth_ip = "";
 #endif
 
-struct Config_wifi
-{
+struct Config_wifi {
   String ssid;
   String password;
 } wifi_cfg[10];
@@ -78,18 +76,4 @@ const String PRESSURE_TXT = (PRESSURE_TYPE == 2 ? "mm.rt.st." : "Pa");
 #ifndef LED_BUILTIN
 #define LED_BUILTIN 16
 #endif
-
-/*#ifndef D0
-    #define D0    16
-    #define D1    5
-    #define D2    4
-    #define D3    0
-    #define D4    2
-    #define D5    14
-    #define D6    12
-    #define D7    13
-    #define D8    15
-    #define D9    3
-    #define D10   1
-  #endif*/
 #endif

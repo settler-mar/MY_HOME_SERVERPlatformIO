@@ -1,4 +1,5 @@
 //#include <Arduino.h> //Увеличивает объем памяти на 12% для esp12 и замедляет скорость работы
+#include "base/define.h"
 #include "base/init.h"
 
 #include <ArduinoJson.h> //https://github.com/bblanchon/ArduinoJson
@@ -241,26 +242,21 @@ void loopProcessing();
 void loopMain();
 
 #ifdef TWO_CORE
-void loopCore0(void *parameter)
-{
-  for (;;)
-  {
+void loopCore0(void* parameter) {
+  for (;;) {
     loopProcessing();
     delay(10);
   }
 }
-void loopCore1(void *parameter)
-{
-  for (;;)
-  {
+void loopCore1(void* parameter) {
+  for (;;) {
     loopMain();
     delay(10);
   }
 }
 #endif
 
-void initModel()
-{
+void initModel() {
 #ifdef WS2812_PINS
   WS2812Model_init();
 #endif
@@ -415,8 +411,7 @@ void printFiles() {
   }
 }*/
 
-void setup()
-{
+void setup() {
   Serial.begin(UART_SPEAD);
   WiFi.mode(WIFI_OFF);
   delay(20);
@@ -458,12 +453,10 @@ void setup()
 
   to_debug(3, "Mounting FS...");
   to_debug(3, "FS type", FS_Name);
-  if (!FileFS.begin())
-  {
+  if (!FileFS.begin()) {
     to_debug(3, "Failed to mount file system");
   }
-  else
-  {
+  else {
 #ifdef ESP8266
     FSInfo fs_info;
     FileFS.info(fs_info);
@@ -473,8 +466,7 @@ void setup()
 #endif
   }
 
-  if (!loadConfig())
-  {
+  if (!loadConfig()) {
     defaultConfig();
     debug_mode = true;
     //saveConfig();
@@ -489,8 +481,7 @@ void setup()
 #else
   start_s = !debug_mode;
 #endif
-  if (start_s)
-  {
+  if (start_s) {
     //timerLoop.start();
 
 #ifdef NARODMON_CLIENT
@@ -517,28 +508,27 @@ void setup()
 #ifdef TWO_CORE
   to_debug(3, "multi core init start");
   xTaskCreatePinnedToCore(
-      loopCore0,   // Имя функции для задачи
-      "loopCore0", //Имя задачи (строка)
-      40000,       //Размер стека под задачу в word(1 word = 2bytes)
-      NULL,        //Входящий параметр задачи (может быть NULL)
-      1,           //Приоритет задачи (0 самый маленький)
-      NULL,        //Описатель задачи (может быть NULL)
-      0);          //Идентификатор ядра, на котором будет выполняться задача (0 или 1)
+    loopCore0,   // Имя функции для задачи
+    "loopCore0", //Имя задачи (строка)
+    40000,       //Размер стека под задачу в word(1 word = 2bytes)
+    NULL,        //Входящий параметр задачи (может быть NULL)
+    1,           //Приоритет задачи (0 самый маленький)
+    NULL,        //Описатель задачи (может быть NULL)
+    0);          //Идентификатор ядра, на котором будет выполняться задача (0 или 1)
 
   xTaskCreatePinnedToCore(
-      loopCore1,   // Имя функции для задачи
-      "loopCore1", //Имя задачи (строка)
-      40000,       //Размер стека под задачу в word(1 word = 2bytes)
-      NULL,        //Входящий параметр задачи (может быть NULL)
-      0,           //Приоритет задачи (0 самый маленький)
-      NULL,        //Описатель задачи (может быть NULL)
-      1);          //Идентификатор ядра, на котором будет выполняться задача (0 или 1)
+    loopCore1,   // Имя функции для задачи
+    "loopCore1", //Имя задачи (строка)
+    40000,       //Размер стека под задачу в word(1 word = 2bytes)
+    NULL,        //Входящий параметр задачи (может быть NULL)
+    0,           //Приоритет задачи (0 самый маленький)
+    NULL,        //Описатель задачи (может быть NULL)
+    1);          //Идентификатор ядра, на котором будет выполняться задача (0 или 1)
 #else
 
 #endif
 
-  if (debug_mode)
-  {
+  if (debug_mode) {
     WiFi_AP_begin();
 
     //printFiles();
@@ -547,8 +537,7 @@ void setup()
     return;
 #endif
   }
-  else
-  {
+  else {
     WiFi_STA_begin();
   }
 
@@ -568,8 +557,7 @@ void setup()
 #endif
 
 #ifdef SSDP_MODE
-  server.on("/description.xml", HTTP_GET, [&]()
-            { SSDP.schema(server.client()); });
+  server.on("/description.xml", HTTP_GET, [&]() { SSDP.schema(server.client()); });
 
   SSDP.setSchemaURL("description.xml");
   SSDP.setHTTPPort(80);
@@ -590,27 +578,21 @@ void setup()
   to_debug(3);
 }
 
-void loopDo()
-{
+void loopDo() {
   loopModel(_firstModel);
 
   longInterval++;
-  if (longInterval > 100)
-  {
-    if (wifiIsConnected)
-    {
+  if (longInterval > 100) {
+    if (wifiIsConnected) {
       config.rssi = (String)WiFi.RSSI();
     }
-    else
-    {
+    else {
       config.rssi = -100;
-    }
-    pub_value("lrssi", config.rssi);
+    }  pub_value("lrssi", config.rssi);
     longInterval = 0;
   }
 
-  if (start_init)
-  {
+  if (start_init) {
     start_init = start_init - 1;
   }
 #ifdef TWO_CORE
@@ -620,70 +602,56 @@ void loopDo()
 #endif
 }
 
-void sensorDo()
-{
+void sensorDo() {
   sensorModel(_lastSensor);
 }
 
 #ifdef MQTT_CLIENT
-void loopMQTT()
-{
+void loopMQTT() {
   mqtt.loop();
   mqtt_connect = mqtt.connected();
 
-  if (!mqtt_connect)
-  {
+  if (!mqtt_connect) {
     mqtt_init();
   }
-  else
-  {
-    if (subsribe == 0)
-    {
+  else {
+    if (subsribe == 0) {
       mqtt_subscribe();
-    }
-  }
+    }  
+}
 }
 #endif
 
-void loopProcessing()
-{
+void loopProcessing() {
   if (!start_s)
     return;
 
   t_sec = millis() / (1000 / T_PERIOD);
   local_pub_reset();
 
-  if (t_sec != last_sec)
-  {
+  if (t_sec != last_sec) {
     last_sec = t_sec;
     loopDo();
     sensorDo();
   }
-  else
-  {
+  else {
     pub_value_t_send();
   }
 
   loopModelFast(_firstModel);
 }
 
-void loopMain()
-{
-  if (start_s and last_sec2 != t_sec)
-  {
+void loopMain() {
+  if (start_s and last_sec2 != t_sec) {
     last_sec2 = t_sec;
     loopSecondModel(_firstModel);
   }
 
-  if (!wifiIsConnected)
-  {
+  if (!wifiIsConnected) {
     return;
-  }
-  if (start_s)
-  {
+  }if (start_s) {
 #ifdef MQTT_CLIENT
-    if (wifiIsConnected)
-    {
+    if (wifiIsConnected) {
       loopMQTT();
     }
 #endif
@@ -708,17 +676,14 @@ void loopMain()
 #endif
 }
 
-void loop()
-{
+void loop() {
 #ifdef TWO_CORE
   WiFi_STA_test();
   vTaskDelete(NULL);
   delay(5000);
 #else
-  if (start_s)
-  {
+  if (start_s) {
     loopProcessing();
-  }
-  loopMain();
+  }loopMain();
 #endif
 }

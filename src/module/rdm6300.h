@@ -1,11 +1,10 @@
-class RDM6300Model : public BaseModule
-{
+class RDM6300Model : public BaseModule {
 public:
   RDM6300Model(String name_ = "RDM6300");
   void loop();
-  void menuItem(JsonDocument &root);
+  void menuItem(JsonDocument& root);
   bool config_http(String url);
-  void val(JsonDocument &root);
+  void val(JsonDocument& root);
   String get_name() { return url; };
 
 private:
@@ -20,11 +19,9 @@ private:
   String mqtt;
 };
 
-void RDM6300Model::configJson()
-{
+void RDM6300Model::configJson() {
   File configFile = FileFS.open(baseJson, "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open json file", baseJson);
     return;
   }
@@ -40,25 +37,20 @@ void RDM6300Model::configJson()
   JSON["url"] = "/" + url;
 
   configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open JSON file for writing");
     return;
-  }
-  serializeJson(JSON, configFile);
+  }serializeJson(JSON, configFile);
   return;
 }
 
-RDM6300Model::RDM6300Model(String name_)
-{
+RDM6300Model::RDM6300Model(String name_) {
   name = name_;
   url = "RDM6300";
 
-  if (debug_lavel < 2)
-  {
+  if (debug_lavel < 2) {
     debug_lavel = 2;
-  }
-  RDM6300_.begin(9600);
+  }RDM6300_.begin(9600);
 
   mqtt = "/RDM6300";
   configJson();
@@ -66,24 +58,20 @@ RDM6300Model::RDM6300Model(String name_)
   DynamicJsonDocument root(1024);
 
   File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     File configFile = FileFS.open("/rdm6300.json", "r");
-    if (!configFile)
-    {
+    if (!configFile) {
       to_debug(3, "Failed to open RDM6300 config file for reding");
       return;
-    }
-  }
+    }  
+}
 
   String line = configFile.readStringUntil('\n');
   deserializeJson(root, line);
-  if (root.isNull())
-  {
+  if (root.isNull()) {
     to_debug(3, "RDM6300 read cofig", "parseObject() failed");
   }
-  else
-  {
+  else {
     mqtt = root["mqtt"].as<String>();
     interval = StringToFloat(root["interval"].as<String>());
   }
@@ -91,8 +79,7 @@ RDM6300Model::RDM6300Model(String name_)
   to_debug(2, "RDM6300 init", name_);
 }
 
-bool RDM6300Model::config_http(String url_)
-{
+bool RDM6300Model::config_http(String url_) {
   /*Serial.println();
     Serial.println(url_);
     Serial.println(url);*/
@@ -101,8 +88,7 @@ bool RDM6300Model::config_http(String url_)
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("id"))
-  {
+  if (server.hasArg("id")) {
     mqtt = server.arg("mqtt");
     interval = StringToFloat(server.arg("interval"));
   }
@@ -110,21 +96,18 @@ bool RDM6300Model::config_http(String url_)
   root["mqtt"] = mqtt;
   root["interval"] = interval;
 
-  if (server.hasArg("id"))
-  {
+  if (server.hasArg("id")) {
     File configFile = FileFS.open("/config/" + url + ".json", "w");
-    if (!configFile)
-    {
+    if (!configFile) {
       to_debug(3, "Failed to open config file for writing");
       root["err"] = "Data updated error.";
     }
-    else
-    {
+    else {
       serializeJson(root, configFile);
       configFile.close();
       root["msg"] = "Data updated.";
-    }
-  }
+    }  
+}
 
   root["val"] = value;
   root["id"] = url;
@@ -136,56 +119,46 @@ bool RDM6300Model::config_http(String url_)
   return true;
 }
 
-void RDM6300Model::loop()
-{
+void RDM6300Model::loop() {
   byte buf;
   String value_;
-  while (RDM6300_.available() > 0)
-  {
+  while (RDM6300_.available() > 0) {
     buf = RDM6300_.read();
 
-    if (buf == 0x03)
-    {
+    if (buf == 0x03) {
       value_ = buff;
       buff = "";
-    }
-    else if (buf == 0x02)
-    {
+    } elif(buf == 0x02) {
       buff = "";
       continue;
     }
-    else
-    {
+    else {
       buff += char(buf);
       continue;
     }
 
-    if (value_ == 0 || (value_ == value && time < pulse_perion * interval))
-    {
+    if (value_ == 0 || (value_ == value && time < pulse_perion * interval)) {
     }
-    else
-    {
+    else {
       value = value_;
       time = 0;
 
       pub_value(mqtt, value);
       ModelSetLocalStart(url, value);
-    }
-  }
+    }  
+}
 
   if (time < pulse_perion * interval)
     time++;
 }
 
-void RDM6300Model::menuItem(JsonDocument &root)
-{
+void RDM6300Model::menuItem(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["url"] = "/#" + url;
 }
 
-void RDM6300Model::val(JsonDocument &root)
-{
+void RDM6300Model::val(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["href"] = "/#" + url;
@@ -195,8 +168,7 @@ void RDM6300Model::val(JsonDocument &root)
   data["mqtt"] = mqtt;
 }
 
-void RDM6300Model_init()
-{
+void RDM6300Model_init() {
 #ifdef RDM6300_NAME
   addModel(new RDM6300Model(RDM6300_NAME));
 #else

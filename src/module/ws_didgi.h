@@ -1,14 +1,13 @@
 #include <FastLED.h>
 #include "Ticker.h"
 
-class WS_DIDGI : public BaseModule
-{
+class WS_DIDGI : public BaseModule {
 public:
   WS_DIDGI(String _name = "ws didgi");
   void loop();
-  void menuItem(JsonDocument &root);
+  void menuItem(JsonDocument& root);
   bool config_http(String url);
-  void val(JsonDocument &root);
+  void val(JsonDocument& root);
   void dataIn(String, String);
   String get_name() { return url; };
 
@@ -47,8 +46,7 @@ private:
   uint32_t colorOFF = 0x000000; // Color of the segments that are 'disabled'. You can also set it to CRGB::Black
 };
 
-WS_DIDGI::WS_DIDGI(String _name)
-{
+WS_DIDGI::WS_DIDGI(String _name) {
   name = _name;
 
   configJson();
@@ -58,11 +56,9 @@ WS_DIDGI::WS_DIDGI(String _name)
   redraw();
 }
 
-void WS_DIDGI::configJson()
-{
+void WS_DIDGI::configJson() {
   File configFile = FileFS.open("/pages_base/ws_didgi.json", "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open json file");
     return;
   }
@@ -78,19 +74,15 @@ void WS_DIDGI::configJson()
   JSON["url"] = "/" + url;
 
   configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open JSON file for writing");
     return;
-  }
-  serializeJson(JSON, configFile);
+  }serializeJson(JSON, configFile);
   return;
 }
 
-void WS_DIDGI::dotUpdate()
-{
-  if (dot < 4)
-  {
+void WS_DIDGI::dotUpdate() {
+  if (dot < 4) {
     dot_stat = false;
     ModelSetLocalStart(url + ".dot_st", dot > 0);
     leds[14] = dot % 2 ? colorRGB : 0;
@@ -105,50 +97,39 @@ void WS_DIDGI::dotUpdate()
 
   t = dot % 4;
 
-  if (dot_stat)
-  {
-    if (t == 3)
-    {
+  if (dot_stat) {
+    if (t == 3) {
       leds[14] = colorRGB;
       leds[15] = 0;
     }
-    else
-    {
+    else {
       leds[14] = 0;
       leds[15] = 0;
-    }
-  }
-  else
-  {
-    if (t == 0)
-    {
+    }  
+}
+  else {
+    if (t == 0) {
       leds[14] = colorRGB;
       leds[15] = colorRGB;
-    }
-    else if (t == 1)
-    {
+    } elif(t == 1) {
       leds[14] = 0;
       leds[15] = colorRGB;
-    }
-    else if (t == 2)
-    {
+    } elif(t == 2) {
       leds[14] = colorRGB;
       leds[15] = 0;
     }
-    else
-    {
+    else {
       leds[14] = 0;
       leds[15] = colorRGB;
-    }
-  }
+    }  
+}
 
   dot_stat = not dot_stat;
   ModelSetLocalStart(url + ".dot_st", dot_stat);
   FastLED.show();
 }
 
-void WS_DIDGI::redraw()
-{
+void WS_DIDGI::redraw() {
   displaySegments(0, 3);
   displaySegments(7, 2);
   displaySegments(16, 1);
@@ -156,11 +137,9 @@ void WS_DIDGI::redraw()
   FastLED.show();
 }
 
-void WS_DIDGI::load()
-{
+void WS_DIDGI::load() {
   File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open WS-DIDGI config file for reding");
     return;
   }
@@ -169,8 +148,7 @@ void WS_DIDGI::load()
 
   String line = configFile.readStringUntil('\n');
   deserializeJson(root, line);
-  if (root.isNull())
-  {
+  if (root.isNull()) {
     to_debug(3, "WS didgi read cofig", "parseObject() failed");
     return;
   }
@@ -187,8 +165,7 @@ void WS_DIDGI::load()
   loadInt(pos, "pos", root);
 }
 
-bool WS_DIDGI::save(boolean nead_init)
-{
+bool WS_DIDGI::save(boolean nead_init) {
   DynamicJsonDocument root(1024);
 
   //генерируем массив
@@ -202,54 +179,37 @@ bool WS_DIDGI::save(boolean nead_init)
   varToDict(pos, "pos", root);
 
   File configFile = FileFS.open("/config/" + url + ".json", "w");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open config file for writing");
     return false;
   }
-  else
-  {
+  else {
     serializeJson(root, configFile);
     configFile.close();
   }
 
-  if (nead_init)
-  {
+  if (nead_init) {
     init();
-  }
-  redraw();
+  }redraw();
   return true;
 }
 
-void WS_DIDGI::displaySegments(int startindex, int number)
-{
+void WS_DIDGI::displaySegments(int startindex, int number) {
   number = value.charAt(number);
-  if (number == 32)
-  {
+  if (number == 32) {
     number = 12;
-  }
-  else if (number == 95)
-  {
+  } elif(number == 95) {
     number = 13;
-  }
-  else if (number == 45)
-  {
+  } elif(number == 45) {
     number = 14;
-  }
-  else if (number > 96)
-  {
+  } elif(number > 96) {
     number = 15 + number - 97;
-  }
-  else if (number > 64)
-  {
+  } elif(number > 64) {
     number = 15 + number - 65;
   }
-  else
-  {
+  else {
     number = number - 48;
-  }
-  if (number > 20)
-  {
+  }if (number > 20) {
     number = 12;
   }
 
@@ -277,27 +237,21 @@ void WS_DIDGI::displaySegments(int startindex, int number)
       0b01110001, // F(ahrenheit)   20
   };
 
-  if (pos == 1)
-  {
+  if (pos == 1) {
     startindex = WS_DIDGI_LESD - startindex - 7;
   }
 
-  for (int i = 0; i < 7; i++)
-  {
+  for (int i = 0; i < 7; i++) {
     byte k = i;
-    if (pos == 1)
-    {
-      if (k < 6)
-      {
+    if (pos == 1) {
+      if (k < 6) {
         k = (k + 3) % 6;
       }
-    }
-    leds[k + startindex] = ((numbers[number] & 1 << i) == 1 << i) ? colorRGB : 0;
+    }  leds[k + startindex] = ((numbers[number] & 1 << i) == 1 << i) ? colorRGB : 0;
   }
 }
 
-void WS_DIDGI::init()
-{
+void WS_DIDGI::init() {
   subscribe_value(addr_val);
   subscribe_value(addr_br);
   subscribe_value(addr_color);
@@ -315,34 +269,28 @@ void WS_DIDGI::init()
   dotUpdate();
 }
 
-void WS_DIDGI::loop()
-{
-  if (dot > 0)
-  {
+void WS_DIDGI::loop() {
+  if (dot > 0) {
     dot_time--;
-    if (dot_time == 0)
-    {
+    if (dot_time == 0) {
       dotUpdate();
-    }
-  }
+    }  
+}
 }
 
-void WS_DIDGI::menuItem(JsonDocument &root)
-{
+void WS_DIDGI::menuItem(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["url"] = "/#" + url;
 }
 
-bool WS_DIDGI::config_http(String url_)
-{
+bool WS_DIDGI::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("val_addr"))
-  {
+  if (server.hasArg("val_addr")) {
     value = server.arg("value");
     addr_val = server.arg("val_addr");
     addr_color = server.arg("color_addr");
@@ -366,17 +314,14 @@ bool WS_DIDGI::config_http(String url_)
   root["addr_br"] = addr_br;
   root["pos"] = pos;
 
-  if (server.hasArg("val_addr"))
-  {
-    if (save(true))
-    {
+  if (server.hasArg("val_addr")) {
+    if (save(true)) {
       root["msg"] = "Data updated.";
     }
-    else
-    {
+    else {
       root["err"] = "Data updated error.";
-    }
-  }
+    }  
+}
 
   String out;
   serializeJson(root, out);
@@ -384,21 +329,18 @@ bool WS_DIDGI::config_http(String url_)
   return true;
 }
 
-void WS_DIDGI::val(JsonDocument &root)
-{
+void WS_DIDGI::val(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["href"] = "/#" + url;
 
-  JsonArray array2 = data.createNestedArray("data");
-  {
+  JsonArray array2 = data.createNestedArray("data"); {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".color";
     data["type"] = "out.color";
     data["val"] = color;
     data["mqtt"] = addr_color;
-  }
-  {
+  } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".br";
     data["type"] = "out.analog";
@@ -406,15 +348,13 @@ void WS_DIDGI::val(JsonDocument &root)
     data["min"] = 0;
     data["max"] = 255;
     data["mqtt"] = addr_br;
-  }
-  {
+  } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".txt";
     data["type"] = "in.text";
     data["val"] = value;
     data["mqtt"] = addr_val;
-  }
-  {
+  } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".dot_st";
     data["type"] = "in.didgi";
@@ -422,10 +362,8 @@ void WS_DIDGI::val(JsonDocument &root)
   }
 }
 
-void WS_DIDGI::dataIn(String addr, String val)
-{
-  if (addr == "l" + url + ".color" or addr == addr_color)
-  {
+void WS_DIDGI::dataIn(String addr, String val) {
+  if (addr == "l" + url + ".color" or addr == addr_color) {
     color = StringToInt(val);
     colorRGB = color_wheel_br(color, br);
     //redraw();
@@ -433,8 +371,7 @@ void WS_DIDGI::dataIn(String addr, String val)
     return;
   }
 
-  if (addr == "l" + url + ".br" or addr == addr_br)
-  {
+  if (addr == "l" + url + ".br" or addr == addr_br) {
     br = StringToInt(val);
     colorRGB = color_wheel_br(color, br);
     //redraw();
@@ -442,8 +379,7 @@ void WS_DIDGI::dataIn(String addr, String val)
     return;
   }
 
-  if (addr == "l" + url + ".dot" or addr == addr_dot)
-  {
+  if (addr == "l" + url + ".dot" or addr == addr_dot) {
     dot = StringToInt(val);
     dotUpdate();
     //redraw();
@@ -451,8 +387,7 @@ void WS_DIDGI::dataIn(String addr, String val)
     return;
   }
 
-  if (addr == "l" + url + ".txt" or addr == addr_val)
-  {
+  if (addr == "l" + url + ".txt" or addr == addr_val) {
     val.replace(":", "");
     val.replace(".", "");
     val.replace(",", "");
@@ -462,8 +397,7 @@ void WS_DIDGI::dataIn(String addr, String val)
   }
 }
 
-void WS_DIDGI_Model_init()
-{
+void WS_DIDGI_Model_init() {
 #ifdef WS_DIDGI_NAME
   addModel(new WS_DIDGI(WS_DIDGI_NAME));
 #else

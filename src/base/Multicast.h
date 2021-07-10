@@ -1,9 +1,7 @@
 #include <ESP8266mDNS.h>
 
-void mDNS_init()
-{
-  if (MDNS.begin(FR_NAME))
-  {
+void mDNS_init() {
+  if (MDNS.begin(FR_NAME)) {
     MDNS.addService("http", "tcp", 80);
     MDNS.queryService("http", "tcp");
 
@@ -11,14 +9,10 @@ void mDNS_init()
   }
 }
 
-void mDNS_update()
-{
+void mDNS_update() {
   MDNS.update();
 }
 
 /*
 nodejs bonjour-hap
-
-
-
 */

@@ -1,13 +1,12 @@
 #include <VL53L0X.h>
 
-class VL53L0X_Model : public BaseModule
-{
+class VL53L0X_Model : public BaseModule {
 public:
   VL53L0X_Model(String _name = "VL53L0X");
   boolean sensor();
-  void menuItem(JsonDocument &root);
+  void menuItem(JsonDocument& root);
   bool config_http(String url);
-  void val(JsonDocument &root);
+  void val(JsonDocument& root);
   String get_name() { return url; };
 
 private:
@@ -30,8 +29,7 @@ private:
   String addr_val = "m/VL53L0X_Model/val";
 };
 
-VL53L0X_Model::VL53L0X_Model(String _name)
-{
+VL53L0X_Model::VL53L0X_Model(String _name) {
   name = _name;
 
   configJson();
@@ -39,33 +37,28 @@ VL53L0X_Model::VL53L0X_Model(String _name)
   init();
 }
 
-boolean VL53L0X_Model::configJson()
-{
+boolean VL53L0X_Model::configJson() {
   tryLoad("VL53L0X page", baseJson, JSON, 2024);
 
   JSON["title"] = name;
   JSON["url"] = "/" + url;
 
   configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open JSON file for writing");
     return false;
-  }
-  serializeJson(JSON, configFile);
+  }serializeJson(JSON, configFile);
   return true;
 }
 
-boolean VL53L0X_Model::load()
-{
+boolean VL53L0X_Model::load() {
   tryLoad("VL53L0X load config", "/config/" + url + ".json", root, 1024);
 
   loadStr(addr_val, "addr", root);
   loadInt(interval, "interval", root);
 }
 
-bool VL53L0X_Model::save()
-{
+bool VL53L0X_Model::save() {
   DynamicJsonDocument root(1024);
 
   varToDict(addr_val, "addr", root);
@@ -75,11 +68,9 @@ bool VL53L0X_Model::save()
   return true;
 }
 
-void VL53L0X_Model::init()
-{
+void VL53L0X_Model::init() {
   sensor_.setTimeout(500);
-  if (!sensor_.init())
-  {
+  if (!sensor_.init()) {
     to_debug(3, "VL53L0X", "Failed to detect and initialize sensor!");
     return;
   }
@@ -103,35 +94,28 @@ void VL53L0X_Model::init()
   sensor_.startContinuous();
 }
 
-boolean VL53L0X_Model::sensor()
-{
+boolean VL53L0X_Model::sensor() {
   sensor_test(interval);
 
   uint64_t l = sensor_.readRangeContinuousMillimeters();
-  if (l != value)
-  {
+  if (l != value) {
     value = l;
     pub_value(addr_val, value);
     ModelSetLocalStart(url, value);
-  }
-  if (sensor_.timeoutOccurred())
-  {
+  }if (sensor_.timeoutOccurred()) {
     to_debug(3, "VL53L0X", "TIMEOUT");
-  }
-  return true;
+  }return true;
 }
 
 menuItemAdd(VL53L0X_Model)
 
-    bool VL53L0X_Model::config_http(String url_)
-{
+bool VL53L0X_Model::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("addr"))
-  {
+  if (server.hasArg("addr")) {
     addr_val = server.arg("addr");
     interval = StringToInt(server.arg("interval"));
   }
@@ -139,18 +123,15 @@ menuItemAdd(VL53L0X_Model)
   root["interval"] = interval;
   root["addr"] = addr_val;
 
-  if (server.hasArg("dot"))
-  {
-    if (!save())
-    {
+  if (server.hasArg("dot")) {
+    if (!save()) {
       to_debug(3, "Failed to open config file for writing");
       root["err"] = "Data updated error.";
     }
-    else
-    {
+    else {
       root["msg"] = "Data updated.";
-    }
-  }
+    }  
+}
 
   root["val"] = value;
   root["local_name"] = url;
@@ -161,8 +142,7 @@ menuItemAdd(VL53L0X_Model)
   return true;
 }
 
-void VL53L0X_Model::val(JsonDocument &root)
-{
+void VL53L0X_Model::val(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["href"] = "/#" + url;
@@ -172,11 +152,10 @@ void VL53L0X_Model::val(JsonDocument &root)
   //data["mqtt"]=addr;
 }
 
-void VL53L0X_init()
-{
+void VL53L0X_init() {
 #ifndef VL53L0X_NAME
   addModel(new VL53L0X_Model());
-#elif
+#else
   addModel(new VL53L0X_Model(VL53L0X_NAME));
 #endif
 }

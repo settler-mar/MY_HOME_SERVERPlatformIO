@@ -1,12 +1,9 @@
-class ds18b20 : public OWModule
-{
+class ds18b20 : public OWModule {
 public:
-  ds18b20(OneWire ds_, byte *addr_, JsonVariant &conf) : OWModule(ds_, addr_, conf)
-  {
+  ds18b20(OneWire ds_, byte* addr_, JsonVariant& conf) : OWModule(ds_, addr_, conf) {
     loadStr(mqtt, "mqtt", conf);
     loadInt(interval, "interval", conf);
-    if (interval < MIN_INTERVAL)
-    {
+    if (interval < MIN_INTERVAL) {
       interval = MIN_INTERVAL;
     }
 
@@ -26,10 +23,10 @@ public:
   }
 
   virtual void setParamsServer();
-  virtual void configParams(JsonVariant &, byte is_local = 255);
+  virtual void configParams(JsonVariant&, byte is_local = 255);
   virtual void saveParams(File);
   virtual void loop();
-  virtual void val(JsonVariant &);
+  virtual void val(JsonVariant&);
 
 private:
   void getTemp();
@@ -41,8 +38,7 @@ private:
   String local_name;
 };
 
-void ds18b20::setParamsServer()
-{
+void ds18b20::setParamsServer() {
   mqtt = server.arg("mqtt");
 
   interval = StringToInt(server.arg("interval"));
@@ -50,20 +46,17 @@ void ds18b20::setParamsServer()
     interval = MIN_INTERVAL;
 }
 
-void ds18b20::configParams(JsonVariant &c, byte is_local)
-{
+void ds18b20::configParams(JsonVariant& c, byte is_local) {
   c["mqtt"] = mqtt;
   c["interval"] = interval;
 
-  if (is_local)
-  {
+  if (is_local) {
     c["local_name"] = local_name;
     c["val"] = celsius;
   }
 }
 
-void ds18b20::saveParams(File configFile)
-{
+void ds18b20::saveParams(File configFile) {
   DynamicJsonDocument root_(1024);
   JsonVariant root = root_.createNestedObject("t");
   getAddr(root);
@@ -74,13 +67,11 @@ void ds18b20::saveParams(File configFile)
   configFile.println();
 }
 
-void ds18b20::getTemp()
-{
+void ds18b20::getTemp() {
   byte type_s;
   byte data[12];
 
-  switch (getAddr(0))
-  {
+  switch (getAddr(0)) {
   case 0x10:
     //Chip = DS18S20
     type_s = 1;
@@ -103,33 +94,28 @@ void ds18b20::getTemp()
   selectThis();
   ds_write(0xBE); // Read Scratchpad
 
-  for (byte i = 0; i < 9; i++)
-  { // we need 9 bytes
+  for (byte i = 0; i < 9; i++) { // we need 9 bytes
     data[i] = ds_read();
-  }
-  // Convert the data to actual temperature
+  }// Convert the data to actual temperature
   // because the result is a 16 bit signed integer, it should
   // be stored to an "int16_t" type, which is always 16 bits
   // even when compiled on a 32 bit processor.
   int16_t raw = (data[1] << 8) | data[0];
-  if (type_s)
-  {
+  if (type_s) {
     raw = raw << 3; // 9 bit resolution default
-    if (data[7] == 0x10)
-    {
+    if (data[7] == 0x10) {
       // "count remain" gives full 12 bit resolution
       raw = (raw & 0xFFF0) + 12 - data[6];
-    }
-  }
-  else
-  {
+    }  
+}
+  else {
     byte cfg = (data[4] & 0x60);
     // at lower res, the low bits are undefined, so let's zero them
     if (cfg == 0x00)
       raw = raw & ~7; // 9 bit resolution, 93.75 ms
-    else if (cfg == 0x20)
+    elif(cfg == 0x20)
       raw = raw & ~3; // 10 bit res, 187.5 ms
-    else if (cfg == 0x40)
+    elif(cfg == 0x40)
       raw = raw & ~1; // 11 bit res, 375 ms
     //// default is 12 bit resolution, 750 ms conversion time
   }
@@ -139,8 +125,7 @@ void ds18b20::getTemp()
   return;
 }
 
-void ds18b20::loop()
-{
+void ds18b20::loop() {
   byte temp_period = (t_sec % (interval * T_PERIOD));
   if (temp_period != 0)
     return;
@@ -153,8 +138,7 @@ void ds18b20::loop()
   ModelSetLocalStart(local_name, celsius);
 }
 
-void ds18b20::val(JsonVariant &root)
-{
+void ds18b20::val(JsonVariant& root) {
   JsonObject data = root;
 
   data["code"] = local_name;

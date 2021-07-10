@@ -1,11 +1,10 @@
-class DHTModel : public BaseModule
-{
+class DHTModel : public BaseModule {
 public:
   DHTModel(uint8_t pin_, uint8_t type_, String name_ = "DHT");
   boolean sensor();
-  void menuItem(JsonDocument &root);
+  void menuItem(JsonDocument& root);
   bool config_http(String url);
-  void val(JsonDocument &root);
+  void val(JsonDocument& root);
   String get_name() { return url; };
 
 private:
@@ -30,11 +29,9 @@ private:
   int interval;
 };
 
-void DHTModel::configJson()
-{
+void DHTModel::configJson() {
   File configFile = FileFS.open(baseJson, "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open json file");
     return;
   }
@@ -50,17 +47,14 @@ void DHTModel::configJson()
   JSON["url"] = "/" + url;
 
   configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open JSON file for writing");
     return;
-  }
-  serializeJson(JSON, configFile);
+  }serializeJson(JSON, configFile);
   return;
 }
 
-void DHTModel::init()
-{
+void DHTModel::init() {
   url = "dht-" + String(pin);
 
   interval = 3;
@@ -94,11 +88,9 @@ void DHTModel::init()
   DynamicJsonDocument root(1024);
 
   File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     File configFile = FileFS.open("/dht.json", "r");
-    if (!configFile)
-    {
+    if (!configFile) {
       to_debug(3, "Failed to open dht config file for reding");
       return;
     }
@@ -106,12 +98,10 @@ void DHTModel::init()
 
   String line = configFile.readStringUntil('\n');
   deserializeJson(root, line);
-  if (root.isNull())
-  {
+  if (root.isNull()) {
     to_debug(3, "dht read cofig", "parseObject() failed");
   }
-  else
-  {
+  else {
     mqtt_temp = root["mqtt_temp"].as<String>();
     mqtt_hum = root["mqtt_hum"].as<String>();
     interval = StringToInt(root["interval"].as<String>());
@@ -123,23 +113,20 @@ void DHTModel::init()
   to_debug(2, "DHT(" + String(pin) + ") init", String(name));
 }
 
-DHTModel::DHTModel(uint8_t pin_, uint8_t type_, String name_) : dht(pin_, type_)
-{
+DHTModel::DHTModel(uint8_t pin_, uint8_t type_, String name_) : dht(pin_, type_) {
   name = name_;
   pin = pin_;
   type = type_;
   init();
 }
 
-bool DHTModel::config_http(String url_)
-{
+bool DHTModel::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("interval"))
-  {
+  if (server.hasArg("interval")) {
     mqtt_temp = server.arg("mqtt_temp");
     mqtt_hum = server.arg("mqtt_hum");
 
@@ -154,21 +141,18 @@ bool DHTModel::config_http(String url_)
 
   root["interval"] = interval;
 
-  if (server.hasArg("interval"))
-  {
+  if (server.hasArg("interval")) {
     File configFile = FileFS.open("/config/" + url + ".json", "w");
-    if (!configFile)
-    {
+    if (!configFile) {
       to_debug(3, "Failed to open config file for writing");
       root["err"] = "Data updated error.";
     }
-    else
-    {
+    else {
       serializeJson(root, configFile);
       configFile.close();
       root["msg"] = "Data updated.";
-    }
-  }
+    }  
+}
 
   root["val_temp"] = temp;
   root["val_hum"] = hum;
@@ -181,65 +165,51 @@ bool DHTModel::config_http(String url_)
   return true;
 }
 
-void DHTModel::loop()
-{
+bool DHTModel::sensor() {
   sensor_test(interval);
 
   sensors_event_t event;
   dht.temperature().getEvent(&event);
-  if (isnan(event.temperature))
-  {
+  if (isnan(event.temperature)) {
     to_debug(3, "Error reading temperature!");
   }
-  else
-  {
+  else {
     temp = event.temperature;
-    if (active)
-    {
+    if (active) {
       pub_value(mqtt_temp, String(temp));
-    }
-    ModelSetLocalStart(url + ".temp", temp);
+    }  ModelSetLocalStart(url + ".temp", temp);
   }
 
   dht.humidity().getEvent(&event);
-  if (isnan(event.relative_humidity))
-  {
+  if (isnan(event.relative_humidity)) {
     to_debug(3, "Error reading temperature!");
   }
-  else
-  {
+  else {
     hum = event.relative_humidity;
-    if (active)
-    {
+    if (active) {
       pub_value(mqtt_hum, String(hum));
-    }
-    ModelSetLocalStart(url + ".hum", hum);
-  }
-  return true;
+    }  ModelSetLocalStart(url + ".hum", hum);
+  }return true;
 }
 
-void DHTModel::menuItem(JsonDocument &root)
-{
+void DHTModel::menuItem(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["url"] = "/#" + url;
 }
 
-void DHTModel::val(JsonDocument &root)
-{
+void DHTModel::val(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["href"] = "/#" + url;
   data["title"] = name;
   JsonArray array2 = data.createNestedArray("data");
-
   {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".temp";
     data["type"] = "in.analog";
     data["val"] = temp;
     data["mqtt"] = mqtt_temp;
-  }
-  {
+  } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".hum";
     data["type"] = "in.analog";
@@ -248,8 +218,7 @@ void DHTModel::val(JsonDocument &root)
   }
 }
 
-void DHTModel_init()
-{
+void DHTModel_init() {
   constexpr uint8_t DHT_PIN_[] = DHT_PIN;
   constexpr uint8_t DHT_TYPE_[] = DHT_TYPE;
 #ifdef DHT_NAME
@@ -257,8 +226,7 @@ void DHTModel_init()
 #endif
 
   int cnt = COUNT(DHT_PIN_);
-  for (int i = 0; i < cnt; i++)
-  {
+  for (int i = 0; i < cnt; i++) {
 #ifdef ANALOG_NAME
     addModel(new DHTModel(DHT_PIN_[i], DHT_TYPE_[i], DHT_NAME_[i]));
 #else

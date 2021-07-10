@@ -1,12 +1,11 @@
-class MODES : public BaseModule
-{
+class MODES : public BaseModule {
 public:
   MODES(byte, String);
   //void loop();
   //void loopFast();
-  void menuItem(JsonDocument &root);
+  void menuItem(JsonDocument& root);
   bool config_http(String url);
-  void val(JsonDocument &root);
+  void val(JsonDocument& root);
 
   void dataIn(String, String);
   String get_name() { return url; };
@@ -40,11 +39,9 @@ private:
   String val_now[maxLineCount];
 };
 
-void MODES::configJson()
-{
+void MODES::configJson() {
   File configFile = FileFS.open(baseJson, "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open json file");
     return;
   }
@@ -61,30 +58,25 @@ void MODES::configJson()
   setMaxListLen(JSON, maxLineCount);
 
   configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open JSON file for writing");
     return;
-  }
-  serializeJson(JSON, configFile);
+  }serializeJson(JSON, configFile);
   return;
 }
 
-void MODES::loadData()
-{
+void MODES::loadData() {
   DynamicJsonDocument root(1024);
 
   File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open ENCODER config file for reding");
     return;
   }
 
   String line = configFile.readStringUntil('\n');
   deserializeJson(root, line);
-  if (root.isNull())
-  {
+  if (root.isNull()) {
     to_debug(3, "parseObject() failed");
     return;
   }
@@ -97,8 +89,7 @@ void MODES::loadData()
   mqtt_down = root["mqtt_down"].as<String>();
 
   mode_cnt = root["addr"].size();
-  for (byte i = 0; i < mode_cnt; i++)
-  {
+  for (byte i = 0; i < mode_cnt; i++) {
     mode[i] = StringToInt(root["mode"][i].as<String>());
     addr[i] = root["addr"][i].as<String>();
     val_max[i] = StringToFloat(root["mode_max"][i].as<String>());
@@ -107,8 +98,7 @@ void MODES::loadData()
   }
 }
 
-MODES::MODES(byte i, String name_)
-{
+MODES::MODES(byte i, String name_) {
   url = "modes-" + String(i);
   name = name_;
 
@@ -117,15 +107,13 @@ MODES::MODES(byte i, String name_)
   loadData();
 }
 
-void MODES::menuItem(JsonDocument &root)
-{
+void MODES::menuItem(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["url"] = "/#" + url;
 }
 
-bool MODES::config_http(String url_)
-{
+bool MODES::config_http(String url_) {
   uint8_t i;
 
   if (url_ != "/" + url)
@@ -133,8 +121,7 @@ bool MODES::config_http(String url_)
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("id"))
-  {
+  if (server.hasArg("id")) {
     mode_cnt = 0;
 
     mqtt_status = (String)server.arg("mqtt_status");
@@ -149,63 +136,48 @@ bool MODES::config_http(String url_)
     byte cnt_b = 0;
     byte cnt_c = 0;
     String value_t;
-    for (i = 0; i < server.args(); i++)
-    {
-      if (server.argName(i) == "mode_mode" || server.argName(i) == "mode_mode[]")
-      {
+    for (i = 0; i < server.args(); i++) {
+      if (server.argName(i) == "mode_mode" || server.argName(i) == "mode_mode[]") {
         mode[cnt_mode] = StringToInt((String)server.arg(i));
         cnt_mode++;
       }
 
-      if (server.argName(i) == "mode_min" || server.argName(i) == "mode_min[]")
-      {
+      if (server.argName(i) == "mode_min" || server.argName(i) == "mode_min[]") {
         value_t = (String)server.arg(i);
-        if (value_t == "")
-        {
+        if (value_t == "") {
           val_min[cnt_a] = 0;
         }
-        else
-        {
+        else {
           val_min[cnt_a] = StringToFloat(value_t);
-        }
-        cnt_a++;
+        }      cnt_a++;
       }
 
-      if (server.argName(i) == "mode_max" || server.argName(i) == "mode_max[]")
-      {
+      if (server.argName(i) == "mode_max" || server.argName(i) == "mode_max[]") {
         value_t = (String)server.arg(i);
-        if (value_t == "")
-        {
+        if (value_t == "") {
           val_max[cnt_b] = 100;
         }
-        else
-        {
+        else {
           val_max[cnt_b] = StringToFloat(value_t);
-        }
-        cnt_b++;
+        }      cnt_b++;
       }
 
-      if (server.argName(i) == "mode_delta" || server.argName(i) == "mode_delta[]")
-      {
+      if (server.argName(i) == "mode_delta" || server.argName(i) == "mode_delta[]") {
         value_t = (String)server.arg(i);
-        if (value_t == "")
-        {
+        if (value_t == "") {
           val_delta[cnt_c] = 1;
         }
-        else
-        {
+        else {
           val_delta[cnt_c] = StringToFloat(value_t);
-        }
-        cnt_c++;
+        }      cnt_c++;
       }
 
-      if (server.argName(i) == "mode" || server.argName(i) == "mode[]")
-      {
+      if (server.argName(i) == "mode" || server.argName(i) == "mode[]") {
         addr[mode_cnt] = (String)server.arg(i);
         mode_cnt++;
       }
-    }
-  }
+    }  
+}
 
   root["mqtt_status"] = mqtt_status;
   root["mqtt_next"] = mqtt_next;
@@ -219,8 +191,7 @@ bool MODES::config_http(String url_)
   JsonArray mode_delta = root.createNestedArray("mode_delta");
   JsonArray mode_s = root.createNestedArray("mode");
   JsonArray mode_a = root.createNestedArray("addr");
-  for (i = 0; i < mode_cnt; i++)
-  {
+  for (i = 0; i < mode_cnt; i++) {
     mode_min.add(val_min[i]);
     mode_max.add(val_max[i]);
     mode_delta.add(val_delta[i]);
@@ -228,30 +199,25 @@ bool MODES::config_http(String url_)
     mode_a.add(addr[i]);
   }
 
-  if (server.hasArg("id"))
-  {
+  if (server.hasArg("id")) {
     File configFile = FileFS.open("/config/" + url + ".json", "w");
-    if (!configFile)
-    {
+    if (!configFile) {
       to_debug(3, "Failed to open config file for writing");
       return false;
     }
-    else
-    {
+    else {
       serializeJson(root, configFile);
       configFile.close();
-    }
-  }
+    }  
+}
 
   JsonArray data = root.createNestedArray("mode");
   JsonArray data_m = root.createNestedArray("mode_mode");
 
-  for (int j = 0; j < mode_cnt; j++)
-  {
+  for (int j = 0; j < mode_cnt; j++) {
     data.add(addr[j]);
     data_m.add(mode[j]);
-  }
-  root["mqtt_status"] = mqtt_status;
+  }root["mqtt_status"] = mqtt_status;
   root["mqtt_next"] = mqtt_next;
   root["mqtt_send"] = mqtt_send;
   root["mqtt_out"] = mqtt_out;
@@ -266,13 +232,11 @@ bool MODES::config_http(String url_)
   return true;
 }
 
-void MODES::val(JsonDocument &root)
-{
+void MODES::val(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["href"] = "/#" + url;
   data["title"] = name;
   JsonArray array2 = data.createNestedArray("data");
-
   {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".mode";
@@ -283,9 +247,8 @@ void MODES::val(JsonDocument &root)
     data["mqtt"] = mqtt_status;
   }
 
-  for (int j = 0; j < mode_cnt; j++)
-  {
-    {
+  for (int j = 0; j < mode_cnt; j++) {    
+{
       JsonObject data = array2.createNestedObject();
       data["code"] = url + ".val." + String(j);
       data["type"] = "in.analog";
@@ -293,12 +256,11 @@ void MODES::val(JsonDocument &root)
       data["max"] = val_max[j];
       data["val"] = val_now[j];
       data["mqtt"] = addr[j];
-    }
-  }
+    }  
+}
 }
 
-void MODES::gotoMode(byte k)
-{
+void MODES::gotoMode(byte k) {
   k = k % mode_cnt;
   val_now[mode_select] = val_old[mode_select];
   ModelSetLocalStart(url + ".val." + String(mode_select), val_now[mode_select]);
@@ -306,45 +268,37 @@ void MODES::gotoMode(byte k)
   ModelSetLocalStart(url + ".mode", mode_select);
 }
 
-void MODES::dataIn(String mqtt_str, String val_s)
-{
+void MODES::dataIn(String mqtt_str, String val_s) {
   //to_debug(3,mqtt_str, val_s);
-  for (int j = 0; j < mode_cnt; j++)
-  {
-    if (addr[j] == mqtt_str)
-    {
+  for (int j = 0; j < mode_cnt; j++) {
+    if (addr[j] == mqtt_str) {
       val_now[j] = val_s;
       val_old[j] = val_now[j];
       ModelSetLocalStart(url + ".val." + String(j), val_now[j]);
-    }
-  }
+    }  
+}
 
-  if (mqtt_status == mqtt_str)
-  {
+  if (mqtt_status == mqtt_str) {
     gotoMode(StringToInt(val_s));
     pub_value_t(mqtt_out, val_now[mode_select]);
   };
 
-  if (StringToInt(val_s) != 255)
-  {
+  if (StringToInt(val_s) != 255) {
     return;
   }
 
-  if (mqtt_next == mqtt_str)
-  {
+  if (mqtt_next == mqtt_str) {
     gotoMode(mode_select + 1);
     pub_value_t(mqtt_status, mode_select);
     pub_value_t(mqtt_out, val_now[mode_select]);
   };
 
-  if (mqtt_send == mqtt_str)
-  {
+  if (mqtt_send == mqtt_str) {
     val_old[mode_select] = val_now[mode_select];
     pub_value_t(addr[mode_select], val_now[mode_select]);
   };
 
-  if (mqtt_up == mqtt_str)
-  {
+  if (mqtt_up == mqtt_str) {
     float val = StringToFloat(val_now[mode_select]);
     val = val + val_delta[mode_select];
     if (val > val_max[mode_select])
@@ -353,8 +307,7 @@ void MODES::dataIn(String mqtt_str, String val_s)
 
     ModelSetLocalStart(url + ".val." + String(mode_select), val_now[mode_select]);
 
-    if (mode[mode_select] == 1)
-    {
+    if (mode[mode_select] == 1) {
       val_old[mode_select] = val_now[mode_select];
       pub_value_t(addr[mode_select], val_now[mode_select]);
     }
@@ -362,8 +315,7 @@ void MODES::dataIn(String mqtt_str, String val_s)
     pub_value_t(mqtt_out, val_now[mode_select]);
   };
 
-  if (mqtt_down == mqtt_str)
-  {
+  if (mqtt_down == mqtt_str) {
     float val = StringToFloat(val_now[mode_select]);
     val = val - val_delta[mode_select];
     if (val < val)
@@ -372,8 +324,7 @@ void MODES::dataIn(String mqtt_str, String val_s)
 
     ModelSetLocalStart(url + ".val." + String(mode_select), val_now[mode_select]);
 
-    if (mode[mode_select] == 1)
-    {
+    if (mode[mode_select] == 1) {
       val_old[mode_select] = val_now[mode_select];
       pub_value_t(addr[mode_select], val_now[mode_select]);
     }
@@ -382,13 +333,11 @@ void MODES::dataIn(String mqtt_str, String val_s)
   };
 }
 
-void MODES_init()
-{
+void MODES_init() {
   const String NAME_[] = MODES_NAME;
 
   int cnt = COUNT(NAME_);
-  for (int i = 0; i < cnt; i++)
-  {
+  for (int i = 0; i < cnt; i++) {
     addModel(new MODES(i, NAME_[i]));
   }
 }

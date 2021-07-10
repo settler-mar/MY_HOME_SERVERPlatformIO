@@ -29,12 +29,12 @@
 #define maxLineCount 30   //ограничение количества в списках
 
 #ifndef localAddrMaxCnt
-  #define localAddrMaxCnt 100 //максимальное количество сохранных адресов
+#define localAddrMaxCnt 100 //максимальное количество сохранных адресов
 #endif
 
 //#define PRESSURE_TYPE 2 //единица имерения давления 1-Pa 2-mm.rt.st
 
-//#define ESP_auth_def
+// #define ESP_auth_def
 
 //Протаколы
 #define MQTT_CLIENT //+
@@ -42,21 +42,24 @@
 #define MODULE2MODULE
 
 #ifndef CONFIG_FILE
-//#define PID_NAME {"Kotel PID"}
-//#define TERMOSTAT_NAME {"test"}
+// #define PID_NAME {"Kotel PID"}
+// #define TERMOSTAT_NAME {"test"}
 
-//#define WATCH_DOG {"WatchDog"}
+#define WATCH_DOG {"WatchDog"}
 
-//постраничная настройка параметров
-//#define MODES_NAME {"MODES"}
+//постраничная настройка переменных
+// #define MODES_NAME {"MODES"}
 
-//#define PROGRESS_BAR_NAME {"Progressbar"}
+// #define PROGRESS_BAR_NAME {"Progressbar"}
 
 //Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия
-#define RESENDER {"Resender"}
+// #define RESENDER {"Resender"}
+
+//
+#define JSON_PARSER {"JSON" }
 
 // Планировщик
-//#define CRONE_NAME "CRONE"
+// #define CRONE_NAME "CRONE"
 
 //Управление кнопками
 // #define BTN_MIN_INTERVAL 2
@@ -65,11 +68,11 @@
 
 // 1 - SI4703
 // 2 - TEA5767
-//#define radio 2
+// #define radio 2
 
 //4-digit 7-Segment
-//#define TM1637_PINS {{12,14}}
-//#define TM1637_NAME {"TM1637"}/**/
+// #define TM1637_PINS {{12,14}}
+// #define TM1637_NAME {"TM1637"}/**/
 
 // #define ANALOG_PINS  { A0 }
 // #define ANALOG_NAME {"А1"}/**/
@@ -92,7 +95,7 @@
 //#define ANALOG_TO_TEMPERATURE_R_balast 470 //in om
 
 //cant use GPIO 6,7,8,11 for esp8266
-//#define DIDGI_PINS  {0,14}
+// #define DIDGI_PINS  {0,14}
 //#define DIDGI_PINS  { 16,13,0,10,2,14 }
 //#define DIDGI_PINS  {13, 0,10,14}
 //#define DIDGI_PINS  { 16,0,2 ,14}
@@ -106,20 +109,20 @@
 // #define DIDGI_PINS  {4,0,18,5}
 
 //dimer 220V
-//#define DIMER_ZC D5
-//#define DIMER_OUT_CNT 1
-//#define DIMER_OUT_PINS {D7}
-//#define DIMER_OUT_PIN D7
-//#define DIMER_NAME "Dimer"
-//#define DIMER_INTERRUPT_METHOD RISING
+// #define DIMER_ZC D5
+// #define DIMER_OUT_CNT 1
+// #define DIMER_OUT_PINS {D7}
+// #define DIMER_OUT_PIN D7
+// #define DIMER_NAME "Dimer"
+// #define DIMER_INTERRUPT_METHOD RISING
 
-//#define SERVO_PINS {0}
+// #define SERVO_PINS {0}
 //#define SERVO_NAME {"D0"}
 
 //PinA PinB Name="encoder"; PinA with interapt
-//#define ENCODER_CNT 1
+// #define ENCODER_CNT 1
 // #define ENCODER_TYPE2
-//#define ENCODER {{13,10,"энкодер"}}
+// #define ENCODER {{13,10,"энкодер"}}
 // #define ENCODER {{16,17,"энкодер"}}
 //#define ENCODER {{18,19,"энкодер"}}
 
@@ -129,30 +132,30 @@
 //#define BME_280_NAME {"BME_280"}/**/
 
 //датчик температуры, давления
-//#define BMP_180 { 0x76 }
+// #define BMP_180 { 0x76 }
 //#define BMP_180_NAME {"BMP_180"}/**/
 
 //HDC1080
 //влажности и температуры. 3.3v
-//#define hdc1080_ADDR { 0x40 }
+// #define hdc1080_ADDR { 0x40 }
 //#define HDC1080_NAME {"hdc1080"}
 
 //влажности и температуры SHT21/SI7021
 // #define SI7021_ADDR
 //#define SI7021_NAME "SI7021*"/**/
 
-/*
+
 //влажности и температуры
-#define DHT_PIN { D2 }
-#define DHT_TYPE {DHT11} 
-#define DHT_NAME {"DHT11"}/**/
+// #define DHT_PIN { D2 }
+// #define DHT_TYPE {DHT11}
+// #define DHT_NAME {"DHT11"}/**/
 
 //  DHT_TYPE:
 //  DHT11     // DHT 11
 //  DHT22     // DHT 22 (AM2302)
 //  DHT21     // DHT 21 (AM2301)
 
-//#define ONE_WIRE_PORT { D3 }
+// #define ONE_WIRE_PORT { D3 }
 //#define ONE_WIRE_NAME {"ONE WIRE"}/**/
 
 /*
@@ -167,11 +170,11 @@
 
 //качества воздуха
 //eCO2: от 400 до 8 192 частей на миллион. Питание 3.3В
-//#define CCS811 {0x5a}
+// #define CCS811 {0x5a}
 //#define CCS811_NAME {"CCS811*"}
 
 //Модуль АЦП - не раотает
-//#define ADS1115_ADDR {0}
+// #define ADS1115_ADDR {0}
 //#define ADS1115_NAME {"ADS1115*"}/**/
 //#define ADS1115_MODE {2}
 // mode:
@@ -198,20 +201,20 @@
 // #define VL53L0X_LONG_RANGE
 
 //PWM
-//#define PCA9685_ADDR {0}
+// #define PCA9685_ADDR {0}
 //#define PCA9685_NAME {"PCA9685"}/**/
 
-//#define RC433_PINS {D7}
+// #define RC433_PINS {D7}
 //#define RC433_NAME {"RC433"}/**/
 
 //RFID считыватель
-//#define RDM6300_  Serial2
+// #define RDM6300_  Serial
 //#define RDM6300_NAME "RDM6300*"/**/
 
-//#define WS_COLOR_ORDER GRB
-//#define WS_CHIPSET WS2811
+#define WS_COLOR_ORDER GRB
+#define WS_CHIPSET WS2811
 
-//#define WS2812_PINS {D3}
+// #define WS2812_PINS {D3}
 //#define WS2812_PINS {}
 //#define WS2812_NAME "WS2812*"
 
@@ -220,13 +223,13 @@
 // #define WS_DIDGI_PINS 23
 // #define WS_DIDGI_NAME "ws-Clock"
 
-//#define WS_INDICATOR_PINS 23
-//#define WS_INDICATOR_LESD 5
-//#define WS_INDICATOR_NAME "ws-indicator"
+// #define WS_INDICATOR_PINS 23
+// #define WS_INDICATOR_LESD 5
+// #define WS_INDICATOR_NAME "ws-indicator"
 
 /** управление роликовыми ролетами
- * параметры: pin_moto_dir, pin_moto_on, pin_move_counter, Interrupt_method_counter, end_min_stop, Interrupt_method_end,name 
- * 
+ * параметры: pin_moto_dir, pin_moto_on, pin_move_counter, Interrupt_method_counter, end_min_stop, Interrupt_method_end,name
+ *
  * метод прерывания
  * false – чтение в ускоренном цикле контроллера(без прерывания с вклююченым анитидребезгом)
  * CHANGE – прерывание будет срабатывать всякий раз, когда меняется состояние вывода
@@ -245,16 +248,16 @@
 // URTCLIB_MODEL_DS3232 3
 //#define TIME_C_ADDR 0x68
 
-//#define SCREEN_BTN 5
-//#define SCREEN_NAME "OLED"
+// #define SCREEN_BTN 5
+// #define SCREEN_NAME "OLED"
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_F_SW_I2C - белая полоса справа в 2 px
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_1_SW_I2C - белая полоса справа в 2 px + режит горизонталь
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_1_HW_I2C - не работвет
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_2_SW_I2C - белая полоса справа в 2 px
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_2_HW_I2C  - не работвет
 
-//#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_SW_I2C
-//#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0, /* clock=*/ SCL, /* data=*/ SDA, /* reset=*/ U8X8_PIN_NONE)
+// #define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_SW_I2C
+// #define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0, /* clock=*/ SCL, /* data=*/ SDA, /* reset=*/ U8X8_PIN_NONE)
 
 //#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_HW_I2C
 //#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0);

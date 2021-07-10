@@ -1,12 +1,11 @@
-class Bme280Model : public BaseModule
-{
+class Bme280Model : public BaseModule {
 public:
   Bme280Model(uint8_t addr_, String name_ = "BME280");
   Bme280Model(String name_ = "BME280");
   boolean sensor();
-  void menuItem(JsonDocument &root);
+  void menuItem(JsonDocument& root);
   bool config_http(String url);
-  void val(JsonDocument &root);
+  void val(JsonDocument& root);
   String get_name() { return url; };
 
 private:
@@ -32,11 +31,9 @@ private:
   int interval;
 };
 
-void Bme280Model::configJson()
-{
+void Bme280Model::configJson() {
   File configFile = FileFS.open(baseJson, "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open json file");
     return;
   }
@@ -52,21 +49,17 @@ void Bme280Model::configJson()
   JSON["url"] = "/" + url;
 
   configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open JSON file for writing");
     return;
-  }
-  serializeJson(JSON, configFile);
+  }serializeJson(JSON, configFile);
   return;
 }
 
-void Bme280Model::init()
-{
+void Bme280Model::init() {
   url = "bme280-" + PrintBytes(addr);
 
-  if (!bme.begin(addr))
-  {
+  if (!bme.begin(addr)) {
     to_debug(3, "Could not find a valid BME280(" + PrintBytes(addr) + ") sensor, check wiring! ");
     active = false;
   }
@@ -81,11 +74,9 @@ void Bme280Model::init()
   DynamicJsonDocument root(1024);
 
   File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     File configFile = FileFS.open("/bme280.json", "r");
-    if (!configFile)
-    {
+    if (!configFile) {
       to_debug(3, "Failed to open bme280 config file for reding");
       return;
     }
@@ -93,12 +84,10 @@ void Bme280Model::init()
 
   String line = configFile.readStringUntil('\n');
   deserializeJson(root, line);
-  if (root.isNull())
-  {
+  if (root.isNull()) {
     to_debug(3, "bme280 read cofig", "parseObject() failed");
   }
-  else
-  {
+  else {
     mqtt_temp = root["mqtt_temp"].as<String>();
     mqtt_pre = root["mqtt_pre"].as<String>();
     mqtt_hum = root["mqtt_hum"].as<String>();
@@ -112,29 +101,25 @@ void Bme280Model::init()
   to_debug(2, "BME280(" + PrintBytes(addr) + ") init", String(name));
 }
 
-Bme280Model::Bme280Model(String name_)
-{
+Bme280Model::Bme280Model(String name_) {
   name = name_;
   addr = BME280_ADDRESS;
   init();
 }
 
-Bme280Model::Bme280Model(uint8_t addr_, String name_)
-{
+Bme280Model::Bme280Model(uint8_t addr_, String name_) {
   name = name_;
   addr = addr_;
   init();
 }
 
-bool Bme280Model::config_http(String url_)
-{
+bool Bme280Model::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("interval"))
-  {
+  if (server.hasArg("interval")) {
     mqtt_temp = server.arg("mqtt_temp");
     mqtt_pre = server.arg("mqtt_pre");
     mqtt_hum = server.arg("mqtt_hum");
@@ -151,16 +136,13 @@ bool Bme280Model::config_http(String url_)
 
   root["interval"] = interval;
 
-  if (server.hasArg("interval"))
-  {
+  if (server.hasArg("interval")) {
     File configFile = FileFS.open("/config/" + url + ".json", "w");
-    if (!configFile)
-    {
+    if (!configFile) {
       to_debug(3, "Failed to open config file for writing");
       root["err"] = "Data updated error.";
     }
-    else
-    {
+    else {
       serializeJson(root, configFile);
       configFile.close();
       root["msg"] = "Data updated.";
@@ -183,45 +165,38 @@ bool Bme280Model::config_http(String url_)
   return true;
 }
 
-boolean Bme280Model::sensor()
-{
+boolean Bme280Model::sensor() {
   sensor_test(interval);
 
   temp = bme.readTemperature();
   hum = bme.readHumidity();
 
   pre = (float)bme.readPressure();
-  if (PRESSURE_TYPE == 2)
-  {
+  if (PRESSURE_TYPE == 2) {
     pre = pre / 133.322;
   }
 
-  if (active)
-  {
+  if (active) {
     pub_value(mqtt_temp, temp);
     pub_value(mqtt_hum, hum);
     pub_value(mqtt_pre, pre);
-  }
-  ModelSetLocalStart(url + ".temp", temp);
+  }ModelSetLocalStart(url + ".temp", temp);
   ModelSetLocalStart(url + ".hum", hum);
   ModelSetLocalStart(url + ".pre", pre);
   return true;
 }
 
-void Bme280Model::menuItem(JsonDocument &root)
-{
+void Bme280Model::menuItem(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["url"] = "/#" + url;
 }
 
-void Bme280Model::val(JsonDocument &root)
-{
+void Bme280Model::val(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["href"] = "/#" + url;
   data["title"] = name;
   JsonArray array2 = data.createNestedArray("data");
-
   {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".temp";
@@ -229,16 +204,14 @@ void Bme280Model::val(JsonDocument &root)
     data["val"] = temp;
     data["units"] = "*C";
     data["mqtt"] = mqtt_temp;
-  }
-  {
+  } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".pre";
     data["type"] = "in.analog";
     data["val"] = pre;
     data["units"] = PRESSURE_TXT;
     data["mqtt"] = mqtt_pre;
-  }
-  {
+  } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".hum";
     data["type"] = "in.analog";
@@ -248,32 +221,26 @@ void Bme280Model::val(JsonDocument &root)
   }
 }
 
-void Bme280Model_init()
-{
+void Bme280Model_init() {
   constexpr uint8_t BME_ADDR[] = BME_280;
 #ifdef BME_280_NAME
   const String BME_280_NAME_[] = BME_280_NAME;
 #endif
 
   int cnt = COUNT(BME_ADDR);
-  for (int i = 0; i < cnt; i++)
-  {
+  for (int i = 0; i < cnt; i++) {
 #ifdef BME_280_NAME
-    if (BME_ADDR[i] == 0)
-    {
+    if (BME_ADDR[i] == 0) {
       addModel(new Bme280Model(BME_280_NAME_[i]));
     }
-    else
-    {
+    else {
       addModel(new Bme280Model(BME_ADDR[i], BME_280_NAME_[i]));
     }
 #else
-    if (BME_ADDR[i] == 0)
-    {
+    if (BME_ADDR[i] == 0) {
       addModel(new Bme280Model());
     }
-    else
-    {
+    else {
       addModel(new Bme280Model(BME_ADDR[i]));
     }
 #endif

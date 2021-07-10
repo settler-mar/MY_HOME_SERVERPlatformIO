@@ -1,8 +1,7 @@
 #ifndef CONF_CPP
 #define CONF_CPP
 
-void defaultConfig()
-{
+void defaultConfig() {
   //config.ssid = "Settler";
   //config.password = "332018334";
 
@@ -40,12 +39,10 @@ void defaultConfig()
   return;
 }
 
-void saveConfigWiFi()
-{
+void saveConfigWiFi() {
   File configFile = FileFS.open("/config/wifi.jsonl", "w");
 
-  for (int i = 0; i < wifi_cnt; i++)
-  {
+  for (int i = 0; i < wifi_cnt; i++) {
     DynamicJsonDocument root(128);
 
     root["ssid"] = wifi_cfg[i].ssid;
@@ -56,8 +53,7 @@ void saveConfigWiFi()
   }
 }
 
-void saveConfig()
-{
+void saveConfig() {
   {
     DynamicJsonDocument configJSON(1024);
     configJSON["name"] = config.name;
@@ -67,12 +63,10 @@ void saveConfig()
     configJSON["update_file"] = config.update_file;
 
     File configFile = FileFS.open("/config/main.json", "w");
-    if (!configFile)
-    {
+    if (!configFile) {
       to_debug(3, "Failed to open config file for writing");
       return;
-    }
-    serializeJson(configJSON, configFile);
+    }  serializeJson(configJSON, configFile);
   }
 
 #ifdef MQTT_CLIENT
@@ -83,12 +77,10 @@ void saveConfig()
     configJSON["mqtt_pass"] = config.mqtt_pass;
 
     File configFile = FileFS.open("/config/mqtt.json", "w");
-    if (!configFile)
-    {
+    if (!configFile) {
       to_debug(3, "Failed to open config file for writing");
       return;
-    }
-    serializeJson(configJSON, configFile);
+    }serializeJson(configJSON, configFile);
   }
 #endif
 
@@ -99,40 +91,33 @@ void saveConfig()
     configJSON["www_password"] = config.www_password;
 
     File configFile = FileFS.open("/config/user.json", "w");
-    if (!configFile)
-    {
+    if (!configFile) {
       to_debug(3, "Failed to open config file for writing");
       return;
-    }
-    serializeJson(configJSON, configFile);
+    }serializeJson(configJSON, configFile);
   }
 #endif
 
   to_debug(3, "Save config fo file");
 }
 
-void loadConfigMain()
-{
+void loadConfigMain() {
   String path = "/config/main.json";
   File configFile = FileFS.open(path, "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open config file");
     return;
-  }
-  size_t size = configFile.size();
+  }size_t size = configFile.size();
   std::unique_ptr<char[]> buf(new char[size]);
   configFile.readBytes(buf.get(), size);
 
   DynamicJsonDocument configJSON(1024);
   deserializeJson(configJSON, buf.get());
 
-  if (configJSON.isNull())
-  {
+  if (configJSON.isNull()) {
     to_debug(3, "Failed to parse config file");
     return;
-  }
-  config.name = clearString(configJSON["name"]);
+  }config.name = clearString(configJSON["name"]);
   loadStr(config.hostname, "hostname", configJSON);
   config.hostname = clearString(config.hostname);
   config.temp_interval = StringToInt(configJSON["temp_interval"]);
@@ -141,16 +126,13 @@ void loadConfigMain()
 }
 
 #ifdef MQTT_CLIENT
-void loadConfigMQTT()
-{
+void loadConfigMQTT() {
   String path = "/config/mqtt.json";
   File configFile = FileFS.open(path, "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open mqtt config file");
   }
-  else
-  {
+  else {
     size_t size = configFile.size();
     std::unique_ptr<char[]> buf(new char[size]);
     configFile.readBytes(buf.get(), size);
@@ -158,12 +140,10 @@ void loadConfigMQTT()
     DynamicJsonDocument configJSON(256);
     deserializeJson(configJSON, buf.get());
 
-    if (configJSON.isNull())
-    {
+    if (configJSON.isNull()) {
       to_debug(3, "Failed to parse mqtt config file");
     }
-    else
-    {
+    else {
       config.mqtt_user = clearString(configJSON["mqtt_user"]);
       config.mqtt_pass = clearString(configJSON["mqtt_pass"]);
       config.mqtt_server = clearString(configJSON["mqtt_server"]);
@@ -173,16 +153,13 @@ void loadConfigMQTT()
 #endif
 
 #ifdef ESP_auth_def
-void loadConfigAuth()
-{
+void loadConfigAuth() {
   String path = "/config/user.json";
   File configFile = FileFS.open(path, "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open user config file");
   }
-  else
-  {
+  else {
     size_t size = configFile.size();
     std::unique_ptr<char[]> buf(new char[size]);
     configFile.readBytes(buf.get(), size);
@@ -190,12 +167,10 @@ void loadConfigAuth()
     DynamicJsonDocument configJSON(256);
     deserializeJson(configJSON, buf.get());
 
-    if (configJSON.isNull())
-    {
+    if (configJSON.isNull()) {
       to_debug(3, "Failed to parse user config file");
     }
-    else
-    {
+    else {
       config.www_login = StringToCharH(configJSON["www_login"].as<String>());
       config.www_password = StringToCharH(configJSON["www_password"].as<String>());
 
@@ -213,35 +188,28 @@ void loadConfigAuth()
 }
 #endif
 
-void loadConfigWIFI()
-{
+void loadConfigWIFI() {
   wifi_cnt = 0;
   String path = "/config/wifi.jsonl";
   File configFile = FileFS.open(path, "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     //wifiMulti.addAP(wifi_ssid, wifi_password);
     debug_mode = true;
     to_debug(3, "Failed to open wifi config file");
   }
-  else
-  {
-    while (configFile.available())
-    {
+  else {
+    while (configFile.available()) {
       String line = configFile.readStringUntil('\n');
       DynamicJsonDocument configJSON(256);
       deserializeJson(configJSON, line);
 
-      if (configJSON.isNull())
-      {
+      if (configJSON.isNull()) {
         to_debug(3, "Failed to parse wifi config line file");
       }
-      else
-      {
+      else {
         wifi_cfg[wifi_cnt].ssid = configJSON["ssid"].as<String>();
         wifi_cfg[wifi_cnt].password = configJSON["password"].as<String>();
-        if (!debug_mode)
-        {
+        if (!debug_mode) {
           wifiMulti.addAP(StringToChar(wifi_cfg[wifi_cnt].ssid), StringToChar(wifi_cfg[wifi_cnt].password));
         }
         wifi_cnt++;
@@ -250,8 +218,7 @@ void loadConfigWIFI()
   }
 }
 
-bool loadConfig()
-{
+bool loadConfig() {
   to_debug(3, "Load config file");
   defaultConfig();
 
@@ -269,12 +236,10 @@ bool loadConfig()
   return true;
 }
 
-void main_config()
-{
+void main_config() {
 
 #ifdef MQTT_CLIENT
-  if (server.hasArg("mqtt_server"))
-  {
+  if (server.hasArg("mqtt_server")) {
     config.mqtt_server = server.arg("mqtt_server");
     config.mqtt_user = clearString(server.arg("mqtt_user"));
     config.mqtt_pass = clearString(server.arg("mqtt_pass"));
@@ -282,19 +247,14 @@ void main_config()
   }
 #endif
 
-  if (server.hasArg("network") || server.hasArg("network[]"))
-  {
+  if (server.hasArg("network") || server.hasArg("network[]")) {
     byte ssid_cnt = 0;
     byte pass_cnt = 0;
-    for (uint8_t i = 0; i < server.args(); i++)
-    {
-      if ((server.argName(i) == "network") || (server.argName(i) == "network[]"))
-      {
+    for (uint8_t i = 0; i < server.args(); i++) {
+      if ((server.argName(i) == "network") || (server.argName(i) == "network[]")) {
         wifi_cfg[ssid_cnt].ssid = (String)server.arg(i);
         ssid_cnt++;
-      }
-      if ((server.argName(i) == "network_pass") || (server.argName(i) == "network_pass[]"))
-      {
+      }    if ((server.argName(i) == "network_pass") || (server.argName(i) == "network_pass[]")) {
         wifi_cfg[pass_cnt].password = (String)server.arg(i);
         pass_cnt++;
       }
@@ -305,11 +265,9 @@ void main_config()
     saveConfigWiFi();
   }
 
-  if (server.hasArg("name"))
-  {
+  if (server.hasArg("name")) {
     config.temp_interval = StringToInt(server.arg("temp_interval"));
-    if (config.temp_interval < 3)
-    {
+    if (config.temp_interval < 3) {
       config.temp_interval = 3;
     }
 
@@ -324,8 +282,7 @@ void main_config()
   }
 
 #ifdef ESP_auth_def
-  if (server.hasArg("www_login"))
-  {
+  if (server.hasArg("www_login")) {
     config.www_login = StringToCharH(server.arg("www_login"));
     config.www_password = StringToCharH(server.arg("www_password"));
     saveConfig();
@@ -340,8 +297,7 @@ void main_config()
   JsonArray data_ssid = configJSON.createNestedArray("network");
   JsonArray data_pass = configJSON.createNestedArray("network_pass");
 
-  for (int i = 0; i < wifi_cnt; i++)
-  {
+  for (int i = 0; i < wifi_cnt; i++) {
     data_ssid.add(wifi_cfg[i].ssid);
     data_pass.add(wifi_cfg[i].password);
   }

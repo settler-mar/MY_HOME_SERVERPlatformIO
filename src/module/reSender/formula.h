@@ -1,10 +1,8 @@
-class RSFormulaModel : public ReSenderMod
-{
+class RSFormulaModel : public ReSenderMod {
 public:
   RSFormulaModel(String _addr, byte i, byte _mode) : ReSenderMod(_addr, i, _mode) {
     name = "formula";
-  }
-  void _dataIn(String val_s);
+  }void _dataIn(String val_s);
   void _setParams(String param);
   String _getParams();
 
@@ -19,15 +17,13 @@ private:
   long d = 0;
 };
 
-bool RSFormulaModel::_isIntParam(String name)
-{
+bool RSFormulaModel::_isIntParam(String name) {
   if (name == "mode")
     return true;
   return false;
 }
 
-bool RSFormulaModel::_isFloatParam(String name)
-{
+bool RSFormulaModel::_isFloatParam(String name) {
   if (name == "a")
     return true;
   if (name == "b")
@@ -39,8 +35,7 @@ bool RSFormulaModel::_isFloatParam(String name)
   return false;
 }
 
-void RSFormulaModel::_setParams(String param)
-{
+void RSFormulaModel::_setParams(String param) {
   DynamicJsonDocument r(2048);
   deserializeJson(r, param);
   loadInt(mode, "mode", r);
@@ -50,8 +45,7 @@ void RSFormulaModel::_setParams(String param)
   loadFloat(d, "d", r);
 }
 
-String RSFormulaModel::_getParams()
-{
+String RSFormulaModel::_getParams() {
   DynamicJsonDocument r(2048);
   varToDict(mode, "mode", r);
   varToDict(a, "a", r);
@@ -64,13 +58,12 @@ String RSFormulaModel::_getParams()
   return out;
 }
 
-void RSFormulaModel::_dataIn(String val_s)
-{
+void RSFormulaModel::_dataIn(String val_s) {
   double x = StringToWord(val_s);
   if (mode == 0)
     x = a * x * x * x + b * x * x + c * x + d;
-  elif (mode == 1)
-      x = a / (b * x + c) + d;
+  elif(mode == 1)
+    x = a / (b * x + c) + d;
 
   send(addr_out, String(x));
 }

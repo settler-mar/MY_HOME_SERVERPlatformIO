@@ -1,13 +1,12 @@
 #include <FastLED.h>
 
-class WS_INDICATOR : public BaseModule
-{
+class WS_INDICATOR : public BaseModule {
 public:
   WS_INDICATOR(String _name = "ws didgi");
   void loop();
-  void menuItem(JsonDocument &root);
+  void menuItem(JsonDocument& root);
   bool config_http(String url);
-  void val(JsonDocument &root);
+  void val(JsonDocument& root);
   void dataIn(String, String, String, byte);
   String get_name() { return url; };
 
@@ -35,27 +34,22 @@ private:
   byte nead_redraw = 0;
 };
 
-WS_INDICATOR::WS_INDICATOR(String _name)
-{
+WS_INDICATOR::WS_INDICATOR(String _name) {
   name = _name;
 
   configJson();
   load();
-  for (byte i = 0; i < WS_INDICATOR_LESD; i++)
-  {
+  for (byte i = 0; i < WS_INDICATOR_LESD; i++) {
     color[i] = 0;
     br[i] = 0;
-  }
-  init();
+  }init();
 
   redraw();
 }
 
-void WS_INDICATOR::configJson()
-{
+void WS_INDICATOR::configJson() {
   File configFile = FileFS.open("/pages_base/ws_indicator.json", "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open json file");
     return;
   }
@@ -71,29 +65,22 @@ void WS_INDICATOR::configJson()
   JSON["url"] = "/" + url;
 
   configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open JSON file for writing");
     return;
-  }
-  serializeJson(JSON, configFile);
+  }serializeJson(JSON, configFile);
   return;
 }
 
-void WS_INDICATOR::redraw()
-{
-  for (byte i = 0; i < WS_INDICATOR_LESD; i++)
-  {
+void WS_INDICATOR::redraw() {
+  for (byte i = 0; i < WS_INDICATOR_LESD; i++) {
     leds[i] = color_wheel_br(color[i], br[i]);
-  }
-  FastLED.show();
+  }FastLED.show();
 }
 
-void WS_INDICATOR::load()
-{
+void WS_INDICATOR::load() {
   File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open WS-DIDGI config file for reding");
     return;
   }
@@ -102,8 +89,7 @@ void WS_INDICATOR::load()
 
   String line = configFile.readStringUntil('\n');
   deserializeJson(root, line);
-  if (root.isNull())
-  {
+  if (root.isNull()) {
     to_debug(3, "WS didgi read cofig", "parseObject() failed");
     return;
   }
@@ -112,8 +98,7 @@ void WS_INDICATOR::load()
   loadStr(addr_br, "addr_br", root);
 }
 
-bool WS_INDICATOR::save(boolean nead_init)
-{
+bool WS_INDICATOR::save(boolean nead_init) {
   DynamicJsonDocument root(1024);
 
   //генерируем массив
@@ -121,27 +106,22 @@ bool WS_INDICATOR::save(boolean nead_init)
   varToDict(addr_br, "addr_br", root);
 
   File configFile = FileFS.open("/config/" + url + ".json", "w");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open config file for writing");
     return false;
   }
-  else
-  {
+  else {
     serializeJson(root, configFile);
     configFile.close();
   }
 
-  if (nead_init)
-  {
+  if (nead_init) {
     init();
-  }
-  redraw();
+  }redraw();
   return true;
 }
 
-void WS_INDICATOR::init()
-{
+void WS_INDICATOR::init() {
   subscribe_value(addr_br);
   subscribe_value(addr_color);
 
@@ -155,32 +135,27 @@ void WS_INDICATOR::init()
   FastLED.setBrightness(255);
 }
 
-void WS_INDICATOR::loop()
-{
-  if (nead_redraw)
-  {
+void WS_INDICATOR::loop() {
+  if (nead_redraw) {
     nead_redraw--;
     if (nead_redraw == 0)
       redraw();
   }
 }
 
-void WS_INDICATOR::menuItem(JsonDocument &root)
-{
+void WS_INDICATOR::menuItem(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["url"] = "/#" + url;
 }
 
-bool WS_INDICATOR::config_http(String url_)
-{
+bool WS_INDICATOR::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("color_addr"))
-  {
+  if (server.hasArg("color_addr")) {
     addr_color = server.arg("color_addr");
     addr_br = server.arg("addr_br");
   }
@@ -189,17 +164,14 @@ bool WS_INDICATOR::config_http(String url_)
   root["color_addr"] = addr_color;
   root["addr_br"] = addr_br;
 
-  if (server.hasArg("color_addr"))
-  {
-    if (save(true))
-    {
+  if (server.hasArg("color_addr")) {
+    if (save(true)) {
       root["msg"] = "Data updated.";
     }
-    else
-    {
+    else {
       root["err"] = "Data updated error.";
-    }
-  }
+    }  
+}
 
   String out;
   serializeJson(root, out);
@@ -207,27 +179,23 @@ bool WS_INDICATOR::config_http(String url_)
   return true;
 }
 
-void WS_INDICATOR::val(JsonDocument &root)
-{
+void WS_INDICATOR::val(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["href"] = "/#" + url;
 
   JsonArray array2 = data.createNestedArray("data");
 
-  for (byte i = 0; i < WS_INDICATOR_LESD; i++)
-  {
-    {
+  for (byte i = 0; i < WS_INDICATOR_LESD; i++) {    
+{
       JsonObject data = array2.createNestedObject();
       data["code"] = url + ".color." + String(i);
       data["type"] = "out.color";
       data["val"] = color[i];
       data["mqtt"] = addr_color + "." + String(i);
-    }
-  }
-  for (byte i = 0; i < WS_INDICATOR_LESD; i++)
-  {
-    {
+    }  
+}for (byte i = 0; i < WS_INDICATOR_LESD; i++) {    
+{
       JsonObject data = array2.createNestedObject();
       data["code"] = url + ".br." + String(i);
       data["type"] = "out.analog";
@@ -235,25 +203,22 @@ void WS_INDICATOR::val(JsonDocument &root)
       data["min"] = 0;
       data["max"] = 255;
       data["mqtt"] = addr_br + "." + String(i);
-    }
-  }
+    }  
+}
 }
 
-void WS_INDICATOR::dataIn(String addr, String val, String addr08, byte j)
-{
+void WS_INDICATOR::dataIn(String addr, String val, String addr08, byte j) {
   if (j > WS_INDICATOR_LESD)
     return;
 
-  if (addr08 == "l" + url + ".color" or addr08 == addr_color)
-  {
+  if (addr08 == "l" + url + ".color" or addr08 == addr_color) {
     color[j] = StringToInt(val);
     if (!nead_redraw)
       nead_redraw = 3;
     return;
   }
 
-  if (addr08 == "l" + url + ".br" or addr08 == addr_br)
-  {
+  if (addr08 == "l" + url + ".br" or addr08 == addr_br) {
     br[j] = StringToInt(val);
     if (!nead_redraw)
       nead_redraw = 3;
@@ -261,8 +226,7 @@ void WS_INDICATOR::dataIn(String addr, String val, String addr08, byte j)
   }
 }
 
-void WS_INDICATOR_Model_init()
-{
+void WS_INDICATOR_Model_init() {
 #ifdef WS_INDICATOR_NAME
   addModel(new WS_INDICATOR(WS_INDICATOR_NAME));
 #else

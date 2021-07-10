@@ -18,30 +18,28 @@ RDSParser rds;
 String rds_name = "-";
 
 void RDS_process(uint16_t block1, uint16_t block2, uint16_t block3, uint16_t block4);
-void DisplayServiceName(char *name);
+void DisplayServiceName(char* name);
 
-class RADIO_Model : public BaseModule
-{
+class RADIO_Model : public BaseModule {
 public:
   RADIO_Model(String _name = "Radio");
   void loop();
-  void menuItem(JsonDocument &root);
+  void menuItem(JsonDocument& root);
   bool config_http(String url);
-  void val(JsonDocument &root);
+  void val(JsonDocument& root);
   void dataIn(String, String);
   String get_name() { return url; };
 
-  void sendName(String name)
-  {
+  void sendName(String name) {
     ModelSetLocalStart(url + ".rds", name);
     pub_value(addr_rds, name);
   }
 
 private:
-#ifdef radio == 1
+#if radio == 1
   SI4703 radio_;
 #endif
-#ifdef radio == 2
+#if radio == 2
   TEA5767 radio_;
 #endif
 
@@ -67,8 +65,7 @@ private:
   byte volume = 2;
 };
 
-void RADIO_Model::scan()
-{
+void RADIO_Model::scan() {
   RADIO_INFO ri;
   Serial.println("Scanning all available frequencies... (1)");
   float fSave = radio_.getFrequency();
@@ -77,14 +74,12 @@ void RADIO_Model::scan()
   char sFreq[12];
 
   // start Simple Scan: all channels
-  while (f <= fMax)
-  {
+  while (f <= fMax) {
     radio_.setFrequency(f);
     delay(80);
 
     radio_.getRadioInfo(&ri);
-    if (ri.tuned)
-    {
+    if (ri.tuned) {
       radio_.formatFrequency(sFreq, sizeof(sFreq));
       Serial.print(sFreq);
       Serial.print(' ');
@@ -105,8 +100,7 @@ void RADIO_Model::scan()
   Serial.println();
 }
 
-RADIO_Model::RADIO_Model(String _name)
-{
+RADIO_Model::RADIO_Model(String _name) {
   name = _name;
 
   //scan();
@@ -118,25 +112,21 @@ RADIO_Model::RADIO_Model(String _name)
   rds.attachServicenNameCallback(DisplayServiceName);
 }
 
-boolean RADIO_Model::configJson()
-{
+boolean RADIO_Model::configJson() {
   tryLoad("BUTTON page", baseJson, JSON, 2024);
 
   JSON["title"] = name;
   JSON["url"] = "/" + url;
 
   configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open JSON file for writing");
     return false;
-  }
-  serializeJson(JSON, configFile);
+  }serializeJson(JSON, configFile);
   return true;
 }
 
-boolean RADIO_Model::load()
-{
+boolean RADIO_Model::load() {
   tryLoad("RADIO load config", "/config/" + url + ".json", root, 1024);
 
   loadStr(addr_volume, "addr_volume", root);
@@ -149,8 +139,7 @@ boolean RADIO_Model::load()
   loadInt(volume, "volume", root);
 }
 
-bool RADIO_Model::save()
-{
+bool RADIO_Model::save() {
   DynamicJsonDocument root(1024);
   varToDict(addr_volume, "addr_volume", root);
   varToDict(addr_fre, "addr_fre", root);
@@ -167,8 +156,7 @@ bool RADIO_Model::save()
   return true;
 }
 
-void RADIO_Model::init()
-{
+void RADIO_Model::init() {
   // Initialize the Radio
   radio_.init();
 
@@ -184,10 +172,8 @@ void RADIO_Model::init()
   volume = radio_.getVolume();
 }
 
-void RADIO_Model::loop()
-{
-  if (fre_pre != fre)
-  {
+void RADIO_Model::loop() {
+  if (fre_pre != fre) {
     fre_pre = fre;
 
     RADIO_INFO info;
@@ -200,15 +186,13 @@ void RADIO_Model::loop()
 
 menuItemAdd(RADIO_Model)
 
-    bool RADIO_Model::config_http(String url_)
-{
+bool RADIO_Model::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("addr_volume"))
-  {
+  if (server.hasArg("addr_volume")) {
     addr_volume = server.arg("addr_volume");
     addr_fre = server.arg("addr_fre");
     addr_ctrl = server.arg("addr_ctrl");
@@ -229,18 +213,15 @@ menuItemAdd(RADIO_Model)
   varToDict(stereo, "stereo", root);
   varToDict(volume, "volume", root);
 
-  if (server.hasArg("addr_volume"))
-  {
-    if (!save())
-    {
+  if (server.hasArg("addr_volume")) {
+    if (!save()) {
       to_debug(3, "Failed to open config file for writing");
       root["err"] = "Data updated error.";
     }
-    else
-    {
+    else {
       root["msg"] = "Data updated.";
-    }
-  }
+    }  
+}
 
   String out;
   serializeJson(root, out);
@@ -248,13 +229,11 @@ menuItemAdd(RADIO_Model)
   return true;
 }
 
-void RADIO_Model::val(JsonDocument &root)
-{
+void RADIO_Model::val(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["href"] = "/#" + url;
   data["title"] = name;
   JsonArray array2 = data.createNestedArray("data");
-
   {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".f";
@@ -263,8 +242,7 @@ void RADIO_Model::val(JsonDocument &root)
     data["mqtt"] = addr_volume;
     data["min"] = radio_.getMinFrequency();
     data["max"] = radio_.getMaxFrequency();
-  }
-  {
+  } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".v";
     data["type"] = "out.analog";
@@ -272,8 +250,7 @@ void RADIO_Model::val(JsonDocument &root)
     data["mqtt"] = addr_fre;
     data["max"] = radio_.MAXVOLUME;
     data["min"] = 0;
-  }
-  {
+  } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".i";
     data["type"] = "in.text";
@@ -281,8 +258,7 @@ void RADIO_Model::val(JsonDocument &root)
     radio_.getRadioInfo(&info);
     data["val"] = (info.stereo ? " STEREO" : "  MONO ") + ("  RSSI: " + String(info.rssi) + "  SNR: " + info.snr);
     data["mqtt"] = addr_info;
-  }
-  {
+  } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".rds";
     data["type"] = "in.text";
@@ -291,64 +267,48 @@ void RADIO_Model::val(JsonDocument &root)
   }
 }
 
-void RADIO_Model::dataIn(String addr, String val)
-{
-  if (addr == "l" + url + ".f" or addr == addr_volume)
-  {
+void RADIO_Model::dataIn(String addr, String val) {
+  if (addr == "l" + url + ".f" or addr == addr_volume) {
     fre = StringToInt(val);
-    if (fre != radio_.getFrequency())
-    {
+    if (fre != radio_.getFrequency()) {
       radio_.setFrequency(fre);
       ModelSetLocalStart(url + ".f", radio_.getFrequency());
       save();
-    }
-  }
-  if (addr == "l" + url + ".v" or addr == addr_volume)
-  {
+    }  
+}if (addr == "l" + url + ".v" or addr == addr_volume) {
     volume = StringToInt(val);
-    if (volume != radio_.getVolume())
-    {
+    if (volume != radio_.getVolume()) {
       radio_.setVolume(volume);
       ModelSetLocalStart(url + ".v", radio_.getVolume());
       save();
     }
-  }
-  if (addr == "l" + url + ".c" or addr == addr_ctrl)
-  {
-    if (val == "0")
-    {
+  }if (addr == "l" + url + ".c" or addr == addr_ctrl) {
+    if (val == "0") {
       radio_.setMute(not radio_.getMute());
-    }
-    if (val == "1")
-    {
+    }  if (val == "1") {
       radio_.seekUp();
-    }
-    if (val == "2")
-    {
+    }  if (val == "2") {
       radio_.seekDown();
-    }
-  }
+    }  
+}
 }
 
-void RDS_process(uint16_t block1, uint16_t block2, uint16_t block3, uint16_t block4)
-{
+void RDS_process(uint16_t block1, uint16_t block2, uint16_t block3, uint16_t block4) {
   rds.processData(block1, block2, block3, block4);
 }
 
-RADIO_Model *RADIO_;
+RADIO_Model* RADIO_;
 
-void DisplayServiceName(char *name)
-{
+void DisplayServiceName(char* name) {
   rds_name = String(name);
   RADIO_->sendName(name);
 }
 
-void RADIO_init()
-{
+void RADIO_init() {
 #ifdef radio_name
-    RADIO_ = new RADIO_Model(radio_name));
+  RADIO_ = new RADIO_Model(radio_name));
 #else
   RADIO_ = new RADIO_Model();
 #endif
-    addModel(RADIO_);
+  addModel(RADIO_);
 }

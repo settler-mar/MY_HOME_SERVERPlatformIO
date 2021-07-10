@@ -17,14 +17,11 @@
 #include <WiFiMulti.h>
 WiFiMulti wifiMulti;
 
-String getChipId()
-{
+String getChipId() {
   uint32_t chipId = 0;
-  for (int i = 0; i < 17; i = i + 8)
-  {
+  for (int i = 0; i < 17; i = i + 8) {
     chipId |= ((ESP.getEfuseMac() >> (40 - i)) & 0xff) << i;
-  }
-  return (String)chipId;
+  }return (String)chipId;
 }
 
 #define getFlashSize() ESP.getFlashChipSize()
@@ -36,13 +33,13 @@ String getChipId()
   // The library will be depreciated after being merged to future major Arduino esp32 core release 2.x
   // At that time, just remove this library inclusion
   #include <LITTLEFS.h>              // https://github.com/lorol/LITTLEFS
-  
+
   FS* filesystem =      &LITTLEFS;
   #define FileFS        LITTLEFS
   #define FS_Name       "LittleFS"
 */
 #include <SPIFFS.h>
-FS *filesystem = &SPIFFS;
+FS* filesystem = &SPIFFS;
 #define FileFS SPIFFS
 #define FS_Name "SPIFFS"
 
@@ -86,8 +83,7 @@ FS *filesystem = &SPIFFS;
 #include <ESP8266mDNS.h>
 #include <ESP8266HTTPClient.h>
 
-String getChipId()
-{
+String getChipId() {
   return (String)(ESP.getChipId());
 }
 #define getFlashSize() (String) ESP.getFlashChipRealSize()
@@ -114,13 +110,5 @@ ESP8266WiFiMulti wifiMulti;
 
 #define set_host WiFi.hostname
 
-#define wdtFeed() ESP.wdtFeed()
+#define wdtFeed() ESP.wdtFeed();
 #endif
-
-#define GetMacAddress() WiFi.macAddress()
-String GetMacAddressL()
-{
-  String addr = GetMacAddress();
-  addr.replace(":", "");
-  return addr;
-}

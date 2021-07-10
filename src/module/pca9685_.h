@@ -2,14 +2,13 @@
 #define PCA9685_FULL_ON 0xFFF
 #define PCA9685_FULL_OFF 0x0
 
-class PCA9685Model : public BaseModule
-{
+class PCA9685Model : public BaseModule {
 public:
   PCA9685Model(uint8_t addr_, String name_ = "PCA9685");
   PCA9685Model(String name_ = "PCA9685");
-  void menuItem(JsonDocument &root);
+  void menuItem(JsonDocument& root);
   bool config_http(String url);
-  void val(JsonDocument &root);
+  void val(JsonDocument& root);
   void dataIn(String, String, String, byte);
   void loop();
   String get_name() { return url; };
@@ -51,22 +50,19 @@ private:
   String mqtt_d;
 };
 
-PCA9685Model::PCA9685Model(uint8_t addr_, String name_)
-{
+PCA9685Model::PCA9685Model(uint8_t addr_, String name_) {
   name = name_;
   addr = addr_;
   init();
 }
 
-PCA9685Model::PCA9685Model(String name_)
-{
+PCA9685Model::PCA9685Model(String name_) {
   name = name_;
   addr = 0x40;
   init();
 }
 
-void PCA9685Model::init()
-{
+void PCA9685Model::init() {
   url = "pca9685-" + PrintBytes(addr);
 
   PCA.resetDevices();
@@ -76,20 +72,17 @@ void PCA9685Model::init()
   mqtt_analog = "/home/" + url + "/analog";
   mqtt_d = "/home/" + url + "/d";
 
-  for (byte i = 0; i < 16; i++)
-  {
+  for (byte i = 0; i < 16; i++) {
     level[i] = 0;
     type[i] = 0;
-  }
-  configJson();
+  }configJson();
 
   load();
 
   subscribe_value(mqtt_analog + "/#");
   subscribe_value(mqtt_d + "/#");
 
-  for (byte i = 0; i < 16; i++)
-  {
+  for (byte i = 0; i < 16; i++) {
     servoSet(i, type[i]);
     PCA.setChannelPWM(i, PCA_uint_ANGLE_OFF[i]);
   };
@@ -97,11 +90,9 @@ void PCA9685Model::init()
   to_debug(2, "PCA9685(" + PrintBytes(addr) + ") init", String(name));
 }
 
-void PCA9685Model::configJson()
-{
+void PCA9685Model::configJson() {
   File configFile = FileFS.open(baseJson, "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open json file");
     return;
   }
@@ -117,61 +108,50 @@ void PCA9685Model::configJson()
   JSON["url"] = "/" + url;
 
   configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open JSON file for writing");
     return;
-  }
-  serializeJson(JSON, configFile);
+  }serializeJson(JSON, configFile);
   return;
 }
 
-void PCA9685Model::menuItem(JsonDocument &root)
-{
+void PCA9685Model::menuItem(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["url"] = "/#" + url;
 }
 
-void PCA9685Model::val(JsonDocument &root)
-{
+void PCA9685Model::val(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["href"] = "/#" + url;
   data["title"] = name;
   JsonArray array2 = data.createNestedArray("data");
 
   word val = 1;
-  for (int j = 0; j < 16; j++)
-  {
+  for (int j = 0; j < 16; j++) {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".d." + String(j);
     data["type"] = "out.didgi";
 
-    if (val & state)
-    {
+    if (val & state) {
       data["val"] = 255;
     }
-    else
-    {
+    else {
       data["val"] = 0;
-    }
-    data["mqtt"] = mqtt_d + "/" + String(j);
+    }  data["mqtt"] = mqtt_d + "/" + String(j);
     val = val * 2;
   }
 
   val = 1;
-  for (int j = 0; j < 16; j++)
-  {
+  for (int j = 0; j < 16; j++) {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".analog." + String(j);
     data["type"] = "out.analog";
 
-    if (val & state)
-    {
+    if (val & state) {
       data["val"] = level[j];
     }
-    else
-    {
+    else {
       data["val"] = 0;
     }
 
@@ -183,10 +163,8 @@ void PCA9685Model::val(JsonDocument &root)
   }
 }
 
-void PCA9685Model::servoSet(byte i, byte j)
-{
-  switch (j)
-  {
+void PCA9685Model::servoSet(byte i, byte j) {
+  switch (j) {
   // PCA_uint_ANGLE  PCA_uint_ANGLE_MIN  PCA_uint_ANGLE_MAX  MODE
   case 0:
     servoSet(i, 4095, 0, 4095, 0);
@@ -217,8 +195,7 @@ void PCA9685Model::servoSet(byte i, byte j)
 }
 
 // установка параметров для сервопривода
-void PCA9685Model::servoSet(byte i, word j, word a, word b, byte o)
-{
+void PCA9685Model::servoSet(byte i, word j, word a, word b, byte o) {
   //uint8_t k=i;
   //if(i>=16||j==0||j>360||a>4095||b>4095||b==0){return;} 	//	игнорируем команду
   byte n = i;
@@ -228,12 +205,10 @@ void PCA9685Model::servoSet(byte i, word j, word a, word b, byte o)
   PCA_uint_ANGLE_MAX[n] = b;
   PCA_uint_ANGLE_OFF[n] = o;
   level[n] = j / 2;
-  //}
-  // применяем значения максимального угла поворота и коэффициентов заполнения для крайних положений сервопривода
+  //}// применяем значения максимального угла поворота и коэффициентов заполнения для крайних положений сервопривода
 }
 
-void PCA9685Model::updateOutPin(byte j, String val_s)
-{
+void PCA9685Model::updateOutPin(byte j, String val_s) {
   word v = StringToWord(val_s);
   if (v < 0)
     v = 0;
@@ -241,18 +216,15 @@ void PCA9685Model::updateOutPin(byte j, String val_s)
     v = PCA_uint_ANGLE[j];
   ModelSetLocalStart(url + ".analog." + String(j), v);
 
-  if (PCA_uint_ANGLE_OFF[j] & 2)
-  {
+  if (PCA_uint_ANGLE_OFF[j] & 2) {
     v = PCA_uint_ANGLE[j] - v;
-  }
-  //to_debug(3,"updateOutPin "+String(j));
+  }//to_debug(3,"updateOutPin "+String(j));
   level[j] = v;
   //Serial.println(level[j]);
   updateOutPin(j);
 }
 
-void PCA9685Model::updateOutPin(byte j)
-{
+void PCA9685Model::updateOutPin(byte j) {
   //to_debug(3,"Set servo val_ "+String(j));
   word v = mapW(level[j], 0, PCA_uint_ANGLE[j], PCA_uint_ANGLE_MIN[j], PCA_uint_ANGLE_MAX[j]);
   //Serial.println(level[j]);
@@ -261,25 +233,19 @@ void PCA9685Model::updateOutPin(byte j)
   ModelSetLocalStart(url + ".d." + String(j), 255);
   ModelSetLocalStart(url + ".analog." + String(j), level[j]);
   word s = 1;
-  if (j > 0)
-  {
+  if (j > 0) {
     s = s >> j;
-  }
-  state = state | s;
+  }state = state | s;
 
   PCA.setChannelPWM(j, v);
   timer[j] = 0;
 }
 
-void PCA9685Model::updateOutSt(byte j, String val_s)
-{
+void PCA9685Model::updateOutSt(byte j, String val_s) {
   word s = 1;
-  if (j > 0)
-  {
+  if (j > 0) {
     s = s >> j;
-  }
-  if (val_s == "0")
-  {
+  }if (val_s == "0") {
     s = ~s;
     state = state & s;
     s = PCA_uint_ANGLE_OFF[j] & 1 ? PCA9685_MAX_VALUE : PCA9685_FULL_OFF;
@@ -288,23 +254,19 @@ void PCA9685Model::updateOutSt(byte j, String val_s)
     //PCA.getPin(j).setValueAndWrite(s);
     PCA.setChannelPWM(j, s);
   }
-  else
-  {
+  else {
     state = state | s;
     s = PCA_uint_ANGLE_OFF[j] & 1 ? PCA9685_MAX_VALUE : PCA9685_FULL_OFF;
-    if (s == level[j])
-    {
+    if (s == level[j]) {
       level[j] = (PCA_uint_ANGLE_MIN[j], PCA_uint_ANGLE_MAX[j]) / 2;
-    }
-    s = level[j];
+    }  s = level[j];
     ModelSetLocalStart(url + ".d." + String(j), 255);
     ModelSetLocalStart(url + ".analog." + String(j), level[j]);
     updateOutPin(j);
   }
 }
 
-void PCA9685Model::dataIn(String addr, String val, String addr08, byte j)
-{
+void PCA9685Model::dataIn(String addr, String val, String addr08, byte j) {
   //to_debug(3,"Set servo val "+addr08,val_s);
   if (addr08 == "l" + url + ".analog")
     updateOutPin(j, val);
@@ -316,15 +278,13 @@ void PCA9685Model::dataIn(String addr, String val, String addr08, byte j)
     updateOutSt(j, val);
 }
 
-bool PCA9685Model::config_http(String url_)
-{
+bool PCA9685Model::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("id"))
-  {
+  if (server.hasArg("id")) {
     mqtt_analog = server.arg("mqtt_analog");
     mqtt_d = server.arg("mqtt_d");
 
@@ -333,25 +293,19 @@ bool PCA9685Model::config_http(String url_)
 
     byte temp_cnt = 0;
     mode = 0;
-    if (server.hasArg("type_mode"))
-    {
+    if (server.hasArg("type_mode")) {
       mode = StringToInt(server.arg("type_mode"));
     }
 
-    for (uint8_t i = 0; i < server.args(); i++)
-    {
-      if (server.argName(i) == "type_type[]")
-      {
+    for (uint8_t i = 0; i < server.args(); i++) {
+      if (server.argName(i) == "type_type[]") {
         type[temp_cnt] = StringToInt(server.arg(i));
         temp_cnt++;
-      }
-      if (server.argName(i) == "type_mode[]")
-      {
+      }    if (server.argName(i) == "type_mode[]") {
         mode = mode + StringToInt(server.arg(i));
       }
-    }
-    root["mode"] = mode;
-    //type[mode]=mode;
+    }  root["mode"] = mode;
+//type[mode]=mode;
   }
 
   root["mqtt_analog"] = mqtt_analog;
@@ -359,22 +313,18 @@ bool PCA9685Model::config_http(String url_)
 
   JsonArray data_t = root.createNestedArray("type");
   word val = 1;
-  for (int j = 0; j < 16; j++)
-  {
+  for (int j = 0; j < 16; j++) {
     data_t.add(type[j]);
     servoSet(j, type[j]);
   }
 
-  if (server.hasArg("id"))
-  {
+  if (server.hasArg("id")) {
     File configFile = FileFS.open("/config/" + url + ".json", "w");
-    if (!configFile)
-    {
+    if (!configFile) {
       to_debug(3, "Failed to open config file for writing");
       root["err"] = "Data updated error.";
     }
-    else
-    {
+    else {
       serializeJson(root, configFile);
       configFile.close();
       root["msg"] = "Data updated.";
@@ -383,8 +333,7 @@ bool PCA9685Model::config_http(String url_)
 
   JsonArray data_tp = root.createNestedArray("type_type");
   val = 1;
-  for (int j = 0; j < 16; j++)
-  {
+  for (int j = 0; j < 16; j++) {
     data_tp.add(type[j]);
   }
 
@@ -394,13 +343,10 @@ bool PCA9685Model::config_http(String url_)
 
   JsonArray data3 = root.createNestedArray("type_mode");
   val = 1;
-  for (int j = 0; j < 16; j++)
-  {
-    if (val & mode)
-    {
+  for (int j = 0; j < 16; j++) {
+    if (val & mode) {
       data3.add(val);
-    }
-    val = val * 2;
+    }  val = val * 2;
   }
 
   String out;
@@ -409,21 +355,18 @@ bool PCA9685Model::config_http(String url_)
   return true;
 }
 
-void PCA9685Model::load()
-{
+void PCA9685Model::load() {
   DynamicJsonDocument root(1024);
 
   File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile)
-  {
+  if (!configFile) {
     to_debug(3, "Failed to open PCA9685 config file for reding");
     return;
   }
 
   String line = configFile.readStringUntil('\n');
   deserializeJson(root, line);
-  if (root.isNull())
-  {
+  if (root.isNull()) {
     to_debug(3, "PCA9685 read cofig", "parseObject() failed");
     return;
   }
@@ -431,45 +374,37 @@ void PCA9685Model::load()
   mqtt_analog = root["mqtt_analog"].as<String>();
   mqtt_d = root["mqtt_d"].as<String>();
 
-  for (int j = 0; j < 16; j++)
-  {
+  for (int j = 0; j < 16; j++) {
     type[j] = StringToInt(root["type"][j]);
   }
 
   mode = StringToWord(root["mode"]);
 }
 
-void PCA9685Model::loop()
-{
+void PCA9685Model::loop() {
   if (mode == 0)
     return;
   word t = mode;
   word val = 1;
-  for (byte j = 0; j < 16; j++)
-  {
-    if (val & t)
-    {
+  for (byte j = 0; j < 16; j++) {
+    if (val & t) {
       timer[j]++;
-      if (timer[j] >= pulse_perion)
-      {
+      if (timer[j] >= pulse_perion) {
         timer[j] = 0;
         updateOutSt(j, "0");
       }
-    }
-    val = val * 2;
+    }  val = val * 2;
   }
 }
 
-void PCA9685Model_init()
-{
+void PCA9685Model_init() {
   constexpr uint8_t PCA9685_[] = PCA9685_ADDR;
 #ifdef PCA9685_NAME
   const String NAME_[] = PCA9685_NAME;
 #endif
 
   int cnt = COUNT(PCA9685_);
-  for (int i = 0; i < cnt; i++)
-  {
+  for (int i = 0; i < cnt; i++) {
 #ifdef PCA9685_NAME
     addModel(new PCA9685Model(PCA9685_[i], NAME_[i]));
 #else
