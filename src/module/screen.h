@@ -18,12 +18,10 @@ class SCREEN : public BaseModule {
 public:
   SCREEN(String _name = "Screen");
   void loop();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
   void dataIn(String, String);
   void initAddrArhive();
-  String get_name() { return url; };
 
 private:
   SCREEN_TYPE u8g2 = SCREEN_DISPLAY;
@@ -54,9 +52,6 @@ private:
 
   void progressbar(int x, int y, int w, int h, float value);
   void progressbar(int x, int y, int w, int h, float minVal, float maxVal, float value);
-
-  String url = "screen";
-  String name;
 
   int Height = 0;
   int Width = 0;
@@ -89,6 +84,7 @@ private:
 
 SCREEN::SCREEN(String _name) {
   name = _name;
+  url = "screen";
 
   configJson();
   load();
@@ -120,8 +116,8 @@ void SCREEN::addAddr(String addr) {
   for (int i = 0; i < addr_count; i++) {
     if (screen_addr[i] == addr) {
       return;
-    }  
-}screen_addr[addr_count] = addr;
+    }
+  }screen_addr[addr_count] = addr;
   addr_count++;
   return;
 }
@@ -290,9 +286,9 @@ void SCREEN::loadScreen(String name) {
       step[j] = 10;
       cmdStr[j] = "";
       cmdVal[j] = "";
-    }  
-}//StaticJsonBuffer<200> jsonBuffer;
-//addrInScreen = jsonBuffer.createNestedArray();
+    }
+  }//StaticJsonBuffer<200> jsonBuffer;
+  //addrInScreen = jsonBuffer.createNestedArray();
 
   File configFile = FileFS.open("/screen/" + name + ".json", "r");
   if (!configFile) {
@@ -324,8 +320,8 @@ void SCREEN::loadScreen(String name) {
       else {
         cmd[i] = "";
       }
-    }  
-}
+    }
+  }
 
   if (!JSON.containsKey("fullscreen") || !JSON["fullscreen"]) {
     File configFile = FileFS.open("/screen/global.json", "r");
@@ -343,8 +339,8 @@ void SCREEN::loadScreen(String name) {
 
       JsonVariant data = JSON["data"];
       renderJson(data);
-    }  
-}
+    }
+  }
   else {
     titleH = 0;
   }
@@ -564,8 +560,8 @@ void SCREEN::renderJson(JsonVariant& array) {
       float v = StringToFloat(value);
       progressbar(x, y, w, h, minVal, maxVal, v);
       continue;
-    }  
-}
+    }
+  }
 }
 
 void SCREEN::gauge(uint8_t x, uint8_t y, uint8_t r, float minVal, float maxVal, float value, int a, int a1, int mode) {
@@ -650,14 +646,14 @@ void SCREEN::gauge(uint8_t x, uint8_t y, uint8_t r, float degrees, float a, floa
 
         u8g2.drawLine(x1, y1, x2, y2);
       }
-    }  
-}
+    }
+  }
 
   if (mode & 128) {
     for (int i = 1; i < 6; i++) {
       drawArc(x, y, r - i, a, degrees);
-    }  
-}
+    }
+  }
 
   if (mode & 256) {
     drawDisc(x, y, r - 2, a, degrees);
@@ -902,8 +898,8 @@ void SCREEN::drowMenu(JsonVariant& menu, bool isMenu) {
 
     if (isMenu and pageI == i and pageI != pageI_last) {
       setParamBtn(0, selEl, item);
-    }  
-}pageI_last = pageI;
+    }
+  }pageI_last = pageI;
 }
 
 void SCREEN::setParamBtn(byte i, byte selEl, JsonObject& item) {
@@ -972,22 +968,16 @@ void SCREEN::loop() {
     neadRedraw--;
     if (neadRedraw == 0) {
       loadScreen(lastScreen);
-    }  
-}
+    }
+  }
 
   if (standby_time > 0 and lastScreen != standby_screen) {
     standby_timer--;
     if (standby_timer == 0) {
       Serial.println("load standby_screen");
       loadScreen(standby_screen);
-    }  
-}
-}
-
-void SCREEN::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
+    }
+  }
 }
 
 bool SCREEN::config_http(String url_) {
@@ -1032,8 +1022,8 @@ bool SCREEN::config_http(String url_) {
     }
     else {
       root["err"] = "Data updated error.";
-    }  
-}
+    }
+  }
 
   String out;
   serializeJson(root, out);
@@ -1074,8 +1064,8 @@ void SCREEN::dataIn(String addr, String val) {
     if (screen_addr[i] == addr) {
       neadRedraw = 2;
       return;
-    }  
-}
+    }
+  }
 }
 
 void SCREEN_Model_init() {

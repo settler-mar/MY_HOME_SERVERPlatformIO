@@ -2,7 +2,8 @@ class RSFadeModel : public ReSenderMod {
 public:
   RSFadeModel(String _addr, byte i, byte _mode) : ReSenderMod(_addr, i, _mode) {
     name = "fade";
-  }void _dataIn(String val_s);
+  }
+  void _dataIn(String val_s);
   void _setParams(String param);
   String _getParams();
 
@@ -60,8 +61,8 @@ void RSFadeModel::_dataIn(String val_s) {
     }
     else {
       values_param = param;
-    }  
-}active = true;
+    }
+  }active = true;
 }
 
 void RSFadeModel::loop() {

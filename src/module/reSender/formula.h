@@ -2,7 +2,8 @@ class RSFormulaModel : public ReSenderMod {
 public:
   RSFormulaModel(String _addr, byte i, byte _mode) : ReSenderMod(_addr, i, _mode) {
     name = "formula";
-  }void _dataIn(String val_s);
+  }
+  void _dataIn(String val_s);
   void _setParams(String param);
   String _getParams();
 

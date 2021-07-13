@@ -42,10 +42,8 @@ class EncoderMY : public BaseModule {
 public:
   EncoderMY(EncoderMY_STRUCT, byte num);
   void loopFast();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
-  String get_name() { return url; };
 
 private:
   void configJson();
@@ -54,8 +52,6 @@ private:
   //Encoder enc;
 
   String baseJson = "/pages_base/encoder.json";
-  String name;
-  String url;
 
   String mqtt_left = "m/encoder/left";
   String mqtt_right = "m/encoder/right";
@@ -168,12 +164,6 @@ void EncoderMY::loopFast() {
         prewVal = 255;
     }
   }
-}
-
-void EncoderMY::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
 }
 
 bool EncoderMY::config_http(String url_) {

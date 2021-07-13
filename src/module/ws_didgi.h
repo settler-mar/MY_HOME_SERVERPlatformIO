@@ -5,11 +5,9 @@ class WS_DIDGI : public BaseModule {
 public:
   WS_DIDGI(String _name = "ws didgi");
   void loop();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
   void dataIn(String, String);
-  String get_name() { return url; };
 
 private:
   void dotUpdate();
@@ -24,9 +22,6 @@ private:
   void redraw();
 
   void displaySegments(int startindex, int number);
-
-  String url = "ws-didgi";
-  String name;
 
   int color = 0;
   String value = "----";
@@ -48,6 +43,7 @@ private:
 
 WS_DIDGI::WS_DIDGI(String _name) {
   name = _name;
+  url = "ws-didgi";
 
   configJson();
   load();
@@ -105,8 +101,8 @@ void WS_DIDGI::dotUpdate() {
     else {
       leds[14] = 0;
       leds[15] = 0;
-    }  
-}
+    }
+  }
   else {
     if (t == 0) {
       leds[14] = colorRGB;
@@ -121,8 +117,8 @@ void WS_DIDGI::dotUpdate() {
     else {
       leds[14] = 0;
       leds[15] = colorRGB;
-    }  
-}
+    }
+  }
 
   dot_stat = not dot_stat;
   ModelSetLocalStart(url + ".dot_st", dot_stat);
@@ -274,14 +270,8 @@ void WS_DIDGI::loop() {
     dot_time--;
     if (dot_time == 0) {
       dotUpdate();
-    }  
-}
-}
-
-void WS_DIDGI::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
+    }
+  }
 }
 
 bool WS_DIDGI::config_http(String url_) {
@@ -320,8 +310,8 @@ bool WS_DIDGI::config_http(String url_) {
     }
     else {
       root["err"] = "Data updated error.";
-    }  
-}
+    }
+  }
 
   String out;
   serializeJson(root, out);

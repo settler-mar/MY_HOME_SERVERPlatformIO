@@ -1,32 +1,34 @@
 class BaseModule {
 public:
-  virtual void loop() {}virtual void loopFast() {}virtual void loopSecond() {}virtual boolean sensor() { return false; }virtual void menuItem(JsonDocument& root);
-  virtual bool config_http(String url);
-  virtual bool json(String url) { return false; }virtual void val(JsonDocument& root);
-  virtual void mqttIn(String, String, byte, String);
+  virtual void loop() {};
+  virtual void loopFast() {};
+  virtual void loopSecond() {};
+  virtual boolean sensor() { return false; };
+  virtual void menuItem(JsonDocument& root) {
+    JsonObject data = root.createNestedObject();
+    data["title"] = name;
+    data["url"] = "/#" + url;
+  };
+  virtual bool config_http(String url) {return false;};
+  virtual bool json(String url) { return false; };
+  virtual void val(JsonDocument& root) {};
+  virtual void mqttIn(String, String, byte, String) {};
 
   virtual void dataIn(String, String) {};
   virtual void dataIn(String, String, String, byte) {};
 
-  virtual String get_name() { return "NONAME"; };
-
-  BaseModule* next() { return _next; }void next(BaseModule* r) { _next = r; }
-
   virtual void initAddrArhive() {};
+
+  String get_name() { return url; };
+  BaseModule* next() { return _next; }void next(BaseModule* r) { _next = r; }
 
 private:
   BaseModule* _next = nullptr;
-};
 
-bool BaseModule::config_http(String url) {
-  return false;
-}
-void BaseModule::mqttIn(String mqtt, String mqtt08, byte index, String val) {
-  return;
-}
-void BaseModule::val(JsonDocument& root) {
-  return;
-}
+protected:
+  String name = "NONAME";
+  String url = "";
+};
 
 void addModel(BaseModule* model) {
   to_debug(3, "add model", model->get_name());

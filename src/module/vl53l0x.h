@@ -4,10 +4,8 @@ class VL53L0X_Model : public BaseModule {
 public:
   VL53L0X_Model(String _name = "VL53L0X");
   boolean sensor();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
-  String get_name() { return url; };
 
 private:
   unsigned long prev_period;
@@ -20,9 +18,6 @@ private:
 
   String baseJson = "/pages_base/vl53l.json";
 
-  String url = "vl53l0x";
-  String name;
-
   uint32_t value = 0;
   int interval = 3;
 
@@ -31,6 +26,7 @@ private:
 
 VL53L0X_Model::VL53L0X_Model(String _name) {
   name = _name;
+  url = "vl53l0x";
 
   configJson();
   load();
@@ -107,8 +103,6 @@ boolean VL53L0X_Model::sensor() {
   }return true;
 }
 
-menuItemAdd(VL53L0X_Model)
-
 bool VL53L0X_Model::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
@@ -130,8 +124,8 @@ bool VL53L0X_Model::config_http(String url_) {
     }
     else {
       root["msg"] = "Data updated.";
-    }  
-}
+    }
+  }
 
   root["val"] = value;
   root["local_name"] = url;

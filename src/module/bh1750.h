@@ -3,10 +3,8 @@ public:
   BH1750Model(uint8_t addr_, String name_ = "BH1750");
   BH1750Model(String name_ = "BH1750");
   boolean sensor();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
-  String get_name() { return url; };
 
 private:
   unsigned long prev_period;
@@ -14,8 +12,6 @@ private:
   void init();
   String baseJson = "/pages_base/bh1750.json";
   uint8_t addr;
-  String name;
-  String url;
 
   uint16_t lux = 0;
 
@@ -152,12 +148,6 @@ boolean BH1750Model::sensor() {
     pub_value(mqtt, String(lux));
   }ModelSetLocalStart(url, lux);
   return true;
-}
-
-void BH1750Model::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
 }
 
 void BH1750Model::val(JsonDocument& root) {

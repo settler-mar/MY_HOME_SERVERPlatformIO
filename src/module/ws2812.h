@@ -10,11 +10,9 @@ class WS2812Model : public BaseModule {
 public:
   WS2812Model(uint8_t p, String name_ = "WS2812");
   void loopFast();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
   void dataIn(String, String);
-  String get_name() { return url; };
 
 private:
   Adafruit_NeoPixel pixels = Adafruit_NeoPixel(100, 0, NEO_GRB + NEO_KHZ800);
@@ -43,8 +41,6 @@ private:
 
   String baseJson = "/pages_base/ws2812.json";
   uint8_t pin;
-  String name;
-  String url;
 
   float DK;
 
@@ -176,8 +172,8 @@ void WS2812Model::setPixelColor(int i, uint32_t color) {
     for (int j = 1; j < led_z; j++) {
       i++;
       pixels.setPixelColor(i % led_cnt, color);
-    }  
-}
+    }
+  }
 }
 
 void WS2812Model::init() {
@@ -457,12 +453,6 @@ void WS2812Model::dataIn(String addr, String val) {
 
 void WS2812Model::testInData(String addr, String val) {
   //дописать обработчик входящих данных
-}
-
-void WS2812Model::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
 }
 
 void WS2812Model::val(JsonDocument& root) {

@@ -16,12 +16,10 @@ public:
   GPIO_EXP_Model();
 #endif
   void loop();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
 
   void dataIn(String, String, String, byte);
-  String get_name() { return url; };
 
 private:
   void startupInit();
@@ -42,8 +40,6 @@ private:
   byte type;
   String baseJson = "/pages_base/gpio.json";
   uint8_t addr;
-  String name;
-  String url;
 
   byte pin_cnt;
   word role = 255;
@@ -463,12 +459,6 @@ void GPIO_EXP_Model::dataIn(String addr, String val, String addr08, byte j) {
   }
 
   updateOutPin(j, val, (inv == 1 ? 1 : 0), local);
-}
-
-void GPIO_EXP_Model::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
 }
 
 void GPIO_EXP_Model::val(JsonDocument& root) {

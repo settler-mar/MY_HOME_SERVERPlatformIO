@@ -26,7 +26,6 @@ public:
   ROLLER_BLINDS_MODULE(ROLLER_BLINDS_STRUCT, byte);
   void loop();
   void loopFast();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
   void dataIn(String, String);
@@ -44,7 +43,6 @@ public:
 
   void interrupt_counter();
   void interrupt_end();
-  String get_name() { return url; };
 
 private:
   boolean configJson();
@@ -56,8 +54,6 @@ private:
   void setPos(byte pos, bool from_local = false);
 
   String baseJson = "/pages_base/roller_binds.json";
-  String url = "roller_binds";
-  String name;
 
   uint8_t counter_pin;
   byte counter_type;
@@ -144,8 +140,8 @@ void ROLLER_BLINDS_MODULE::interrupt_counter() {
       //Serial.println("at pos. dir down");
       //stop();
       nead_stop = true;
-    }  
-}
+    }
+  }
   else {
     count--;
     if (on_test) {
@@ -157,8 +153,8 @@ void ROLLER_BLINDS_MODULE::interrupt_counter() {
       //Serial.println("at pos. dir up");
       //stop();
       nead_stop = true;
-    }  
-}
+    }
+  }
 }
 
 void ROLLER_BLINDS_MODULE::interrupt_end() {
@@ -245,8 +241,8 @@ void ROLLER_BLINDS_MODULE::loopFast() {
         interrupt_counter();
       }
 #endif
-    }  
-}if (!end_type) {
+    }
+  }if (!end_type) {
     byte d = digitalRead(end_pin);
     if (!d) {
       end_cnt = 0;
@@ -265,8 +261,8 @@ void ROLLER_BLINDS_MODULE::loopFast() {
         interrupt_end();
       }
 #endif
-    }  
-}if (nead_stop) {
+    }
+  }if (nead_stop) {
     nead_stop = false;
     stop();
   }
@@ -284,8 +280,6 @@ void ROLLER_BLINDS_MODULE::loop() {
     save();
   }
 }
-
-menuItemAdd(ROLLER_BLINDS_MODULE)
 
 bool ROLLER_BLINDS_MODULE::config_http(String url_) {
   if (url_ != "/" + url)
@@ -326,8 +320,8 @@ bool ROLLER_BLINDS_MODULE::config_http(String url_) {
     else {
       root["msg"] = "Data updated.";
       setPos(pos);
-    }  
-}
+    }
+  }
 
   String out;
   serializeJson(root, out);

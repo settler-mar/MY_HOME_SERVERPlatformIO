@@ -2,10 +2,8 @@ class ADS1115Model : public BaseModule {
 public:
   ADS1115Model(uint8_t, String name_ = "ADS1115", byte mode_ = 0);
   boolean sensor();
-  void menuItem(JsonDocument&);
   bool config_http(String);
   void val(JsonDocument&);
-  String get_name() { return url; };
 
 private:
   unsigned long prev_period;
@@ -14,8 +12,6 @@ private:
   bool save();
   String baseJson = "/pages_base/ds2450.json";
   uint8_t addr;
-  String name;
-  String url;
   float level[4];
 
   Adafruit_ADS1115 ads;
@@ -196,8 +192,6 @@ boolean ADS1115Model::sensor() {
     }  
 }return true;
 }
-
-menuItemAdd(ADS1115Model)
 
 void ADS1115Model::val(JsonDocument& root) {
   JsonObject data = root.createNestedObject();

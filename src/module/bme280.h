@@ -3,10 +3,8 @@ public:
   Bme280Model(uint8_t addr_, String name_ = "BME280");
   Bme280Model(String name_ = "BME280");
   boolean sensor();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
-  String get_name() { return url; };
 
 private:
   unsigned long prev_period;
@@ -14,8 +12,6 @@ private:
   void init();
   String baseJson = "/pages_base/bme280.json";
   uint8_t addr;
-  String name;
-  String url;
 
   float temp = 0;
   float pre = 0;
@@ -184,12 +180,6 @@ boolean Bme280Model::sensor() {
   ModelSetLocalStart(url + ".hum", hum);
   ModelSetLocalStart(url + ".pre", pre);
   return true;
-}
-
-void Bme280Model::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
 }
 
 void Bme280Model::val(JsonDocument& root) {

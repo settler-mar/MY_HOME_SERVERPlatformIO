@@ -3,10 +3,8 @@
 class CRONE : public BaseModule {
 public:
   CRONE(String _name);
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void dataIn(String, String);
-  String get_name() { return url; };
 
 private:
   void configJson();
@@ -16,10 +14,7 @@ private:
   void test_crome(String);
   boolean testValue(byte, String);
   boolean parsePattren(byte);
-
-  String url = "crone";
-  String name;
-
+  
   String time_addr = "lclock.datetime";
   byte mode_cnt = 0;
   String pattern[maxLineCount];
@@ -30,6 +25,7 @@ private:
 
 CRONE::CRONE(String _name) {
   name = _name;
+  url = "crone";
 
   configJson();
   load();
@@ -122,12 +118,6 @@ bool CRONE::save() {
 }
 
 void CRONE::init() {
-}
-
-void CRONE::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
 }
 
 bool CRONE::config_http(String url_) {

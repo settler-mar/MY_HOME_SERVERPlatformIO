@@ -1,21 +1,16 @@
 class MCP4017 : public BaseModule {
 public:
   MCP4017(String _name = "MCP4017");
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
   void dataIn(String, String);
-  String get_name() { return url; };
 
 private:
   void configJson();
   void load();
   boolean save();
   void setValue();
-
-  String url = "mcp4017";
-  String name;
-
+  
   double value = 10.0;
 
   String addr_val = "m/mcp4017/val";
@@ -28,6 +23,7 @@ private:
 
 MCP4017::MCP4017(String _name) {
   name = _name;
+  url = "mcp4017";
 
   configJson();
   load();
@@ -98,12 +94,6 @@ bool MCP4017::save() {
   }
 
   return true;
-}
-
-void MCP4017::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
 }
 
 bool MCP4017::config_http(String url_) {

@@ -2,10 +2,8 @@ class AnalogModel : public BaseModule {
 public:
   AnalogModel(uint8_t p, String name_ = "Analog pin", byte calc_mode_ = 0);
   boolean sensor();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
-  String get_name() { return url; };
 
 private:
   unsigned long prev_period;
@@ -14,8 +12,6 @@ private:
   bool configJson();
   String baseJson = "/pages_base/analog.json";
   uint8_t pin;
-  String name;
-  String url;
   int level = 0;
 
   String mqtt;
@@ -186,8 +182,6 @@ boolean AnalogModel::sensor() {
     pub_value(mqtt, String(level));
   }return true;
 }
-
-menuItemAdd(AnalogModel)
 
 void AnalogModel::val(JsonDocument& root) {
   JsonObject data = root.createNestedObject();

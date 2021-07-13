@@ -26,11 +26,9 @@ class DIMER_Model : public BaseModule {
 public:
   DIMER_Model(String _name = "dimer");
   void loop();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
   void dataIn(String, String, String, byte);
-  String get_name() { return url; };
 
   void update_power();
 
@@ -43,9 +41,6 @@ private:
   byte to_start;
 
   String baseJson = "/pages_base/dimer.json";
-
-  String url = "dimer";
-  String name;
 
   int power[DIMER_OUT_CNT]; // заданная мощность от 0 до 255
 
@@ -133,6 +128,7 @@ void ISR_PREFIX DIMER_onTimerISR() {// обработчик прерывания
 
 DIMER_Model::DIMER_Model(String _name) {
   name = _name;
+  url = "dimer";
 
   pinMode(DIMER_ZC, INPUT_PULLUP);
   //pinMode(DIMER_OUT_PIN, OUTPUT);
@@ -197,8 +193,6 @@ void DIMER_Model::loop() {
     }
   }
 }
-
-menuItemAdd(DIMER_Model)
 
 bool DIMER_Model::config_http(String url_) {
 /*if(url_!="/"+url) return false;

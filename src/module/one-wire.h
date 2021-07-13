@@ -2,12 +2,10 @@ class oneWireModel : public BaseModule {
 public:
   oneWireModel(uint8_t pin_, String name_ = "1-WIRE");
   void loop();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
   void addrIn(String, String, String, byte);
   void mqttIn(String, String, byte, String);
-  String get_name() { return url; };
 
 private:
   void loop(OWModule*);
@@ -32,8 +30,6 @@ private:
 
   String baseJson = "/pages_base/";
   uint8_t pin;
-  String name;
-  String url;
   String ow_id;
 
   OWModule* _firstOWModel = nullptr;
@@ -373,12 +369,6 @@ void oneWireModel::loop() {
   if (temp_period == 0)
     calculate_temp();
   loop(_firstOWModel);
-}
-
-void oneWireModel::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
 }
 
 void oneWireModel::val(JsonDocument& array, OWModule* ow) {

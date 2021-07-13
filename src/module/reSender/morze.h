@@ -2,7 +2,8 @@ class RSMorzeModel : public ReSenderMod {
 public:
   RSMorzeModel(String _addr, byte i, byte _mode) : ReSenderMod(_addr, i, _mode) {
     name = "morze";
-  }void loop();
+  }
+  void loop();
   void _dataIn(String val_s);
   void _setParams(String param);
   String _getParams();

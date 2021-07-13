@@ -3,12 +3,10 @@ public:
   MODES(byte, String);
   //void loop();
   //void loopFast();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
 
   void dataIn(String, String);
-  String get_name() { return url; };
 
 private:
   void configJson();
@@ -20,8 +18,6 @@ private:
   byte mode_select = 0;
 
   String baseJson = "/pages_base/modes.json";
-  String name;
-  String url;
 
   String mqtt_next = "m/modes/next";
   String mqtt_status = "m/modes/status";
@@ -105,12 +101,6 @@ MODES::MODES(byte i, String name_) {
   configJson();
 
   loadData();
-}
-
-void MODES::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
 }
 
 bool MODES::config_http(String url_) {

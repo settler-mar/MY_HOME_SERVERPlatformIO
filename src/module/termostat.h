@@ -2,11 +2,9 @@ class TERMOSTATModel : public BaseModule {
 public:
   TERMOSTATModel(uint8_t p, String name_ = "TERMOSTAT");
   void loop();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
   void dataIn(String, String);
-  String get_name() { return url; };
 
 private:
   void configJson();
@@ -28,8 +26,6 @@ private:
   int interval_;
 
   byte pin;
-  String name;
-  String url;
 };
 
 void TERMOSTATModel::configJson() {
@@ -189,8 +185,8 @@ bool TERMOSTATModel::config_http(String url_) {
     }
     else {
       root["err"] = "Data updated error.";
-    }  
-}
+    }
+  }
 
   root["temp_mqtt"] = temp_mqtt;
   root["z_mqtt"] = z_mqtt;
@@ -208,12 +204,6 @@ void TERMOSTATModel::loop() {
     return;
 
   recalc();
-}
-
-void TERMOSTATModel::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
 }
 
 void TERMOSTATModel::val(JsonDocument& root) {

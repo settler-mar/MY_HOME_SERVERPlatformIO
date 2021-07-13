@@ -4,12 +4,10 @@
 class ReSender : public BaseModule {
 public:
   ReSender(int, String);
-  void menuItem(JsonDocument& root);
   bool json(String url);
   bool config_http(String url);
   void dataIn(String addr, String val_s);
   void loop();
-  String get_name() { return url; };
 
 private:
   void configJson();
@@ -20,8 +18,6 @@ private:
   ReSenderMod* model = nullptr;
 
   String baseJson = "/pages_base/rewriter.json";
-  String name;
-  String url;
 };
 
 ReSender::ReSender(int i, String name_) {
@@ -91,12 +87,6 @@ void ReSender::load() {
     return;
   }JsonArray r = root.as<JsonArray>();
   init(r);
-}
-
-void ReSender::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
 }
 
 bool ReSender::save() {

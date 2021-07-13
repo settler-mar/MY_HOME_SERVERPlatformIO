@@ -3,11 +3,9 @@
 class TM1637 : public BaseModule {
 public:
   TM1637(uint8_t pinClk, uint8_t pinDIO, String name_ = "tm1637");
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
   void dataIn(String, String);
-  String get_name() { return url; };
 
 private:
   TM1637Display tm1637 = TM1637Display();
@@ -16,7 +14,6 @@ private:
   void init();
   void configJson();
   String url;
-  String name;
 
   String addr;
   byte br;
@@ -61,8 +58,8 @@ void TM1637::load() {
     if (!configFile) {
       to_debug(3, "Failed to open ANALOG config file for reding");
       return;
-    }  
-}
+    }
+  }
 
   String line = configFile.readStringUntil('\n');
   deserializeJson(root, line);
@@ -89,12 +86,6 @@ TM1637::TM1637(uint8_t pinClk, uint8_t pinDIO, String name_) {
   configJson();
   load();
   init();
-}
-
-void TM1637::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
 }
 
 bool TM1637::config_http(String url_) {

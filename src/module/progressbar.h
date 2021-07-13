@@ -3,12 +3,10 @@ public:
   Progressbar(uint8_t p, String name_ = "Progress bar");
   void loop();
   //void loopFast();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
   void dataIn(String, String);
 
-  String get_name() { return url; };
 
 private:
   void configJson();
@@ -20,8 +18,6 @@ private:
 
   String baseJson = "/pages_base/progressbar.json";
   uint8_t pin;
-  String name;
-  String url;
 
   byte led_cnt = 8;
   byte led_d = 0;
@@ -127,12 +123,6 @@ void Progressbar::loop() {
 void Progressbar::init() {
     //Разослать значение яркости
 };
-
-void Progressbar::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
-}
 
 bool Progressbar::config_http(String url_) {
   if (url_ != "/" + url)

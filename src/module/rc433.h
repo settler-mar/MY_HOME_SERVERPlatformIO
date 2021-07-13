@@ -4,10 +4,8 @@ class RC433Model : public BaseModule {
 public:
   RC433Model(uint8_t p, String name_ = "RC433");
   void loop();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
-  String get_name() { return url; };
 
 private:
   RCSwitch rc433 = RCSwitch();
@@ -15,8 +13,6 @@ private:
   void configJson();
   String baseJson = "/pages_base/rc433.json";
   uint8_t pin;
-  String name;
-  String url;
   int value = 0;
   float interval = 0.5;
   int time = 0;
@@ -145,12 +141,6 @@ void RC433Model::loop() {
 
   if (time < pulse_perion * interval)
     time++;
-}
-
-void RC433Model::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
 }
 
 void RC433Model::val(JsonDocument& root) {

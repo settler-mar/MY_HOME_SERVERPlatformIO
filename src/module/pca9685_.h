@@ -6,12 +6,10 @@ class PCA9685Model : public BaseModule {
 public:
   PCA9685Model(uint8_t addr_, String name_ = "PCA9685");
   PCA9685Model(String name_ = "PCA9685");
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
   void dataIn(String, String, String, byte);
   void loop();
-  String get_name() { return url; };
 
 private:
   PCA9685 PCA;
@@ -33,8 +31,6 @@ private:
 
   String baseJson = "/pages_base/pca9685.json";
   uint8_t addr;
-  String name;
-  String url;
   word level[16];
   byte type[16];
   word state = 0;
@@ -113,12 +109,6 @@ void PCA9685Model::configJson() {
     return;
   }serializeJson(JSON, configFile);
   return;
-}
-
-void PCA9685Model::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
 }
 
 void PCA9685Model::val(JsonDocument& root) {

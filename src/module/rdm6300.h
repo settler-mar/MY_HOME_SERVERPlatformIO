@@ -2,16 +2,12 @@ class RDM6300Model : public BaseModule {
 public:
   RDM6300Model(String name_ = "RDM6300");
   void loop();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
-  String get_name() { return url; };
 
 private:
   void configJson();
   String baseJson = "/pages_base/rdm6300.json";
-  String name;
-  String url;
   String value = "";
   String buff;
   float interval = 0.5;
@@ -150,12 +146,6 @@ void RDM6300Model::loop() {
 
   if (time < pulse_perion * interval)
     time++;
-}
-
-void RDM6300Model::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
 }
 
 void RDM6300Model::val(JsonDocument& root) {

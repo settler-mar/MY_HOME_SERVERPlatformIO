@@ -9,11 +9,9 @@ public:
   WATCH_DOG_Model(String _name = "WatchDog", byte j = 0);
   boolean sensor();
   void loop();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
   void dataIn(String, String);
-  String get_name() { return url; };
   void initAddrArhive();
 
 private:
@@ -25,9 +23,6 @@ private:
   boolean save();
 
   String baseJson = "/pages_base/watch_dog.json";
-
-  String url = "watchdog-";
-  String name;
 
   String addr_out = "off_btn";
   unsigned int off_time = 5;
@@ -53,7 +48,7 @@ private:
 
 WATCH_DOG_Model::WATCH_DOG_Model(String _name, byte j) {
   name = _name;
-  url += String(j);
+  url = "watchdog-" + String(j);
 
   configJson();
   load();
@@ -136,8 +131,8 @@ void WATCH_DOG_Model::init() {
     if (task_method[j] == 3) {
       task_timer_wd[j] = millis() + task_params[j] * 1000;
       subscribe_value(task[j]);
-    }  
-}
+    }
+  }
 }
 
 void WATCH_DOG_Model::loop() {
@@ -145,8 +140,8 @@ void WATCH_DOG_Model::loop() {
     start_init--;
     if (start_init % 3) {
       ModelSetLocalStart(addr_out, 255);
-    }  
-}
+    }
+  }
 
   if (task_out or millis() < task_timer)
     return;
@@ -199,9 +194,9 @@ boolean WATCH_DOG_Model::sensor() {
       else {
         new_st = task_timer_wd[j] > millis();
       }
-    }  
-}if (!result_enable) {
-   // сброс таймера ожидания
+    }
+  }if (!result_enable) {
+     // сброс таймера ожидания
     task_timer = millis() + off_time * 1000;
     return false;
   }
@@ -222,11 +217,9 @@ boolean WATCH_DOG_Model::sensor() {
       add_log((String)millis(), "reset", st);
     } elif(log_mode == 2) {
       add_log(getAddrArhive("lclock.datetime"), "reset", st);
-    }  
+    }
+  }
 }
-}
-
-menuItemAdd(WATCH_DOG_Model)
 
 bool WATCH_DOG_Model::config_http(String url_) {
   if (url_ != "/" + url)
@@ -255,8 +248,8 @@ bool WATCH_DOG_Model::config_http(String url_) {
     }
     else {
       root["msg"] = "Data updated.";
-    }  
-}
+    }
+  }
 
   varToDict(url, "id", root);
   varToDict(addr_out, "addr_out", root);
@@ -308,8 +301,8 @@ void WATCH_DOG_Model::dataIn(String addr, String val) {
   for (byte j = 0; j < task_cnt; j++) {
     if (task_method[j] == 3 && addr == task[j]) {
       task_timer_wd[j] = millis() + task_params[j] * 1000;
-    }  
-}
+    }
+  }
 }
 
 void WATCH_DOG_Model_init() {

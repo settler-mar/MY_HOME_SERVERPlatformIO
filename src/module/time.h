@@ -10,11 +10,9 @@ public:
   TIME_Module();
   void loop();
   void loopSecond();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
   void dataIn(String, String, String, byte);
-  String get_name() { return url; };
 
 private:
   void configJson();
@@ -29,8 +27,6 @@ private:
 
   boolean neadUpdateRTC = true;
   //void printRTC();
-  String url = "clock";
-  String name = "clock";
 
   byte summer_time = 1;
   byte zone = 2 * 60;
@@ -64,6 +60,9 @@ private:
 };
 
 TIME_Module::TIME_Module() {
+  url = "clock";
+  name = "clock";
+
   configJson();
   load();
   init();
@@ -404,12 +403,6 @@ void TIME_Module::loop() {
   }
 }
 
-void TIME_Module::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
-}
-
 bool TIME_Module::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
@@ -522,7 +515,7 @@ void TIME_Module::val(JsonDocument& root) {
     data["mqtt"] = temp_addr;
   }
 #endif
-}
+  }
 
 void TIME_Module::dataIn(String addr, String val, String addr08, byte j) {
   if (addr == set_addr) {

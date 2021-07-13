@@ -24,11 +24,9 @@ class RADIO_Model : public BaseModule {
 public:
   RADIO_Model(String _name = "Radio");
   void loop();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
   void dataIn(String, String);
-  String get_name() { return url; };
 
   void sendName(String name) {
     ModelSetLocalStart(url + ".rds", name);
@@ -50,9 +48,6 @@ private:
   void scan();
 
   String baseJson = "/pages_base/radio.json";
-
-  String url = "radio";
-  String name;
 
   String addr_volume = "m/RADIO_Model/vol";
   String addr_fre = "m/RADIO_Model/fre";
@@ -102,6 +97,7 @@ void RADIO_Model::scan() {
 
 RADIO_Model::RADIO_Model(String _name) {
   name = _name;
+  url = "radio";
 
   //scan();
   configJson();
@@ -184,8 +180,6 @@ void RADIO_Model::loop() {
   }
 }
 
-menuItemAdd(RADIO_Model)
-
 bool RADIO_Model::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
@@ -220,8 +214,8 @@ bool RADIO_Model::config_http(String url_) {
     }
     else {
       root["msg"] = "Data updated.";
-    }  
-}
+    }
+  }
 
   String out;
   serializeJson(root, out);
@@ -274,8 +268,8 @@ void RADIO_Model::dataIn(String addr, String val) {
       radio_.setFrequency(fre);
       ModelSetLocalStart(url + ".f", radio_.getFrequency());
       save();
-    }  
-}if (addr == "l" + url + ".v" or addr == addr_volume) {
+    }
+  }if (addr == "l" + url + ".v" or addr == addr_volume) {
     volume = StringToInt(val);
     if (volume != radio_.getVolume()) {
       radio_.setVolume(volume);
@@ -289,8 +283,8 @@ void RADIO_Model::dataIn(String addr, String val) {
       radio_.seekUp();
     }  if (val == "2") {
       radio_.seekDown();
-    }  
-}
+    }
+  }
 }
 
 void RDS_process(uint16_t block1, uint16_t block2, uint16_t block3, uint16_t block4) {

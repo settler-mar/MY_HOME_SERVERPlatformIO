@@ -2,10 +2,8 @@ class DHTModel : public BaseModule {
 public:
   DHTModel(uint8_t pin_, uint8_t type_, String name_ = "DHT");
   boolean sensor();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
-  String get_name() { return url; };
 
 private:
   unsigned long prev_period;
@@ -16,8 +14,6 @@ private:
   String baseJson = "/pages_base/dht.json";
   uint8_t pin;
   uint8_t type;
-  String name;
-  String url;
 
   float temp = 0;
   float hum = 0;
@@ -190,12 +186,6 @@ bool DHTModel::sensor() {
       pub_value(mqtt_hum, String(hum));
     }  ModelSetLocalStart(url + ".hum", hum);
   }return true;
-}
-
-void DHTModel::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
 }
 
 void DHTModel::val(JsonDocument& root) {

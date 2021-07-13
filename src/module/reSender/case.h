@@ -2,7 +2,8 @@ class RSCaseModel : public ReSenderMod {
 public:
   RSCaseModel(String _addr, byte i, byte _mode) : ReSenderMod(_addr, i, _mode) {
     name = "case";
-  }void _dataIn(String val_s);
+  }
+  void _dataIn(String val_s);
   void _setParams(String param);
   String _getParams();
 

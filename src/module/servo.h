@@ -4,11 +4,9 @@ class ServoModel : public BaseModule {
 public:
   ServoModel(uint8_t p, String name_ = "Servo pin");
   void loop();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
   void dataIn(String, String);
-  String get_name() { return url; };
 
 private:
   void configJson();
@@ -20,8 +18,6 @@ private:
 
   String baseJson = "/pages_base/servo.json";
   uint8_t pin;
-  String name;
-  String url;
   int value = 0;
   int st = 0;
 
@@ -138,8 +134,8 @@ void ServoModel::updateOut() {
     }
     else {
       servo.write(value);
-    }  
-}
+    }
+  }
 }
 
 bool ServoModel::config_http(String url_) {
@@ -160,8 +156,8 @@ bool ServoModel::config_http(String url_) {
     invert = 0;
     if (server.hasArg("invert")) {
       mode = StringToInt(server.arg("mode"));
-    }  
-}
+    }
+  }
 
   root["mqtt_analog"] = mqtt_analog;
   root["mqtt_d"] = mqtt_d;
@@ -202,8 +198,8 @@ void ServoModel::loop() {
     if (timer >= pulse_perion) {
       timer = 0;
       ModelSetLocalStart(url + ".d", 0);
-    }  
-}
+    }
+  }
 }
 
 void ServoModel::dataIn(String addr, String val_s) {
@@ -221,12 +217,6 @@ void ServoModel::dataIn(String addr, String val_s) {
   else {
     updateOutSt(val_s);
   }
-}
-
-void ServoModel::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
 }
 
 void ServoModel::val(JsonDocument& root) {

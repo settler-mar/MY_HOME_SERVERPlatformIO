@@ -4,11 +4,9 @@ class WS_INDICATOR : public BaseModule {
 public:
   WS_INDICATOR(String _name = "ws didgi");
   void loop();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
   void dataIn(String, String, String, byte);
-  String get_name() { return url; };
 
 private:
   // Adafruit_NeoPixel pixels = Adafruit_NeoPixel(WS_INDICATOR_LESD, 0, NEO_GRB + NEO_KHZ400);
@@ -18,9 +16,6 @@ private:
   void init();
   boolean save(boolean nead_init = true);
   void redraw();
-
-  String url = "ws-didgi";
-  String name;
 
   int color[WS_INDICATOR_LESD];
   byte br[WS_INDICATOR_LESD];
@@ -36,6 +31,7 @@ private:
 
 WS_INDICATOR::WS_INDICATOR(String _name) {
   name = _name;
+  url = "ws-indication";
 
   configJson();
   load();
@@ -143,12 +139,6 @@ void WS_INDICATOR::loop() {
   }
 }
 
-void WS_INDICATOR::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
-}
-
 bool WS_INDICATOR::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
@@ -170,8 +160,8 @@ bool WS_INDICATOR::config_http(String url_) {
     }
     else {
       root["err"] = "Data updated error.";
-    }  
-}
+    }
+  }
 
   String out;
   serializeJson(root, out);
@@ -186,16 +176,16 @@ void WS_INDICATOR::val(JsonDocument& root) {
 
   JsonArray array2 = data.createNestedArray("data");
 
-  for (byte i = 0; i < WS_INDICATOR_LESD; i++) {    
-{
+  for (byte i = 0; i < WS_INDICATOR_LESD; i++) {
+    {
       JsonObject data = array2.createNestedObject();
       data["code"] = url + ".color." + String(i);
       data["type"] = "out.color";
       data["val"] = color[i];
       data["mqtt"] = addr_color + "." + String(i);
-    }  
-}for (byte i = 0; i < WS_INDICATOR_LESD; i++) {    
-{
+    }
+  }for (byte i = 0; i < WS_INDICATOR_LESD; i++) {
+    {
       JsonObject data = array2.createNestedObject();
       data["code"] = url + ".br." + String(i);
       data["type"] = "out.analog";
@@ -203,8 +193,8 @@ void WS_INDICATOR::val(JsonDocument& root) {
       data["min"] = 0;
       data["max"] = 255;
       data["mqtt"] = addr_br + "." + String(i);
-    }  
-}
+    }
+  }
 }
 
 void WS_INDICATOR::dataIn(String addr, String val, String addr08, byte j) {

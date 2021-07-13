@@ -4,10 +4,8 @@ class HDC1080Model : public BaseModule {
 public:
   HDC1080Model(uint8_t addr_, String name_ = "HDC1080");
   boolean sensor();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
-  String get_name() { return url; };
 
 private:
   unsigned long prev_period;
@@ -15,8 +13,6 @@ private:
   void init();
   String baseJson = "/pages_base/SI7021.json";
   uint8_t addr;
-  String name;
-  String url;
 
   float temp = 0;
   float hum = 0;
@@ -165,12 +161,6 @@ boolean HDC1080Model::sensor() {
   }ModelSetLocalStart(url + ".temp", temp);
   ModelSetLocalStart(url + ".hum", hum);
   return true;
-}
-
-void HDC1080Model::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
 }
 
 void HDC1080Model::val(JsonDocument& root) {

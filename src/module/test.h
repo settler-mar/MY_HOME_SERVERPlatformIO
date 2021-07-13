@@ -2,11 +2,9 @@ class BUTTON_Model : public BaseModule {
 public:
   BUTTON_Model(String _name = "button");
   void loop();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
   void dataIn(String, String);
-  String get_name() { return url; };
 
 private:
   boolean configJson();
@@ -15,9 +13,6 @@ private:
   boolean save();
 
   String baseJson = "/pages_base/buttons.json";
-
-  String url = "ws-didgi";
-  String name;
 
   byte color = 0;
   String value = "0000";
@@ -29,6 +24,7 @@ private:
 
 BUTTON_Model::BUTTON_Model(String _name) {
   name = _name;
+  url = "ws-didgi";
 
   configJson();
   load();
@@ -72,8 +68,6 @@ void BUTTON_Model::init() {
 void BUTTON_Model::loop() {
 }
 
-menuItemAdd(BUTTON_Model)
-
 bool BUTTON_Model::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
@@ -95,8 +89,8 @@ bool BUTTON_Model::config_http(String url_) {
     }
     else {
       root["msg"] = "Data updated.";
-    }  
-}
+    }
+  }
 
   root["val"] = 1;
   root["local_name"] = url;

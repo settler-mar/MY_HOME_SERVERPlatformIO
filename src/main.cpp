@@ -232,6 +232,10 @@ uint16_t last_sec, last_sec2, t_sec;
 #include "module/buttons_long.h"
 #endif
 
+#ifdef JSON_PARSER
+#include "module/json.h"
+#endif
+
 #ifdef MQTT_CLIENT
 void loopMQTT();
 #endif
@@ -400,6 +404,11 @@ void initModel() {
 #ifdef BUTTON_LONG
   BUTTON_LONG_Model_init();
 #endif
+
+#ifdef JSON_PARSER 
+  JSON_PARSER_Model_init();
+#endif
+
 }
 /*
 void printFiles() {

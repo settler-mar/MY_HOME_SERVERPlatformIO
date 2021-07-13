@@ -5,12 +5,10 @@ public:
   CCS811Model(uint8_t addr_, String name_ = "CCS811");
   boolean sensor();
 
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
 
   void dataIn(String, String);
-  String get_name() { return url; };
 
 private:
   unsigned long prev_period;
@@ -21,8 +19,6 @@ private:
 
   uint8_t addr;
 
-  String name;
-  String url;
 
   float eco2 = 0;
   float tvoc = 0;
@@ -199,12 +195,6 @@ boolean CCS811Model::sensor() {
     ModelSetLocalStart(url + ".eco2", eco2);
     ModelSetLocalStart(url + ".tvoc", tvoc);
   }return true;
-}
-
-void CCS811Model::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
 }
 
 void CCS811Model::val(JsonDocument& root) {

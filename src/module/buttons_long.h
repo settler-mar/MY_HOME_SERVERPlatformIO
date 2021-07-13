@@ -4,11 +4,9 @@ class BUTTON_LONG_Model : public BaseModule {
 public:
   BUTTON_LONG_Model(String _name = "button long", byte i = 0);
   void loop();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
   void dataIn(String, String);
-  String get_name() { return url; };
 
 private:
   boolean configJson();
@@ -18,9 +16,6 @@ private:
   void print(byte i);
 
   String baseJson = "/pages_base/buttons_long.json";
-
-  String url = "btn-lg";
-  String name;
 
   byte btn_cnt = 0;
   String off_str[btn_max_list];
@@ -39,7 +34,7 @@ private:
 
 BUTTON_LONG_Model::BUTTON_LONG_Model(String _name, byte i) {
   name = _name;
-  url = url + "" + String(i);
+  url = "btn-lg" + String(i);
   configJson();
   load();
   init();
@@ -125,11 +120,9 @@ void BUTTON_LONG_Model::loop() {
         print(i);
         is_pressed[i] = long_period;
       }
-    }  
+    }
+  }
 }
-}
-
-menuItemAdd(BUTTON_LONG_Model)
 
 bool BUTTON_LONG_Model::config_http(String url_) {
   if (url_ != "/" + url)
@@ -167,8 +160,8 @@ bool BUTTON_LONG_Model::config_http(String url_) {
         cnt_a++;
         continue;
       }
-    }  
-}
+    }
+  }
 
   varToDict(addr_out, "addr_out", root);
   varToDict(long_after, "long_after", root);
@@ -192,8 +185,8 @@ bool BUTTON_LONG_Model::config_http(String url_) {
     else {
       init();
       root["msg"] = "Data updated.";
-    }  
-}
+    }
+  }
 
   String out;
   serializeJson(root, out);
@@ -224,8 +217,8 @@ void BUTTON_LONG_Model::dataIn(String addr, String val) {
         }      is_pressed[i] = long_after;
         has_pressed++;
       }
-    }  
-}
+    }
+  }
 }
 
 void BUTTON_LONG_Model_init() {

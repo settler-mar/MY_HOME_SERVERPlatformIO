@@ -4,11 +4,9 @@ class PIDModel : public BaseModule {
 public:
   PIDModel(uint8_t p, String name_ = "PID");
   void loop();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
   void dataIn(String, String);
-  String get_name() { return url; };
 
 private:
   void configJson();
@@ -37,12 +35,10 @@ private:
   double pid_i;
   double pid_d;
   byte pid_time;
-
+ 
   PID PIDtemp;
 
   byte pin;
-  String name;
-  String url;
 
   int interval;
 };
@@ -341,12 +337,6 @@ void PIDModel::loop() {
     pub_value(pid_out_relay_mqtt, 0);
     ModelSetLocalStart(url + ".relay", 0);
   }
-}
-
-void PIDModel::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
 }
 
 void PIDModel::val(JsonDocument& root) {

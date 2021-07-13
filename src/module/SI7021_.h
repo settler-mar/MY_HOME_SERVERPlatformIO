@@ -4,10 +4,8 @@ class SI7021Model : public BaseModule {
 public:
   SI7021Model(String name_ = "SI7021");
   boolean sensor();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
-  String get_name() { return url; };
 
 private:
   unsigned long prev_period;
@@ -15,8 +13,6 @@ private:
   void init();
   String baseJson = "/pages_base/SI7021.json";
   uint8_t addr;
-  String name;
-  String url;
 
   float temp = 0;
   float hum = 0;
@@ -131,8 +127,8 @@ bool SI7021Model::config_http(String url_) {
       serializeJson(root, configFile);
       configFile.close();
       root["msg"] = "Data updated.";
-    }  
-}
+    }
+  }
 
   root["val_temp"] = temp;
   root["val_hum"] = hum;
@@ -174,15 +170,10 @@ boolean SI7021Model::sensor() {
   if (active) {
     pub_value(mqtt_temp, String(temp));
     pub_value(mqtt_hum, String(hum));
-  }ModelSetLocalStart(url + ".temp", temp);
+  }
+  ModelSetLocalStart(url + ".temp", temp);
   ModelSetLocalStart(url + ".hum", hum);
   return true;
-}
-
-void SI7021Model::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
 }
 
 void SI7021Model::val(JsonDocument& root) {

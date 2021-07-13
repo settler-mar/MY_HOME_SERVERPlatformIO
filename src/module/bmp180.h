@@ -3,10 +3,8 @@ public:
   Bmp180Model(uint8_t addr_, String name_ = "BMP180");
   Bmp180Model(String name_ = "BMP180");
   boolean sensor();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
   void val(JsonDocument& root);
-  String get_name() { return url; };
 
 private:
   unsigned long prev_period;
@@ -14,8 +12,6 @@ private:
   void init();
   String baseJson = "/pages_base/bmp180.json";
   uint8_t addr;
-  String name;
-  String url;
 
   float temp = 0;
   float pre = 0;
@@ -171,12 +167,6 @@ boolean Bmp180Model::sensor() {
   }ModelSetLocalStart(url + ".temp", temp);
   ModelSetLocalStart(url + ".pre", pre);
   return true;
-}
-
-void Bmp180Model::menuItem(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["url"] = "/#" + url;
 }
 
 void Bmp180Model::val(JsonDocument& root) {
