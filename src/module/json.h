@@ -1,12 +1,9 @@
 class JSON_Model : public BaseModule {
 public:
-  JSON_Model(String _name = "JSON");
+  JSON_Model(String _name = "JSON", byte i = 0);
   void loop();
-  void menuItem(JsonDocument& root);
   bool config_http(String url);
-  void val(JsonDocument& root);
   void dataIn(String, String);
-  String get_name() { return url; };
 
 private:
   boolean configJson();
@@ -16,19 +13,26 @@ private:
 
   String baseJson = "/pages_base/json.json";
 
-  String url = "ws-didgi";
-  String name;
+  String addr_in = "m/JSON_Model/val";
 
-  byte color = 0;
-  String value = "0000";
-  byte dot = 0;
+  byte var_cnt = 0;
+  int var_type[20];
+  String var_addr[20];
+  String var_name[20];
 
-  String addr_val = "m/JSON_Model/val";
-  String addr_color = "m/JSON_Model/color";
+  String var_val_str[20];
+  float var_val_number[20];
+
+  byte nead_send = 0;
+
+  String pr_out = "";
+
+  String not_processed_part = "";
 };
 
-JSON_Model::JSON_Model(String _name) {
+JSON_Model::JSON_Model(String _name, byte i) {
   name = _name;
+  url = "json" + String(i);
 
   configJson();
   load();
@@ -50,29 +54,63 @@ boolean JSON_Model::configJson() {
 }
 
 boolean JSON_Model::load() {
-  tryLoad("ANALOG load config", "/config/" + url + ".json", root, 1024);
+  tryLoad("JSON load config", "/config/" + url + ".json", root, 1024);
 
-  loadStr(addr_val, "mqtt", root);
-  loadInt(dot, "dot", root);
+  loadStr(addr_in, "addr_in", root);
+
+  var_cnt = root["vars"].size();
+  for (byte i = 0; i < var_cnt; i++) {
+    JsonObject taskEl = root["vars"][i];
+    loadInt(var_type[i], "type", taskEl);
+    loadStr(var_addr[i], "addr", taskEl);
+    loadStr(var_name[i], "name", taskEl);
+  }
 }
 
 bool JSON_Model::save() {
   DynamicJsonDocument root(1024);
 
-  varToDict(addr_val, "mqtt", root);
-  varToDict(dot, "interval", root);
+  varToDict(addr_in, "addr_in", root);
 
-  trySave("ANALOG save config", "/config/" + url + ".json", root);
+  JsonArray vars = root.createNestedArray("vars");
+  for (byte i = 0; i < var_cnt; i++) {
+    JsonObject varEl = vars.createNestedObject();
+
+    varToDict(var_type[i], "type", varEl);
+    varToDict(var_addr[i], "addr", varEl);
+    varToDict(var_name[i], "name", varEl);
+  }
+
+  trySave("Json save config", "/config/" + url + ".json", root);
   return true;
 }
 
 void JSON_Model::init() {
+  subscribe_value(addr_in);
+  for (byte j = 0; j < var_cnt; j++) {
+    subscribe_value(var_addr[j]);
+  }
 }
 
 void JSON_Model::loop() {
-}
+  if (!nead_send) return;
+  nead_send--;
+  if (nead_send) return;
 
-menuItemAdd(JSON_Model)
+  // формируем и отправляем json
+  DynamicJsonDocument root(1024);
+  for (byte i = 0; i < var_cnt; i++) {
+    if (var_type[i] == 1) { // str
+      root[var_name[i]] = var_val_str[i];
+    }elif(var_type[i] == 2) { //number
+      root[var_name[i]] = var_val_number[i];
+    }
+  }
+
+
+  serializeJson(root, pr_out);
+  pub_value_t(addr_in, pr_out);
+}
 
 bool JSON_Model::config_http(String url_) {
   if (url_ != "/" + url)
@@ -80,26 +118,39 @@ bool JSON_Model::config_http(String url_) {
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("dot")) {
-    addr_val = server.arg("addr_val");
-    dot = StringToInt(server.arg("dot"));
-  }
+  if (server.hasArg("id")) {
+    serverGetStr(addr_in, "addr_in");
 
-  root["dot"] = dot;
-  root["addr_val"] = addr_val;
+    serverGetArrStr(var_name, "vars", "vars[]", var_cnt);
+    byte serverGetArrInt(var_type, "vars_type", "vars_type[]", cnt_t);
+    serverGetArrStr(var_addr, "vars_addr", "vars_addr[]", cnt_t);
 
-  if (server.hasArg("dot")) {
     if (!save()) {
+      init();
       to_debug(3, "Failed to open config file for writing");
       root["err"] = "Data updated error.";
     }
     else {
       root["msg"] = "Data updated.";
-    }  
-}
+    }
+  }
 
-  root["val"] = 1;
-  root["local_name"] = url;
+  varToDict(url, "id", root);
+  varToDict(addr_in, "addr_in", root);
+
+  varToDictArr(var_name, "vars", var_cnt, root);
+  varToDictArr(var_type, "vars_type", var_cnt, root);
+  varToDictArr(var_addr, "vars_addr", var_cnt, root);
+  {
+    JsonArray param_ = root.createNestedArray("vars_val");
+    for (byte i = 0; i < var_cnt; i++) {
+      if (var_type[i] == 1) { // str
+        param_.add(var_val_str[i]);
+      }elif(var_type[i] == 2) { //number
+        param_.add(var_val_number[i]);
+      }
+    }
+  }
 
   String out;
   serializeJson(root, out);
@@ -107,23 +158,44 @@ bool JSON_Model::config_http(String url_) {
   return true;
 }
 
-void JSON_Model::val(JsonDocument& root) {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["href"] = "/#" + url;
-  data["code"] = url + ".color";
-  data["type"] = "out.color";
-  data["val"] = 15;
-  //data["mqtt"]=addr;
-}
-
 void JSON_Model::dataIn(String addr, String val) {
+  if ((addr == addr_in) && (val != pr_out)) {
+    DynamicJsonDocument json(2048);
+    deserializeJson(json, val);
+    if (json.isNull()) {
+      return;
+    }
+    for (byte i = 0; i < var_cnt; i++) {
+      if (!json.containsKey(var_name[i])) continue;
+
+      if (var_type[i] == 1) { // str
+        var_val_str[i] = json[var_name[i]].as<String>();
+      }elif(var_type[i] == 2) { //number
+        var_val_number[i] = json[var_name[i]].as<float>();
+      }
+      json.remove(var_name[i]);
+    }
+    serializeJson(json, not_processed_part);
+    not_processed_part.remove(0, 1);
+    not_processed_part.remove(not_processed_part.length() - 2, 1);
+    return;
+  }
+
+  for (byte i = 0; i < var_cnt; i++) {
+    if (addr != var_addr[i]) continue;
+    if (var_type[i] == 1) { // str
+      var_val_str[i] = val;
+    }elif(var_type[i] == 2) { //number
+      var_val_number[i] = StringToFloat(val);
+    }
+    if (!nead_send)nead_send = 3;
+  }
 }
 
-void JSON_Model_init() {
-  const String NAME_[] = JSON_CTRL;
+void JSON_PARSER_Model_init() {
+  const String NAME_[] = JSON_PARSER;
   int cnt = COUNT(NAME_);
   for (int i = 0; i < cnt; i++) {
-    addModel(new JSON_Model(NAME_[i]));
+    addModel(new JSON_Model(NAME_[i], i));
   }
 }

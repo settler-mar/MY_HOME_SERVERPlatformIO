@@ -1,0 +1,49 @@
+{
+  "type": "form",
+  "url": "modes",
+  "types": {
+    "vars": [
+      {
+        "type": "input",
+        "title": "var",
+        "name": "@parent"
+      },
+      {
+        "type": "select",
+        "name": "type",
+        "variant": {
+          "1": "string",
+          "2": "number"
+        }
+      },
+      {
+        "type": "addr_out",
+        "title": "addr to",
+        "name": "addr"
+      },
+      {
+        "type": "text",
+        "title": "value",
+        "name": "val"
+      }
+    ]
+  },
+  "data": [
+    {
+      "type": "hidden",
+      "name": "id"
+    },
+    {
+      "type": "addr_in",
+      "title": "date in addres (json)",
+      "name": "addr_in"
+    },
+    {
+      "type": "multiinput",
+      "title": "Переменные",
+      "name": "vars",
+      "maxLine": 20,
+      "subtype": "vars"
+    }
+  ]
+}

@@ -45,7 +45,7 @@
 // #define PID_NAME {"Kotel PID"}
 // #define TERMOSTAT_NAME {"test"}
 
-#define WATCH_DOG {"WatchDog"}
+// #define WATCH_DOG {"WatchDog"}
 
 //постраничная настройка переменных
 // #define MODES_NAME {"MODES"}
@@ -55,7 +55,7 @@
 //Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия
 // #define RESENDER {"Resender"}
 
-//
+// связывает json и отдельные адреса
 #define JSON_PARSER {"JSON" }
 
 // Планировщик
@@ -211,8 +211,8 @@
 // #define RDM6300_  Serial
 //#define RDM6300_NAME "RDM6300*"/**/
 
-#define WS_COLOR_ORDER GRB
-#define WS_CHIPSET WS2811
+// #define WS_COLOR_ORDER GRB
+// #define WS_CHIPSET WS2811
 
 // #define WS2812_PINS {D3}
 //#define WS2812_PINS {}
