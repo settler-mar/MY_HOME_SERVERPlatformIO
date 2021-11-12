@@ -6,8 +6,10 @@
 
 void auto_update_init() {
   //ESPhttpUpdate
-  Serial.println(config.update_dir + "/" + config.update_file + ".bin");
-  t_httpUpdate_return ret = ESPhttpUpdate.update(config.update_dir + "/" + config.update_file + ".bin");
+  String d = config.update_dir + "/" + config.update_file + ".bin";
+  Serial.println(d);
+  WiFiClient client;
+  t_httpUpdate_return ret = ESPhttpUpdate.update(client, d);
   //t_httpUpdate_return  ret = ESPhttpUpdate.update("https://server/file.bin");
 
   switch (ret) {

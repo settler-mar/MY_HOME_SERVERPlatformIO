@@ -1,4 +1,4 @@
-#define CONFIG_FILE "Didgi_big_clock"
+#define CONFIG_FILE "didgi_big_clock"
 
 //Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия
 #define RESENDER {"Resender"}
@@ -11,7 +11,8 @@
 #define BH1750_NAME {"Light*"}/**/
 
 //Семсигметный вывод на основе WS2812
-#define WS_DIDGI_PINS D3
+#define WS_DIDGI_PINS 2
+
 #define WS_DIDGI_NAME "ws-Clock"
 
 #define TIME_C 2

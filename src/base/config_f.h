@@ -289,7 +289,7 @@ void main_config() {
   }
 #endif
 
-  DynamicJsonDocument configJSON(2048);
+  DynamicJsonDocument configJSON(3070);
 
   //configJSON["ssid"] = config.ssid;
   //configJSON["password"] = config.password;

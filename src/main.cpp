@@ -609,6 +609,7 @@ void loopDo() {
 #else
   WiFi_STA_test();
 #endif
+  renderModel(_firstModel);
 }
 
 void sensorDo() {
@@ -626,8 +627,8 @@ void loopMQTT() {
   else {
     if (subsribe == 0) {
       mqtt_subscribe();
-    }  
-}
+    }
+  }
 }
 #endif
 

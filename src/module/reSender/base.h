@@ -4,8 +4,8 @@ public:
   ~ReSenderMod() {
     if (_next) {
       delete _next;
-    }  
-};
+    }
+  };
   virtual void loop() {};
 
   ReSenderMod* next() { return _next; }void next(ReSenderMod* r) { _next = r; }
@@ -86,8 +86,8 @@ void ReSenderMod::setParams(String params) {
       ArrAddAddrArhiveIfStr(r["if_v1"][i]);
       ArrAddAddrArhiveIfStr(r["if_v2"][i]);
       if_mode[i] = r["if_mode"][i].as<String>();
-    }  
-}_setParams(params);
+    }
+  }_setParams(params);
 }
 
 String ReSenderMod::getParams() {
@@ -108,8 +108,9 @@ String ReSenderMod::getParams() {
       params["if_v1"].add(if_v1[i]);
       params["if_v2"].add(if_v2[i]);
       params["if_mode"].add(if_mode[i]);
-    }  
-}String out;
+    }
+  };
+  String out;
   serializeJson(params, out);
   return out;
 }

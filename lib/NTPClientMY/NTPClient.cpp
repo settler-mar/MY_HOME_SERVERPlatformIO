@@ -22,49 +22,49 @@
 #include "NTPClient.h"
 
 NTPClient::NTPClient(UDP& udp) {
-  this->_udp            = &udp;
+  this->_udp = &udp;
 }
 
 NTPClient::NTPClient(UDP& udp, long timeOffset) {
-  this->_udp            = &udp;
-  this->_timeOffset     = timeOffset;
+  this->_udp = &udp;
+  this->_timeOffset = timeOffset;
 }
 
 NTPClient::NTPClient(UDP& udp, const char* poolServerName) {
-  this->_udp            = &udp;
+  this->_udp = &udp;
   this->_poolServerName = poolServerName;
 }
 
 NTPClient::NTPClient(UDP& udp, IPAddress poolServerIP) {
-  this->_udp            = &udp;
-  this->_poolServerIP   = poolServerIP;
+  this->_udp = &udp;
+  this->_poolServerIP = poolServerIP;
   this->_poolServerName = NULL;
 }
 
 NTPClient::NTPClient(UDP& udp, const char* poolServerName, long timeOffset) {
-  this->_udp            = &udp;
-  this->_timeOffset     = timeOffset;
+  this->_udp = &udp;
+  this->_timeOffset = timeOffset;
   this->_poolServerName = poolServerName;
 }
 
-NTPClient::NTPClient(UDP& udp, IPAddress poolServerIP, long timeOffset){
-  this->_udp            = &udp;
-  this->_timeOffset     = timeOffset;
-  this->_poolServerIP   = poolServerIP;
+NTPClient::NTPClient(UDP& udp, IPAddress poolServerIP, long timeOffset) {
+  this->_udp = &udp;
+  this->_timeOffset = timeOffset;
+  this->_poolServerIP = poolServerIP;
   this->_poolServerName = NULL;
 }
 
 NTPClient::NTPClient(UDP& udp, const char* poolServerName, long timeOffset, unsigned long updateInterval) {
-  this->_udp            = &udp;
-  this->_timeOffset     = timeOffset;
+  this->_udp = &udp;
+  this->_timeOffset = timeOffset;
   this->_poolServerName = poolServerName;
   this->_updateInterval = updateInterval;
 }
 
 NTPClient::NTPClient(UDP& udp, IPAddress poolServerIP, long timeOffset, unsigned long updateInterval) {
-  this->_udp            = &udp;
-  this->_timeOffset     = timeOffset;
-  this->_poolServerIP   = poolServerIP;
+  this->_udp = &udp;
+  this->_timeOffset = timeOffset;
+  this->_poolServerIP = poolServerIP;
   this->_poolServerName = NULL;
   this->_updateInterval = updateInterval;
 }
@@ -83,47 +83,50 @@ void NTPClient::begin(int port) {
 
 bool NTPClient::forceUpdate() {
   this->upd_step = 0;
-  #ifdef DEBUG_NTPClient
-    Serial.println("Update from NTP Server");
-  #endif
-  
-  if(this->_poolServerName == ""){
+#ifdef DEBUG_NTPClient
+  Serial.println("Update from NTP Server");
+#endif
+
+  if (this->_poolServerName == "") {
     return false;
   }
 
   this->upd_step = 1;
+  return false;
 }
 
 void NTPClient::step1() {
   // flush any existing packets
-  if(this->_udp->parsePacket() != 0){
+  if (this->_udp->parsePacket() != 0) {
     this->_udp->flush();
-  }else{
+  }
+  else {
     this->upd_step = 2;
     this->timeout = 0;
     this->_startUpdate = millis();
 
-    this->sendNTPPacket();   
+    this->sendNTPPacket();
   }
 }
 
 bool NTPClient::step2() {
   int cb = this->_udp->parsePacket();
-  if (this->timeout > 70){
+  if (this->timeout > 70) {
     this->upd_step = 0;
     return false; // timeout after 1000 ms
   }
-  if (cb){
+  if (cb) {
     this->upd_step = 3;
     return true;
-  } 
+  }
   this->timeout++;
+  return true;
 }
 
 bool NTPClient::step3() {
   this->_lastUpdate = this->_startUpdate; // Account for delay in reading the time
   this->_udp->read(this->_packetBuffer, NTP_PACKET_SIZE);
-  
+
   unsigned long highWord = word(this->_packetBuffer[40], this->_packetBuffer[41]);
   unsigned long lowWord = word(this->_packetBuffer[42], this->_packetBuffer[43]);
   // combine the four bytes (two words) into a long integer
@@ -137,10 +140,10 @@ bool NTPClient::step3() {
 }
 
 bool NTPClient::update() {
-  if(this->upd_step){
-    if(this->upd_step==1)step1();
-    if(this->upd_step==2)step2();
-    if(this->upd_step==3)return step3();
+  if (this->upd_step) {
+    if (this->upd_step == 1)step1();
+    if (this->upd_step == 2)step2();
+    if (this->upd_step == 3)return step3();
     return false;
   }
 
@@ -154,32 +157,33 @@ bool NTPClient::update() {
 
 unsigned long NTPClient::getEpochTime() const {
   return this->_timeOffset + // User offset
-         this->_currentEpoc + // Epoc returned by the NTP server
-         ((millis() - this->_lastUpdate) / 1000); // Time since last update
+    this->_currentEpoc + // Epoc returned by the NTP server
+    ((millis() - this->_lastUpdate) / 1000); // Time since last update
 }
 
-void NTPClient::setLocalTimeStamp(unsigned long t){ 
-  this->_currentEpoc =  t*2-tz.toLocal(t)-millis()/ 1000;
+void NTPClient::setLocalTimeStamp(unsigned long t) {
+  this->_currentEpoc = t * 2 - tz.toLocal(t) - millis() / 1000;
 }
 
-void NTPClient::setTimeStamp(unsigned long t){
-  this->_currentEpoc = t-millis()/ 1000;
+void NTPClient::setTimeStamp(unsigned long t) {
+  this->_currentEpoc = t - millis() / 1000;
 }
 
-void NTPClient::fixedTime(boolean timeZone){
+void NTPClient::fixedTime(boolean timeZone) {
   unsigned long t = this->getEpochTime();
-  if(timeZone){
+  if (timeZone) {
     this->_lastTime = tz.toLocal(t);
-  }else{
-    this->_lastTime =  t;
+  }
+  else {
+    this->_lastTime = t;
   }
 }
 
 int NTPClient::getDay() const {
-  return (((this->_lastTime  / 86400L) + 4 ) % 7); //0 is Sunday
+  return (((this->_lastTime / 86400L) + 4) % 7); //0 is Sunday
 }
 int NTPClient::getHours() const {
-  return ((this->_lastTime  % 86400L) / 3600);
+  return ((this->_lastTime % 86400L) / 3600);
 }
 int NTPClient::getMinutes() const {
   return ((this->_lastTime % 3600) / 60);
@@ -188,7 +192,7 @@ int NTPClient::getSeconds() const {
   return (this->_lastTime % 60);
 }
 
-unsigned int NTPClient::getTimestamp(){
+unsigned int NTPClient::getTimestamp() {
   return this->_lastTime;
 }
 
@@ -206,37 +210,37 @@ String NTPClient::getFormattedTime() const {
 }
 
 String NTPClient::getFormattedDate() {
-  unsigned int epoch = this->_lastTime/86400;
+  unsigned int epoch = this->_lastTime / 86400;
   this->Wday = ((epoch + 4) % 7) + 1;
-  unsigned int years = 1970 + epoch/(365*4+1)*4; 
-  epoch %= (365*4+1);
-  
+  unsigned int years = 1970 + epoch / (365 * 4 + 1) * 4;
+  epoch %= (365 * 4 + 1);
+
   unsigned int year;
-  for (year = 0; year<4; year++)
+  for (year = 0; year < 4; year++)
   {
-    int d = (year==2)?366:365;
-    if(epoch<d) break;
+    int d = (year == 2) ? 366 : 365;
+    if (epoch < d) break;
     epoch -= d;
   }
-  boolean leap_year = (year==2);
+  boolean leap_year = (year == 2);
 
   unsigned int month;
-  for (month=0; month<12; month++)
+  for (month = 0; month < 12; month++)
   {
     byte d = days[month];
-    if(leap_year && month==1)d++;
-    if(epoch < d) break;
+    if (leap_year && month == 1)d++;
+    if (epoch < d) break;
     epoch -= d;
   }
-  epoch+=1;
+  epoch += 1;
 
-  year  = years+year;
-  month = month+1;
+  year = years + year;
+  month = month + 1;
 
   this->month = month;
-  this->date  = epoch;
-  this->year  = year;
-  return (epoch<10?"0":"") + String(epoch)+"-"+(month<10?"0":"")+String(month)+"-"+String(year);
+  this->date = epoch;
+  this->year = year;
+  return (epoch < 10 ? "0" : "") + String(epoch) + "-" + (month < 10 ? "0" : "") + String(month) + "-" + String(year);
 }
 
 void NTPClient::end() {
@@ -245,13 +249,13 @@ void NTPClient::end() {
   this->_udpSetup = false;
 }
 
-byte NTPClient::getDayInMonth(byte m,boolean leap){
-  return  ((m==1)?1:0)+days[m];
+byte NTPClient::getDayInMonth(byte m, boolean leap) {
+  return  ((m == 1) ? 1 : 0) + days[m];
 }
 
 void NTPClient::setTimeOffset(int timeOffset) {
-  TimeChangeRule dstRule = {"EDT", Last, Sun, Mar, 2, timeOffset+(hasSammerTime?60:0)};  // Daylight
-  TimeChangeRule stdRule = {"EST", Last, Sun, Nov, 2, timeOffset};     // Standard
+  TimeChangeRule dstRule = { "EDT", Last, Sun, Mar, 2, timeOffset + (hasSammerTime ? 60 : 0) };  // Daylight
+  TimeChangeRule stdRule = { "EST", Last, Sun, Oct, 2, timeOffset };     // Standard
   tz.setRules(dstRule, stdRule);
   //this->_timeOffset     = timeOffset;
 }
@@ -261,7 +265,7 @@ void NTPClient::setUpdateInterval(unsigned long updateInterval) {
 }
 
 void NTPClient::setPoolServerName(const char* poolServerName) {
-    this->_poolServerName = poolServerName;
+  this->_poolServerName = poolServerName;
 }
 
 void NTPClient::sendNTPPacket() {
@@ -274,16 +278,17 @@ void NTPClient::sendNTPPacket() {
   this->_packetBuffer[2] = 6;     // Polling Interval
   this->_packetBuffer[3] = 0xEC;  // Peer Clock Precision
   // 8 bytes of zero for Root Delay & Root Dispersion
-  this->_packetBuffer[12]  = 49;
-  this->_packetBuffer[13]  = 0x4E;
-  this->_packetBuffer[14]  = 49;
-  this->_packetBuffer[15]  = 52;
+  this->_packetBuffer[12] = 49;
+  this->_packetBuffer[13] = 0x4E;
+  this->_packetBuffer[14] = 49;
+  this->_packetBuffer[15] = 52;
 
   // all NTP fields have been given values, now
   // you can send a packet requesting a timestamp:
-  if  (this->_poolServerName) {
+  if (this->_poolServerName) {
     this->_udp->beginPacket(this->_poolServerName, 123);
-  } else {
+  }
+  else {
     this->_udp->beginPacket(this->_poolServerIP, 123);
   }
   this->_udp->write(this->_packetBuffer, NTP_PACKET_SIZE);

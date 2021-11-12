@@ -1,15 +1,16 @@
 class BaseModule {
 public:
-  virtual void loop() {};
+  virtual void loop() {}; // для обычных задач
   virtual void loopFast() {};
   virtual void loopSecond() {};
-  virtual boolean sensor() { return false; };
+  virtual boolean sensor() { return false; }; // для сентсоров если не нужна сверх опреративность
+  virtual void render() {}; // только для отрисовки. выполлняется после всех data и loop
   virtual void menuItem(JsonDocument& root) {
     JsonObject data = root.createNestedObject();
     data["title"] = name;
     data["url"] = "/#" + url;
   };
-  virtual bool config_http(String url) {return false;};
+  virtual bool config_http(String url) { return false; };
   virtual bool json(String url) { return false; };
   virtual void val(JsonDocument& root) {};
   virtual void mqttIn(String, String, byte, String) {};
@@ -77,6 +78,13 @@ void loopSecondModel(BaseModule* model) {
   loopSecondModel(model->next());
 }
 
+void renderModel(BaseModule* model) {
+  if (!model) {
+    return;
+  }model->render();
+  renderModel(model->next());
+}
+
 void navModel(BaseModule* model, JsonDocument& root) {
   if (!model)
     return;
@@ -90,7 +98,7 @@ bool httpModel(BaseModule* model, String url) {
 
   if (model->config_http(url))
     return true;
-  httpModel(model->next(), url);
+  return httpModel(model->next(), url);
 }
 
 bool jsonModel(BaseModule* model, String url) {
@@ -99,7 +107,7 @@ bool jsonModel(BaseModule* model, String url) {
 
   if (model->json(url))
     return true;
-  jsonModel(model->next(), url);
+  return jsonModel(model->next(), url);
 }
 
 void valModel(BaseModule* model, JsonDocument& root) {

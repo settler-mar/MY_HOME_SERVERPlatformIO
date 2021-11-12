@@ -35,6 +35,7 @@ String printEncryptionType(int thisType) {
     return ("Auto");
 #endif
   }
+  return "";
 }
 
 String GetNmName() {
@@ -120,7 +121,7 @@ void WiFi_STA_test() {
   ETS_GPIO_INTR_ENABLE();
 }
 
-boolean WiFi_STA_begin() {
+void WiFi_STA_begin() {
   to_debug(2, "WiFi", "STA begin");
   WiFi.mode(WIFI_STA);
   to_debug(1);
@@ -136,7 +137,7 @@ boolean WiFi_STA_begin() {
   //to_debug( 1,"Password",pass);
 }
 
-boolean WiFi_AP_begin() {
+void WiFi_AP_begin() {
   //wifiMulti.addAP(wifi_ssid, wifi_password);
   WiFi.mode(WIFI_AP);
   // Wait for connection
@@ -168,12 +169,13 @@ bool downloadFile(String url, String save_to) {
   //Serial.println("[HTTP] Start download " + url + " >> " + save_to);
   bool out;
   out = false;
+  WiFiClient client;
   HTTPClient http;
 
   // configure traged server and url
   //http.begin("https://192.168.1.12/test.html", "7a 9c f4 db 40 d3 62 5a 6e 21 bc 5c cc 66 c8 3e a1 45 59 38"); //HTTPS
   //http.begin("http://192.168.1.12/test.html"); //HTTP
-  http.begin(url);
+  http.begin(client, url);
 
   // start connection and send HTTP header
   int httpCode = http.GET();
@@ -201,8 +203,8 @@ bool downloadFile(String url, String save_to) {
         f.close();
         out = true;
       }
-    }  
-}
+    }
+  }
   else {
     to_debug(2, "[HTTP] GET... failed", http.errorToString(httpCode).c_str());
     //Serial.printf("[HTTP] GET... failed, error: %s\n", http.errorToString(httpCode).c_str());
@@ -237,8 +239,8 @@ void listNetworks() {
       Serial.print(" dBm");
       Serial.print("\tEncryption: ");
       Serial.println(enc);
-    }  
-}
+    }
+  }
 
   server.send(200, "text/html", out);
 }

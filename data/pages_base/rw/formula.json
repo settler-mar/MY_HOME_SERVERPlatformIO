@@ -5,15 +5,30 @@
       "type": "select",
       "title": "type",
       "name": "mode",
-      "variant":{
-        "0":"a*x^3 + b*x^2 + c*x + d",
-        "1":"a/(b*x+c)+d"
+      "variant": {
+        "0": "a*x^3 + b*x^2 + c*x + d",
+        "1": "a/(b*x+c)+d"
       }
     },
     {
       "type": "input",
-      "title": "param value",
-      "name": "param"
+      "title": "a",
+      "name": "var_a"
+    },
+    {
+      "type": "input",
+      "title": "b",
+      "name": "var_b"
+    },
+    {
+      "type": "input",
+      "title": "c",
+      "name": "var_c"
+    },
+    {
+      "type": "input",
+      "title": "d",
+      "name": "var_d"
     }
   ]
 }

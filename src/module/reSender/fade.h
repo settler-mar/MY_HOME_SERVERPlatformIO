@@ -14,10 +14,10 @@ public:
 
 private:
   byte mode = 0;
-  long param = 0;
+  float delta = 0;
   bool active = false;
 
-  long values_byte;  //для храннения прошллого знаения
+  long values_z;     //для храннения заданного знаения
   long values_t;     //для храннения промежуточного знаения
   long values_param; //для храннения параметров длярасчетов знаения
 };
@@ -37,14 +37,14 @@ bool RSFadeModel::_isFloatParam(String name) {
 void RSFadeModel::_setParams(String param) {
   DynamicJsonDocument r(2048);
   deserializeJson(r, param);
-  varToDict(mode, "mode", r);
-  varToDict(param, "param", r);
+  loadInt(mode, "mode", r);
+  loadFloat(delta, "param", r);
 }
 
 String RSFadeModel::_getParams() {
   DynamicJsonDocument r(2048);
-  loadInt(mode, "mode", r);
-  loadFloat(param, "param", r);
+  varToDict(mode, "mode", r);
+  varToDict(delta, "param", r);
 
   String out;
   serializeJson(r, out);
@@ -52,15 +52,18 @@ String RSFadeModel::_getParams() {
 }
 
 void RSFadeModel::_dataIn(String val_s) {
-  values_byte = StringToWord(val_s);
+  if (delta == 0) return;
+  long values_z_new = StringToWord(val_s);
+  if (values_z == values_z_new) return;
+  values_z = values_z_new;
   if (mode == 0) { // fade time
-    values_param = (values_byte - values_t) / (param * T_PERIOD);
+    values_param = (values_z - values_t) / (delta * T_PERIOD);
   }if (mode == 1) { // fade step
-    if (values_byte < values_t) {
-      values_param = -param;
+    if (values_z < values_t) {
+      values_param = -delta;
     }
     else {
-      values_param = param;
+      values_param = delta;
     }
   }active = true;
 }
@@ -69,18 +72,22 @@ void RSFadeModel::loop() {
   if (!active)
     return;
 
-  if (values_t != values_byte) {
+  if (values_t != values_z) {
     values_t += values_param;
 
-    if (values_param > 0)
-      if (values_t > values_byte) {
-        values_t = values_byte;
-        active = false;
-      }  elif(values_t < values_byte) {
-        values_t = values_byte;
+    if (values_param > 0) {
+      if (values_t > values_z) {
+        values_t = values_z;
         active = false;
       }
+    }
+    else {
+      if (values_t < values_z) {
+        values_t = values_z;
+        active = false;
+      }
+    }
 
-      pub_value_t(addr_out, String(values_t));
+    pub_value_t(addr_out, String(values_t));
   }
 }

@@ -1,5 +1,15 @@
-#include <FastLED.h>
+// #include <FastLED.h>
+#include <NeoPixelBus.h>
 #include "Ticker.h"
+
+//7 * 4 + 2 = 30
+const uint16_t PixelCount = 30;
+#ifdef ESP32
+NeoPixelBus<NeoGrbFeature, Neo800KbpsMethod> pixels(PixelCount, WS_DIDGI_PINS);
+#else
+NeoPixelBus<NeoGrbFeature, NeoEsp8266BitBang800KbpsMethod> pixels(PixelCount, WS_DIDGI_PINS);
+// NeoPixelBus<NeoGrbFeature, Neo800KbpsMethod> pixels(PixelCount, WS_DIDGI_PINS);
+#endif
 
 class WS_DIDGI : public BaseModule {
 public:
@@ -8,12 +18,13 @@ public:
   bool config_http(String url);
   void val(JsonDocument& root);
   void dataIn(String, String);
+  void dataIn(String, String, String, byte);
+  void render();
 
 private:
   void dotUpdate();
+  // CRGB leds[PixelCount];
 
-#define WS_DIDGI_LESD 7 * 4 + 2
-  CRGB leds[WS_DIDGI_LESD];
 
   void configJson();
   void load();
@@ -21,24 +32,32 @@ private:
   boolean save(boolean nead_init = true);
   void redraw();
 
+  void setColorPixel(byte, bool);
+  void setColor(byte = 6, int = -1);
+  byte getIndexForPos(byte);
+
   void displaySegments(int startindex, int number);
 
-  int color = 0;
+  int color[5] = { 0, 0, 0, 0, 0 };
   String value = "----";
   byte dot = 11;
   byte br = 200;
   byte pos = 0;
   byte dot_time;
+  byte color_mode = 0;
 
   boolean dot_stat = false;
 
   String addr_val = "lclock.time_sh";
+  String addr_color_mode = "m/ws_didgi/color_mode";
   String addr_color = "m/ws_didgi/color";
   String addr_dot = "m/ws_didgi/dot";
   String addr_br = "m/ws_didgi/br";
 
-  uint32_t colorRGB = 0x1111FF; // Change this if you want another default color, for example CRGB::Blue
-  uint32_t colorOFF = 0x000000; // Color of the segments that are 'disabled'. You can also set it to CRGB::Black
+  RgbColor colorRGB[5]; // Change this if you want another default color, for example CRGB::Blue
+  RgbColor colorOFF = 0x000000; // Color of the segments that are 'disabled'. You can also set it to CRGB::Black
+
+  bool neadRender = false;
 };
 
 WS_DIDGI::WS_DIDGI(String _name) {
@@ -50,6 +69,12 @@ WS_DIDGI::WS_DIDGI(String _name) {
   init();
 
   redraw();
+  render();
+}
+
+void WS_DIDGI::render() {
+  pixels.Show();
+  neadRender = false;
 }
 
 void WS_DIDGI::configJson() {
@@ -77,13 +102,114 @@ void WS_DIDGI::configJson() {
   return;
 }
 
+void WS_DIDGI::setColor(byte index, int val) {
+  if (index == 6) {
+    for (byte i = 0;i < 5;i++) {
+      setColor(i, val);
+    }
+    return;
+  }
+  if (val >= 0) {
+    if (val > 257) val = 256;
+    color[index] = val;
+  }
+  uint32_t c = color_wheel_br(color[index], br);
+  colorRGB[index] = RgbColor((c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff);
+}
+
+byte WS_DIDGI::getIndexForPos(byte index) {
+  if (pos == 0) return index;
+  if (pos == 1) {
+    if (index == 14 or index == 15) {
+      return 29 - index;
+    }
+    if (index > 14)index -= 2;
+    byte k = index % 7;
+    index = index - k;
+    if (index > 13)index += 2;
+
+    index = PixelCount - index - 7;
+    if (k < 6) {
+      k = (k + 3) % 6;
+    }
+    return index + k;
+  }
+  return index;
+}
+
+void WS_DIDGI::setColorPixel(byte index, bool st) {
+  // leds[inxec] = st ? colorRGB : 0;
+  byte k = getIndexForPos(index);
+
+  if (!st) {
+    pixels.SetPixelColor(k, 0);
+    return;
+  }
+  if (color_mode == 0) {
+    pixels.SetPixelColor(k, colorRGB[0]);
+    return;
+  }
+  if (color_mode == 1) {
+    byte c = 2;
+    if (index != 14 and index != 15) {
+      if (index > 14)index -= 2;
+      c = index % 7;
+      c = (index - c) / 7;
+      if (c > 1)c++;
+    }
+    pixels.SetPixelColor(k, colorRGB[5 - c]);
+    return;
+  }
+  if (color_mode == 2) {
+    //   0      0           0      0
+    // 1   1  1   1  1    1   1  1   1
+    //   2      2           2      2
+    // 3   3  3   3  3    3   3  3   3
+    //   4      4           4      4
+    byte c = 0;
+    if (index == 14) {
+      c = 3;
+    } elif(index == 15) {
+      c = 1;
+    }
+    else {
+      if (index > 14)index -= 2;
+      index = index % 7;
+      switch (index) {
+      case 1:
+      case 5:
+        c = 1;
+        break;
+      case 2:
+      case 4:
+        c = 3;
+        break;
+      case 3:
+        c = 4;
+        break;
+      case 6:
+        c = 2;
+        break;
+      }
+
+    }
+    pixels.SetPixelColor(k, colorRGB[c]);
+    return;
+  }
+  if (color_mode == 3) {
+    pixels.SetPixelColor(k, colorRGB[index % 5]);
+    return;
+  }
+}
+
 void WS_DIDGI::dotUpdate() {
   if (dot < 4) {
     dot_stat = false;
     ModelSetLocalStart(url + ".dot_st", dot > 0);
-    leds[14] = dot % 2 ? colorRGB : 0;
-    leds[15] = dot > 1 ? colorRGB : 0;
-    FastLED.show();
+    setColorPixel(14, dot % 2);
+    setColorPixel(15, dot > 1);
+    // FastLED.show();
+    neadRender = true;
     return;
   }
 
@@ -95,34 +221,35 @@ void WS_DIDGI::dotUpdate() {
 
   if (dot_stat) {
     if (t == 3) {
-      leds[14] = colorRGB;
-      leds[15] = 0;
+      setColorPixel(14, 1);
+      setColorPixel(15, 0);
     }
     else {
-      leds[14] = 0;
-      leds[15] = 0;
+      setColorPixel(14, 0);
+      setColorPixel(15, 0);
     }
   }
   else {
     if (t == 0) {
-      leds[14] = colorRGB;
-      leds[15] = colorRGB;
+      setColorPixel(14, 1);
+      setColorPixel(15, 1);
     } elif(t == 1) {
-      leds[14] = 0;
-      leds[15] = colorRGB;
+      setColorPixel(14, 0);
+      setColorPixel(15, 1);
     } elif(t == 2) {
-      leds[14] = colorRGB;
-      leds[15] = 0;
+      setColorPixel(14, 1);
+      setColorPixel(15, 0);
     }
     else {
-      leds[14] = 0;
-      leds[15] = colorRGB;
+      setColorPixel(14, 0);
+      setColorPixel(15, 1);
     }
   }
 
   dot_stat = not dot_stat;
   ModelSetLocalStart(url + ".dot_st", dot_stat);
-  FastLED.show();
+  // FastLED.show();
+  neadRender = true;
 }
 
 void WS_DIDGI::redraw() {
@@ -130,7 +257,8 @@ void WS_DIDGI::redraw() {
   displaySegments(7, 2);
   displaySegments(16, 1);
   displaySegments(23, 0);
-  FastLED.show();
+  // FastLED.show();
+  neadRender = true;
 }
 
 void WS_DIDGI::load() {
@@ -151,14 +279,16 @@ void WS_DIDGI::load() {
 
   loadStr(addr_val, "val_addr", root);
   loadStr(addr_color, "color_addr", root);
+  loadStr(addr_color_mode, "addr_color_mode", root);
   loadStr(addr_dot, "dot_addr", root);
   loadStr(addr_br, "addr_br", root);
-  loadInt(color, "color", root);
-  if (color > 257)
-    color = 256;
+  for (byte i = 0;i < 5;i++) {
+    if (root.containsKey(i > 0 ? "color" + String(i) : "color")) setColor(i, root[i > 0 ? "color" + String(i) : "color"].as<int>());
+  }
   loadInt(dot, "dot", root);
   loadInt(br, "br", root);
   loadInt(pos, "pos", root);
+  loadInt(color_mode, "color_mode", root);
 }
 
 bool WS_DIDGI::save(boolean nead_init) {
@@ -167,12 +297,16 @@ bool WS_DIDGI::save(boolean nead_init) {
   //генерируем массив
   varToDict(addr_val, "val_addr", root);
   varToDict(addr_color, "color_addr", root);
+  varToDict(addr_color, "addr_color_mode", root);
   varToDict(addr_dot, "dot_addr", root);
   varToDict(addr_br, "addr_br", root);
-  varToDict(color, "color", root);
+  for (byte i = 0;i < 5;i++) {
+    varToDict(color[i], i > 0 ? "color" + String(i) : "color", root);
+  }
   varToDict(dot, "dot", root);
   varToDict(br, "br", root);
   varToDict(pos, "pos", root);
+  varToDict(color_mode, "color_mode", root);
 
   File configFile = FileFS.open("/config/" + url + ".json", "w");
   if (!configFile) {
@@ -233,17 +367,9 @@ void WS_DIDGI::displaySegments(int startindex, int number) {
       0b01110001, // F(ahrenheit)   20
   };
 
-  if (pos == 1) {
-    startindex = WS_DIDGI_LESD - startindex - 7;
-  }
-
   for (int i = 0; i < 7; i++) {
     byte k = i;
-    if (pos == 1) {
-      if (k < 6) {
-        k = (k + 3) % 6;
-      }
-    }  leds[k + startindex] = ((numbers[number] & 1 << i) == 1 << i) ? colorRGB : 0;
+    setColorPixel(k + startindex, ((numbers[number] & 1 << i) == 1 << i));
   }
 }
 
@@ -253,15 +379,18 @@ void WS_DIDGI::init() {
   subscribe_value(addr_color);
   subscribe_value(addr_dot);
 
-  FastLED.addLeds<WS_CHIPSET, WS_DIDGI_PINS, WS_COLOR_ORDER>(leds, WS_DIDGI_LESD).setCorrection(TypicalLEDStrip);
-  //pixels.setPin(WS_DIDGI_PINS);
-  //pixels.updateLength(WS_DIDGI_LESD);
+  // FastLED.addLeds<WS_CHIPSET, WS_DIDGI_PINS, WS_COLOR_ORDER>(leds, PixelCount);
+  // FastLED.setCorrection(UncorrectedColor);
+  // FastLED.setBrightness(255);
+
+  // pixels.setPin(WS_DIDGI_PINS);
+  // pixels.updateLength(PixelCount);
   //pixels.updateType(NEO_GRB + NEO_KHZ800);
   //pixels.setPin(pin);
-  //pixels.begin();
-  FastLED.setBrightness(255);
+  pixels.Begin();
+  pixels.Show();
 
-  colorRGB = color_wheel_br(color, br);
+  setColor();
   dotUpdate();
 }
 
@@ -284,25 +413,31 @@ bool WS_DIDGI::config_http(String url_) {
     value = server.arg("value");
     addr_val = server.arg("val_addr");
     addr_color = server.arg("color_addr");
+    addr_color = server.arg("addr_color_mode");
     addr_dot = server.arg("dot_addr");
     addr_br = server.arg("addr_br");
-    color = StringToInt(server.arg("color"));
-    if (color > 257)
-      color = 256;
+    for (byte i = 0;i < 5;i++) {
+      setColor(i, StringToInt(server.arg(i > 0 ? "color" + String(i) : "color")));
+    }
     dot = StringToInt(server.arg("dot"));
     br = StringToInt(server.arg("br"));
     pos = StringToInt(server.arg("pos"));
+    color_mode = StringToInt(server.arg("color_mode"));
   }
 
-  root["color"] = color;
+  for (byte i = 0;i < 5;i++) {
+    root[i > 0 ? "color" + String(i) : "color"] = color[i];
+  }
   root["value"] = value;
   root["dot"] = dot;
   root["val_addr"] = addr_val;
+  root["addr_color_mode"] = addr_color;
   root["color_addr"] = addr_color;
   root["dot_addr"] = addr_dot;
   root["br"] = br;
   root["addr_br"] = addr_br;
   root["pos"] = pos;
+  root["color_mode"] = color_mode;
 
   if (server.hasArg("val_addr")) {
     if (save(true)) {
@@ -323,14 +458,29 @@ void WS_DIDGI::val(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["href"] = "/#" + url;
+  JsonArray array2 = data.createNestedArray("data");
 
-  JsonArray array2 = data.createNestedArray("data"); {
-    JsonObject data = array2.createNestedObject();
-    data["code"] = url + ".color";
-    data["type"] = "out.color";
-    data["val"] = color;
-    data["mqtt"] = addr_color;
-  } {
+  if (color_mode == 0) {
+    {
+      JsonObject data = array2.createNestedObject();
+      data["code"] = url + ".color";
+      data["type"] = "out.color";
+      data["val"] = color[0];
+      data["mqtt"] = addr_color;
+    }
+  }
+  else {
+    for (byte i = 0;i < 5;i++) {
+      {
+        JsonObject data = array2.createNestedObject();
+        data["code"] = url + ".color." + String(i);;
+        data["type"] = "out.color";
+        data["val"] = color[i];
+        data["mqtt"] = addr_color + "." + String(i);
+      }
+    }
+  }
+  {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".br";
     data["type"] = "out.analog";
@@ -352,19 +502,43 @@ void WS_DIDGI::val(JsonDocument& root) {
   }
 }
 
+void WS_DIDGI::dataIn(String addr, String val, String addr08, byte j) {
+  if (addr08 == "l" + url + ".color" or addr08 == addr_color) {
+    setColor(j, StringToInt(val));
+    save(false);
+    return;
+  }
+}
+
 void WS_DIDGI::dataIn(String addr, String val) {
   if (addr == "l" + url + ".color" or addr == addr_color) {
-    color = StringToInt(val);
-    colorRGB = color_wheel_br(color, br);
-    //redraw();
+    int i = val.indexOf("|");
+    if (i == -1) {
+      setColor(6, StringToInt(val));
+    }
+    else {
+      byte j = 0;
+      while (true)
+      {
+        setColor(j, StringToInt(val.substring(0, i)));
+        val = val.substring(i + 1);
+        i = val.indexOf("|");
+        j++;
+        if (j >= 5 or val.length() == 0) break;
+
+        if (i == -1) {
+          setColor(j, StringToInt(val));
+          break;
+        }
+      }
+    }
     save(false);
     return;
   }
 
   if (addr == "l" + url + ".br" or addr == addr_br) {
     br = StringToInt(val);
-    colorRGB = color_wheel_br(color, br);
-    //redraw();
+    setColor(6);
     save(false);
     return;
   }
@@ -372,7 +546,6 @@ void WS_DIDGI::dataIn(String addr, String val) {
   if (addr == "l" + url + ".dot" or addr == addr_dot) {
     dot = StringToInt(val);
     dotUpdate();
-    //redraw();
     save(false);
     return;
   }

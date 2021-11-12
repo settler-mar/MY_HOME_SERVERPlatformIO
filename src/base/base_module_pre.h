@@ -1,5 +1,6 @@
 class BaseModule;
 
+void renderModel(BaseModule*);
 void loopModel(BaseModule*);
 void loopModelFast(BaseModule*);
 void navModel(BaseModule*, JsonDocument&);

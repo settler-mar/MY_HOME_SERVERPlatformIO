@@ -9,6 +9,7 @@ public:
 
 private:
   byte mode = 0;
+  String pr_val = "";
 
   float in_min, out_min, in_max, out_max;
 };
@@ -44,6 +45,8 @@ String RSMinMaxModel::_getParams() {
 }
 
 void RSMinMaxModel::_dataIn(String val_s) {
+  if (pr_val == val_s) return;
+  pr_val = val_s;
   double v = StringToWord(val_s);
   if (mode & 1) {
     if (v > in_max)

@@ -51,7 +51,7 @@ String getContentType(String filename) {
 bool handleFileRead(String path) {
   to_debug(3, "handleFileRead: ", path);
   if (path.endsWith("/"))
-    path += "index.htm";
+    path += "index.html";
   String contentType = getContentType(path);
   String pathWithGz = path + ".gz";
   if (FileFS.exists(pathWithGz) || FileFS.exists(path)) {
@@ -103,7 +103,8 @@ void handleNotFound() {
 
   for (uint8_t i = 0; i < server.args(); i++) {
     message += " " + server.argName(i) + ": " + server.arg(i) + "\n";
-  }message += "=================";
+  }
+  message += "=================";
 
   server.send(404, "text/plain", message);
 }
@@ -401,10 +402,10 @@ void main_i2c() {
   out += "]";
   server.send(200, "text/html", out);
   to_debug(2, out);
-}
+  }
 
 void base_types() {
-  DynamicJsonDocument root(1024);
+  DynamicJsonDocument root(2048);
   {
     JsonArray resurce = root.createNestedArray("addr_all"); {
       JsonObject data = resurce.createNestedObject();
@@ -640,7 +641,7 @@ void nav_menu_config() {
 
   serializeJson(root, configFile);
   to_debug(3, "Create new menu (nav_config.json)");
-}
+  }
 
 void nav_menu() {
   DynamicJsonDocument root(2048); {
@@ -703,7 +704,7 @@ void nav_menu() {
   if (!configFile) {
     to_debug(3, "Failed to open config file for writing");
     return;
-  }
+}
 
   int bytesWritten = serializeJson(root, configFile);
 

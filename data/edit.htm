@@ -93,7 +93,8 @@ the sketch after each change to this file.
     }
 
     .css-treeview span:hover {
-      text-decoration: underline;
+      box-shadow: 0 0 10px 0px inset, 0 0 10px;
+      background: #000;
     }
 
     .css-treeview input+label+ul {
@@ -143,11 +144,22 @@ the sketch after each change to this file.
     .css-treeview span {
       background-position: 18px -48px;
       /* generic file icon */
+      display: flex;
+      flex-wrap: nowrap;
     }
 
     .css-treeview span.txt {
       background-position: 18px -64px;
       /* text file icon */
+    }
+
+    .css-treeview span i {
+      flex-grow: 2;
+      text-align: right;
+      font-size: 0.8em;
+      color: #999;
+      border-bottom: 1px dotted;
+      margin-bottom: 3px;
     }
 
     .css-treeview span.img {
@@ -158,16 +170,28 @@ the sketch after each change to this file.
     .css-treeview label::before {
       content: "";
       width: 16px;
-      margin: 0 22px 0 0;
+      margin: 0 2px 0 0;
       vertical-align: middle;
       background-position: 0 -32px;
       /* expand icon */
     }
 
+    .css-treeview .dir label {
+      display: block;
+    }
+
+    .css-treeview .dir label::before {
+      margin: 0 22px 0 0;
+    }
+
+    .css-treeview .dir label:hover {
+      border-bottom: 1px solid;
+    }
+
     .css-treeview span::before {
       content: "";
       width: 16px;
-      margin: 0 22px 0 0;
+      margin: 0 0 0 0;
     }
 
     .css-treeview input:checked+label::before {
@@ -827,7 +851,7 @@ the sketch after each change to this file.
         var span = document.createElement("span");
         if (isTextFile(name)) span.classList.add("txt");
         else if (isImageFile(name)) span.classList.add("img");
-        span.innerHTML = name + " <i>(" + size + ")</i>";
+        span.innerHTML = name + " <i>" + size + "</i>";
         leaf.appendChild(span);
         leaf.onclick = function (e) {
           attemptLoad(leaf.id);
@@ -1141,7 +1165,7 @@ the sketch after each change to this file.
         return lang;
       }
 
-      if (typeof file === "undefined") file = "/index.htm";
+      if (typeof file === "undefined") file = "/index.html";
 
       if (typeof lang === "undefined") {
         lang = getLangFromFilename(file);

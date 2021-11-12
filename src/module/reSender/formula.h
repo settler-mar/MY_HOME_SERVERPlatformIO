@@ -12,10 +12,10 @@ public:
 
 private:
   byte mode = 0;
-  long a = 0;
-  long b = 0;
-  long c = 0;
-  long d = 0;
+  float a = 0;
+  float b = 0;
+  float c = 0;
+  float d = 0;
 };
 
 bool RSFormulaModel::_isIntParam(String name) {
@@ -40,19 +40,19 @@ void RSFormulaModel::_setParams(String param) {
   DynamicJsonDocument r(2048);
   deserializeJson(r, param);
   loadInt(mode, "mode", r);
-  loadFloat(a, "a", r);
-  loadFloat(b, "b", r);
-  loadFloat(c, "c", r);
-  loadFloat(d, "d", r);
+  loadFloat(a, "var_a", r);
+  loadFloat(b, "var_b", r);
+  loadFloat(c, "var_c", r);
+  loadFloat(d, "var_d", r);
 }
 
 String RSFormulaModel::_getParams() {
   DynamicJsonDocument r(2048);
   varToDict(mode, "mode", r);
-  varToDict(a, "a", r);
-  varToDict(b, "b", r);
-  varToDict(c, "c", r);
-  varToDict(d, "d", r);
+  varToDict(a, "var_a", r);
+  varToDict(b, "var_b", r);
+  varToDict(c, "var_c", r);
+  varToDict(d, "var_d", r);
 
   String out;
   serializeJson(r, out);

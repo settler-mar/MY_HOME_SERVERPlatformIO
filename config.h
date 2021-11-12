@@ -10,6 +10,10 @@
 #define HTTP_PORT 80
 //#define TWO_CORE
 
+// ARDUHAL_LOG_LEVEL = 0-5
+#define ARDUHAL_LOG_LEVEL 5 
+#define CONFIG_ARDUHAL_LOG_COLORS 1
+
 #define wifi_ssid "MHOME-AP"
 #define wifi_password "12345678"
 
@@ -37,7 +41,7 @@
 // #define ESP_auth_def
 
 //Протаколы
-#define MQTT_CLIENT //+
+// #define MQTT_CLIENT //+
 //#define NARODMON_CLIENT //+
 #define MODULE2MODULE
 
@@ -56,7 +60,7 @@
 // #define RESENDER {"Resender"}
 
 // связывает json и отдельные адреса
-#define JSON_PARSER {"JSON" }
+// #define JSON_PARSER {"JSON" }
 
 // Планировщик
 // #define CRONE_NAME "CRONE"
@@ -101,12 +105,12 @@
 //#define DIDGI_PINS  { 16,0,2 ,14}
 //#define DIDGI_NAME {"D0","D2"}/**/
 //#define DIDGI_PINS  {9,0,10,14,2,13,12}
-
+// #define DIDGI_PINS  {0,34, 5,25,26,27,32,33,35,14,12}
 //#define DIDGI_PINS  {14,12,13,0} //WatchDog
 
 // esp32
 //#define DIDGI_PINS  { 4,16,0,17,18,5 }
-// #define DIDGI_PINS  {4,0,18,5}
+// #define DIDGI_PINS  {0,4,5}
 
 //dimer 220V
 // #define DIMER_ZC D5
@@ -124,12 +128,12 @@
 // #define ENCODER_TYPE2
 // #define ENCODER {{13,10,"энкодер"}}
 // #define ENCODER {{16,17,"энкодер"}}
-//#define ENCODER {{18,19,"энкодер"}}
+// #define ENCODER {{18,19,"энкодер"}}
 
 //*
 //датчик температуры, влажности, давления. питание 3.3В(платки 6 пинов); питание 5В(платки 4 пинов)
 // #define BME_280 { 0x76 }
-//#define BME_280_NAME {"BME_280"}/**/
+// #define BME_280_NAME {"BME_280"}/**/
 
 //датчик температуры, давления
 // #define BMP_180 { 0x76 }
@@ -138,7 +142,7 @@
 //HDC1080
 //влажности и температуры. 3.3v
 // #define hdc1080_ADDR { 0x40 }
-//#define HDC1080_NAME {"hdc1080"}
+// #define HDC1080_NAME {"hdc1080"}
 
 //влажности и температуры SHT21/SI7021
 // #define SI7021_ADDR
@@ -162,15 +166,15 @@
 * {addr,type,name}
 * type:
 */
-// #define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017"}}
+//#define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017"}}
 //#define GPIO_EXP {{0x21,TYPE_PCF8574,"PCF8574*"}}
 //#define GPIO_EXP {{0x21,TYPE_PCA9555,"PCA9555"}}
-//#define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017"}}
+// #define GPIO_EXP {{0x27,TYPE_MCP23017,"MCP23017"}}
 /**/
 
 //качества воздуха
 //eCO2: от 400 до 8 192 частей на миллион. Питание 3.3В
-// #define CCS811 {0x5a}
+//#define CCS811 {0x5a}
 //#define CCS811_NAME {"CCS811*"}
 
 //Модуль АЦП - не раотает
@@ -192,11 +196,11 @@
 
 //Датчик освещенности
 // #define BH1750_ADDR {0}
-//#define BH1750_NAME {"BH1750*"}/**/
+// #define BH1750_NAME {"BH1750*"}/**/
 
 //Датчик растояния
 // #define VL53L0X_
-//#define VL53L0X_NAME "VL53L0X"
+// #define VL53L0X_NAME "VL53L0X"
 // #define VL53L0X_TimingBudget 20000 // default = 33000; HIGH_SPEED = 20000; HIGH_ACCURACY = 200000
 // #define VL53L0X_LONG_RANGE
 
@@ -208,11 +212,11 @@
 //#define RC433_NAME {"RC433"}/**/
 
 //RFID считыватель
-// #define RDM6300_  Serial
+// #define RDM6300_  Serial2
 //#define RDM6300_NAME "RDM6300*"/**/
 
 // #define WS_COLOR_ORDER GRB
-// #define WS_CHIPSET WS2811
+// #define WS_CHIPSET WS2811 
 
 // #define WS2812_PINS {D3}
 //#define WS2812_PINS {}
@@ -224,7 +228,7 @@
 // #define WS_DIDGI_NAME "ws-Clock"
 
 // #define WS_INDICATOR_PINS 23
-// #define WS_INDICATOR_LESD 5
+// #define WS_INDICATOR_LESD 8
 // #define WS_INDICATOR_NAME "ws-indicator"
 
 /** управление роликовыми ролетами
@@ -241,12 +245,12 @@
 //#define ROLLER_BLINDS {{6,8,14,false,11,false,"roller blinds 2"}}
 //#define ROLLER_BLINDS {{6,8,14,false,11,false,"roller blinds 2"}}
 
-// #define TIME_C 0 //2
+#define TIME_C 0 //2
 // 0 - NO RTC
 // URTCLIB_MODEL_DS1307 1
 // URTCLIB_MODEL_DS3231 2
 // URTCLIB_MODEL_DS3232 3
-//#define TIME_C_ADDR 0x68
+#define TIME_C_ADDR 0x68
 
 // #define SCREEN_BTN 5
 // #define SCREEN_NAME "OLED"

@@ -18,8 +18,9 @@ public:
     if (delay_time < millis()) {
       pub_value_t(addr, val);
       return true;
-    }  
-}
+    }
+    return false;
+  }
 
 private:
   delaySend* _next = nullptr;

@@ -138,6 +138,7 @@ byte RSMorzeModel::getTactCount(bool goNext) {
     pub_value(addr_out, "0");
     return codes_pause[active_code];
   }
+  return 0;//???
 }
 
 void RSMorzeModel::_dataIn(String val_s) {

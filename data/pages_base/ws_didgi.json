@@ -40,9 +40,45 @@
       "name": "dot_addr"
     },
     {
+      "type": "addr_in",
+      "title": "Установка стиля цвета",
+      "name": "addr_color_mode"
+    },
+    {
+      "type": "select",
+      "title": "Стиль цвета",
+      "name": "color_mode",
+      "variant": {
+        "0": "1 цвет",
+        "1": "5 столбцов",
+        "2": "5 строк",
+        "3": "кратный индексу"
+      }
+    },
+    {
       "type": "color",
-      "title": "Color",
+      "title": "Color 0",
       "name": "color"
+    },
+    {
+      "type": "color",
+      "title": "Color 1",
+      "name": "color1"
+    },
+    {
+      "type": "color",
+      "title": "Color 2",
+      "name": "color2"
+    },
+    {
+      "type": "color",
+      "title": "Color 3",
+      "name": "color3"
+    },
+    {
+      "type": "color",
+      "title": "Color 4",
+      "name": "color4"
     },
     {
       "type": "addr_in",

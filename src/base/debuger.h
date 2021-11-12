@@ -1,6 +1,7 @@
 void to_debug(int lavel, String txt, String param) {
 #ifdef WEB_DEBUG
-  webSocket.broadcastTXT("console#" + txt + "    " + param);
+  String d = "console#" + txt + "    " + param;
+  webSocket.broadcastTXT(d);
 #endif
 
   if (lavel <= debug_lavel)
@@ -13,7 +14,8 @@ void to_debug(int lavel, String txt, String param) {
 
 void to_debug(int lavel, String txt, IPAddress param) {
 #ifdef WEB_DEBUG
-  webSocket.broadcastTXT("console#" + txt + "    " + param.toString());
+  String d = "console#" + txt + "    " + param.toString();
+  webSocket.broadcastTXT(d);
 #endif
 
   if (lavel <= debug_lavel)
@@ -26,7 +28,8 @@ void to_debug(int lavel, String txt, IPAddress param) {
 
 void to_debug(int lavel, String txt, unsigned char param) {
 #ifdef WEB_DEBUG
-  webSocket.broadcastTXT("console#" + txt + "    " + param);
+  String d = "console#" + txt + "    " + param;
+  webSocket.broadcastTXT(d);
 #endif
 
   if (lavel <= debug_lavel)

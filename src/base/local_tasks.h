@@ -77,7 +77,8 @@ void local_pub_reset() {
 }
 
 void ModelSendSocket(String adress, String val) {
-  webSocket.broadcastTXT(adress + "#" + val);
+  String d = adress + "#" + val;
+  webSocket.broadcastTXT(d);
 }
 
 void ModelSetLocalStart(String adress, String val, String str_p08, byte j) {
@@ -102,9 +103,9 @@ void ModelSetLocalStart(String adress, String val) {
         }      local_history_cnt--;
         break;
       }
-    }  
-}//to_debug(2,"local_history_cnt",local_history_cnt);
- //to_debug(2,adress,val);
+    }
+  }//to_debug(2,"local_history_cnt",local_history_cnt);
+   //to_debug(2,adress,val);
 
   if (local_history_cnt == 5) {
     for (j = 0; j < local_history_cnt; j++) {

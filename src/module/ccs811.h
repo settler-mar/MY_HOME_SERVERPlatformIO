@@ -239,7 +239,7 @@ void CCS811Model::testInData(String addr, String val) {
 void CCS811Model_init() {
   constexpr uint8_t CCS811_ADDR[] = CCS811;
 #ifdef CCS811_NAME
-  const StringCCS811_NAME_[] = CCS811_NAME;
+  const String CCS811_NAME_[] = CCS811_NAME;
 #endif
 
   int cnt = COUNT(CCS811_ADDR);
