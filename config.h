@@ -10,6 +10,9 @@
 #define HTTP_PORT 80
 //#define TWO_CORE
 
+#define SoftwareSerialPortPins0 (12, 14) 
+#define SoftwareSerial0 sserial0 
+
 // ARDUHAL_LOG_LEVEL = 0-5
 #define ARDUHAL_LOG_LEVEL 5 
 #define CONFIG_ARDUHAL_LOG_COLORS 1
@@ -57,13 +60,13 @@
 // #define PROGRESS_BAR_NAME {"Progressbar"}
 
 //Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия
-// #define RESENDER {"Resender"}
+#define RESENDER {"Resender"}
 
 // связывает json и отдельные адреса
 // #define JSON_PARSER {"JSON" }
 
 // Планировщик
-// #define CRONE_NAME "CRONE"
+#define CRONE_NAME "CRONE"
 
 //Управление кнопками
 // #define BTN_MIN_INTERVAL 2
@@ -111,6 +114,7 @@
 // esp32
 //#define DIDGI_PINS  { 4,16,0,17,18,5 }
 // #define DIDGI_PINS  {0,4,5}
+#define DIDGI_PINS  {32,0,33,25,26,27,14,12}
 
 //dimer 220V
 // #define DIMER_ZC D5
@@ -169,7 +173,7 @@
 //#define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017"}}
 //#define GPIO_EXP {{0x21,TYPE_PCF8574,"PCF8574*"}}
 //#define GPIO_EXP {{0x21,TYPE_PCA9555,"PCA9555"}}
-// #define GPIO_EXP {{0x27,TYPE_MCP23017,"MCP23017"}}
+#define GPIO_EXP {{0x27,TYPE_MCP23017,"MCP23017"}}
 /**/
 
 //качества воздуха
@@ -245,12 +249,15 @@
 //#define ROLLER_BLINDS {{6,8,14,false,11,false,"roller blinds 2"}}
 //#define ROLLER_BLINDS {{6,8,14,false,11,false,"roller blinds 2"}}
 
-#define TIME_C 0 //2
+// #define TIME_C 0 //2
 // 0 - NO RTC
 // URTCLIB_MODEL_DS1307 1
 // URTCLIB_MODEL_DS3231 2
 // URTCLIB_MODEL_DS3232 3
-#define TIME_C_ADDR 0x68
+// #define TIME_C_ADDR 0x68
+
+#define FPM_CONTROL "FPM"
+#define FPM_CONTROL_SERIAL SoftwareSerial0
 
 // #define SCREEN_BTN 5
 // #define SCREEN_NAME "OLED"

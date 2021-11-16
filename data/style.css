@@ -402,9 +402,12 @@ input {
   background: #deded4;
 }
 
-input:focus {
+input.mini_form:focus:not([type='submit'],[type='button']) {
   background: #f2f2f2;
   padding: 0 5px;
+}
+.mini_form_wrap{
+  display: flex;
 }
 
 [type=radio], [type=checkbox] {
@@ -509,6 +512,11 @@ input[type="submit"], [type="button"],button {
   line-height: normal;
   max-width: 240px;
   margin-top: 35px;
+}
+
+input[type="submit"].mini_form,input[type="button"].mini_form{
+  margin:0;
+  padding:3px
 }
 
 button {
@@ -875,11 +883,13 @@ nav:hover a {
   background: #fafafa;
   background: -webkit-gradient(linear,left top,left bottom,from(#fbfbfb),to(#fafafa));
   box-shadow: 1px 1px 10px #999;
+  order: 1;
 }
 
 .grid_item-line {
   width: 100%;
   height: auto;
+  order: 2;
 }
 
 .grid_item-line .item_title {
@@ -1140,4 +1150,8 @@ label .multiinput_wrap:first-child [title]:before {
   z-index: 10;
   padding: 5px;
   width: 100%;
+}
+
+.one_line{
+  display: flex;
 }

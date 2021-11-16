@@ -1,6 +1,6 @@
-class BUTTON_Model : public BaseModule {
+class FPM_Model : public BaseModule {
 public:
-  BUTTON_Model(String _name = "button");
+  FPM_Model(String _name = "fpm");
   void loop();
   bool config_http(String url);
   void val(JsonDocument& root);
@@ -12,27 +12,27 @@ private:
   void init();
   boolean save();
 
-  String baseJson = "/pages_base/buttons.json";
+  String baseJson = "/pages_base/fpm.json";
 
   byte color = 0;
   String value = "0000";
   byte dot = 0;
 
-  String addr_val = "m/BUTTON_Model/val";
-  String addr_color = "m/BUTTON_Model/color";
+  String addr_val = "m/FPM_Model/val";
+  String addr_color = "m/FPM_Model/color";
 };
 
-BUTTON_Model::BUTTON_Model(String _name) {
+FPM_Model::FPM_Model(String _name) {
   name = _name;
-  url = "ws-didgi";
+  url = "fpm";
 
   configJson();
   load();
   init();
 }
 
-boolean BUTTON_Model::configJson() {
-  tryLoad("BUTTON page", baseJson, JSON, 2024);
+boolean FPM_Model::configJson() {
+  tryLoad("FPM page", baseJson, JSON, 2024);
 
   JSON["title"] = name;
   JSON["url"] = "/" + url;
@@ -45,30 +45,30 @@ boolean BUTTON_Model::configJson() {
   return true;
 }
 
-boolean BUTTON_Model::load() {
-  tryLoad("ANALOG load config", "/config/" + url + ".json", root, 1024);
+boolean FPM_Model::load() {
+  tryLoad("FPM load config", "/config/" + url + ".json", root, 1024);
 
   loadStr(addr_val, "mqtt", root);
   loadInt(dot, "dot", root);
 }
 
-bool BUTTON_Model::save() {
+bool FPM_Model::save() {
   DynamicJsonDocument root(1024);
 
   varToDict(addr_val, "mqtt", root);
   varToDict(dot, "interval", root);
 
-  trySave("ANALOG save config", "/config/" + url + ".json", root);
+  trySave("FPM save config", "/config/" + url + ".json", root);
   return true;
 }
 
-void BUTTON_Model::init() {
+void FPM_Model::init() {
 }
 
-void BUTTON_Model::loop() {
+void FPM_Model::loop() {
 }
 
-bool BUTTON_Model::config_http(String url_) {
+bool FPM_Model::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
 
@@ -101,7 +101,7 @@ bool BUTTON_Model::config_http(String url_) {
   return true;
 }
 
-void BUTTON_Model::val(JsonDocument& root) {
+void FPM_Model::val(JsonDocument& root) {
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["href"] = "/#" + url;
@@ -111,13 +111,13 @@ void BUTTON_Model::val(JsonDocument& root) {
   //data["mqtt"]=addr;
 }
 
-void BUTTON_Model::dataIn(String addr, String val) {
+void FPM_Model::dataIn(String addr, String val) {
 }
 
-void BUTTON_Model_init() {
-  const String NAME_[] = BUTTON_CTRL;
+void FPM_Model_init() {
+  const String NAME_[] = FPM_CTRL;
   int cnt = COUNT(NAME_);
   for (int i = 0; i < cnt; i++) {
-    addModel(new BUTTON_Model(NAME_[i]));
+    addModel(new FPM_Model(NAME_[i]));
   }
 }

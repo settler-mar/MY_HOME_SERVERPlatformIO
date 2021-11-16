@@ -8,6 +8,10 @@ getPost('base_types', '', function (data) {
   } catch { }
 });
 
+if (window.NodeList && !NodeList.prototype.filter) {
+  NodeList.prototype.filter = Array.prototype.filter;
+}
+
 var spa_page = (function () {
   var base_url = '/';
   var option = {
@@ -394,8 +398,12 @@ function generateForm(pageName, data, json, source) {
       baze_tag = "div"
     }
 
+    classList = ['label']
+    if (data[i].type == 'mini_form') {
+      classList.push('mini_form_wrap')
+    }
 
-    out += "<" + baze_tag + " class=label"
+    out += "<" + baze_tag + " class='" + classList.join(' ') + "'"
     if (data[i].title) out += " text='" + data[i].title + "'"
     if (data[i].maxLine) out += " data-max-line=" + data[i].maxLine
     out += ">"
@@ -425,9 +433,24 @@ function generateForm(pageName, data, json, source) {
   test_rule();
   var form = input_blk.querySelectorAll('form')[0]
   form.onsubmit = function (e) {
-    e.preventDefault()
-    form = this;
-    post = serlise_form(form);
+    if (e.preventDefault) e.preventDefault()
+    updateForm = true
+    if (e.classList && e.classList.contains('mini_form')) {
+      outs = JSON.parse(e.getAttribute('vars') || '{}')
+      post = arrayToQueryString(outs);
+    } else if (document.activeElement.classList.contains('mini_form')) {
+      form = document.activeElement.closest('.mini_form_wrap')
+      els = form.querySelector('[vars][type=submit]')
+      outs = {}
+      if (!!els) {
+        outs = JSON.parse(els.getAttribute('vars'))
+      }
+      post = serlise_form(form, outs);
+      // updateForm = false
+    } else {
+      form = this;
+      post = serlise_form(form);
+    }
     form.classList.add("loading");
     getPost(url, post, function (json) {
       form.classList.remove("loading");
@@ -442,7 +465,7 @@ function generateForm(pageName, data, json, source) {
           location.reload();
         }
       }
-      generateForm(pageName, data, json, source)
+      if (updateForm) generateForm(pageName, data, json, source)
     })
     return false;
   }
@@ -450,6 +473,58 @@ function generateForm(pageName, data, json, source) {
 
 function genControl(data_, json, source) {
   var types = Object.assign({}, base_types, source ? source.types || {} : {});
+
+  function gen_custom_type(type_name, value, base = false, is_multi = false) {
+    if (!base) {
+      base = "<input name=" + data.name + " value='" + value + "' type=text>";
+    }
+    let tt = types[type_name];
+    let json_ = {};
+    json_[data.name] = value;
+    let out = ""
+    for (var j = 0; j < tt.length; j++) {
+      if (typeof (tt[j].title) != "undefined") {
+        out += '<span title="' + tt[j].title + '"';
+        if (tt[j].isJson) {
+          out += ' big '
+        }
+        out += '>'
+      }
+      if (tt[j].type == "parent") {
+        out += base;
+      } else {
+        tt[j].parentName = data.name;
+        var n = tt[j].name;
+        tt[j].name = data.name + "_" + tt[j].name;
+
+        var val = typeof (json[tt[j].name]) != "undefined" ? json[tt[j].name] : (is_multi ? [] : "");;
+        if (is_multi) {
+          val = (typeof (val) == "object") && typeof (val[dop_attr.index]) != "undefined" ? val[dop_attr.index] : "";
+        };
+
+        if (tt[j].type == "checkbox") {
+          tt[j].title = Math.pow(2, dop_attr.index);
+          var v = 0;
+          if (typeof (json[tt[j].name]) !== "undefined") {
+            if (json[tt[j].name].indexOf(tt[j].title) >= 0) {
+              v = 1;
+            }
+          }
+          tt[j].value = v;
+        } else {
+          json_[tt[j].name] = val;
+        }
+        tt[j].event = "onchange='test_multiinput(this)' onkeyup='test_multiinput(this,true)'";
+        out += genControl(tt[j], json_, source);
+        tt[j].name = n;
+      }
+      if (typeof (tt[j].title) != "undefined") {
+        out += '</span>';
+      }
+    }
+    return out
+  }
+
 
   function genInput(data, json, dop_attr) {
     var is_multi = false;
@@ -475,6 +550,22 @@ function genControl(data_, json, source) {
       dop += " class='" + data.class + "'";
     }
 
+    if (data.placeholder) {
+      dop += " placeholder='" + data.placeholder + "'";
+    }
+
+    if (data.value) {
+      value = data.value;
+    }
+
+    if (data.vars) {
+      dop += "vars='" + JSON.stringify(data_.vars) + "'"
+    }
+
+    if (data.onClick) {
+      dop += " onclick='" + data.onClick + "(this)'"
+    }
+
     if (data.isJson) {
       dop += " json onfocus='changeToTextArea(this)'"
     }
@@ -483,52 +574,10 @@ function genControl(data_, json, source) {
 
     var out = "";
     var css = "";
-    var base = "<input name=" + data.name + dop + " value='" + value + "'>";
+    var base = "<input name=" + data.name + dop + " value='" + value + "' type=text>";
     if (data.subtype && types[data.subtype]) {
       css += "multiinput_wrap";
-      var tt = types[data.subtype];
-      var json_ = {};
-      json_[data.name] = value;
-      for (var j = 0; j < tt.length; j++) {
-        if (typeof (tt[j].title) != "undefined") {
-          out += '<span title="' + tt[j].title + '"';
-          if (tt[j].isJson) {
-            out += ' big '
-          }
-          out += '>'
-        }
-        if (tt[j].type == "parent") {
-          out += base;
-        } else {
-          tt[j].parentName = data.name;
-          var n = tt[j].name;
-          tt[j].name = data.name + "_" + tt[j].name;
-
-          var val = typeof (json[tt[j].name]) != "undefined" ? json[tt[j].name] : (is_multi ? [] : "");;
-          if (is_multi) {
-            val = (typeof (val) == "object") && typeof (val[dop_attr.index]) != "undefined" ? val[dop_attr.index] : "";
-          };
-
-          if (tt[j].type == "checkbox") {
-            tt[j].title = Math.pow(2, dop_attr.index);
-            var v = 0;
-            if (typeof (json[tt[j].name]) !== "undefined") {
-              if (json[tt[j].name].indexOf(tt[j].title) >= 0) {
-                v = 1;
-              }
-            }
-            tt[j].value = v;
-          } else {
-            json_[tt[j].name] = val;
-          }
-          tt[j].event = "onchange='test_multiinput(this)' onkeyup='test_multiinput(this,true)'";
-          out += genControl(tt[j], json_, source);
-          tt[j].name = n;
-        }
-        if (typeof (tt[j].title) != "undefined") {
-          out += '</span>';
-        }
-      }
+      out += gen_custom_type(data.subtype, value, base, is_multi)
     } else {
       out += base;
     }
@@ -678,6 +727,22 @@ function genControl(data_, json, source) {
   if (data.type == "hidden") {
     out += genInput(data_, json)
   }
+
+  if (data.type == "mini_form") {
+    for (var k = 0; k < data.elements.length; k++) {
+      data_ = data.elements[k]
+      data_.class = 'mini_form'
+      if (data_.type == 'submit') {
+        out += genInput(data_, json)
+      } else if (data_.type == 'button') {
+        data_.onClick = 'submitForm'
+        out += genInput(data_, json)
+      } else {
+        out += genControl(data_, json, source)
+      }
+    }
+  }
+
   if (data.type == "multiinput") {
     var value = value || "";
     if (typeof (value) != "object") {
@@ -833,6 +898,8 @@ function genControl(data_, json, source) {
     data.class = "big_input"
     out += genControl(data, json_, source);
     out = "<div class='group-addr'>" + out + "</div>";
+  } else if (data.type && types[data.type]) {
+    out += '<div class="one_line">' + gen_custom_type(data.type, value) + '</div>'
   }
   return out;
 }
@@ -846,10 +913,13 @@ function showAlert(txt) {
   }, 2000)
 }
 
-function serlise_form(form) {
-  out = {}
+function serlise_form(form, out_) {
+  out = out_ || {}
 
   els = form.querySelectorAll('select,[type=text],[type=hidden],[type=password],[type=radio]:checked,[type=checkbox]:checked')
+  if (!form.classList.contains('mini_form_wrap')) {
+    els = els.filter(div => !div.classList.contains('mini_form'))
+  }
   for (i = 0; i < els.length; i++) {
     if (typeof (els[i].value) == "undefined") continue;
     var add = els[i].value.length > 0;
@@ -1052,6 +1122,10 @@ document.body.onchange = function (event) {
   var parent = event.srcElement.parentElement;
   var els = parent.querySelectorAll('input,select');
   els[0].value = els[1].value + els[2].value
+}
+
+function submitForm(e) {
+  e.closest('form').onsubmit(e)
 }
 
 function colFromNum(pos) {

@@ -1,0 +1,120 @@
+{
+  "type": "form",
+  "types": {
+    "led_control": [
+      {
+        "type": "select",
+        "name": "code",
+        "variant": {
+          "0": "none",
+          "1": "breathing light",
+          "2": "Flashing light",
+          "3": "Light Always on",
+          "4": "Light Always off",
+          "5": "Light gradually on",
+          "6": "Light gradually off"
+        }
+      },
+      {
+        "type": "parent",
+        "placeholder": "speed [1-255]"
+      },
+      {
+        "type": "select",
+        "name": "color",
+        "variant": {
+          "1": "Red",
+          "2": "Blue",
+          "3": "Purpur"
+        }
+      },
+      {
+        "type": "input",
+        "title": "time",
+        "name": "time",
+        "placeholder": "time [1-255]"
+      }
+    ]
+  },
+  "data": [
+    {
+      "type": "addr_out",
+      "title": "addr out",
+      "name": "addr_val"
+    },
+    {
+      "type": "addr_out",
+      "title": "addr confidence",
+      "name": "addr_confidence"
+    },
+    {
+      "type": "addr_out",
+      "title": "addr err",
+      "name": "addr_err"
+    },
+    {
+      "type": "led_control",
+      "title": "color OK",
+      "name": "color_ok"
+    },
+    {
+      "type": "led_control",
+      "title": "color ERR",
+      "name": "color_err"
+    },
+    {
+      "type": "led_control",
+      "title": "color INFO",
+      "name": "color_info"
+    },
+    {
+      "type": "text",
+      "title": "mode ",
+      "name": "mode",
+      "update_name": "local_mode"
+    },
+    {
+      "type": "mini_form",
+      "title": "command",
+      "elements": [
+        {
+          "type": "input",
+          "name": "finger",
+          "placeholder": "finger nomber"
+        },
+        {
+          "type": "submit",
+          "name": "send",
+          "value": "remove one",
+          "vars": {
+            "command": 0
+          }
+        },
+        {
+          "type": "button",
+          "name": "send",
+          "value": "create",
+          "vars": {
+            "command": 1
+          }
+        },
+        {
+          "type": "button",
+          "name": "send",
+          "value": "clear all",
+          "vars": {
+            "command": 2
+          }
+        },
+        {
+          "type": "button",
+          "name": "send",
+          "value": "to live",
+          "vars": {
+            "command": 3
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -27,12 +27,12 @@
   "data": [
     {
       "type": "input",
-      "title": "base time",
+      "title": "base time (min 2)",
       "name": "tact"
     },{
       "type": "input",
-      "title": "pause",
-      "name": "tact"
+      "title": "pause (min 3)",
+      "name": "pause"
     },
     {
       "type": "multiinput",

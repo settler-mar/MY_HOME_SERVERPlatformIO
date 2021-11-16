@@ -13,6 +13,8 @@
 #define SCL 22
 #endif
 
+#define uint64 uint64_t
+
 // From v1.1.0
 #include <WiFiMulti.h>
 WiFiMulti wifiMulti;

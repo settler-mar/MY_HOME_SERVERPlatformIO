@@ -48,6 +48,11 @@ uint16_t last_sec, last_sec2, t_sec;
 #include "base/narodmon.h"
 #endif
 
+#ifdef SoftwareSerialPortPins0
+#include <SoftwareSerial.h>
+SoftwareSerial SoftwareSerial0 SoftwareSerialPortPins0;
+#endif
+
 #ifdef ESP_auth_def
 #include "base/auth_pre.h"
 #endif
@@ -236,6 +241,10 @@ uint16_t last_sec, last_sec2, t_sec;
 #include "module/json.h"
 #endif
 
+#ifdef FPM_CONTROL
+#include "module/fpm_control.h"
+#endif
+
 #ifdef MQTT_CLIENT
 void loopMQTT();
 #endif
@@ -407,6 +416,10 @@ void initModel() {
 
 #ifdef JSON_PARSER 
   JSON_PARSER_Model_init();
+#endif
+
+#ifdef FPM_CONTROL
+  FPM_Model_init();
 #endif
 
 }

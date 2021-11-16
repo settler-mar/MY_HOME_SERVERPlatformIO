@@ -59,8 +59,8 @@ void RSMorzeModel::_setParams(String param) {
   loadInt(pause, "pause", r);
   if (pause < 3)
     pause = 3;
-  if (tact < 3)
-    tact = 3;
+  if (tact < 2)
+    tact = 2;
 
   codes_cnt = 0;
   if (r.containsKey("codes") && r.containsKey("codes_in") && r.containsKey("codes_count") && r.containsKey("codes_pause")) {
@@ -79,7 +79,7 @@ void RSMorzeModel::_setParams(String param) {
 String RSMorzeModel::_getParams() {
   DynamicJsonDocument r(2048);
   varToDict(tact, "tact", r);
-  varToDict(val, "pause", r);
+  varToDict(pause, "pause", r);
 
   r.createNestedArray("codes");
   r.createNestedArray("codes_in");
@@ -101,27 +101,27 @@ String RSMorzeModel::_getParams() {
 byte RSMorzeModel::getTactCount(bool goNext) {
   if (goNext) {
     if (active_status == 1) {//symbol
-      if (active_symbol <= codes[active_code].length() - 1)
-        active_status = 2;
-      else {
-        active_status = 3;
-        if (codes_count[active_code] > 0) {
-          active_cnt++;
-          if (codes_count[active_code] <= active_cnt)
-            active_status = 0;
-        }
-      }
+      active_status = 2;
     }
     else {
       active_status = 1;
       active_symbol++;
+
+      if (active_symbol >= codes[active_code].length()) {
+        active_symbol = 0;
+        active_status = 3;
+        if (codes_count[active_code] > 0) {
+          active_cnt++;
+          if (codes_count[active_code] <= active_cnt) {
+            active_status = 0;
+            return 0;
+          }
+        }
+      }
     }
   }
 
   if (active_status == 1) { //symbol
-    if (active_symbol >= codes[active_code].length())
-      active_symbol = 0;
-
     int v = codes[active_code].charAt(active_symbol) - 48;
     if (v > 48)
       v -= 39;
@@ -144,8 +144,8 @@ byte RSMorzeModel::getTactCount(bool goNext) {
 void RSMorzeModel::_dataIn(String val_s) {
   for (byte i = 0; i < codes_cnt; i++) {
     if (val_s == case_in[i] and codes[i].length() > 0) {
-      Serial.print("code: ");
-      Serial.println(codes[i]);
+      // Serial.print("code: ");
+      // Serial.println(codes[i]);
       active_status = 1; // 1 - symbol
       active_code = i;
       active_symbol = 0;
@@ -159,8 +159,8 @@ void RSMorzeModel::_dataIn(String val_s) {
 void RSMorzeModel::loop() {
   if (active_status == 0)
     return;
-  active_tact--;
   if (active_tact == 0) {
     active_tact = getTactCount();
   }
+  active_tact--;
 }

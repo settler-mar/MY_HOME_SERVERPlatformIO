@@ -8,9 +8,12 @@ void auto_update_init() {
   //ESPhttpUpdate
   String d = config.update_dir + "/" + config.update_file + ".bin";
   Serial.println(d);
+#ifdef ESP32
+  t_httpUpdate_return  ret = ESPhttpUpdate.update(d);
+#else
   WiFiClient client;
   t_httpUpdate_return ret = ESPhttpUpdate.update(client, d);
-  //t_httpUpdate_return  ret = ESPhttpUpdate.update("https://server/file.bin");
+#endif
 
   switch (ret) {
   case HTTP_UPDATE_FAILED:
