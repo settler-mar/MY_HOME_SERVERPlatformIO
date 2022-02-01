@@ -1,5 +1,6 @@
 #ifdef ESP32
 #define CONFIG_DISABLE_HAL_LOCKS
+#define ARDUHAL_LOG_LEVEL 0
 #define TWO_CORE
 #include <esp_wifi.h>
 #include <WiFi.h>

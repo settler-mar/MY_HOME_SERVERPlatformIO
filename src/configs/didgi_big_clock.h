@@ -11,7 +11,7 @@
 #define BH1750_NAME {"Light*"}/**/
 
 //Семсигметный вывод на основе WS2812
-#define WS_DIDGI_PINS 2
+#define WS_DIDGI_PINS 14
 
 #define WS_DIDGI_NAME "ws-Clock"
 

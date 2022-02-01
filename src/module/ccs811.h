@@ -2,7 +2,7 @@
 
 class CCS811Model : public BaseModule {
 public:
-  CCS811Model(uint8_t addr_, String name_ = "CCS811");
+  CCS811Model(uint8_t addr_, uint8_t reset_pin_ = -1, String name_ = "CCS811");
   boolean sensor();
 
   bool config_http(String url);
@@ -14,23 +14,27 @@ private:
   unsigned long prev_period;
   void configJson();
   void init();
+  void reset();
 
   void testInData(String, String);
 
   uint8_t addr;
+  uint8_t reset_pin = -1;
 
-
+  // с датчика
   float eco2 = 0;
   float tvoc = 0;
 
   Adafruit_CCS811 ccs;
-
+  // адреса выходные
   String mqtt_eco2;
   String mqtt_tvoc;
 
+  // данные входные
   uint8_t humidity = 30;
-  double temperature = 26;
+  double temperature = 20;
 
+  // адреса выходные
   String addr_hum = "lSI7021.hum";
   String addr_temp = "lSI7021.temp";
 
@@ -63,19 +67,58 @@ void CCS811Model::configJson() {
   return;
 }
 
+void CCS811Model::reset() {
+  if (reset_pin == -1) {
+    return;
+  }
+  Serial.println("reset");
+  digitalWrite(reset_pin, LOW);
+  delay(100);
+  digitalWrite(reset_pin, HIGH);
+  delay(100);
+}
+
 void CCS811Model::init() {
   url = "ccs811-" + PrintBytes(addr);
+
+  if (reset_pin != -1) {
+    pinMode(reset_pin, OUTPUT);
+    reset();
+  }
 
   configJson();
   if (!ccs.begin(addr)) {
     to_debug(3, "Could not find a valid CCS811(" + PrintBytes(addr) + ") sensor, check wiring! ");
     active = false;
-  }delay(150);
+  }
+  else {
+    delay(150);
+    while (!ccs.available());
+    // temp = ccs.calculateTemperature();
+    // Serial.println("temp: ");
+    // Serial.println(temp);
+    // ccs.setTempOffset(temp - temperature);
 
-  //while(!ccs.available());
-  //float temp = ccs.calculatetvocerature();
-  //ccs.settvocOffset( temp-25.0);
-
+    // while (1) {
+    //   if (ccs.available()) {
+    //     if (!ccs.readData()) {
+    //       eco2 = ccs.geteCO2();
+    //       tvoc = ccs.getTVOC();
+    //       Serial.print("CO2: ");
+    //       Serial.print(eco2);
+    //       Serial.print("ppm, TVOC: ");
+    //       Serial.println(tvoc);
+    //     }
+    //     else {
+    //       Serial.println("ERROR!");
+    //       reset();
+    //       ccs.begin(addr);
+    //       while (!ccs.available());
+    //     }
+    //   }
+    //   delay(500);
+    // }
+  }
   interval = 3;
   mqtt_eco2 = "/home/" + url + "/eco2";
   mqtt_tvoc = "/home/" + url + "/tvoc";
@@ -110,9 +153,10 @@ void CCS811Model::init() {
   to_debug(2, "CCS811(" + PrintBytes(addr) + ") init", String(name));
 }
 
-CCS811Model::CCS811Model(uint8_t addr_, String name_) {
+CCS811Model::CCS811Model(uint8_t addr_, uint8_t reset_pin_, String name_) {
   name = name_;
   addr = addr_;
+  reset_pin = reset_pin_;
   init();
 }
 
@@ -171,29 +215,26 @@ bool CCS811Model::config_http(String url_) {
 
 boolean CCS811Model::sensor() {
   sensor_test(interval);
-
-  ccs.calculateTemperature();
   if (ccs.available()) {
     if (!ccs.readData()) {
       eco2 = ccs.geteCO2();
       tvoc = ccs.getTVOC();
+      if (active) {
+        pub_value(mqtt_eco2, String(eco2));
+        pub_value(mqtt_tvoc, String(tvoc));
+      }
+
+      ModelSetLocalStart(url + ".eco2", eco2);
+      ModelSetLocalStart(url + ".tvoc", tvoc);
     }
     else {
+      reset();
       ccs.begin(addr);
-      /*if(reset_pin!=-1){
-            ccs.begin()
-        }*/
+      while (!ccs.available());
+
       to_debug(3, "CCS811: ", "ERROR!");
       return false;
     }
-
-    if (active) {
-      pub_value(mqtt_eco2, String(eco2));
-      pub_value(mqtt_tvoc, String(tvoc));
-    }
-
-    ModelSetLocalStart(url + ".eco2", eco2);
-    ModelSetLocalStart(url + ".tvoc", tvoc);
   }return true;
 }
 
@@ -241,13 +282,24 @@ void CCS811Model_init() {
 #ifdef CCS811_NAME
   const String CCS811_NAME_[] = CCS811_NAME;
 #endif
+#ifdef CCS811_resert
+  const uint8_t CCS811_RESET_[] = CCS811_resert;
+#endif
 
   int cnt = COUNT(CCS811_ADDR);
   for (int i = 0; i < cnt; i++) {
 #ifdef CCS811_280_NAME
+#ifdef CCS811_resert
+    addModel(new CCS811Model(CCS811_ADDR[i], CCS811_RESET_[i], CCS811_280_NAME_[i]));
+#else
     addModel(new CCS811Model(CCS811_ADDR[i], CCS811_280_NAME_[i]));
+#endif
+#else
+#ifdef CCS811_resert
+    addModel(new CCS811Model(CCS811_ADDR[i], CCS811_RESET_[i]));
 #else
     addModel(new CCS811Model(CCS811_ADDR[i]));
+#endif
 #endif
   }
 }

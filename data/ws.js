@@ -10,7 +10,7 @@ function ws_start() {
     ws.onopen = function () { };
     ws.onerror = function () { };
     ws.onmessage = function () { };
-    ws.terminate()
+    if (ws.terminate) ws.terminate()
     console.log('kill ws')
   }
 

@@ -13,10 +13,10 @@ struct ROLLER_BLINDS_STRUCT {
 
 #define ROLLER_BLINDS_INTERRUPT_SETUP(i)                                                                  \
   case i:                                                                                                 \
-    if (data.counter_type)                                                                                \{                                                                                                     \
+    if (data.counter_type){                                                                               \
       attachInterrupt(digitalPinToInterrupt(data.counter_pin), _interrupt_counter##i, data.counter_type); \
     }                                                                                                     \
-    if (data.end_type)                                                                                    \{                                                                                                     \
+    if (data.end_type){                                                                                   \
       attachInterrupt(digitalPinToInterrupt(data.end_pin), _interrupt_end##i, data.end_type);             \
     }                                                                                                     \
     break;
@@ -201,6 +201,7 @@ boolean ROLLER_BLINDS_MODULE::load() {
   loadStr(addr_pos, "addr_pos", root);
   end_pos = max_pos * pos / 255;
   count = end_pos;
+  return true;
 }
 
 bool ROLLER_BLINDS_MODULE::save() {
@@ -382,7 +383,8 @@ ROLLER_BLINDS_INTERRUPT_CB(2)
 #endif
 
 void ROLLER_BLINDS_init() {
-  //{3,RISING,4,RISING,"roller blinds"}ROLLER_BLINDS_STRUCT data[] = ROLLER_BLINDS;
+  //{3,RISING,4,RISING,"roller blinds"}
+  ROLLER_BLINDS_STRUCT data[] = ROLLER_BLINDS;
 
   int cnt = COUNT(data);
   for (int i = 0; i < cnt; i++) {

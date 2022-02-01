@@ -107,18 +107,19 @@ void onSTADisconnected() {
 }
 
 void WiFi_STA_test() {
-  ETS_GPIO_INTR_DISABLE();
   boolean st = (wifiMulti.run() == WL_CONNECTED);
   if (st != wifiIsConnected) {
+    ETS_GPIO_INTR_DISABLE();
     if (st) {
       onSTAConnected();
       onSTAGotIP();
     }
     else {
       onSTADisconnected();
-    }  wifiIsConnected = st;
+    }
+    wifiIsConnected = st;
+    ETS_GPIO_INTR_ENABLE();
   };
-  ETS_GPIO_INTR_ENABLE();
 }
 
 void WiFi_STA_begin() {

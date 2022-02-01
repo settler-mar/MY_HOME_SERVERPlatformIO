@@ -2,8 +2,6 @@
 #define CONF_CPP
 
 void defaultConfig() {
-  //config.ssid = "Settler";
-  //config.password = "332018334";
 
 #ifdef MQTT_CLIENT
   config.mqtt_user = "";

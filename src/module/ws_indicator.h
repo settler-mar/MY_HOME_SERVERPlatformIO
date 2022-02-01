@@ -1,4 +1,11 @@
-#include <FastLED.h>
+// #include <FastLED.h>
+#include <NeoPixelBus.h>
+#ifdef ESP32
+NeoPixelBus<NeoGrbFeature, Neo800KbpsMethod> pixels(WS_INDICATOR_LESD, WS_INDICATOR_PINS);
+#else
+NeoPixelBus<NeoGrbFeature, NeoEsp8266BitBang800KbpsMethod> pixels(WS_INDICATOR_LESD, WS_INDICATOR_PINS);
+// NeoPixelBus<NeoGrbFeature, Neo800KbpsMethod> pixels(WS_INDICATOR_LESD, WS_INDICATOR_PINS);
+#endif
 
 class WS_INDICATOR : public BaseModule {
 public:
@@ -21,7 +28,7 @@ private:
   byte br[WS_INDICATOR_LESD];
   byte pos = 0;
 
-  CRGB leds[WS_INDICATOR_LESD];
+  // CRGB leds[WS_INDICATOR_LESD];
 
   String addr_color = "m/ws_indicator/color";
   String addr_br = "m/ws_indicator/br";
@@ -70,8 +77,12 @@ void WS_INDICATOR::configJson() {
 
 void WS_INDICATOR::redraw() {
   for (byte i = 0; i < WS_INDICATOR_LESD; i++) {
-    leds[i] = color_wheel_br(color[i], br[i]);
-  }FastLED.show();
+    uint32_t c = color_wheel_br(color[i], br[i]);
+    pixels.SetPixelColor(i, RgbColor((c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff));
+    // pixels.SetPixelColor(i, 0xff00ff);
+  };
+  Serial.println("WS render");
+  pixels.Show();
 }
 
 void WS_INDICATOR::load() {
@@ -121,14 +132,14 @@ void WS_INDICATOR::init() {
   subscribe_value(addr_br);
   subscribe_value(addr_color);
 
-  FastLED.addLeds<WS_CHIPSET, WS_INDICATOR_PINS, WS_COLOR_ORDER>(leds, WS_INDICATOR_LESD).setCorrection(TypicalLEDStrip);
+  // FastLED.addLeds<WS_CHIPSET, WS_INDICATOR_PINS, WS_COLOR_ORDER>(leds, WS_INDICATOR_LESD).setCorrection(TypicalLEDStrip);
 
   // pixels.setPin(WS_INDICATOR_PINS);
   // pixels.updateLength(WS_INDICATOR_LESD);
   //pixels.updateType(NEO_GRB + NEO_KHZ800);
   //pixels.setPin(pin);
-  // pixels.begin();
-  FastLED.setBrightness(255);
+  pixels.Begin();
+  // FastLED.setBrightness(255);
 }
 
 void WS_INDICATOR::loop() {

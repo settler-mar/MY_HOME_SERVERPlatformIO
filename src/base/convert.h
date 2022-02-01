@@ -217,6 +217,7 @@ String IpAddress2String(const IPAddress& ipAddress) {
     String(ipAddress[2]) + String(".") +
     String(ipAddress[3]);
 }
+
 uint32_t color_wheel_br(int pos, byte br) {
   byte r = 0;
   byte g = 0;

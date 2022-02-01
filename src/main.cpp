@@ -446,9 +446,9 @@ void setup() {
 #endif
 
 #ifdef ESP32
-  esp_wifi_set_max_tx_power(82);
+  esp_wifi_set_max_tx_power(WIFI_POWER);
 #else
-  system_phy_set_max_tpw(82);
+  system_phy_set_max_tpw(WIFI_POWER);
 #endif
 
   to_debug();
@@ -469,8 +469,7 @@ void setup() {
   to_debug(3, "Sketch Size", ESP.getSketchSize());
 #endif
   to_debug(3, "SDK version", system_get_sdk_version());
-
-  // to_debug();
+// to_debug();
   // listNetworks();
 
   to_debug(3, "Mounting FS...");
@@ -702,7 +701,7 @@ void loopMain() {
 void loop() {
 #ifdef TWO_CORE
   WiFi_STA_test();
-  vTaskDelete(NULL);
+  // vTaskDelete(NULL); // отключает loop
   delay(5000);
 #else
   if (start_s) {
