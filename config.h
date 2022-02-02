@@ -1,7 +1,7 @@
 #define VCC 3.3
 #define wifi_ota //Нет файла
 #define wifi_update
-#define WIFI_POWER 45 /* мощность wifi 1 to 82. При большом значении могут быть проблемы с конектом*/
+// #define WIFI_POWER 45 /* мощность wifi 1 to 82. При большом значении могут быть проблемы с конектом. Если не задать то будет автоматически выставлятся от уровня сигнала*/
 //#define WEB_REBOOT
 #define WEB_DEBUG
 //#define Multicast

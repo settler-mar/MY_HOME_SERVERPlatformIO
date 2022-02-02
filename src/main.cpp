@@ -445,12 +445,6 @@ void setup() {
   Wire.begin();
 #endif
 
-#ifdef ESP32
-  esp_wifi_set_max_tx_power(WIFI_POWER);
-#else
-  system_phy_set_max_tpw(WIFI_POWER);
-#endif
-
   to_debug();
   to_debug();
 

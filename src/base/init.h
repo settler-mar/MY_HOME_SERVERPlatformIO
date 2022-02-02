@@ -16,9 +16,10 @@
 
 #define uint64 uint64_t
 
+#define set_wifi_power esp_wifi_set_max_tx_power
 // From v1.1.0
-#include <WiFiMulti.h>
-WiFiMulti wifiMulti;
+#include "base/WiFiMultiMY.h"
+WiFiMultiMY wifiMulti;
 
 String getChipId() {
   uint32_t chipId = 0;
@@ -79,7 +80,6 @@ FS* filesystem = &SPIFFS;
 #else
 
 #include <ESP8266WiFi.h>
-#include <ESP8266WiFiMulti.h>
 #include <Wire.h> //для сканера
 
 //#include <WiFiClient.h>
@@ -94,7 +94,9 @@ String getChipId() {
 #define getHeap (String) ESP.getFreeHeap()
 //#define ESP.getFlashChipRealSize() ESP.getFlashChipRealSize()
 
-ESP8266WiFiMulti wifiMulti;
+#define set_wifi_power system_phy_set_max_tpw
+#include "WiFiMultiMY.h"
+WiFiMultiMY wifiMulti;
 
 #include "LittleFS.h"
 #define FS_Name "LittleFS"

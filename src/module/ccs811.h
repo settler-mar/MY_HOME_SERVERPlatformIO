@@ -71,7 +71,6 @@ void CCS811Model::reset() {
   if (reset_pin == -1) {
     return;
   }
-  Serial.println("reset");
   digitalWrite(reset_pin, LOW);
   delay(100);
   digitalWrite(reset_pin, HIGH);
