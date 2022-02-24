@@ -7,7 +7,8 @@
 //#define Multicast
 //#define NetBios
 //#define NOT_DEVISE_ON_DEBUG // Не грузить перефирию при дебаг режиме
-// #define SSDP_MODE
+#define SSDP_MODE
+// #define LLMNR
 #define HTTP_PORT 80
 //#define TWO_CORE
 
