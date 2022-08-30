@@ -245,6 +245,10 @@ SoftwareSerial SoftwareSerial0 SoftwareSerialPortPins0;
 #include "module/fpm_control.h"
 #endif
 
+#ifdef MOTOR_STEP
+#include "module/motor_step.h"
+#endif
+
 #ifdef MQTT_CLIENT
 void loopMQTT();
 #endif
@@ -422,6 +426,9 @@ void initModel() {
   FPM_Model_init();
 #endif
 
+#ifdef MOTOR_STEP
+  MotorStep_Model_init();
+#endif
 }
 /*
 void printFiles() {
@@ -458,11 +465,13 @@ void setup() {
   to_debug(3, "Chip Speed", ESP.getFlashChipSpeed());
 #ifdef ESP8266
   to_debug(3, "Reset info", ESP.getResetInfo());
+  to_debug(3, "SDK version", system_get_sdk_version());
 #endif
 #ifdef ESP32
   to_debug(3, "Sketch Size", ESP.getSketchSize());
+  to_debug(3, "SDK version", esp_get_idf_version());
 #endif
-  to_debug(3, "SDK version", system_get_sdk_version());
+
 // to_debug();
   // listNetworks();
 

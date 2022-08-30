@@ -12,6 +12,16 @@
       "name": "val_addr"
     },
     {
+      "type": "addr_in",
+      "title": "value addres (on time)",
+      "name": "msg_addr"
+    },
+    {
+      "type": "input",
+      "title": "message time",
+      "name": "msg_time"
+    },
+    {
       "type": "select",
       "title": "Точки",
       "name": "dot",

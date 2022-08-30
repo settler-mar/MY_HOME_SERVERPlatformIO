@@ -380,12 +380,12 @@ void main_i2c() {
     if (error == 0) {
       if (nDevices > 0) {
         out += ",";
-      }    out += "{\"addr\":\"";
-      out += "0x" + PrintBytes(address);
-      out += "\",\"status\":\"OK\"";
+      }    out += "{\"addr\":";
+      out += "\"0x" + PrintBytes(address)+"\",";
+      out += "\"status\":\"OK\",";
       byte devId = I2CDiscoverDevice(&Wire, address);
-      out += ",\"dev_id\":" + String(devId);
-      out += "\",\"dev_name\":" + I2CDeviceName(devId);
+      out += "\"dev_id\":" + String(devId)+",";
+      out += "\"dev_name\":\"" + I2CDeviceName(devId)+"\"";
       out += "}";
 
       nDevices++;

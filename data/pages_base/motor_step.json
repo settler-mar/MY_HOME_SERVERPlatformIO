@@ -1,0 +1,97 @@
+{
+  "type": "form",
+  "data": [
+    {
+      "type": "addr_out",
+      "title": "addr pos",
+      "name": "addr_pos"
+    },
+    {
+      "type": "addr_in",
+      "title": "addr status",
+      "name": "addr_status"
+    },
+    {
+      "type": "addr_in",
+      "title": "addr setpos",
+      "name": "addr_setpos"
+    },
+    {
+      "type": "addr_in",
+      "title": "addr param",
+      "name": "addr_param"
+    },
+    {
+      "type": "addr_in",
+      "title": "addr gcode",
+      "name": "addr_gcode"
+    },
+    {
+      "type": "addr_in",
+      "title": "addr move to",
+      "name": "addr_move_to"
+    },
+    {
+      "type": "addr_in",
+      "title": "addr move",
+      "name": "addr_move"
+    },
+    {
+      "type": "addr_in",
+      "title": "addr stop",
+      "name": "addr_stop"
+    },
+    {
+      "type": "addr_in",
+      "title": "addr brake",
+      "name": "addr_brake"
+    },
+    {
+      "type": "input",
+      "title": "max speed",
+      "name": "max_speed"
+    },
+    {
+      "type": "input",
+      "title": "speed",
+      "name": "speed"
+    },
+    {
+      "type": "input",
+      "title": "axel",
+      "name": "axel"
+    },
+    {
+      "type": "input",
+      "title": "step per unit",
+      "name": "step_per_unit"
+    },
+    {
+      "type": "select",
+      "title": "reverse",
+      "variant": {
+        "0": "OFF",
+        "1": "ON"
+      },
+      "name": "reverse"
+    },
+    {
+      "type": "select",
+      "title": "mode",
+      "variant": {
+        "0": "FOLLOW_POS",
+        "1": "KEEP_SPEED"
+      },
+      "name": "mode"
+    },
+    {
+      "type": "select",
+      "title": "mode of enable",
+      "variant": {
+        "0": "ON MOVE",
+        "1": "always"
+      },
+      "name": "en_mode"
+    }
+  ]
+}

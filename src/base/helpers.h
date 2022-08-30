@@ -142,12 +142,21 @@ String Sfloat(String x, byte n = 2) {
   if (x == "*")
     return "*";
   float v = StringToFloat(x);
-  return String(v, n);
-  ;
+  #ifdef ESP32
+    return String(v);
+  #else
+    return String(v, n);
+  #endif
 }
+#ifdef ESP32
+String Sfloat(float x, byte n = 2) {
+  return String(x);
+}
+#else
 String Sfloat(float x, byte n = 2) {
   return String(x, n);
 }
+#endif
 
 /*word mapW(word x, word in_min, word in_max, word out_min, word out_max){
   return (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min;

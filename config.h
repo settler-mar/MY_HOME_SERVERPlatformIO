@@ -115,8 +115,9 @@
 
 // esp32
 //#define DIDGI_PINS  { 4,16,0,17,18,5 }
-// #define DIDGI_PINS  {0,4,5}
-#define DIDGI_PINS  {32,0,33,25,26,27,14,12}
+//#define DIDGI_PINS  {0,4,5}
+// #define DIDGI_PINS  {32,0,33,25,26,27,14,12}
+#define DIDGI_PINS  {0,2}
 
 //dimer 220V
 // #define DIMER_ZC D5
@@ -147,8 +148,8 @@
 
 //HDC1080
 //влажности и температуры. 3.3v
-#define hdc1080_ADDR { 0x40 }
-#define HDC1080_NAME {"hdc1080"}
+// #define hdc1080_ADDR { 0x40 }
+// #define HDC1080_NAME {"hdc1080"}
 
 //влажности и температуры SHT21/SI7021
 // #define SI7021_ADDR
@@ -175,15 +176,15 @@
 //#define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017"}}
 //#define GPIO_EXP {{0x21,TYPE_PCF8574,"PCF8574*"}}
 //#define GPIO_EXP {{0x21,TYPE_PCA9555,"PCA9555"}}
-#define GPIO_EXP {{0x27,TYPE_MCP23017,"MCP23017"}}
+// #define GPIO_EXP {{0x27,TYPE_MCP23017,"MCP23017"}}
 /**/
 
 //качества воздуха
 //eCO2: от 400 до 8 192 частей на миллион. Питание 3.3В
 //#define CCS811 {0x5a}
-#define CCS811 {0x2f}
-#define CCS811_resert {14}
-#define CCS811_NAME {"CCS811*"}
+// #define CCS811 {0x2f}
+// #define CCS811_resert {14}
+// #define CCS811_NAME {"CCS811*"}
 
 //Модуль АЦП - не раотает
 // #define ADS1115_ADDR {0}
@@ -253,6 +254,9 @@
 //#define ROLLER_BLINDS {{6,8,14,false,11,false,"roller blinds 2"}}
 //#define ROLLER_BLINDS {{6,8,14,false,11,false,"roller blinds 2"}}
 
+#define MOTOR_STEP_TYPE STEPPER2WIRE
+#define MOTOR_STEP {{GStepper<MOTOR_STEP_TYPE>(100,10,12,13),"Motor1"}}
+
 // #define TIME_C 0 //2
 // 0 - NO RTC
 // URTCLIB_MODEL_DS1307 1
@@ -260,8 +264,8 @@
 // URTCLIB_MODEL_DS3232 3
 // #define TIME_C_ADDR 0x68
 
-#define FPM_CONTROL "FPM"
-#define FPM_CONTROL_SERIAL SoftwareSerial0
+// #define FPM_CONTROL "FPM"
+// #define FPM_CONTROL_SERIAL SoftwareSerial0
 
 // #define SCREEN_BTN 5
 // #define SCREEN_NAME "OLED"

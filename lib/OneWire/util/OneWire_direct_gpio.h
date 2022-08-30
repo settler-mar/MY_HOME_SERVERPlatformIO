@@ -104,6 +104,10 @@
 #define IO_REG_BASE_ATTR
 #define IO_REG_MASK_ATTR
 
+#ifdef ESP32
+    #define rtc_gpio_desc rtc_io_desc
+#endif
+
 static inline __attribute__((always_inline))
 IO_REG_TYPE directRead(IO_REG_TYPE pin)
 {

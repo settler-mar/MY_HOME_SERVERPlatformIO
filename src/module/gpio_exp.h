@@ -481,7 +481,8 @@ void GPIO_EXP_Model::val(JsonDocument& root) {
     }
     else {
       data["val"] = 0;
-    }  data["mqtt"] = mqtt + "/" + String(j);
+    }  
+    data["mqtt"] = mqtt + "/" + String(j);
 
     val = val * 2;
   }

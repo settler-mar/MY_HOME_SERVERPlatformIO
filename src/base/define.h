@@ -81,6 +81,10 @@
 #define serverGetInt(var, param) var = StringToInt(server.arg(param));
 #endif
 
+#ifndef serverGetFloat
+#define serverGetFloat(var, param) var = StringToFloat(server.arg(param));
+#endif
+
 #ifndef serverGetIntMin
 #define serverGetIntMin(var, param, minV) \
   var = StringToInt(server.arg(param));   \

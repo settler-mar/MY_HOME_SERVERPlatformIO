@@ -44,7 +44,7 @@ OWModule* oneWireModel::find(byte* addr, OWModule* ow) {
     return ow;
   if (ow->is_this(addr))
     return ow;
-  find(addr, ow->next());
+  return find(addr, ow->next());
 }
 
 void oneWireModel::saveParams(OWModule* ow, File f) {

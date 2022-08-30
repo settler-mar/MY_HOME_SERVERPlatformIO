@@ -17,9 +17,9 @@ private:
   void configJson();
   void init();
   void load();
-  void updateOutPin(byte, String);
-  void updateOutPin(byte);
-  void updateOutSt(byte, String);
+  void updateOutPin(byte, String,bool = false);
+  void updateOutPin(byte,bool = false);
+  void updateOutSt(byte, String,bool = false);
 
   //	установка	параметров для сервопривода
   //(№ выхода от 0 до 15,
@@ -44,6 +44,7 @@ private:
 
   String mqtt_analog;
   String mqtt_d;
+  byte is_init = 0;
 };
 
 PCA9685Model::PCA9685Model(uint8_t addr_, String name_) {
@@ -58,8 +59,12 @@ PCA9685Model::PCA9685Model(String name_) {
   init();
 }
 
+
 void PCA9685Model::init() {
   url = "pca9685-" + PrintBytes(addr);
+
+  Wire.beginTransmission(addr?addr:0x7f);
+  is_init = not Wire.endTransmission();
 
   PCA.resetDevices();
   PCA.init(addr);          // Address pins A5-A0 set to B010101
@@ -78,6 +83,7 @@ void PCA9685Model::init() {
   subscribe_value(mqtt_analog + "/#");
   subscribe_value(mqtt_d + "/#");
 
+  if (is_init)
   for (byte i = 0; i < 16; i++) {
     servoSet(i, type[i]);
     PCA.setChannelPWM(i, PCA_uint_ANGLE_OFF[i]);
@@ -198,74 +204,76 @@ void PCA9685Model::servoSet(byte i, word j, word a, word b, byte o) {
   //}// применяем значения максимального угла поворота и коэффициентов заполнения для крайних положений сервопривода
 }
 
-void PCA9685Model::updateOutPin(byte j, String val_s) {
+void PCA9685Model::updateOutPin(byte j, String val_s, bool is_local) {
   word v = StringToWord(val_s);
   if (v < 0)
     v = 0;
   if (v > PCA_uint_ANGLE[j])
     v = PCA_uint_ANGLE[j];
-  ModelSetLocalStart(url + ".analog." + String(j), v);
 
   if (PCA_uint_ANGLE_OFF[j] & 2) {
     v = PCA_uint_ANGLE[j] - v;
   }//to_debug(3,"updateOutPin "+String(j));
+
+  if (level[j] == v) return;
   level[j] = v;
   //Serial.println(level[j]);
-  updateOutPin(j);
+  updateOutPin(j, is_local);
 }
 
-void PCA9685Model::updateOutPin(byte j) {
+void PCA9685Model::updateOutPin(byte j, bool is_local) {
   //to_debug(3,"Set servo val_ "+String(j));
   word v = mapW(level[j], 0, PCA_uint_ANGLE[j], PCA_uint_ANGLE_MIN[j], PCA_uint_ANGLE_MAX[j]);
   //Serial.println(level[j]);
   //PCA.setup();
   //PCA.getPin(j).setValueAndWrite(level[j]);
-  ModelSetLocalStart(url + ".d." + String(j), 255);
-  ModelSetLocalStart(url + ".analog." + String(j), level[j]);
+  
+  if (not is_local){
+    ModelSetLocalStart(url + ".d." + String(j), 255);
+    ModelSetLocalStart(url + ".analog." + String(j), level[j]);
+  }
   word s = 1;
   if (j > 0) {
     s = s >> j;
   }state = state | s;
 
-  PCA.setChannelPWM(j, v);
+  if (is_init) PCA.setChannelPWM(j, v);
   timer[j] = 0;
 }
 
-void PCA9685Model::updateOutSt(byte j, String val_s) {
+void PCA9685Model::updateOutSt(byte j, String val_s, bool is_local) {
   word s = 1;
   if (j > 0) {
     s = s >> j;
-  }if (val_s == "0") {
+  }
+  if (val_s == "0") {
+    if (not is_local or s & state){
+      ModelSetLocalStart(url + ".d." + String(j), 0);
+      ModelSetLocalStart(url + ".analog." + String(j), 0);
+    }
     s = ~s;
     state = state & s;
     s = PCA_uint_ANGLE_OFF[j] & 1 ? PCA9685_MAX_VALUE : PCA9685_FULL_OFF;
-    ModelSetLocalStart(url + ".d." + String(j), 0);
-    ModelSetLocalStart(url + ".analog." + String(j), 0);
     //PCA.getPin(j).setValueAndWrite(s);
-    PCA.setChannelPWM(j, s);
+    if (is_init)PCA.setChannelPWM(j, s);
   }
   else {
     state = state | s;
     s = PCA_uint_ANGLE_OFF[j] & 1 ? PCA9685_MAX_VALUE : PCA9685_FULL_OFF;
     if (s == level[j]) {
       level[j] = (PCA_uint_ANGLE_MIN[j], PCA_uint_ANGLE_MAX[j]) / 2;
-    }  s = level[j];
-    ModelSetLocalStart(url + ".d." + String(j), 255);
-    ModelSetLocalStart(url + ".analog." + String(j), level[j]);
-    updateOutPin(j);
+    }  
+    s = level[j];
+    updateOutPin(j, is_local);
   }
 }
 
 void PCA9685Model::dataIn(String addr, String val, String addr08, byte j) {
   //to_debug(3,"Set servo val "+addr08,val_s);
-  if (addr08 == "l" + url + ".analog")
-    updateOutPin(j, val);
-  if (addr08 == "l" + url + ".d")
-    updateOutSt(j, val);
-  if (addr08 == mqtt_analog)
-    updateOutPin(j, val);
-  if (addr08 == mqtt_d)
-    updateOutSt(j, val);
+  if (addr08 == "l" + url + ".analog" or addr08 == mqtt_analog)
+    updateOutPin(j, val, addr08 != mqtt_analog);
+  if (addr08 == "l" + url + ".d" or addr08 == mqtt_d)
+    updateOutSt(j, val, addr08 != mqtt_d);
 }
 
 bool PCA9685Model::config_http(String url_) {
