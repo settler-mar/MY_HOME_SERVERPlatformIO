@@ -664,6 +664,8 @@ void loopProcessing() {
   }
 
   loopModelFast(_firstModel);
+
+  server.handleClient();
 }
 
 void loopMain() {
@@ -694,12 +696,13 @@ void loopMain() {
   delaySendLoopStart();
 #endif
   webSocket.loop();
-  server.handleClient();
+  // server.handleClient();
 
 #ifdef wifi_ota
   OTA_loop();
 #endif
 }
+
 
 void loop() {
 #ifdef TWO_CORE

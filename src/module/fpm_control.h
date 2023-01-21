@@ -1,7 +1,7 @@
 #define FPM_DEBUG_LEVEL 0
 #include <FPM.h>
-FPM finger(&SoftwareSerial0);
-FPM_System_Params params;
+FPM finger(&Serial2);
+FPM_System_Params fpm_params;
 
 class FPM_Model : public BaseModule {
 public:
@@ -42,6 +42,7 @@ private:
   uint64_t mode_timer = 0;
   byte mode_step = 0;
   boolean active = false;
+  byte last_error;
 };
 
 FPM_Model::FPM_Model() {
@@ -111,13 +112,13 @@ bool FPM_Model::save() {
 }
 
 void FPM_Model::init() {
-  sserial0.begin(57600);
+  Serial2.begin(57600);
 
   if (finger.begin()) {
-    finger.readParams(&params);
+    finger.readParams(&fpm_params);
     Serial.println("Found fingerprint sensor!");
-    Serial.print("Capacity: "); Serial.println(params.capacity);
-    Serial.print("Packet length: "); Serial.println(FPM::packet_lengths[params.packet_len]);
+    Serial.print("Capacity: "); Serial.println(fpm_params.capacity);
+    Serial.print("Packet length: "); Serial.println(FPM::packet_lengths[fpm_params.packet_len]);
     finger.led_on();
     active = true;
   }
@@ -180,6 +181,7 @@ void FPM_Model::mode_live() {
 }
 
 String FPM_Model::finger_err_str(int p) {
+  last_error = p;
   switch (p) {
   case FPM_OK:
     return "OK";
@@ -212,7 +214,7 @@ String FPM_Model::finger_err_str(int p) {
 
 bool FPM_Model::get_free_id(int16_t* fid) {
   int16_t p = -1;
-  for (int page = 0; page < (params.capacity / FPM_TEMPLATES_PER_PAGE) + 1; page++) {
+  for (int page = 0; page < (fpm_params.capacity / FPM_TEMPLATES_PER_PAGE) + 1; page++) {
     p = finger.getFreeIndex(page, fid);
     if (p == FPM_OK) {
       if (*fid != FPM_NOFREEINDEX) {
@@ -231,39 +233,6 @@ bool FPM_Model::get_free_id(int16_t* fid) {
   Serial.println("No free slots!");
   return false;
 }
-// bool FPM_Model::get_free_id(int16_t* fid) {
-//   int16_t p = -1;
-//   for (int page = 0; page < (params.capacity / FPM_TEMPLATES_PER_PAGE) + 1; page++) {
-//     Serial.println("start getFreeIndex");
-//     p = finger.getFreeIndex(page, fid);
-//     Serial.println("getFreeIndex");
-//     switch (p) {
-//     case FPM_OK:
-//       if (*fid != FPM_NOFREEINDEX) {
-//         Serial.print("Free slot at ID ");
-//         Serial.println(*fid);
-//         return true;
-//       }
-//       break;
-//     case FPM_PACKETRECIEVEERR:
-//       Serial.println("Communication error!");
-//       return false;
-//     case FPM_TIMEOUT:
-//       Serial.println("Timeout!");
-//       return false;
-//     case FPM_READ_ERROR:
-//       Serial.println("Got wrong PID or length!");
-//       return false;
-//     default:
-//       Serial.println("Unknown error!");
-//       return false;
-//     }
-//     yield();
-//   }
-
-// Serial.println("No free slots!");
-// return false;
-// }
 
 void FPM_Model::next_step() {
   mode_step++;
@@ -403,7 +372,6 @@ int16_t FPM_Model::enroll_finger(int16_t fid) {
   Serial.print("ID "); Serial.println(fid);
   p = finger.storeModel(fid);
   if (p == FPM_OK) {
-    Serial.println("Stored!");
     start_create();
     return 0;
   }
@@ -414,7 +382,7 @@ int16_t FPM_Model::enroll_finger(int16_t fid) {
 }
 
 void FPM_Model::start_create() {
-  int16_t fid_;
+  int16_t fid_ = 0;
   if (not get_free_id(&fid_)) {
     Serial.println("No free slot in flash library!");
     return;
@@ -423,7 +391,7 @@ void FPM_Model::start_create() {
 
   mode = 1;
   mode_step = 0;
-  mode_timer = millis() + 10 * 1000;
+  mode_timer = millis() + 60 * 1000;
   ModelSetLocalStart(url + ".mode", modes_name());
 }
 
@@ -461,13 +429,14 @@ bool FPM_Model::config_http(String url_) {
       }
 
     }
+    last_error = 0;
     if (command == 1) {
       start_create();
-      root["msg"] = mode ? "Press finger" : "No free slot";
+      root["msg"] = mode ? "Press finger" : finger_err_str(last_error);
     }
     if (command == 2) {
       empty_database();
-      root["msg"] = "Finger datebase empty";
+      root["msg"] = last_error?finger_err_str(last_error): "Finger datebase empty";
     }
     if (command == 3) {
       mode = 0;
@@ -570,6 +539,26 @@ void FPM_Model::val(JsonDocument& root) {
     data["type"] = "out.text";
     data["val"] = err_cnt;
     data["mqtt"] = addr_err;
+  }
+  {
+    JsonObject data = array2.createNestedObject();
+    data["code"] = url + ".cnt";
+    data["type"] = "out.text";
+    uint16_t template_cnt;
+    finger.getTemplateCount(&template_cnt);
+    data["val"] = template_cnt;
+  }
+  {
+    JsonObject data = array2.createNestedObject();
+    data["code"] = url + ".capacity";
+    data["type"] = "out.text";
+    data["val"] = fpm_params.capacity;
+  }
+  {
+    JsonObject data = array2.createNestedObject();
+    data["code"] = url + ".packet_len";
+    data["type"] = "out.text";
+    data["val"] = FPM::packet_lengths[fpm_params.packet_len];
   }
   {
     JsonObject data = array2.createNestedObject();

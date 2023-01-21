@@ -254,8 +254,8 @@
 //#define ROLLER_BLINDS {{6,8,14,false,11,false,"roller blinds 2"}}
 //#define ROLLER_BLINDS {{6,8,14,false,11,false,"roller blinds 2"}}
 
-#define MOTOR_STEP_TYPE STEPPER2WIRE
-#define MOTOR_STEP {{GStepper<MOTOR_STEP_TYPE>(100,10,12,13),"Motor1"}}
+// #define MOTOR_STEP_TYPE STEPPER2WIRE
+// #define MOTOR_STEP {{GStepper<MOTOR_STEP_TYPE>(100,10,12,13),"Motor1"}}
 
 // #define TIME_C 0 //2
 // 0 - NO RTC

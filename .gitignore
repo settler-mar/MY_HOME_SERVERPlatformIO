@@ -10,3 +10,4 @@ data/screen/
 log*
 /upload
 Ticker
+lib/*/example*
