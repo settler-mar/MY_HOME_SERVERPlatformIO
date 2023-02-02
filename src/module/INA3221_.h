@@ -1,0 +1,943 @@
+class INA3221Model : public BaseModule {
+public:
+  INA3221Model();
+  void loop();
+  bool config_http(String url);
+  void val(JsonDocument& root);
+  void dataIn(String, String);
+
+private:
+  INA3221 ina3221[INA3221_COUNT];
+
+  boolean configJson();
+  boolean load();
+  void init();
+  boolean save();
+
+  byte period_update = 7;
+  byte period_turn_on = 30;
+
+  String baseJson = "/pages_base/blank.json";
+
+  int   shunt[INA3221_COUNT*3];
+  float voltag_k[INA3221_COUNT*3];
+  float current_k[INA3221_COUNT*3];
+  byte filter[INA3221_COUNT*3];
+
+  byte out_gr_cnt = 1;
+  byte gr_div = 2;
+
+  byte con_method = 0;
+
+  String addr_out_u = "m/INA3221Model/voltage";
+  String addr_out_i = "m/INA3221Model/current";
+  String addr_out_w = "m/INA3221Model/power";
+  String addr_out_con = "m/INA3221Model/con";
+  String addr_changer = "m/INA3221Model/changer";
+  String addr_fan = "m/INA3221Model/fan";
+
+  byte changer = 90;
+  byte count_out = 0;
+
+  byte val_plus[INA3221_COUNT * 3 * 2];
+  byte val_minus[INA3221_COUNT * 3 * 2];
+  byte val_cur[INA3221_COUNT * 3 * 2];
+  float min_val[INA3221_COUNT * 3 * 2];
+  float max_val[INA3221_COUNT * 3 * 2];
+  float normal_val[INA3221_COUNT * 3 * 2];
+  String addr_balance[INA3221_COUNT * 3 * 2];
+
+
+  float ch_current[3*INA3221_COUNT];
+  float ch_voltage[3*INA3221_COUNT];
+
+  float out_current[INA3221_COUNT * 3 * 2];
+  float out_voltage[INA3221_COUNT * 3 * 2];
+  float out_power[INA3221_COUNT * 3 * 2];
+
+  float out_consumption[INA3221_COUNT * 3 * 2];
+  float out_consumption2[INA3221_COUNT * 3 * 2];
+
+  byte out_balance[INA3221_COUNT * 3 * 2];
+  byte balance = 8;
+  float balance_d = 0.3;
+
+  byte timer_upd=0;
+  int changer_state = 0;
+  int fan_state = 0;
+};
+
+INA3221Model::INA3221Model() {
+  to_debug(2, "INA3221 init");
+  #ifdef INA3221_NAME
+    name = INA3221_NAME;
+  #else
+    name = "INA3221";
+  #endif
+
+  constexpr uint8_t addr_list[] = INA3221_ADDR;
+  for (byte i = 0; i < INA3221_COUNT; i++){
+    if (addr_list[i]){
+      ina3221[i] = INA3221(addr_list[i]);
+    } else{
+      ina3221[i] = INA3221(INA3221_ADDR40_GND);
+    }
+    ina3221[i].begin();
+    ina3221[i].reset();
+  }
+  url = "ina3221";
+
+  configJson();
+
+  int k = 0;
+  for (byte i = 0; i < INA3221_COUNT; i++){
+    for (byte j = 0; j<3; j++){
+      shunt[k] = 10;
+      voltag_k[k] = 100;
+      current_k[k] = 100;
+      filter[k] = 10;
+      k++;
+    }
+  }
+  load();
+  init();
+}
+
+boolean INA3221Model::configJson() {
+  tryLoad("INA3221 page", baseJson, JSON, 3068);
+
+  JSON["title"] = name;
+  JSON["url"] = "/" + url;
+
+  JsonObject types = JSON.createNestedObject("types");
+  {
+    JsonArray item_type = types.createNestedArray("ch");
+    {
+      {
+        JsonObject item = item_type.createNestedObject();
+        item["type"] = "text";
+        item["title"] = "addr";
+        item["name"] = "addr";
+        item["width"]= "60px";
+      }
+      {
+        JsonObject item = item_type.createNestedObject();
+        item["type"] = "text";
+        item["title"] = "channel";
+        item["name"] = "ch";
+        item["width"]= "100px";
+      }
+      {
+        JsonObject item = item_type.createNestedObject();
+        item["type"] = "input";
+        item["title"] = "voltage k";
+        item["name"] = "k";
+      }
+      {
+        JsonObject item = item_type.createNestedObject();
+        item["type"] = "input";
+        item["title"] = "current k";
+        item["name"] = "i_k";
+      }
+      {
+        JsonObject item = item_type.createNestedObject();
+        item["type"] = "input";
+        item["title"] = "Shunt res(1mΩ = 0.001Ω)";
+        item["name"] = "shunt";
+      }{
+        JsonObject item = item_type.createNestedObject();
+        item["type"] = "input";
+        item["title"] = "filter (10**n)";
+        item["name"] = "filter";
+      } 
+    }
+  }
+  {
+    JsonArray item_type = types.createNestedArray("ch_out");
+    {
+      {
+        JsonObject item = item_type.createNestedObject();
+        item["type"] = "text";
+        item["title"] = "id";
+        item["name"] = "id";
+        item["width"]= "60px";
+      }
+      {
+        JsonObject item = item_type.createNestedObject();   
+        item["type"] = "select";
+        item["title"] = "plus";
+        item["name"] = "plus";
+        item["width"] = "50";
+        JsonObject variant = item.createNestedObject("variant");
+        int k = 0;
+        for (byte i = 1; i < INA3221_COUNT+1; i++){
+          for (byte j = 1; j<4; j++){
+            variant[String(k)]=String(i)+"."+j;
+            k++;
+          }
+        }
+      }
+      {
+        JsonObject item = item_type.createNestedObject();   
+        item["type"] = "select";
+        item["title"] = "minus";
+        item["name"] = "minus";
+        item["width"] = "50";
+        JsonObject variant = item.createNestedObject("variant");
+        variant["254"] = "-";
+        int k = 0;
+        for (byte i = 1; i < INA3221_COUNT+1; i++){
+          for (byte j = 1; j<4; j++){
+            variant[String(k)]=String(i)+"."+j;
+            k++;
+          }
+        }
+      }
+      {
+        JsonObject item = item_type.createNestedObject();   
+        item["type"] = "select";
+        item["title"] = "current";
+        item["name"] = "current";
+        item["width"] = "50";
+        JsonObject variant = item.createNestedObject("variant");
+        variant["254"] = "-";
+        int k = 0;
+        for (byte i = 1; i < INA3221_COUNT+1; i++){
+          for (byte j = 1; j<4; j++){
+            variant[String(k)]=String(i)+"."+j;
+            k++;
+          }
+        }
+      }
+      {
+        JsonObject item = item_type.createNestedObject();
+        item["type"] = "input";
+        item["title"] = "min_u";
+        item["name"] = "min";
+        item["width"] = "50";
+      }
+      {
+        JsonObject item = item_type.createNestedObject();
+        item["type"] = "input";
+        item["title"] = "max_u";
+        item["name"] = "max";
+        item["width"] = "50";
+      }
+      {
+        JsonObject item = item_type.createNestedObject();
+        item["type"] = "input";
+        item["title"] = "normal";
+        item["name"] = "normal";
+        item["width"] = "50";
+      }
+      {
+        JsonObject item = item_type.createNestedObject();
+        item["type"] = "addr_out";
+        item["title"] = "balance";
+        item["name"] = "balance";
+      }
+    }
+  }
+
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "hidden";
+    data["title"] = "";
+    data["name"] = "url";
+  }
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "multiinput";
+    data["title"] = "Chenal params";
+    data["name"] = "ch";
+    data["maxLine"] = INA3221_COUNT * 3;
+    data["minLine"] = INA3221_COUNT * 3;
+    data["subtype"] = "ch";
+  }
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "input";
+    data["title"] = "count without group";
+    data["name"] = "out_gr";
+  }
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "input";
+    data["title"] = "count in group";
+    data["name"] = "gr";
+  }
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "multiinput";
+    data["title"] = "Chenal params";
+    data["name"] = "out";
+    data["maxLine"] = INA3221_COUNT * 3 * 2;
+    data["subtype"] = "ch_out";
+  }
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "addr_out";
+    data["title"] = "addr out volt";
+    data["name"] = "addr_out_u";
+  }
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "addr_out";
+    data["title"] = "addr out current";
+    data["name"] = "addr_out_i";
+  }
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "addr_out";
+    data["title"] = "addr out power(wat)";
+    data["name"] = "addr_out_w";
+  }
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "select";
+    data["title"] = "balance";
+    data["name"] = "balance";
+    JsonObject variant = data.createNestedObject("variant");
+    variant["0"] = "off";
+    variant["1"] = "10%";
+    variant["2"] = "20%";
+    variant["3"] = "30%";
+    variant["4"] = "40%";
+    variant["5"] = "50%";
+    variant["6"] = "60%";
+    variant["7"] = "70%";
+    variant["8"] = "80%";
+    variant["9"] = "90%";
+  }
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "input";
+    data["title"] = "balance delta";
+    data["name"] = "balance_d";
+  }
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "addr_out";
+    data["title"] = "fan addr";
+    data["name"] = "addr_fan";
+  }
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "select";
+    data["title"] = "consumption method";
+    data["name"] = "con_method";
+    JsonObject variant = data.createNestedObject("variant");
+    variant["0"] = "off";
+    variant["1"] = "all (sum)";
+    variant["2"] = "all (dif)";
+    variant["3"] = "only positive";
+    variant["4"] = "only negative";
+  }
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "addr_out";
+    data["title"] = "addr out consumption(wat/h)";
+    data["name"] = "addr_out_con";
+  }
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "select";
+    data["title"] = "changer start on out 1 voltage";
+    data["name"] = "changer";
+    JsonObject variant = data.createNestedObject("variant");
+    variant["0"] = "off";
+    variant["10"] = "10%";
+    variant["20"] = "20%";
+    variant["30"] = "30%";
+    variant["40"] = "40%";
+    variant["50"] = "50%";
+    variant["60"] = "60%";
+    variant["70"] = "70%";
+    variant["80"] = "80%";
+    variant["85"] = "85%";
+    variant["90"] = "90%";
+    variant["95"] = "95%";
+    variant["98"] = "98%";
+  }
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "addr_out";
+    data["title"] = "changer addr";
+    data["name"] = "addr_changer";
+  }
+  
+  /*int k = 0;
+  for (byte i = 0; i < INA3221_COUNT; i++){
+    JsonObject data = JSON["data"].createNestedObject();
+    // data["code"] = url + ".adc." + String(i);
+    // data["type"] = "in.analog";
+    data["id"] = k;
+  }*/
+
+  configFile = FileFS.open("/pages/" + url + ".json", "w");
+  if (!configFile) {
+    to_debug(3, "Failed to open JSON file for writing");
+    return false;
+  }serializeJson(JSON, configFile);
+  return true;
+}
+
+boolean INA3221Model::load() {
+  tryLoad("INA3221 load config", "/config/" + url + ".json", root, 3064);
+
+  loadInt(out_gr_cnt, "out_gr", root);
+  loadInt(gr_div, "gr", root);
+  loadStr(addr_out_u, "addr_out_u", root);
+  loadStr(addr_out_i, "addr_out_i", root);
+  loadStr(addr_out_w, "addr_out_w", root);
+  loadStr(addr_out_con, "addr_out_con", root);
+  loadStr(addr_changer, "addr_changer", root);
+  loadStr(addr_fan, "addr_fan", root);
+  loadInt(changer, "changer", root);
+  loadInt(con_method, "con_method", root);
+  loadInt(balance, "balance", root);
+  loadFloat(balance_d,"balance_d",root);
+  
+  {
+    int ch_cnt = root["ch"].size();
+    for (byte k = 0; k < ch_cnt and k < INA3221_COUNT*3; k++) {
+      loadFloat(voltag_k[k], "voltag", root["ch"][k]);
+      loadFloat(current_k[k], "current", root["ch"][k]);
+      loadInt(shunt[k], "shunt", root["ch"][k]);
+      loadInt(filter[k], "filter", root["ch"][k]);
+    }
+  }
+  
+  count_out = root["out"].size();
+  for (byte k = 0; k < count_out; k++) {
+    loadInt(val_plus[k], "plus", root["out"][k]);
+    loadInt(val_minus[k], "minus", root["out"][k]);
+    loadInt(val_cur[k], "cur", root["out"][k]);
+    loadFloat(min_val[k], "min_val", root["out"][k]);
+    loadFloat(normal_val[k], "normal_val", root["out"][k]);
+    loadFloat(max_val[k], "max_val", root["out"][k]);
+    loadStr(addr_balance[k], "addr_balance", root["out"][k]);
+  }
+  return true;
+}
+
+bool INA3221Model::save() {
+  DynamicJsonDocument root(3064);
+
+  varToDict(out_gr_cnt, "out_gr", root);
+  varToDict(gr_div, "gr", root);
+  varToDict(addr_out_u, "addr_out_u", root);
+  varToDict(addr_out_i, "addr_out_i", root);
+  varToDict(addr_out_w, "addr_out_w", root);
+  varToDict(addr_out_con, "addr_out_con", root);
+  varToDict(addr_changer, "addr_changer", root);
+  varToDict(addr_fan, "addr_fan", root);
+  varToDict(changer, "changer", root);
+  varToDict(con_method, "con_method", root);
+  varToDict(balance, "balance", root);
+  varToDict(balance_d, "balance_d", root);
+
+  JsonArray ch = root.createNestedArray("ch");
+  int k = 0;
+  for (byte i = 1; i < INA3221_COUNT+1; i++){
+    for (byte j = 1; j<4; j++){
+      JsonObject vals = ch.createNestedObject();
+      varToDict(voltag_k[k], "voltag", vals);
+      varToDict(current_k[k], "current", vals);
+      varToDict(shunt[k], "shunt", vals);
+      varToDict(filter[k], "filter", vals);
+      k++;
+    }
+  }
+
+  JsonArray out_var = root.createNestedArray("out");
+  for (byte i=0; i<count_out; i++){
+    JsonObject vals = out_var.createNestedObject();
+    varToDict(val_plus[i], "plus", vals);
+    varToDict(val_minus[i], "minus", vals);
+    varToDict(val_cur[i], "cur", vals);
+    varToDict(min_val[i], "min_val", vals);
+    varToDict(max_val[i], "max_val", vals);
+    varToDict(normal_val[i], "normal_val", vals);
+    varToDict(addr_balance[i], "addr_balance", vals);
+  }
+
+  trySave("INA3221 save config", "/config/" + url + ".json", root);
+  return true;
+}
+
+void INA3221Model::init() {
+  for (byte i = 0; i < INA3221_COUNT; i++){
+    ina3221[i].setShuntRes(shunt[i*3], shunt[i*3+1], shunt[i*3+2]);
+    ina3221[i].setFilterRes(filter[i*3], filter[i*3+1], filter[i*3+2]);
+  }
+}
+
+void INA3221Model::loop() {
+  for (byte i = 0; i < INA3221_COUNT; i++){
+    float current[3];
+    float voltage[3];
+
+    current[0] = ina3221[i].getCurrent(INA3221_CH1) * current_k[i*3] / 100;
+    voltage[0] = ina3221[i].getVoltage(INA3221_CH1) * voltag_k[i*3] / 100;
+
+    current[1] = ina3221[i].getCurrent(INA3221_CH2) * current_k[i*3 + 1] / 100;
+    voltage[1] = ina3221[i].getVoltage(INA3221_CH2) * voltag_k[i*3 + 1] / 100;
+
+    current[2] = ina3221[i].getCurrent(INA3221_CH3) * current_k[i*3 + 2] / 100;
+    voltage[2] = ina3221[i].getVoltage(INA3221_CH3) * voltag_k[i*3 + 2] / 100;
+
+    for (byte j = 0; j<3; j++){
+      if (current[j] != ch_current[i*3 + j]){
+        ch_current[i*3 + j] = current[j];
+        ModelSetLocalStart(url + ".ch" + i + "." + j + ".current", String(current[j],3));
+      }
+      if (voltage[j] != ch_voltage[i*3 + j]){
+        ch_voltage[i*3 + j] = voltage[j];
+        ModelSetLocalStart(url + ".ch" + i + "." + j + ".voltage", String(voltage[j],2));
+      }
+    }
+  }
+
+
+  for (byte k = 0; k < count_out; k++) {
+    float voltage = ch_voltage[val_plus[k]];
+    if (val_minus[k]<127) voltage -= ch_voltage[val_minus[k]];
+
+    if (val_cur[k]<127){
+      float current = ch_current[val_cur[k]];
+
+      if (timer_upd>=period_update){
+        if (current != out_current[k]){
+          out_current[k] = current;
+          ModelSetLocalStart(url + ".out." + k + ".current", String(current,3));
+          pub_value(addr_out_i + "." + k, String(current,3));
+        }
+      }
+
+      float power = voltage * current;
+      if (timer_upd>=period_update){
+        if (power != out_power[k]){
+          out_power[k] = power;
+          ModelSetLocalStart(url + ".out." + k + ".power", String(power,3));
+          pub_value(addr_out_w + "." + k, String(power,3));
+        }
+      }
+    }
+
+    if (timer_upd>=period_update){
+      if (voltage != out_voltage[k]){
+        out_voltage[k] = voltage;
+        ModelSetLocalStart(url + ".out." + k + ".voltage", String(voltage,3));
+        pub_value(addr_out_u + "." + k, String(voltage,3));
+      }
+    }
+  }
+  
+  if (timer_upd>=period_update){
+    byte fan_new_state = 0;
+    if (count_out){
+      if (changer){
+        if (out_voltage[0]<normal_val[0]*changer/100){
+          if (!changer_state){
+            ModelSetLocalStart(url + ".changer", 255);
+            pub_value(addr_changer, 255);
+          }
+          changer_state = period_turn_on;
+        }
+      }else if(out_voltage[0]>max_val[0] && changer_state){
+        changer_state--;
+        if (changer_state==0){
+          ModelSetLocalStart(url + ".changer", 0);
+          pub_value(addr_changer, 0);
+        }
+      }
+    }
+    if (balance>0 and gr_div>0){
+      for (byte i =out_gr_cnt; i<count_out; i += gr_div){
+        byte max_j = 0;
+        byte min_j = 0;
+        float sum_val = 0;
+        byte start_balsnce = gr_div; 
+        bool alert_voltage = false;
+        for (byte j = 0; j< gr_div; j++){
+          if(out_voltage[i+j]>max_val[i+j]){
+            alert_voltage = true;
+            break;
+          }
+          if (j==0)continue;
+          if (out_voltage[i+j]>out_voltage[i+max_j])max_j=j;
+          if (out_voltage[i+j]<out_voltage[i+min_j])min_j=j;
+        }
+        if (alert_voltage){
+          byte alert_cnt = 0;
+          for (byte j = 0; j < gr_div; j++){
+            alert_cnt += (out_voltage[i+j]>max_val[i+j]?1:0);
+            if (out_balance[i+j] != (out_voltage[i+j]>max_val[i+j])){
+              byte k=i+j;
+              out_balance[k]=(out_voltage[i+j]>max_val[i+j]);
+              fan_new_state=255;
+              ModelSetLocalStart(url + ".out." + k + ".balance", out_balance[k]);
+              pub_value(addr_balance[k], out_balance[k]);
+            }
+          }
+          if (alert_cnt==gr_div){
+            changer_state==0;
+            ModelSetLocalStart(url + ".changer", 0);
+            pub_value(addr_changer, 0);
+          }
+          continue;
+        }
+
+        if((out_voltage[i+min_j] - min_val[i+min_j])/ (max_val[i+min_j] - min_val[i+min_j])>balance/10){
+          if(out_voltage[i+max_j]-out_voltage[i+min_j]>balance_d){
+            start_balsnce = max_j;
+          }
+        }
+        for (byte j = 0; j < gr_div; j++){
+          if (out_balance[i+j] != (start_balsnce==j)){
+            byte k=i+j;
+            out_balance[k]=(start_balsnce==j);
+            fan_new_state = 255;
+            ModelSetLocalStart(url + ".out." + k + ".balance", out_balance[k]);
+            pub_value(addr_balance[k], out_balance[k]);
+          }
+        }
+      }
+    }
+    if (fan_new_state != (fan_state?255:0)){
+      if (fan_new_state){
+        fan_state=period_turn_on;
+        ModelSetLocalStart(url + ".fan", 255);
+        pub_value(addr_fan, 255);
+      }else{
+        fan_state--;
+        if (fan_state==0){
+          ModelSetLocalStart(url + ".fan", 0);
+          pub_value(addr_fan, 0);
+        }
+      }
+    }else if(fan_new_state and fan_state){
+      fan_state = period_turn_on;
+    }
+    timer_upd=0;
+  }
+
+  timer_upd++;
+}
+
+bool INA3221Model::config_http(String url_) {
+  if (url_ != "/" + url)
+    return false;
+
+  DynamicJsonDocument root(3048);
+
+  if (server.hasArg("url")) {
+    out_gr_cnt = StringToInt(server.arg("out_gr"));
+    gr_div = StringToInt(server.arg("gr"));
+    addr_out_u = server.arg("addr_out_u");
+    addr_out_i = server.arg("addr_out_i");
+    addr_out_w = server.arg("addr_out_w");
+    addr_out_con = server.arg("addr_out_con");
+    addr_changer = server.arg("addr_changer");
+    addr_fan = server.arg("addr_fan");
+    changer = StringToInt(server.arg("changer"));
+    con_method = StringToInt(server.arg("con_method"));
+    balance = StringToInt(server.arg("balance"));
+    balance_d = StringToFloat(server.arg("balance_d"));
+
+    String value_t;
+    String name_t;
+
+    byte ch_i0 = 0;
+    byte ch_i1 = 0;
+    byte ch_i2 = 0;
+    byte ch_i3 = 0;
+
+    byte out_i0 = 0;
+    byte out_i1 = 0;
+    byte out_i2 = 0;
+    byte out_i3 = 0;
+    byte out_i4 = 0;
+    byte out_i5 = 0;
+    byte out_i6 = 0;
+    byte out_i7 = 0;
+    byte out_i8 = 0;
+
+    for (byte i = 0; i < server.args(); i++) {
+      value_t = server.arg(i);
+      name_t = server.argName(i);
+
+      if (name_t == "ch_k" || name_t == "ch_k[]") {
+        voltag_k[ch_i0] = StringToFloat(value_t);
+        ch_i0++;
+        continue;
+      }
+
+      if (name_t == "ch_i_k" || name_t == "ch_i_k[]") {
+        current_k[ch_i1] = StringToFloat(value_t);
+        ch_i1++;
+        continue;
+      }
+
+      if (name_t == "ch_shunt" || name_t == "ch_shunt[]") {
+        shunt[ch_i2] = StringToInt(value_t);
+        ch_i2++;
+        continue;
+      }
+
+      if (name_t == "ch_filter" || name_t == "ch_filter[]") {
+        filter[ch_i3] = StringToInt(value_t);
+        ch_i3++;
+        continue;
+      }
+
+      if (name_t == "out_plus" || name_t == "out_plus[]") {
+        val_plus[out_i0] = StringToInt(value_t);
+        out_i0++;
+        continue;
+      }
+      if (name_t == "out_minus" || name_t == "out_minus[]") {
+        val_minus[out_i1] = StringToInt(value_t);
+        out_i1++;
+        continue;
+      }
+      if (name_t == "out_current" || name_t == "out_current[]") {
+        val_cur[out_i2] = StringToInt(value_t);
+        out_i2++;
+        continue;
+      }
+      if (name_t == "out_min" || name_t == "out_min[]") {
+        min_val[out_i3] = StringToFloat(value_t);
+        out_i3++;
+        continue;
+      }
+      if (name_t == "out_normal" || name_t == "out_normal[]") {
+        normal_val[out_i4] = StringToFloat(value_t);
+        out_i4++;
+        continue;
+      }
+      if (name_t == "out_max" || name_t == "out_max[]") {
+        max_val[out_i6] = StringToFloat(value_t);
+        out_i6++;
+        continue;
+      }
+      if (name_t == "out_balance" || name_t == "out_balance[]") {
+        addr_balance[out_i8] = value_t;
+        out_i8++;
+        continue;
+      }
+    }
+    count_out = out_i4;
+    if (!save()) {
+      to_debug(3, "Failed to open config file for writing");
+      root["err"] = "Data updated error.";
+      init();
+    }
+    else {
+      root["msg"] = "Data updated.";
+    }
+  }
+
+  JsonArray ch = root.createNestedArray("ch_ch");
+  JsonArray ch_k = root.createNestedArray("ch_k");
+  JsonArray ch_i_k = root.createNestedArray("ch_i_k");
+  JsonArray ch_filter = root.createNestedArray("ch_filter");
+  JsonArray ch_shunt = root.createNestedArray("ch_shunt");
+  JsonArray ch_addr = root.createNestedArray("ch_addr");
+
+  int k = 0;
+  for (byte i = 1; i < INA3221_COUNT+1; i++){
+    for (byte j = 1; j<4; j++){
+      ch.add(String("ch ")+i+"."+j+"  ");
+      ch_k.add(voltag_k[k]);
+      ch_i_k.add(current_k[k]);
+      ch_shunt.add(shunt[k]);
+      ch_filter.add(filter[k]);
+      ch_addr.add(String(ina3221[i-1].getAddr(),HEX));
+      k++;
+    }
+  }
+
+  root["out_gr"] = out_gr_cnt;
+  root["gr"] = gr_div;
+
+  root["addr_out_u"] = addr_out_u;
+  root["addr_out_i"] = addr_out_i;
+  root["addr_out_w"] = addr_out_w;
+  root["addr_out_con"] = addr_out_con;
+  root["addr_changer"] = addr_changer;
+  root["addr_fan"] = addr_fan;
+  root["changer"] = changer;
+  root["con_method"] = con_method;
+  root["balance"] = balance;
+  root["balance_d"] = balance_d;
+
+  JsonArray out_ = root.createNestedArray("out");
+  JsonArray out_plus = root.createNestedArray("out_plus");
+  JsonArray out_minus = root.createNestedArray("out_minus");
+  JsonArray out_current = root.createNestedArray("out_current");
+  JsonArray out_min = root.createNestedArray("out_min");
+  JsonArray out_max = root.createNestedArray("out_max");
+  JsonArray out_normal = root.createNestedArray("out_normal");
+  JsonArray out_balance = root.createNestedArray("out_balance");
+
+  for (byte i=0; i<count_out; i++){
+    out_.add(i);
+    out_plus.add(val_plus[i]);
+    out_minus.add(val_minus[i]);
+    out_current.add(val_cur[i]);
+    out_min.add(min_val[i]);
+    out_max.add(max_val[i]);
+    out_normal.add(normal_val[i]);
+    out_balance.add(addr_balance[i]);
+  }
+
+  root["url"] = url;
+
+  String out;
+  serializeJson(root, out);
+  server.send(200, "text/html", out);
+  return true;
+}
+
+void INA3221Model::val(JsonDocument& root) {
+  JsonObject data = root.createNestedObject();
+  data["title"] = name;
+  data["href"] = "/#" + url;
+  data["tpl"] = "ina3221";
+  JsonArray array2 = data.createNestedArray("data");
+  
+  {
+    JsonObject data = array2.createNestedObject();
+    data["code"] = url + ".fan";
+    data["type"] = "out.didgi";
+    data["val"] = fan_state>0? 255: 0;
+    data["mqtt"] = addr_fan;
+  }
+  {
+    JsonObject data = array2.createNestedObject();
+    data["code"] = url + ".changer";
+    data["type"] = "out.didgi";
+    data["val"] = changer_state>0? 255: 0;
+    data["mqtt"] = addr_changer;
+  }
+
+  for (byte i = 0; i < INA3221_COUNT; i++){
+    for (byte j = 0; j<3; j++){
+      {
+        JsonObject data = array2.createNestedObject();
+        data["code"] = url + ".ch" + i + "." + j + ".current";
+        data["type"] = "in.analog";
+        data["min"] = 0;
+        data["max"] = current_k[i*3 + j]* shunt[i*3 + j]/3;
+        data["val"] = ch_current[i*3 + j];
+        data["group"] = String("block_")+i;
+        data["ch"] = String("ch")+j;
+        data["unit_name"] = "current"; 
+        data["unit"] = "A"; 
+        // data["mqtt"] = mqtt_temp;
+      }
+      {
+        JsonObject data = array2.createNestedObject();
+        data["code"] = url + ".ch" + i + "." + j + ".voltage";
+        data["type"] = "in.analog";
+        data["min"] = 0;
+        data["max"] = voltag_k[i*3 + j] * 26;
+        data["val"] = ch_voltage[i*3 + j];
+        data["group"] = String("block_")+i;
+        data["ch"] = String("ch")+j;
+        data["addr"]= String(ina3221[i].getAddr(),HEX);
+        data["unit_name"] = "voltage"; 
+        data["unit"] = "U";
+        // data["mqtt"] = mqtt_temp;
+      }
+    }
+  }
+  for (byte k = 0; k < count_out; k++) {
+    String group = "global";
+    if (k>=out_gr_cnt){
+      group = String("group_") + int(floor((k-out_gr_cnt)/gr_div));
+    }
+    if (val_cur[k]<127){
+      JsonObject data = array2.createNestedObject();
+      data["code"] = url + ".out." + k + ".current";
+      data["type"] = "in.analog";
+      data["min"] = 0;
+      data["max"] = current_k[val_cur[k]]* shunt[val_cur[k]]/3;
+      data["val"] = out_current[k];
+      data["mqtt"] = addr_out_i + "." + k;
+      data["out"] = String("battery")+k;
+      data["group"] = group;
+      data["unit_name"] = "current"; 
+      data["unit"] = "A"; 
+    }
+
+    float voltage_max = voltag_k[val_plus[k]] * 26;
+    if (val_minus[k]<127) voltage_max -= voltag_k[val_minus[k]] * 26;
+    {
+      JsonObject data = array2.createNestedObject();
+      data["code"] = url + ".out." + k + ".voltage";
+      data["type"] = "in.analog";
+      data["min"] = min_val[k];;
+      data["max"] = voltage_max;
+      data["normal"] = normal_val[k];
+      data["val"] = out_voltage[k];
+      data["mqtt"] = addr_out_u + "." + k;
+      data["out"] = String("battery")+k;
+      data["group"] = group;
+      data["unit_name"] = "voltage"; 
+      data["unit"] = "U";
+    }
+
+    if (val_cur[k]<127){
+      JsonObject data = array2.createNestedObject();
+      data["code"] = url + ".out." + k + ".power";
+      data["type"] = "in.analog";
+      data["min"] = 0;
+      data["max"] = voltage_max*current_k[val_cur[k]]* shunt[val_cur[k]]/3;
+      data["val"] = out_power[k];
+      data["mqtt"] = addr_out_w + "." + k;
+      data["out"] = String("battery")+k;
+      data["group"] = group;
+      data["unit_name"] = "power"; 
+      data["unit"] = "W";
+    }
+    if (balance>0 and k >= out_gr_cnt){
+      JsonObject data = array2.createNestedObject();
+      data["code"] = url + ".out." + k + ".balance";
+      data["type"] = "in.didgi";
+      data["val"] = out_balance[k];
+      data["mqtt"] = addr_balance[k];
+      data["out"] = String("battery")+k;
+      data["group"] = group;
+      // data["unit_name"] = "consum."; 
+      // data["unit"] = "W/h";
+    }
+  }
+}
+
+void INA3221Model::dataIn(String addr, String val) {
+  if(addr==addr_changer or addr == String("l")+url + ".changer"){
+    if ((changer_state>0) == (val!="0")) return;
+    changer_state = val!="0"?period_turn_on:0;
+    if (addr==addr_changer){
+      ModelSetLocalStart(url + ".changer", changer_state>0?255:0);
+    }else{
+      pub_value(addr_changer, changer_state>0?255:0);
+    }
+  }
+  if(addr==addr_fan or addr == String("l")+url + ".fan"){
+    if ((fan_state>0) == (val!="0")) return;
+    fan_state = val!="0"?period_turn_on:0;
+    if (addr==addr_fan){
+      ModelSetLocalStart(url + ".fan", fan_state>0?255:0);
+    }else{
+      pub_value(addr_fan, fan_state>0?255:0);
+    }
+  }
+}
+
+void INA3221Model_init(){
+  addModel(new INA3221Model());
+}

@@ -2,6 +2,7 @@ var ws = false;
 var ws_timer = false;
 var animationEnd = 'webkitAnimationEnd mozAnimationEnd MSAnimationEnd oanimationend animationend';
 var ws_error = 0
+var ws_values = {}
 
 function ws_start() {
   if (ws) {
@@ -94,9 +95,11 @@ function ws_start() {
       return;
     }
 
+    ws_values[command]=val
     var els = document.querySelectorAll('[update="' + command + '"]');
     for (var i = 0; i < els.length; i++) {
       el = els[i];
+      let el_type = el.getAttribute('type') || '';
       if (el.tagName == "SPAN") {
         if (el.hasClass('progressbar')) {
           min = el.getAttribute('min');
@@ -118,7 +121,21 @@ function ws_start() {
           el.append(span);
         } else if (el.hasClass('color_box')) {
           el.style.background = colFromNum(val)
-        } else {
+        } else if (el_type=='persent'){
+          min = el.getAttribute('min');
+          max = el.getAttribute('max');
+          v = 100 * (val - min) / (max - min);
+          if (v < 0) v = 0;
+          if (v > 100) v = 100;
+          el.innerText = v.toFixed(el.getAttribute('fixed') || 0);
+        }else if (el_type=='height' || el_type=='width'){
+          min = el.getAttribute('min');
+          max = el.getAttribute('max');
+          v = 100 * (val - min) / (max - min);
+          if (v < 0) v = 0;
+          if (v > 100) v = 100;
+          el.style[el_type] = v.toFixed(2) + "%";
+        }else {
           el.innerText = val;
         }
       }

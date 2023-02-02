@@ -32,20 +32,21 @@ String getChipId() {
 #define getChipRevision() ESP.getChipRevision()
 #define getHeap (String) ESP.getFreeHeap() + "/" + (String)ESP.getHeapSize()
 //#define ESP.getFlashChipRealSize() ESP.getFlashChipRealSize()
-/*
+
   // Use LittleFS
   // The library will be depreciated after being merged to future major Arduino esp32 core release 2.x
   // At that time, just remove this library inclusion
-  #include <LITTLEFS.h>              // https://github.com/lorol/LITTLEFS
+  // #include <LITTLEFS.h>              // https://github.com/lorol/LITTLEFS
+  #include "LittleFS.h"  //https://randomnerdtutorials.com/esp8266-nodemcu-vs-code-platformio-littlefs/
 
-  FS* filesystem =      &LITTLEFS;
-  #define FileFS        LITTLEFS
+  FS* filesystem =      &LittleFS;
+  #define FileFS        LittleFS
   #define FS_Name       "LittleFS"
-*/
-#include <SPIFFS.h>
-FS* filesystem = &SPIFFS;
-#define FileFS SPIFFS
-#define FS_Name "SPIFFS"
+
+// #include <SPIFFS.h>
+// FS* filesystem = &SPIFFS;
+// #define FileFS SPIFFS
+// #define FS_Name "SPIFFS"
 
 #define while_dir_()         \
   file = dir.openNextFile(); \

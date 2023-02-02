@@ -1,6 +1,8 @@
 var rule_list = {};
 var js_after_render = false;
 var base_types = {};
+var tpls = {};
+var tpls_queue = [];
 
 getPost('base_types', '', function (data) {
   try {
@@ -311,18 +313,70 @@ function generateTable(pageName, data, json, echo) {
   }
 }
 
-function generateGrid(pageName, data, json, echo) {
-  if (echo !== false) echo = true;
-  var out = "";
-  var input_blk = document.querySelectorAll('#' + pageName + " .content")[0];
-  //var out="<thead><tr>";
-  //for(i=0;i<data.length;i++){
-  //    out+="<th>"+data[i].title+"</th>"
-  //}
-  //out+="</tr></thead>"
-
-  function genItemList(data, json) {
+  function genItemList(data, json, id) {
     var out = "";
+    if (json.data) {
+      out = "<div class='grid_item grid_item-line'";
+    } else {
+      out = "<div class=grid_item";
+    }
+    if (json.tpl){
+      out +=' tpl='+json.tpl+' id=blk_'+id;  
+    }
+    out +='>'
+
+    if (json.tpl){
+      if (tpls[json.tpl]){
+        if (typeof tpls[json.tpl] ===  'function'){
+          out +=tpls[json.tpl](data, json)+'</div>'
+          return out
+        }else
+          tpls_queue.push({
+            'tpl':json.tpl,
+            data,
+            json,
+            id
+          })
+      }else{
+        tpls[json.tpl] = 'load'
+        tpls_queue.push({
+          'tpl':json.tpl,
+          data,
+          json,
+          "id": id
+        })
+        getPost('tpls/' + json.tpl + '.js', '', function (data) {
+          tpls[this.tpl] = new Function('data','json',data)
+          function update_values(data){
+            if (data.code && typeof ws_values[data.code] != 'undefined'){
+              data.val = ws_values[data.code]
+            }
+            if (typeof data.data != 'undefined'){
+              for (var i = 0; i < data.length; i++) {
+                data.data[i] = update_values(data.data[i])
+              }
+            }
+            return data
+          }
+          let tpls_queue_new=[]
+          for(var el of tpls_queue){
+            if (el.tpl==this.tpl){
+              if (typeof ws_values != 'undefined')
+                el.json = update_values(el.json)
+                document.getElementById('blk_'+el.id).innerHTML=tpls[this.tpl](el.data, el.json)
+            }else{
+              tpls_queue_new.push(el)
+            }
+          }
+          console.log(data)
+    
+          tpls_queue = tpls_queue_new
+        }.bind({
+          'tpl': json.tpl
+        }), "GET")
+      }
+    }
+
     for (var i = 0; i < data.length; i++) {
       if (
         (!data[i].name || typeof (json[data[i].name]) == "undefined") &&
@@ -347,22 +401,26 @@ function generateGrid(pageName, data, json, echo) {
             out += "</span>";
           }
         } else {
-          out += "<span class='type_" + data[i].type + "'>";
-          out += genControl(data[i], json);
-          out += "</span>";
+          out += "<span class='type_" + data[i].type + "'>"+genControl(data[i], json)+"</span>";
         }
       }
       out += "</div>"
     }
-    if (json.data) {
-      return "<div class='grid_item grid_item-line'>" + out + "</div>";
-    } else {
-      return "<div class=grid_item>" + out + "</div>";
-    }
+    out +="</div>"
+    return out
   }
-
+  
+function generateGrid(pageName, data, json, echo) {
+    if (echo !== false) echo = true;
+    var out = "";
+    var input_blk = document.querySelectorAll('#' + pageName + " .content")[0];
+    //var out="<thead><tr>";
+    //for(i=0;i<data.length;i++){
+    //    out+="<th>"+data[i].title+"</th>"
+    //}
+    //out+="</tr></thead>"
   for (var j = 0; j < json.length; j++) {
-    out += genItemList(data, json[j])
+    out += genItemList(data, json[j], j)
   }
   out = '<div class=grid_wrap>' + out + '</div>'
   if (echo) {
@@ -487,6 +545,13 @@ function genControl(data_, json, source) {
         out += '<span title="' + tt[j].title + '"';
         if (tt[j].isJson) {
           out += ' big '
+        }
+        if(tt[j].width){
+          out += ' style="width: ' + tt[j].width
+          if (!(tt[j].width.toLowerCase().indexOf('px')+tt[j].width.indexOf('%'))){
+            out +='px'  
+          }
+          out +='" '
         }
         out += '>'
       }

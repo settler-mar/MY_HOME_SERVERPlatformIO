@@ -62,13 +62,13 @@
 // #define PROGRESS_BAR_NAME {"Progressbar"}
 
 //Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия
-#define RESENDER {"Resender"}
+// #define RESENDER {"Resender"}
 
 // связывает json и отдельные адреса
 // #define JSON_PARSER {"JSON" }
 
 // Планировщик
-#define CRONE_NAME "CRONE"
+// #define CRONE_NAME "CRONE"
 
 //Управление кнопками
 // #define BTN_MIN_INTERVAL 2
@@ -117,7 +117,7 @@
 //#define DIDGI_PINS  { 4,16,0,17,18,5 }
 //#define DIDGI_PINS  {0,4,5}
 // #define DIDGI_PINS  {32,0,33,25,26,27,14,12}
-#define DIDGI_PINS  {0,2}
+// #define DIDGI_PINS  {0,2}
 
 //dimer 220V
 // #define DIMER_ZC D5
@@ -173,10 +173,10 @@
 * {addr,type,name}
 * type:
 */
-//#define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017"}}
+// #define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017"}}
 //#define GPIO_EXP {{0x21,TYPE_PCF8574,"PCF8574*"}}
 //#define GPIO_EXP {{0x21,TYPE_PCA9555,"PCA9555"}}
-// #define GPIO_EXP {{0x27,TYPE_MCP23017,"MCP23017"}}
+#define GPIO_EXP {{0x27,TYPE_MCP23017,"MCP23017"}}
 /**/
 
 //качества воздуха
@@ -212,6 +212,11 @@
 // #define VL53L0X_NAME "VL53L0X"
 // #define VL53L0X_TimingBudget 20000 // default = 33000; HIGH_SPEED = 20000; HIGH_ACCURACY = 200000
 // #define VL53L0X_LONG_RANGE
+
+// Датчик тока/напряжения INA3221 (0x40)
+#define INA3221_COUNT 1
+#define INA3221_ADDR {0}
+#define INA3221_NAME "INA3221"/**/
 
 //PWM
 // #define PCA9685_ADDR {0}

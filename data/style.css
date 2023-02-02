@@ -886,10 +886,23 @@ nav:hover a {
   order: 1;
 }
 
+.grid_item_x2{
+  width: 240px;
+}
+
+.grid_item_x1_5{
+  width: 180px;
+}
+
 .grid_item-line {
   width: 100%;
   height: auto;
   order: 2;
+}
+
+.item_title{
+  display: flex;
+  justify-content: center;
 }
 
 .grid_item-line .item_title {
@@ -1154,4 +1167,154 @@ label .multiinput_wrap:first-child [title]:before {
 
 .one_line{
   display: flex;
+}
+
+.title{
+  font-size: 1.2em;
+  font-weight: bold;
+  display: block;
+}
+
+[unit_name]:before{
+  content: attr(unit_name);
+  font-weight:300;
+  margin-right: 2px;
+}
+
+[unit]:after{
+  content: attr(unit);
+  font-weight:300;
+  margin-left: 2px;
+}
+
+[unit_name],
+[unit]{
+  display: flex;
+  justify-content: space-between;
+  margin: 0 10px;
+  font-weight:600;
+}
+
+.type_group_wrap{
+  display: inline-block;
+  margin: 0 5px;
+  background: #dedede;
+}
+
+.type_group_box{
+  display: flex; 
+}
+
+.type_group_box .grid_item{
+  margin: 3px;
+}
+
+.battary {
+  position: relative;
+  border: 2px solid #333;
+  width: 40px;
+  height: 100px;
+  background: #ddd;
+}
+
+.battary:before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  width: 15px;
+  height: 5px;
+  left: 50%;
+  background: #333;
+  transform: translateX(-50%);
+}
+
+.battary_text {
+  position: absolute;
+  left: 50%;
+  bottom: 50px;
+  transform: translate(-50%, 50%);
+  font-size: 30px;
+  font-weight: bold;
+  text-shadow: 0 0 5px #fff;
+}
+.battary_lines {
+  position: absolute;
+  height: calc(100% - 4px);
+  width: calc(100% - 4px);
+  margin: 2px;
+  overflow: hidden;
+  color: #aaa;
+  left: 0;
+}
+.battary_lines:before {
+  content: "";
+  width: 110%;
+  height: 5px;
+  left: 50%;
+  position: absolute;
+  transform: rotate(20deg) skewX(20deg) translateX(-50%);
+  box-shadow: 0 15px, 0 30px, 0 45px, 0 60px, 0 75px, 0 90px;
+}
+
+.battary_value {
+  position: absolute;
+  overflow: hidden;
+  background: #7bd700;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
+.battary_value .battary_text {
+  color: #fff;
+  text-shadow: 0 0 5px #000;
+}
+
+.battary_value .battary_lines {
+  color: #555;
+}
+
+.ctrl_box{
+  display: flex;
+  justify-content: space-between;
+  padding:0 5px
+}
+
+.ctrl_box > *{
+  min-width: 20%;
+}
+
+.battary_indicator{
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+
+span.led{
+  height: 10px;
+  width: 11px;
+  padding: 0;
+  border-radius: 100%;
+}
+
+.description{
+  font-size: 1.5em;
+}
+
+.description .type_text{
+  font-size: 10px;
+  line-height: 1em;
+  margin-top: -2px;
+  margin-bottom: 5px;
+  display: block;
+}
+
+.description [unit_name],
+.description [unit]{
+  margin: 0;
+  width: 100%;
+}
+
+*{
+  order:1;
 }

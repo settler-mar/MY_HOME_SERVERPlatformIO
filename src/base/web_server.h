@@ -226,11 +226,7 @@ void handleFileList() {
       output += "\",\"size\":\"";
       output += formatBytes(dir_size);
     }  output += "\",\"name\":\"";
-#ifdef ESP32
-    output += String(dir_name()).substring(1);
-#else
     output += String(dir_name());
-#endif
 
     output += "\"}";
 #ifdef ESP32
@@ -245,7 +241,7 @@ void handleFileList() {
 void main_values() {
   Serial.println("Generate values json");
 
-  DynamicJsonDocument root(10240);
+  DynamicJsonDocument root(13240);
   //JsonArray root = doc.createArray();
   {
     DynamicJsonDocument data(1024);

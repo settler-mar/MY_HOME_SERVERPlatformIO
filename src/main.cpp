@@ -212,6 +212,11 @@ SoftwareSerial SoftwareSerial0 SoftwareSerialPortPins0;
 #include "module/gpio_exp.h"
 #endif
 
+#ifdef INA3221_ADDR
+#include <INA3221.h>
+#include "module/INA3221_.h"
+#endif
+
 #ifdef PCA9685_ADDR
 #include <PCA9685.h>
 #include "module/pca9685_.h"
@@ -372,6 +377,10 @@ void initModel() {
 
 #if defined(GPIO_EXP) || defined(DIDGI_PINS)
   GPIO_EXP_Model_init();
+#endif
+
+#ifdef INA3221_ADDR
+  INA3221Model_init();
 #endif
 
 #ifdef PCA9685_ADDR
