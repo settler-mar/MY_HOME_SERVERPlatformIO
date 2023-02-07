@@ -7,7 +7,7 @@ struct local_h {
   String val;
 } local_history[6];
 
-int local_history_cnt;
+int local_history_cnt=0;
 
 void webSocketEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
   //Serial.println("webSocketEvent");
@@ -100,14 +100,19 @@ void ModelSetLocalStart(String adress, String val) {
         for (byte i = j; i < local_history_cnt - 1; i++) {
           local_history[i].addr = local_history[j + 1].addr;
           local_history[i].val = local_history[j + 1].val;
-        }      local_history_cnt--;
+        }
+        local_history_cnt--;
         break;
       }
     }
-  }//to_debug(2,"local_history_cnt",local_history_cnt);
+  }
+  if (local_history_cnt < 0)local_history_cnt = -1;
+  if (local_history_cnt > 5)local_history_cnt = 5;
+  
+  //to_debug(2,"local_history_cnt",local_history_cnt);
    //to_debug(2,adress,val);
 
-  if (local_history_cnt == 5) {
+  if (local_history_cnt >= 5) {
     for (j = 0; j < local_history_cnt; j++) {
       local_history[j].addr = local_history[j + 1].addr;
       local_history[j].val = local_history[j + 1].val;
@@ -115,7 +120,9 @@ void ModelSetLocalStart(String adress, String val) {
   }
   else {
     local_history_cnt++;
-  }local_history[local_history_cnt].addr = adress;
+  }
+  
+  local_history[local_history_cnt].addr = adress;
   local_history[local_history_cnt].val = val;
 
   j = adress.lastIndexOf(".");
@@ -127,7 +134,9 @@ void ModelSetLocalStart(String adress, String val) {
   }
   else {
     j = -1;
-  }// Serial.print("Start loacal ");
+  }
+  
+  // Serial.print("Start loacal ");
   // Serial.print(adress);
   // Serial.print("  ");
   // Serial.println(val);

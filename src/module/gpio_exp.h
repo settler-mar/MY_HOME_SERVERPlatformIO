@@ -402,25 +402,25 @@ void GPIO_EXP_Model::loop() {
 
 void GPIO_EXP_Model::updateOutPin(byte j, String val_s, byte inv, byte is_local) {
   word role_t = role;
-  if (j > 0) {
+  if (j < 127) {
     role_t = role_t >> j;
   }if (role_t & 1)
     return;
 
   byte val = StringToInt(val_s);
   val = val ? 1 : 0;
-  if (j > 0) {
+  if (j < 127) {
     last_satate = last_satate & (65535 - (1 << j));
     if (val == 1) {
       last_satate = last_satate + (1 << j);
     }  
-}
+  }
   else {
     last_satate = last_satate & 65534;
     if (val == 1) {
       last_satate = last_satate + 1;
     }  
-};
+  };
 
   val = val ^ inv;
   write(last_satate ^ invert);
@@ -446,13 +446,14 @@ void GPIO_EXP_Model::dataIn(String addr, String val, String addr08, byte j) {
   if (addr08 != "l" + url && addr08 != mqtt)
     return;
 
-  byte local = (addr[0] == 'l' ? 1 : 0);
+  byte local = (addr08 != "l" + url ? 1 : 0);
 
   word inv = invert;
   if (local) {
-    if (j > 0) {
+    if (j < 127) {
       inv = inv >> j;
-    }  inv = inv & 1;
+    }  
+    inv = inv & 1;
   }
   else {
     inv = 0;
@@ -489,7 +490,7 @@ void GPIO_EXP_Model::val(JsonDocument& root) {
 }
 
 void GPIO_EXP_Model::write(uint16_t data) {
-  data = data | role; // Без этого глючит PCF8574 на вход.
+data = data | role; // Без этого глючит PCF8574 на вход.
 #ifdef DIDGI_PINS
   if (type == TYPE_DIDGI) {
     word j = 1;
@@ -508,9 +509,11 @@ void GPIO_EXP_Model::write(uint16_t data) {
   //to_debug(3,"set to mcp",data);
   //to_debug(3,"type ",type);
   //to_debug(3,"addr ",addr);
-
+  if (type == TYPE_MCP23017) {
+    writeWordA(0x00, role);
+  }
+  
   Wire.beginTransmission(addr);
-
   if (pin_cnt == 16) {
     if (type == TYPE_PCA9555) {
       Wire.write(0x02);
@@ -522,7 +525,8 @@ void GPIO_EXP_Model::write(uint16_t data) {
 
     Wire.write(data & 0xFF);
     data = data >> 8;
-  }Wire.write(data & 0xFF);
+  }
+  Wire.write(data & 0xFF);
   Wire.endTransmission();
   // Serial.print("Write: ");
   // Serial.println(data, HEX);

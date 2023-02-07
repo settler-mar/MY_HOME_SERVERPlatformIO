@@ -13,16 +13,17 @@ private:
   boolean load();
   void init();
   boolean save();
+  void check_changer(byte st = 2, byte send_to = 0);
 
   byte period_update = 7;
   byte period_turn_on = 30;
 
   String baseJson = "/pages_base/blank.json";
 
-  int   shunt[INA3221_COUNT*3];
-  float voltag_k[INA3221_COUNT*3];
-  float current_k[INA3221_COUNT*3];
-  byte filter[INA3221_COUNT*3];
+  int   shunt[INA3221_COUNT * 3];
+  float voltag_k[INA3221_COUNT * 3];
+  float current_k[INA3221_COUNT * 3];
+  byte filter[INA3221_COUNT * 3];
 
   byte out_gr_cnt = 1;
   byte gr_div = 2;
@@ -48,8 +49,9 @@ private:
   String addr_balance[INA3221_COUNT * 3 * 2];
 
 
-  float ch_current[3*INA3221_COUNT];
-  float ch_voltage[3*INA3221_COUNT];
+  float ch_current[3 * INA3221_COUNT];
+  float ch_voltage[3 * INA3221_COUNT];
+  float ch_voltage_shunt[3 * INA3221_COUNT];
 
   float out_current[INA3221_COUNT * 3 * 2];
   float out_voltage[INA3221_COUNT * 3 * 2];
@@ -62,24 +64,26 @@ private:
   byte balance = 8;
   float balance_d = 0.3;
 
-  byte timer_upd=0;
+  byte timer_upd = 0;
   int changer_state = 0;
+  byte changer_is_on = 0;
   int fan_state = 0;
 };
 
 INA3221Model::INA3221Model() {
   to_debug(2, "INA3221 init");
-  #ifdef INA3221_NAME
-    name = INA3221_NAME;
-  #else
-    name = "INA3221";
-  #endif
+#ifdef INA3221_NAME
+  name = INA3221_NAME;
+#else
+  name = "INA3221";
+#endif
 
   constexpr uint8_t addr_list[] = INA3221_ADDR;
-  for (byte i = 0; i < INA3221_COUNT; i++){
-    if (addr_list[i]){
+  for (byte i = 0; i < INA3221_COUNT; i++) {
+    if (addr_list[i]) {
       ina3221[i] = INA3221(addr_list[i]);
-    } else{
+    }
+    else {
       ina3221[i] = INA3221(INA3221_ADDR40_GND);
     }
     ina3221[i].begin();
@@ -90,8 +94,8 @@ INA3221Model::INA3221Model() {
   configJson();
 
   int k = 0;
-  for (byte i = 0; i < INA3221_COUNT; i++){
-    for (byte j = 0; j<3; j++){
+  for (byte i = 0; i < INA3221_COUNT; i++) {
+    for (byte j = 0; j < 3; j++) {
       shunt[k] = 10;
       voltag_k[k] = 100;
       current_k[k] = 100;
@@ -118,14 +122,14 @@ boolean INA3221Model::configJson() {
         item["type"] = "text";
         item["title"] = "addr";
         item["name"] = "addr";
-        item["width"]= "60px";
+        item["width"] = "60px";
       }
       {
         JsonObject item = item_type.createNestedObject();
         item["type"] = "text";
         item["title"] = "channel";
         item["name"] = "ch";
-        item["width"]= "100px";
+        item["width"] = "100px";
       }
       {
         JsonObject item = item_type.createNestedObject();
@@ -144,12 +148,12 @@ boolean INA3221Model::configJson() {
         item["type"] = "input";
         item["title"] = "Shunt res(1mΩ = 0.001Ω)";
         item["name"] = "shunt";
-      }{
+      } {
         JsonObject item = item_type.createNestedObject();
         item["type"] = "input";
         item["title"] = "filter (10**n)";
         item["name"] = "filter";
-      } 
+      }
     }
   }
   {
@@ -160,25 +164,25 @@ boolean INA3221Model::configJson() {
         item["type"] = "text";
         item["title"] = "id";
         item["name"] = "id";
-        item["width"]= "60px";
+        item["width"] = "60px";
       }
       {
-        JsonObject item = item_type.createNestedObject();   
+        JsonObject item = item_type.createNestedObject();
         item["type"] = "select";
         item["title"] = "plus";
         item["name"] = "plus";
         item["width"] = "50";
         JsonObject variant = item.createNestedObject("variant");
         int k = 0;
-        for (byte i = 1; i < INA3221_COUNT+1; i++){
-          for (byte j = 1; j<4; j++){
-            variant[String(k)]=String(i)+"."+j;
+        for (byte i = 1; i < INA3221_COUNT + 1; i++) {
+          for (byte j = 1; j < 4; j++) {
+            variant[String(k)] = String(i) + "." + j;
             k++;
           }
         }
       }
       {
-        JsonObject item = item_type.createNestedObject();   
+        JsonObject item = item_type.createNestedObject();
         item["type"] = "select";
         item["title"] = "minus";
         item["name"] = "minus";
@@ -186,15 +190,15 @@ boolean INA3221Model::configJson() {
         JsonObject variant = item.createNestedObject("variant");
         variant["254"] = "-";
         int k = 0;
-        for (byte i = 1; i < INA3221_COUNT+1; i++){
-          for (byte j = 1; j<4; j++){
-            variant[String(k)]=String(i)+"."+j;
+        for (byte i = 1; i < INA3221_COUNT + 1; i++) {
+          for (byte j = 1; j < 4; j++) {
+            variant[String(k)] = String(i) + "." + j;
             k++;
           }
         }
       }
       {
-        JsonObject item = item_type.createNestedObject();   
+        JsonObject item = item_type.createNestedObject();
         item["type"] = "select";
         item["title"] = "current";
         item["name"] = "current";
@@ -202,9 +206,9 @@ boolean INA3221Model::configJson() {
         JsonObject variant = item.createNestedObject("variant");
         variant["254"] = "-";
         int k = 0;
-        for (byte i = 1; i < INA3221_COUNT+1; i++){
-          for (byte j = 1; j<4; j++){
-            variant[String(k)]=String(i)+"."+j;
+        for (byte i = 1; i < INA3221_COUNT + 1; i++) {
+          for (byte j = 1; j < 4; j++) {
+            variant[String(k)] = String(i) + "." + j;
             k++;
           }
         }
@@ -220,7 +224,7 @@ boolean INA3221Model::configJson() {
         JsonObject item = item_type.createNestedObject();
         item["type"] = "input";
         item["title"] = "max_u";
-        item["name"] = "max";
+        item["name"] = "@parent";
         item["width"] = "50";
       }
       {
@@ -365,7 +369,7 @@ boolean INA3221Model::configJson() {
     data["title"] = "changer addr";
     data["name"] = "addr_changer";
   }
-  
+
   /*int k = 0;
   for (byte i = 0; i < INA3221_COUNT; i++){
     JsonObject data = JSON["data"].createNestedObject();
@@ -396,18 +400,18 @@ boolean INA3221Model::load() {
   loadInt(changer, "changer", root);
   loadInt(con_method, "con_method", root);
   loadInt(balance, "balance", root);
-  loadFloat(balance_d,"balance_d",root);
-  
+  loadFloat(balance_d, "balance_d", root);
+
   {
     int ch_cnt = root["ch"].size();
-    for (byte k = 0; k < ch_cnt and k < INA3221_COUNT*3; k++) {
+    for (byte k = 0; k < ch_cnt and k < INA3221_COUNT * 3; k++) {
       loadFloat(voltag_k[k], "voltag", root["ch"][k]);
       loadFloat(current_k[k], "current", root["ch"][k]);
       loadInt(shunt[k], "shunt", root["ch"][k]);
       loadInt(filter[k], "filter", root["ch"][k]);
     }
   }
-  
+
   count_out = root["out"].size();
   for (byte k = 0; k < count_out; k++) {
     loadInt(val_plus[k], "plus", root["out"][k]);
@@ -439,8 +443,8 @@ bool INA3221Model::save() {
 
   JsonArray ch = root.createNestedArray("ch");
   int k = 0;
-  for (byte i = 1; i < INA3221_COUNT+1; i++){
-    for (byte j = 1; j<4; j++){
+  for (byte i = 1; i < INA3221_COUNT + 1; i++) {
+    for (byte j = 1; j < 4; j++) {
       JsonObject vals = ch.createNestedObject();
       varToDict(voltag_k[k], "voltag", vals);
       varToDict(current_k[k], "current", vals);
@@ -451,7 +455,7 @@ bool INA3221Model::save() {
   }
 
   JsonArray out_var = root.createNestedArray("out");
-  for (byte i=0; i<count_out; i++){
+  for (byte i = 0; i < count_out; i++) {
     JsonObject vals = out_var.createNestedObject();
     varToDict(val_plus[i], "plus", vals);
     varToDict(val_minus[i], "minus", vals);
@@ -467,34 +471,85 @@ bool INA3221Model::save() {
 }
 
 void INA3221Model::init() {
-  for (byte i = 0; i < INA3221_COUNT; i++){
-    ina3221[i].setShuntRes(shunt[i*3], shunt[i*3+1], shunt[i*3+2]);
-    ina3221[i].setFilterRes(filter[i*3], filter[i*3+1], filter[i*3+2]);
+  for (byte i = 0; i < INA3221_COUNT; i++) {
+    ina3221[i].setShuntRes(shunt[i * 3], shunt[i * 3 + 1], shunt[i * 3 + 2]);
+    ina3221[i].setFilterRes(filter[i * 3], filter[i * 3 + 1], filter[i * 3 + 2]);
+  }
+}
+
+void INA3221Model::check_changer(byte st, byte send_to) {
+  if (st == 0) {
+    if (changer_is_on) {
+      changer_is_on = 0;
+      changer_state = 0;
+      if (send_to != 2) {
+        ModelSetLocalStart(url + ".changer", changer_is_on);
+      }
+      if (send_to != 1) {
+        pub_value(addr_changer, changer_is_on);
+      }
+    }
+    return;
+  }
+  if (st == 1) {
+    if (!changer_is_on) {
+      changer_is_on = 255;
+      changer_state = period_turn_on;
+      if (send_to != 2) {
+        ModelSetLocalStart(url + ".changer", changer_is_on);
+      }
+      if (send_to != 1) {
+        pub_value(addr_changer, changer_is_on);
+      }
+    }
+    return;
+  }
+  if (changer_state < 0)changer_state = 0;
+  if (changer_state > period_turn_on * 2)changer_state = period_turn_on * 2;
+
+  if ((!changer_state) != (!changer_is_on)) {
+    changer_is_on = (changer_state ? 255 : 0);
+    if (send_to != 2) {
+      ModelSetLocalStart(url + ".changer", changer_is_on);
+    }
+    if (send_to != 1) {
+      pub_value(addr_changer, changer_is_on);
+    }
   }
 }
 
 void INA3221Model::loop() {
-  for (byte i = 0; i < INA3221_COUNT; i++){
-    float current[3];
-    float voltage[3];
-
-    current[0] = ina3221[i].getCurrent(INA3221_CH1) * current_k[i*3] / 100;
-    voltage[0] = ina3221[i].getVoltage(INA3221_CH1) * voltag_k[i*3] / 100;
-
-    current[1] = ina3221[i].getCurrent(INA3221_CH2) * current_k[i*3 + 1] / 100;
-    voltage[1] = ina3221[i].getVoltage(INA3221_CH2) * voltag_k[i*3 + 1] / 100;
-
-    current[2] = ina3221[i].getCurrent(INA3221_CH3) * current_k[i*3 + 2] / 100;
-    voltage[2] = ina3221[i].getVoltage(INA3221_CH3) * voltag_k[i*3 + 2] / 100;
-
-    for (byte j = 0; j<3; j++){
-      if (current[j] != ch_current[i*3 + j]){
-        ch_current[i*3 + j] = current[j];
-        ModelSetLocalStart(url + ".ch" + i + "." + j + ".current", String(current[j],3));
+  for (byte i = 0; i < INA3221_COUNT; i++) {
+    for (byte j = 0; j < 3; j++) {
+      ina3221_ch_t channel;
+      if (j == 0) {
+        channel = INA3221_CH1;
       }
-      if (voltage[j] != ch_voltage[i*3 + j]){
-        ch_voltage[i*3 + j] = voltage[j];
-        ModelSetLocalStart(url + ".ch" + i + "." + j + ".voltage", String(voltage[j],2));
+      else if (j == 1) {
+        channel = INA3221_CH2;
+      }      
+      else if (j == 2) {
+        channel = INA3221_CH3;
+      }
+      else {
+        channel = INA3221_CH_NUM;
+      }
+
+      float current = ina3221[i].getCurrent(channel) * current_k[i * 3 + j] / 100;
+      float voltage = ina3221[i].getVoltage(channel) * voltag_k[i * 3 + j] / 100;
+      float voltage_shunt = current * shunt[i * 3 + j] * voltag_k[i * 3 + j] /(current_k[i * 3 + j] * 1000);
+
+      if (current != ch_current[i * 3 + j]) {
+        ch_current[i * 3 + j] = current;
+        ModelSetLocalStart(url + ".ch" + i + "." + j + ".current", String(current, 3));
+      }
+      if (voltage != ch_voltage[i * 3 + j]) {
+        ch_voltage[i * 3 + j] = voltage;
+        ModelSetLocalStart(url + ".ch" + i + "." + j + ".voltage", String(voltage, 2));
+      }
+      if (voltage_shunt != ch_voltage_shunt[i * 3 + j]) {
+        ch_voltage_shunt[i * 3 + j] = voltage_shunt;
+        ModelSetLocalStart(url + ".ch" + i + "." + j + ".shunt", String(voltage_shunt, 2));
       }
     }
   }
@@ -502,102 +557,106 @@ void INA3221Model::loop() {
 
   for (byte k = 0; k < count_out; k++) {
     float voltage = ch_voltage[val_plus[k]];
-    if (val_minus[k]<127) voltage -= ch_voltage[val_minus[k]];
+    if (val_minus[k] < 127) voltage -= ch_voltage[val_minus[k]] + ch_voltage_shunt[val_minus[k]];
 
-    if (val_cur[k]<127){
+    if (val_cur[k] < 127) {
       float current = ch_current[val_cur[k]];
 
-      if (timer_upd>=period_update){
-        if (current != out_current[k]){
+      if (timer_upd >= period_update) {
+        if (current != out_current[k]) {
           out_current[k] = current;
-          ModelSetLocalStart(url + ".out." + k + ".current", String(current,3));
-          pub_value(addr_out_i + "." + k, String(current,3));
+          ModelSetLocalStart(url + ".out." + k + ".current", String(current, 3));
+          pub_value(addr_out_i + "." + k, String(current, 3));
         }
       }
 
       float power = voltage * current;
-      if (timer_upd>=period_update){
-        if (power != out_power[k]){
+      if (timer_upd >= period_update) {
+        if (power != out_power[k]) {
           out_power[k] = power;
-          ModelSetLocalStart(url + ".out." + k + ".power", String(power,3));
-          pub_value(addr_out_w + "." + k, String(power,3));
+          ModelSetLocalStart(url + ".out." + k + ".power", String(power, 3));
+          pub_value(addr_out_w + "." + k, String(power, 3));
         }
       }
     }
 
-    if (timer_upd>=period_update){
-      if (voltage != out_voltage[k]){
+    if (timer_upd >= period_update) {
+      if (voltage != out_voltage[k]) {
         out_voltage[k] = voltage;
-        ModelSetLocalStart(url + ".out." + k + ".voltage", String(voltage,3));
-        pub_value(addr_out_u + "." + k, String(voltage,3));
+        ModelSetLocalStart(url + ".out." + k + ".voltage", String(voltage, 3));
+        pub_value(addr_out_u + "." + k, String(voltage, 3));
       }
     }
   }
-  
-  if (timer_upd>=period_update){
+
+  if (timer_upd >= period_update) {
     byte fan_new_state = 0;
-    if (count_out){
-      if (changer){
-        if (out_voltage[0]<normal_val[0]*changer/100){
-          if (!changer_state){
-            ModelSetLocalStart(url + ".changer", 255);
-            pub_value(addr_changer, 255);
+    if (count_out) {
+      if (changer) {
+        // Serial.print("out 0");Serial.print(out_voltage[0]);
+        // Serial.print("\tstart from");Serial.print(normal_val[0]*changer/100);
+        // Serial.print("\max_val 0");Serial.println(max_val[0]);
+        if (out_voltage[0] < normal_val[0] * changer / 100) {
+          if (!changer_state) {
+            changer_state = period_turn_on;
           }
-          changer_state = period_turn_on;
+          else {
+            changer_state++;
+          }
+          check_changer();
         }
-      }else if(out_voltage[0]>max_val[0] && changer_state){
-        changer_state--;
-        if (changer_state==0){
-          ModelSetLocalStart(url + ".changer", 0);
-          pub_value(addr_changer, 0);
+        else if ((out_voltage[0] > max_val[0]) && changer_state) {
+          changer_state--;
+          check_changer();
         }
       }
+      // Serial.print("changer");Serial.println(changer_state);
     }
-    if (balance>0 and gr_div>0){
-      for (byte i =out_gr_cnt; i<count_out; i += gr_div){
+    if (balance > 0 and gr_div > 0) {
+      for (byte i = out_gr_cnt; i < count_out; i += gr_div) {
         byte max_j = 0;
         byte min_j = 0;
         float sum_val = 0;
-        byte start_balsnce = gr_div; 
+        byte start_balsnce = gr_div;
         bool alert_voltage = false;
-        for (byte j = 0; j< gr_div; j++){
-          if(out_voltage[i+j]>max_val[i+j]){
+        for (byte j = 0; j < gr_div; j++) {
+          if (out_voltage[i + j] > max_val[i + j]) {
             alert_voltage = true;
             break;
           }
-          if (j==0)continue;
-          if (out_voltage[i+j]>out_voltage[i+max_j])max_j=j;
-          if (out_voltage[i+j]<out_voltage[i+min_j])min_j=j;
+          if (j == 0)continue;
+          if (out_voltage[i + j] > out_voltage[i + max_j])max_j = j;
+          if (out_voltage[i + j] < out_voltage[i + min_j])min_j = j;
         }
-        if (alert_voltage){
+        if (alert_voltage) {
           byte alert_cnt = 0;
-          for (byte j = 0; j < gr_div; j++){
-            alert_cnt += (out_voltage[i+j]>max_val[i+j]?1:0);
-            if (out_balance[i+j] != (out_voltage[i+j]>max_val[i+j])){
-              byte k=i+j;
-              out_balance[k]=(out_voltage[i+j]>max_val[i+j]);
-              fan_new_state=255;
+          for (byte j = 0; j < gr_div; j++) {
+            alert_cnt += (out_voltage[i + j] > max_val[i + j] ? 1 : 0);
+            if (out_balance[i + j] != (out_voltage[i + j] > max_val[i + j])) {
+              byte k = i + j;
+              out_balance[k] = (out_voltage[i + j] > max_val[i + j]);
+              fan_new_state = 255;
               ModelSetLocalStart(url + ".out." + k + ".balance", out_balance[k]);
               pub_value(addr_balance[k], out_balance[k]);
             }
           }
-          if (alert_cnt==gr_div){
-            changer_state==0;
-            ModelSetLocalStart(url + ".changer", 0);
-            pub_value(addr_changer, 0);
+          // Serial.print("alert_cnt"); Serial.print(i);Serial.print(" - ");  Serial.println(alert_cnt);
+          if (alert_cnt == gr_div) {
+            changer_state -= 3;
+            check_changer();
           }
           continue;
         }
 
-        if((out_voltage[i+min_j] - min_val[i+min_j])/ (max_val[i+min_j] - min_val[i+min_j])>balance/10){
-          if(out_voltage[i+max_j]-out_voltage[i+min_j]>balance_d){
+        if ((out_voltage[i + min_j] - min_val[i + min_j]) / (max_val[i + min_j] - min_val[i + min_j]) > balance / 10) {
+          if (out_voltage[i + max_j] - out_voltage[i + min_j] > balance_d) {
             start_balsnce = max_j;
           }
         }
-        for (byte j = 0; j < gr_div; j++){
-          if (out_balance[i+j] != (start_balsnce==j)){
-            byte k=i+j;
-            out_balance[k]=(start_balsnce==j);
+        for (byte j = 0; j < gr_div; j++) {
+          if (out_balance[i + j] != (start_balsnce == j)) {
+            byte k = i + j;
+            out_balance[k] = (start_balsnce == j);
             fan_new_state = 255;
             ModelSetLocalStart(url + ".out." + k + ".balance", out_balance[k]);
             pub_value(addr_balance[k], out_balance[k]);
@@ -605,22 +664,24 @@ void INA3221Model::loop() {
         }
       }
     }
-    if (fan_new_state != (fan_state?255:0)){
-      if (fan_new_state){
-        fan_state=period_turn_on;
+    if (fan_new_state != (fan_state ? 255 : 0)) {
+      if (fan_new_state) {
+        fan_state = period_turn_on;
         ModelSetLocalStart(url + ".fan", 255);
         pub_value(addr_fan, 255);
-      }else{
+      }
+      else {
         fan_state--;
-        if (fan_state==0){
+        if (fan_state == 0) {
           ModelSetLocalStart(url + ".fan", 0);
           pub_value(addr_fan, 0);
         }
       }
-    }else if(fan_new_state and fan_state){
+    }
+    else if (fan_new_state and fan_state) {
       fan_state = period_turn_on;
     }
-    timer_upd=0;
+    timer_upd = 0;
   }
 
   timer_upd++;
@@ -717,7 +778,7 @@ bool INA3221Model::config_http(String url_) {
         out_i4++;
         continue;
       }
-      if (name_t == "out_max" || name_t == "out_max[]") {
+      if (name_t == "out" || name_t == "out[]") {
         max_val[out_i6] = StringToFloat(value_t);
         out_i6++;
         continue;
@@ -729,6 +790,11 @@ bool INA3221Model::config_http(String url_) {
       }
     }
     count_out = out_i4;
+    if (count_out > 0) {
+      if (min_val[count_out - 1] <0.0001 and max_val[count_out - 1] <0.0001) {
+        count_out--;
+      }
+    }
     if (!save()) {
       to_debug(3, "Failed to open config file for writing");
       root["err"] = "Data updated error.";
@@ -747,14 +813,14 @@ bool INA3221Model::config_http(String url_) {
   JsonArray ch_addr = root.createNestedArray("ch_addr");
 
   int k = 0;
-  for (byte i = 1; i < INA3221_COUNT+1; i++){
-    for (byte j = 1; j<4; j++){
-      ch.add(String("ch ")+i+"."+j+"  ");
+  for (byte i = 1; i < INA3221_COUNT + 1; i++) {
+    for (byte j = 1; j < 4; j++) {
+      ch.add(String("ch ") + i + "." + j + "  ");
       ch_k.add(voltag_k[k]);
       ch_i_k.add(current_k[k]);
       ch_shunt.add(shunt[k]);
       ch_filter.add(filter[k]);
-      ch_addr.add(String(ina3221[i-1].getAddr(),HEX));
+      ch_addr.add(String(ina3221[i - 1].getAddr(), HEX));
       k++;
     }
   }
@@ -773,16 +839,16 @@ bool INA3221Model::config_http(String url_) {
   root["balance"] = balance;
   root["balance_d"] = balance_d;
 
-  JsonArray out_ = root.createNestedArray("out");
+  JsonArray out_ = root.createNestedArray("out_id");
   JsonArray out_plus = root.createNestedArray("out_plus");
   JsonArray out_minus = root.createNestedArray("out_minus");
   JsonArray out_current = root.createNestedArray("out_current");
   JsonArray out_min = root.createNestedArray("out_min");
-  JsonArray out_max = root.createNestedArray("out_max");
+  JsonArray out_max = root.createNestedArray("out");
   JsonArray out_normal = root.createNestedArray("out_normal");
   JsonArray out_balance = root.createNestedArray("out_balance");
 
-  for (byte i=0; i<count_out; i++){
+  for (byte i = 0; i < count_out; i++) {
     out_.add(i);
     out_plus.add(val_plus[i]);
     out_minus.add(val_minus[i]);
@@ -807,35 +873,35 @@ void INA3221Model::val(JsonDocument& root) {
   data["href"] = "/#" + url;
   data["tpl"] = "ina3221";
   JsonArray array2 = data.createNestedArray("data");
-  
+
   {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".fan";
     data["type"] = "out.didgi";
-    data["val"] = fan_state>0? 255: 0;
+    data["val"] = fan_state > 0 ? 255 : 0;
     data["mqtt"] = addr_fan;
   }
   {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".changer";
     data["type"] = "out.didgi";
-    data["val"] = changer_state>0? 255: 0;
+    data["val"] = changer_is_on;
     data["mqtt"] = addr_changer;
   }
 
-  for (byte i = 0; i < INA3221_COUNT; i++){
-    for (byte j = 0; j<3; j++){
+  for (byte i = 0; i < INA3221_COUNT; i++) {
+    for (byte j = 0; j < 3; j++) {
       {
         JsonObject data = array2.createNestedObject();
         data["code"] = url + ".ch" + i + "." + j + ".current";
         data["type"] = "in.analog";
         data["min"] = 0;
-        data["max"] = current_k[i*3 + j]* shunt[i*3 + j]/3;
-        data["val"] = ch_current[i*3 + j];
-        data["group"] = String("block_")+i;
-        data["ch"] = String("ch")+j;
-        data["unit_name"] = "current"; 
-        data["unit"] = "A"; 
+        data["max"] = current_k[i * 3 + j] * shunt[i * 3 + j] / 3;
+        data["val"] = ch_current[i * 3 + j];
+        data["group"] = String("block_") + i;
+        data["ch"] = String("ch") + j;
+        data["unit_name"] = "current";
+        data["unit"] = "A";
         // data["mqtt"] = mqtt_temp;
       }
       {
@@ -843,38 +909,52 @@ void INA3221Model::val(JsonDocument& root) {
         data["code"] = url + ".ch" + i + "." + j + ".voltage";
         data["type"] = "in.analog";
         data["min"] = 0;
-        data["max"] = voltag_k[i*3 + j] * 26;
-        data["val"] = ch_voltage[i*3 + j];
-        data["group"] = String("block_")+i;
-        data["ch"] = String("ch")+j;
-        data["addr"]= String(ina3221[i].getAddr(),HEX);
-        data["unit_name"] = "voltage"; 
+        data["max"] = voltag_k[i * 3 + j] * 26;
+        data["val"] = ch_voltage[i * 3 + j];
+        data["group"] = String("block_") + i;
+        data["ch"] = String("ch") + j;
+        data["addr"] = String(ina3221[i].getAddr(), HEX);
+        data["unit_name"] = "voltage";
         data["unit"] = "U";
         // data["mqtt"] = mqtt_temp;
       }
+      /*{
+        JsonObject data = array2.createNestedObject();
+        data["code"] = url + ".ch" + i + "." + j + ".shunt";
+        data["type"] = "in.analog";
+        data["min"] = 0;
+        data["max"] = voltag_k[i * 3 + j] * 26;
+        data["val"] = ch_voltage_shunt[i * 3 + j];
+        data["group"] = String("block_") + i;
+        data["ch"] = String("ch") + j;
+        data["addr"] = String(ina3221[i].getAddr(), HEX);
+        data["unit_name"] = "voltage";
+        data["unit"] = "U";
+        // data["mqtt"] = mqtt_temp;
+      }*/
     }
   }
   for (byte k = 0; k < count_out; k++) {
     String group = "global";
-    if (k>=out_gr_cnt){
-      group = String("group_") + int(floor((k-out_gr_cnt)/gr_div));
+    if (k >= out_gr_cnt) {
+      group = String("group_") + int(floor((k - out_gr_cnt) / gr_div));
     }
-    if (val_cur[k]<127){
+    if (val_cur[k] < 127) {
       JsonObject data = array2.createNestedObject();
       data["code"] = url + ".out." + k + ".current";
       data["type"] = "in.analog";
       data["min"] = 0;
-      data["max"] = current_k[val_cur[k]]* shunt[val_cur[k]]/3;
+      data["max"] = current_k[val_cur[k]] * shunt[val_cur[k]] / 3;
       data["val"] = out_current[k];
       data["mqtt"] = addr_out_i + "." + k;
-      data["out"] = String("battery")+k;
+      data["out"] = String("battery") + k;
       data["group"] = group;
-      data["unit_name"] = "current"; 
-      data["unit"] = "A"; 
+      data["unit_name"] = "current";
+      data["unit"] = "A";
     }
 
     float voltage_max = voltag_k[val_plus[k]] * 26;
-    if (val_minus[k]<127) voltage_max -= voltag_k[val_minus[k]] * 26;
+    if (val_minus[k] < 127) voltage_max -= voltag_k[val_minus[k]] * 26;
     {
       JsonObject data = array2.createNestedObject();
       data["code"] = url + ".out." + k + ".voltage";
@@ -884,32 +964,32 @@ void INA3221Model::val(JsonDocument& root) {
       data["normal"] = normal_val[k];
       data["val"] = out_voltage[k];
       data["mqtt"] = addr_out_u + "." + k;
-      data["out"] = String("battery")+k;
+      data["out"] = String("battery") + k;
       data["group"] = group;
-      data["unit_name"] = "voltage"; 
+      data["unit_name"] = "voltage";
       data["unit"] = "U";
     }
 
-    if (val_cur[k]<127){
+    if (val_cur[k] < 127) {
       JsonObject data = array2.createNestedObject();
       data["code"] = url + ".out." + k + ".power";
       data["type"] = "in.analog";
       data["min"] = 0;
-      data["max"] = voltage_max*current_k[val_cur[k]]* shunt[val_cur[k]]/3;
+      data["max"] = voltage_max * current_k[val_cur[k]] * shunt[val_cur[k]] / 3;
       data["val"] = out_power[k];
       data["mqtt"] = addr_out_w + "." + k;
-      data["out"] = String("battery")+k;
+      data["out"] = String("battery") + k;
       data["group"] = group;
-      data["unit_name"] = "power"; 
+      data["unit_name"] = "power";
       data["unit"] = "W";
     }
-    if (balance>0 and k >= out_gr_cnt){
+    if (balance > 0 and k >= out_gr_cnt) {
       JsonObject data = array2.createNestedObject();
       data["code"] = url + ".out." + k + ".balance";
       data["type"] = "in.didgi";
       data["val"] = out_balance[k];
       data["mqtt"] = addr_balance[k];
-      data["out"] = String("battery")+k;
+      data["out"] = String("battery") + k;
       data["group"] = group;
       // data["unit_name"] = "consum."; 
       // data["unit"] = "W/h";
@@ -918,26 +998,22 @@ void INA3221Model::val(JsonDocument& root) {
 }
 
 void INA3221Model::dataIn(String addr, String val) {
-  if(addr==addr_changer or addr == String("l")+url + ".changer"){
-    if ((changer_state>0) == (val!="0")) return;
-    changer_state = val!="0"?period_turn_on:0;
-    if (addr==addr_changer){
-      ModelSetLocalStart(url + ".changer", changer_state>0?255:0);
-    }else{
-      pub_value(addr_changer, changer_state>0?255:0);
-    }
+  if (addr == addr_changer or addr == String("l") + url + ".changer") {
+    if ((changer_is_on) == (val == "255")) return;
+    check_changer(val == "255" ? 1 : 0, addr == addr_changer ? 1 : 2);
   }
-  if(addr==addr_fan or addr == String("l")+url + ".fan"){
-    if ((fan_state>0) == (val!="0")) return;
-    fan_state = val!="0"?period_turn_on:0;
-    if (addr==addr_fan){
-      ModelSetLocalStart(url + ".fan", fan_state>0?255:0);
-    }else{
-      pub_value(addr_fan, fan_state>0?255:0);
+  if (addr == addr_fan or addr == String("l") + url + ".fan") {
+    if ((fan_state > 0) == (val != "0")) return;
+    fan_state = val != "0" ? period_turn_on : 0;
+    if (addr == addr_fan) {
+      ModelSetLocalStart(url + ".fan", fan_state > 0 ? 255 : 0);
+    }
+    else {
+      pub_value(addr_fan, fan_state > 0 ? 255 : 0);
     }
   }
 }
 
-void INA3221Model_init(){
+void INA3221Model_init() {
   addModel(new INA3221Model());
 }

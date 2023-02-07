@@ -53,10 +53,11 @@ bool handleFileRead(String path) {
   if (path.endsWith("/"))
     path += "index.html";
   String contentType = getContentType(path);
-  String pathWithGz = path + ".gz";
-  if (FileFS.exists(pathWithGz) || FileFS.exists(path)) {
-    if (FileFS.exists(pathWithGz))
-      path = pathWithGz;
+  // String pathWithGz = path + ".gz";
+  // if (FileFS.exists(pathWithGz) || FileFS.exists(path)) {
+    // if (FileFS.exists(pathWithGz))
+      // path = pathWithGz;
+  if (FileFS.exists(path)) {
     File file = FileFS.open(path, "r");
     size_t sent = server.streamFile(file, contentType);
     return true;

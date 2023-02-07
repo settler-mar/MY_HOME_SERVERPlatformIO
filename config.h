@@ -30,7 +30,7 @@
 //#define SCL 22
 
 //#define DEBUG_ENABLE
-#define UN_drebizg 2      // //
+#define UN_drebizg 4      // //
 #define MIN_INTERVAL 1    //минимальный интервал в секундах
 #define T_PERIOD 10       //период кратности для опроса датчиков (раз в секунду)
 #define UART_SPEAD 115200 //
@@ -68,7 +68,11 @@
 // #define JSON_PARSER {"JSON" }
 
 // Планировщик
-// #define CRONE_NAME "CRONE"
+#define CRONE_NAME "CRONE"
+
+// модуль для логирования локальных переменных
+#define LOGS "LOGS"
+#define MAX_LOGS_TASK 50
 
 //Управление кнопками
 // #define BTN_MIN_INTERVAL 2
@@ -262,7 +266,7 @@
 // #define MOTOR_STEP_TYPE STEPPER2WIRE
 // #define MOTOR_STEP {{GStepper<MOTOR_STEP_TYPE>(100,10,12,13),"Motor1"}}
 
-// #define TIME_C 0 //2
+#define TIME_C 0 //2
 // 0 - NO RTC
 // URTCLIB_MODEL_DS1307 1
 // URTCLIB_MODEL_DS3231 2

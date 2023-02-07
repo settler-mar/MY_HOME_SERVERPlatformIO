@@ -37,7 +37,9 @@ String getChipId() {
   // The library will be depreciated after being merged to future major Arduino esp32 core release 2.x
   // At that time, just remove this library inclusion
   // #include <LITTLEFS.h>              // https://github.com/lorol/LITTLEFS
+  #include "FS.h"
   #include "LittleFS.h"  //https://randomnerdtutorials.com/esp8266-nodemcu-vs-code-platformio-littlefs/
+
 
   FS* filesystem =      &LittleFS;
   #define FileFS        LittleFS

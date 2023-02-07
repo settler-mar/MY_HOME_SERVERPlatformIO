@@ -109,6 +109,10 @@ SoftwareSerial SoftwareSerial0 SoftwareSerialPortPins0;
 #include "module/crone.h"
 #endif
 
+#ifdef LOGS
+#include "module/logs.h"
+#endif
+
 #ifdef TM1637_PINS
 #include "module/tm1637.h"
 #endif
@@ -407,6 +411,10 @@ void initModel() {
   CRONE_Model_init();
 #endif
 
+#ifdef LOGS
+  LOGSModel_init();
+#endif
+
 #ifdef TERMOSTAT_NAME
   TERMOSTATModel_init();
 #endif
@@ -675,6 +683,7 @@ void loopProcessing() {
   loopModelFast(_firstModel);
 
   server.handleClient();
+  webSocket.loop();
 }
 
 void loopMain() {
@@ -704,7 +713,7 @@ void loopMain() {
 #ifdef DELAY_SEND
   delaySendLoopStart();
 #endif
-  webSocket.loop();
+  // webSocket.loop();
   // server.handleClient();
 
 #ifdef wifi_ota
