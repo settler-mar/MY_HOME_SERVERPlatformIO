@@ -1318,3 +1318,11 @@ span.led{
 *{
   order:1;
 }
+
+.bits_checkbox{
+ display: flex; 
+}
+.bits_checkbox span{
+  margin:0;
+  padding: 2px 3px;
+}

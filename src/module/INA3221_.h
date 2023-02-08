@@ -72,11 +72,11 @@ private:
 
 INA3221Model::INA3221Model() {
   to_debug(2, "INA3221 init");
-#ifdef INA3221_NAME
-  name = INA3221_NAME;
-#else
-  name = "INA3221";
-#endif
+  #ifdef INA3221_NAME
+    name = INA3221_NAME;
+  #else
+    name = "INA3221";
+  #endif
 
   constexpr uint8_t addr_list[] = INA3221_ADDR;
   for (byte i = 0; i < INA3221_COUNT; i++) {
@@ -148,12 +148,13 @@ boolean INA3221Model::configJson() {
         item["type"] = "input";
         item["title"] = "Shunt res(1mΩ = 0.001Ω)";
         item["name"] = "shunt";
-      } {
+      }
+      {
         JsonObject item = item_type.createNestedObject();
         item["type"] = "input";
         item["title"] = "filter (10**n)";
         item["name"] = "filter";
-      }
+      } 
     }
   }
   {
@@ -167,7 +168,7 @@ boolean INA3221Model::configJson() {
         item["width"] = "60px";
       }
       {
-        JsonObject item = item_type.createNestedObject();
+        JsonObject item = item_type.createNestedObject();   
         item["type"] = "select";
         item["title"] = "plus";
         item["name"] = "plus";
@@ -182,7 +183,7 @@ boolean INA3221Model::configJson() {
         }
       }
       {
-        JsonObject item = item_type.createNestedObject();
+        JsonObject item = item_type.createNestedObject();   
         item["type"] = "select";
         item["title"] = "minus";
         item["name"] = "minus";
@@ -198,18 +199,15 @@ boolean INA3221Model::configJson() {
         }
       }
       {
-        JsonObject item = item_type.createNestedObject();
-        item["type"] = "select";
+        JsonObject item = item_type.createNestedObject();   
+        item["type"] = "bites";
         item["title"] = "current";
         item["name"] = "current";
-        item["width"] = "50";
-        JsonObject variant = item.createNestedObject("variant");
-        variant["254"] = "-";
-        int k = 0;
-        for (byte i = 1; i < INA3221_COUNT + 1; i++) {
-          for (byte j = 1; j < 4; j++) {
-            variant[String(k)] = String(i) + "." + j;
-            k++;
+        // item["width"] = "50";
+        JsonArray variant = item.createNestedArray("value");
+        for (byte i = 1; i < INA3221_COUNT+1; i++){
+          for (byte j = 1; j<4; j++){
+            variant.add(String(i)+"."+j);
           }
         }
       }
@@ -369,7 +367,7 @@ boolean INA3221Model::configJson() {
     data["title"] = "changer addr";
     data["name"] = "addr_changer";
   }
-
+  
   /*int k = 0;
   for (byte i = 0; i < INA3221_COUNT; i++){
     JsonObject data = JSON["data"].createNestedObject();
@@ -401,7 +399,7 @@ boolean INA3221Model::load() {
   loadInt(con_method, "con_method", root);
   loadInt(balance, "balance", root);
   loadFloat(balance_d, "balance_d", root);
-
+  
   {
     int ch_cnt = root["ch"].size();
     for (byte k = 0; k < ch_cnt and k < INA3221_COUNT * 3; k++) {
@@ -411,7 +409,7 @@ boolean INA3221Model::load() {
       loadInt(filter[k], "filter", root["ch"][k]);
     }
   }
-
+  
   count_out = root["out"].size();
   for (byte k = 0; k < count_out; k++) {
     loadInt(val_plus[k], "plus", root["out"][k]);
@@ -559,8 +557,18 @@ void INA3221Model::loop() {
     float voltage = ch_voltage[val_plus[k]];
     if (val_minus[k] < 127) voltage -= ch_voltage[val_minus[k]] + ch_voltage_shunt[val_minus[k]];
 
-    if (val_cur[k] < 127) {
-      float current = ch_current[val_cur[k]];
+    if (val_cur[k] > 0) {
+      float current = 0;
+
+      int v=1;
+      String bite_val = "_";
+      for (int i = 0; i < INA3221_COUNT*3; i++) {
+        if (val_cur[k] & v){
+          current+= ch_current[i];
+        }
+        bite_val+=(val_cur[k] & v)?"1":"0";
+        v=v*2;
+      }
 
       if (timer_upd >= period_update) {
         if (current != out_current[k]) {
@@ -588,7 +596,7 @@ void INA3221Model::loop() {
       }
     }
   }
-
+  
   if (timer_upd >= period_update) {
     byte fan_new_state = 0;
     if (count_out) {
@@ -617,7 +625,7 @@ void INA3221Model::loop() {
         byte max_j = 0;
         byte min_j = 0;
         float sum_val = 0;
-        byte start_balsnce = gr_div;
+        byte start_balsnce = gr_div; 
         bool alert_voltage = false;
         for (byte j = 0; j < gr_div; j++) {
           if (out_voltage[i + j] > max_val[i + j]) {
@@ -642,7 +650,7 @@ void INA3221Model::loop() {
           }
           // Serial.print("alert_cnt"); Serial.print(i);Serial.print(" - ");  Serial.println(alert_cnt);
           if (alert_cnt == gr_div) {
-            changer_state -= 3;
+            changer_state -= 2;
             check_changer();
           }
           continue;
@@ -939,22 +947,31 @@ void INA3221Model::val(JsonDocument& root) {
     if (k >= out_gr_cnt) {
       group = String("group_") + int(floor((k - out_gr_cnt) / gr_div));
     }
-    if (val_cur[k] < 127) {
+    float cur_max = 0;
+    int v=1;
+    if (val_cur[k] > 0) {
+      for (int i = 0; i < INA3221_COUNT*3; i++) {
+        if (val_cur[k]& v){
+          cur_max += current_k[i] * shunt[i] / 3;
+        }
+        v=v*2;
+      }
+      
       JsonObject data = array2.createNestedObject();
       data["code"] = url + ".out." + k + ".current";
       data["type"] = "in.analog";
       data["min"] = 0;
-      data["max"] = current_k[val_cur[k]] * shunt[val_cur[k]] / 3;
+      data["max"] = cur_max;
       data["val"] = out_current[k];
       data["mqtt"] = addr_out_i + "." + k;
       data["out"] = String("battery") + k;
       data["group"] = group;
-      data["unit_name"] = "current";
-      data["unit"] = "A";
+      data["unit_name"] = "current"; 
+      data["unit"] = "A"; 
     }
 
     float voltage_max = voltag_k[val_plus[k]] * 26;
-    if (val_minus[k] < 127) voltage_max -= voltag_k[val_minus[k]] * 26;
+    if (val_minus[k] > 0) voltage_max -= voltag_k[val_minus[k]] * 26;
     {
       JsonObject data = array2.createNestedObject();
       data["code"] = url + ".out." + k + ".voltage";
@@ -966,21 +983,21 @@ void INA3221Model::val(JsonDocument& root) {
       data["mqtt"] = addr_out_u + "." + k;
       data["out"] = String("battery") + k;
       data["group"] = group;
-      data["unit_name"] = "voltage";
+      data["unit_name"] = "voltage"; 
       data["unit"] = "U";
     }
 
-    if (val_cur[k] < 127) {
+    if (val_cur[k] > 0) {
       JsonObject data = array2.createNestedObject();
       data["code"] = url + ".out." + k + ".power";
       data["type"] = "in.analog";
       data["min"] = 0;
-      data["max"] = voltage_max * current_k[val_cur[k]] * shunt[val_cur[k]] / 3;
+      data["max"] = voltage_max * cur_max;
       data["val"] = out_power[k];
       data["mqtt"] = addr_out_w + "." + k;
       data["out"] = String("battery") + k;
       data["group"] = group;
-      data["unit_name"] = "power";
+      data["unit_name"] = "power"; 
       data["unit"] = "W";
     }
     if (balance > 0 and k >= out_gr_cnt) {

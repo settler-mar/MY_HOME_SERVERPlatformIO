@@ -7,7 +7,7 @@
 data/config*/
 data/screen/
 .pio/
-log*
+log/*
 /upload
 Ticker
 lib/*/example*

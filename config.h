@@ -30,7 +30,9 @@
 //#define SCL 22
 
 //#define DEBUG_ENABLE
-#define UN_drebizg 4      // //
+#ifndef UN_drebizg
+  #define UN_drebizg 4      // //
+#elif
 #define MIN_INTERVAL 1    //минимальный интервал в секундах
 #define T_PERIOD 10       //период кратности для опроса датчиков (раз в секунду)
 #define UART_SPEAD 115200 //

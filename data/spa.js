@@ -566,9 +566,8 @@ function genControl(data_, json, source) {
         if (is_multi) {
           val = (typeof (val) == "object") && typeof (val[dop_attr.index]) != "undefined" ? val[dop_attr.index] : "";
         };
-
         if (tt[j].type == "checkbox") {
-          tt[j].title = Math.pow(2, dop_attr.index);
+          tt[j].title = dop_attr ? Math.pow(2, dop_attr.index):'';
           var v = 0;
           if (typeof (json[tt[j].name]) !== "undefined") {
             if (json[tt[j].name].indexOf(tt[j].title) >= 0) {
@@ -850,6 +849,20 @@ function genControl(data_, json, source) {
   }
   if (data.type == "control") {
     out += "<div class=remove onclick='remove_line'>" + (data.text || "Remove") + "</div>"
+  }
+  if (data.type == 'bites'){
+    value = parseInt(value || 0)
+    out+="<input name=" + data.name + " type=hidden value='"+value+"'>"
+    out+="<span class=bits_checkbox>"
+    for (var j in data.value) {
+      j = parseInt(j);
+      ch = value & (2**j)?'checked':''
+      out += "<label class=radio>"
+      out += "<input name=" + data.name +"_" +j+  " type=checkbox value='" + j + "'" + ch + " onchange='test_bits(this)'>"
+      out += "<span>" + data.value[j] + "</span>"
+      out += "</label>"
+    }
+    out+="</span>"
   }
   if (data.type == "radio" || data.type == "checkbox") {
     dop_to_span = '';
@@ -1263,4 +1276,12 @@ function changeToTextArea(el) {
   ta.value = el.value
   setTimeout(function (ta) { ta.focus() }, 200, ta)
   ta.focus()
+}
+
+function test_bits(el){
+  let val=0
+  el.parentNode.parentNode.querySelectorAll(':checked').forEach(function(el){
+    val += 2**parseInt(el.value)
+  })
+  el.parentNode.parentNode.parentNode.getElementsByTagName('input')[0].value=val
 }

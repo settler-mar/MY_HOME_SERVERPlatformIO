@@ -480,6 +480,9 @@ void setup() {
   to_debug(3, "Chip id", getChipId());
   to_debug(3, "Chip size", getFlashSize());
   to_debug(3, "Chip Speed", ESP.getFlashChipSpeed());
+  to_debug(3, "Chip mode", ESP.getFlashChipMode());
+  to_debug(3, "Chip revision", getChipRevision());
+  to_debug(3, "Chip cores", ESP.getChipCores());
 #ifdef ESP8266
   to_debug(3, "Reset info", ESP.getResetInfo());
   to_debug(3, "SDK version", system_get_sdk_version());
