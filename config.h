@@ -32,7 +32,7 @@
 //#define DEBUG_ENABLE
 #ifndef UN_drebizg
   #define UN_drebizg 4      // //
-#elif
+#endif
 #define MIN_INTERVAL 1    //минимальный интервал в секундах
 #define T_PERIOD 10       //период кратности для опроса датчиков (раз в секунду)
 #define UART_SPEAD 115200 //
@@ -70,11 +70,11 @@
 // #define JSON_PARSER {"JSON" }
 
 // Планировщик
-#define CRONE_NAME "CRONE"
+// #define CRONE_NAME "CRONE"
 
 // модуль для логирования локальных переменных
-#define LOGS "LOGS"
-#define MAX_LOGS_TASK 50
+// #define LOGS "LOGS"
+// #define MAX_LOGS_TASK 50
 
 //Управление кнопками
 // #define BTN_MIN_INTERVAL 2
@@ -152,14 +152,15 @@
 // #define BMP_180 { 0x76 }
 //#define BMP_180_NAME {"BMP_180"}/**/
 
-//HDC1080
-//влажности и температуры. 3.3v
-// #define hdc1080_ADDR { 0x40 }
-// #define HDC1080_NAME {"hdc1080"}
 
-//влажности и температуры SHT21/SI7021
-// #define SI7021_ADDR
-//#define SI7021_NAME "SI7021*"/**/
+// AIR_TH - влажность и температура
+// mode:
+// 0 - HDC1080 3.3v. 0x40
+// 1 - HT21/SI7021 0x40
+// 2 - AHT(AHT10/AHT15/AHT20/AHT21/AHT25/AM2301B/AM2311B) 0x38/0x39
+#define AIR_TH_MODE 2
+// #define AIR_TH_ADDR
+#define AIR_TH_NAME "AIR TH*"
 
 
 //влажности и температуры
@@ -172,6 +173,16 @@
 //  DHT22     // DHT 22 (AM2302)
 //  DHT21     // DHT 21 (AM2301)
 
+// ENS160 - качество воздух: Index (1-5); Total Volatile Organic Compounds; CO2 concentration
+// ???CCS811
+#define ENS160_ADDR
+#define ENS160_NAME "ENS160*"/**/
+
+// GP2Y10 - загрязнение воздуха, определяя концентрацию пыли в окружающей среде 
+#define GP2Y10_PINS_ANALOG A0
+#define GP2Y10_PINS_LED D3
+#define GP2Y10_NAME "AHT21*"/**/
+
 // #define ONE_WIRE_PORT { D3 }
 //#define ONE_WIRE_NAME {"ONE WIRE"}/**/
 
@@ -182,7 +193,7 @@
 // #define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017"}}
 //#define GPIO_EXP {{0x21,TYPE_PCF8574,"PCF8574*"}}
 //#define GPIO_EXP {{0x21,TYPE_PCA9555,"PCA9555"}}
-#define GPIO_EXP {{0x27,TYPE_MCP23017,"MCP23017"}}
+// #define GPIO_EXP {{0x27,TYPE_MCP23017,"MCP23017"}}
 /**/
 
 //качества воздуха
@@ -220,9 +231,9 @@
 // #define VL53L0X_LONG_RANGE
 
 // Датчик тока/напряжения INA3221 (0x40)
-#define INA3221_COUNT 1
-#define INA3221_ADDR {0}
-#define INA3221_NAME "INA3221"/**/
+// #define INA3221_COUNT 1
+// #define INA3221_ADDR {0}
+// #define INA3221_NAME "INA3221"/**/
 
 //PWM
 // #define PCA9685_ADDR {0}
@@ -268,7 +279,7 @@
 // #define MOTOR_STEP_TYPE STEPPER2WIRE
 // #define MOTOR_STEP {{GStepper<MOTOR_STEP_TYPE>(100,10,12,13),"Motor1"}}
 
-#define TIME_C 0 //2
+// #define TIME_C 0 //2
 // 0 - NO RTC
 // URTCLIB_MODEL_DS1307 1
 // URTCLIB_MODEL_DS3231 2

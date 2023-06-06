@@ -1,7 +1,7 @@
 // #include <FastLED.h>
 #include <NeoPixelBus.h>
 #include "Ticker.h"
-
+#define max_color_count 7
 //7 * 4 + 2 = 30
 const uint16_t PixelCount = 30;
 #ifdef ESP32
@@ -33,12 +33,12 @@ private:
   void redraw();
 
   void setColorPixel(byte, bool);
-  void setColor(byte = 6, int = -1);
+  void setColor(int = -1, int = -1);
   byte getIndexForPos(byte);
 
   void displaySegments(int startindex, int number);
 
-  int color[5] = { 0, 0, 0, 0, 0 };
+  int color[max_color_count];
   String value = "----";
   String msg = "----";
   byte dot = 11;
@@ -58,16 +58,21 @@ private:
   String addr_br = "m/ws_didgi/br";
   String msg_addr = "m/ws_didgi/msg_in";
 
-  RgbColor colorRGB[5]; // Change this if you want another default color, for example CRGB::Blue
+  RgbColor colorRGB[max_color_count]; // Change this if you want another default color, for example CRGB::Blue
   RgbColor colorOFF = 0x000000; // Color of the segments that are 'disabled'. You can also set it to CRGB::Black
 
   bool neadRender = false;
+  byte save_timer = 0;
 };
 
 WS_DIDGI::WS_DIDGI(String _name) {
   name = _name;
   url = "ws-didgi";
 
+  for (byte i = 0; i < max_color_count; i++){
+    color[i] = 0;
+  }
+  
   configJson();
   load();
   init();
@@ -106,9 +111,9 @@ void WS_DIDGI::configJson() {
   return;
 }
 
-void WS_DIDGI::setColor(byte index, int val) {
-  if (index == 6) {
-    for (byte i = 0;i < 5;i++) {
+void WS_DIDGI::setColor(int index, int val) {
+  if (index == -1) {
+    for (byte i = 0;i < max_color_count;i++) {
       setColor(i, val);
     }
     return;
@@ -204,6 +209,20 @@ void WS_DIDGI::setColorPixel(byte index, bool st) {
     pixels.SetPixelColor(k, colorRGB[index % 5]);
     return;
   }
+  if (color_mode == 4) {
+    byte c = 0;
+    if (index == 14) {
+      c = 1;
+    } elif(index == 15) {
+      c = 2;
+    }
+    else {
+      if (index > 14)index -= 2;
+      c=c % 7;
+    }
+    pixels.SetPixelColor(k, colorRGB[c]);
+    return;
+  }
 }
 
 void WS_DIDGI::dotUpdate() {
@@ -288,7 +307,7 @@ void WS_DIDGI::load() {
   loadStr(addr_br, "addr_br", root);
   loadStr(msg_addr,"msg_addr", root);
   loadInt(msg_time,"msg_time", root);
-  for (byte i = 0;i < 5;i++) {
+  for (byte i = 0;i < max_color_count;i++) {
     if (root.containsKey(i > 0 ? "color" + String(i) : "color")) setColor(i, root[i > 0 ? "color" + String(i) : "color"].as<int>());
   }
   loadInt(dot, "dot", root);
@@ -308,7 +327,7 @@ bool WS_DIDGI::save(boolean nead_init) {
   varToDict(addr_br, "addr_br", root);
   varToDict(msg_addr,"msg_addr", root);
   varToDict(msg_time,"msg_time", root);
-  for (byte i = 0;i < 5;i++) {
+  for (byte i = 0;i < max_color_count;i++) {
     varToDict(color[i], i > 0 ? "color" + String(i) : "color", root);
   }
   varToDict(dot, "dot", root);
@@ -328,7 +347,8 @@ bool WS_DIDGI::save(boolean nead_init) {
 
   if (nead_init) {
     init();
-  }redraw();
+  };
+  redraw();
   return true;
 }
 
@@ -426,6 +446,13 @@ void WS_DIDGI::loop() {
       dotUpdate();
     }
   }
+
+  if (save_timer){
+    save_timer--;
+    if(save_timer==0){
+      save(false);
+    }
+  }
 }
 
 bool WS_DIDGI::config_http(String url_) {
@@ -442,7 +469,7 @@ bool WS_DIDGI::config_http(String url_) {
     addr_dot = server.arg("dot_addr");
     addr_br = server.arg("addr_br");
     msg_addr = server.arg("msg_addr");
-    for (byte i = 0;i < 5;i++) {
+    for (byte i = 0;i < max_color_count;i++) {
       setColor(i, StringToInt(server.arg(i > 0 ? "color" + String(i) : "color")));
     }
     dot = StringToInt(server.arg("dot"));
@@ -452,7 +479,7 @@ bool WS_DIDGI::config_http(String url_) {
     color_mode = StringToInt(server.arg("color_mode"));
   }
 
-  for (byte i = 0;i < 5;i++) {
+  for (byte i = 0;i < max_color_count;i++) {
     root[i > 0 ? "color" + String(i) : "color"] = color[i];
   }
   root["value"] = value;
@@ -499,7 +526,7 @@ void WS_DIDGI::val(JsonDocument& root) {
     }
   }
   else {
-    for (byte i = 0;i < 5;i++) {
+    for (byte i = 0;i < (color_mode ==4?max_color_count:5);i++) {
       {
         JsonObject data = array2.createNestedObject();
         data["code"] = url + ".color." + String(i);;
@@ -554,7 +581,7 @@ void WS_DIDGI::dataIn(String addr, String val) {
   if (addr == "l" + url + ".color" or addr == addr_color) {
     int i = val.indexOf("|");
     if (i == -1) {
-      setColor(6, StringToInt(val));
+      setColor(-1, StringToInt(val));
     }
     else {
       byte j = 0;
@@ -572,21 +599,28 @@ void WS_DIDGI::dataIn(String addr, String val) {
         }
       }
     }
-    save(false);
+    save_timer = T_PERIOD * 3;
+    redraw();
     return;
   }
 
   if (addr == "l" + url + ".br" or addr == addr_br) {
-    br = StringToInt(val);
-    setColor(6);
-    save(false);
+    byte br_ = StringToInt(val);
+    if (br == br_) return;
+    br = br_;
+    setColor(-1);
+    save_timer = T_PERIOD * 3;
+    redraw();
     return;
   }
 
   if (addr == "l" + url + ".dot" or addr == addr_dot) {
-    dot = StringToInt(val);
+    byte dot_ = StringToInt(val);
+    if (dot == dot_) return;
+    dot = dot_;
     dotUpdate();
-    save(false);
+    save_timer = T_PERIOD * 3;
+    redraw();
     return;
   }
 

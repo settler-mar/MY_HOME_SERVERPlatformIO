@@ -25,6 +25,8 @@ private:
   byte logs_time_type[MAX_LOGS_TASK];
   String logs_file_name[MAX_LOGS_TASK];
   byte log_type[MAX_LOGS_TASK];
+
+  byte is_loading = 50;
 };
 
 LOGSModel::LOGSModel() {
@@ -161,6 +163,7 @@ void LOGSModel::init() {
 }
 
 void LOGSModel::loop() {
+  if (is_loading)is_loading--;
 }
 
 bool LOGSModel::config_http(String url_) {
@@ -250,7 +253,10 @@ void LOGSModel::val(JsonDocument& root) {
 }
 
 void LOGSModel::save_log(byte i, String addr, String val){
+  if (is_loading) return;
+
 if (logs_val[i]=="" or logs_val[i]==val){
+  if ((logs_time_type[i]==0 or logs_time_type[i]==2) and t_time=="") return;
   File tempLog = FileFS.open("/logs/" + (logs_file_name[i]==""?url:logs_file_name[i]) + ".txt", "a");
   byte n=0;
   if (logs_time_type[i]==1 or logs_time_type[i]==2){

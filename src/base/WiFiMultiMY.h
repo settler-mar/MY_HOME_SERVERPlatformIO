@@ -20,7 +20,7 @@
 #include "ESP8266WiFi.h"
 #endif
 
-#include <vector>
+#include <vector> 
 
 #ifdef DEBUG_ESP_WIFI
 #ifdef DEBUG_ESP_PORT
@@ -233,6 +233,9 @@ wl_status_t WiFiMultiMY::run(uint32_t connectTimeoutMs)
   if (_firstRun) {
     _firstRun = false;
 
+    WiFi.mode(WIFI_STA);
+    delay(50);
+    
     // Check if previous WiFi connection saved
     if (strlen(WiFi.SSID().c_str())) {
       DEBUG_WIFI_MULTI("[WIFIM] Connecting saved WiFi\n");
@@ -259,7 +262,14 @@ wl_status_t WiFiMultiMY::run(uint32_t connectTimeoutMs)
   }
 
   // Try to connect to multiple WiFi's with strongest signal (RSSI)
-  return connectWiFiMulti(connectTimeoutMs);
+  status = connectWiFiMulti(connectTimeoutMs);
+
+  if (status != WL_CONNECTED){
+    WiFi.mode(WIFI_OFF);
+    _firstRun = true;
+  }
+
+  return status;
 }
 
 /**

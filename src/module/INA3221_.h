@@ -13,6 +13,7 @@ private:
   boolean load();
   void init();
   boolean save();
+  float get_voltage(byte ch, float persent);
   void check_changer(byte st = 2, byte send_to = 0);
 
   byte period_update = 7;
@@ -31,6 +32,7 @@ private:
   byte con_method = 0;
 
   String addr_out_u = "m/INA3221Model/voltage";
+  String addr_lavel = "m/INA3221Model/lavel";
   String addr_out_i = "m/INA3221Model/current";
   String addr_out_w = "m/INA3221Model/power";
   String addr_out_con = "m/INA3221Model/con";
@@ -43,7 +45,13 @@ private:
   byte val_plus[INA3221_COUNT * 3 * 2];
   byte val_minus[INA3221_COUNT * 3 * 2];
   byte val_cur[INA3221_COUNT * 3 * 2];
+  float val_a[INA3221_COUNT * 3 * 2];
+  float val_b[INA3221_COUNT * 3 * 2];
+  float val_c[INA3221_COUNT * 3 * 2];
+  float val_balance[INA3221_COUNT * 3 * 2];
+  float val_change;
   float min_val[INA3221_COUNT * 3 * 2];
+  float half_val[INA3221_COUNT * 3 * 2];
   float max_val[INA3221_COUNT * 3 * 2];
   float normal_val[INA3221_COUNT * 3 * 2];
   String addr_balance[INA3221_COUNT * 3 * 2];
@@ -53,14 +61,14 @@ private:
   float ch_voltage[3 * INA3221_COUNT];
   float ch_voltage_shunt[3 * INA3221_COUNT];
 
-  float out_current[INA3221_COUNT * 3 * 2];
-  float out_voltage[INA3221_COUNT * 3 * 2];
-  float out_power[INA3221_COUNT * 3 * 2];
+  float out_current[INA3221_COUNT * 3 * 2 + 1];
+  float out_voltage[INA3221_COUNT * 3 * 2 + 1];
+  int out_lavel[INA3221_COUNT * 3 * 2 + 1];
+  float out_power[INA3221_COUNT * 3 * 2 + 1];
 
-  float out_consumption[INA3221_COUNT * 3 * 2];
-  float out_consumption2[INA3221_COUNT * 3 * 2];
+  float out_consumption[INA3221_COUNT * 3 * 2 + 1];
 
-  byte out_balance[INA3221_COUNT * 3 * 2];
+  byte out_balance[INA3221_COUNT * 3 * 2 + 1];
   byte balance = 8;
   float balance_d = 0.3;
 
@@ -108,7 +116,7 @@ INA3221Model::INA3221Model() {
 }
 
 boolean INA3221Model::configJson() {
-  tryLoad("INA3221 page", baseJson, JSON, 3068);
+  tryLoad("INA3221 page", baseJson, JSON, 4096);
 
   JSON["title"] = name;
   JSON["url"] = "/" + url;
@@ -221,6 +229,13 @@ boolean INA3221Model::configJson() {
       {
         JsonObject item = item_type.createNestedObject();
         item["type"] = "input";
+        item["title"] = "50%";
+        item["name"] = "half";
+        item["width"] = "50";
+      }
+      {
+        JsonObject item = item_type.createNestedObject();
+        item["type"] = "input";
         item["title"] = "max_u";
         item["name"] = "@parent";
         item["width"] = "50";
@@ -281,6 +296,12 @@ boolean INA3221Model::configJson() {
     data["type"] = "addr_out";
     data["title"] = "addr out volt";
     data["name"] = "addr_out_u";
+  }
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "addr_out";
+    data["title"] = "addr out battery lavel";
+    data["name"] = "addr_lavel";
   }
   {
     JsonObject data = JSON["data"].createNestedObject();
@@ -390,6 +411,7 @@ boolean INA3221Model::load() {
   loadInt(out_gr_cnt, "out_gr", root);
   loadInt(gr_div, "gr", root);
   loadStr(addr_out_u, "addr_out_u", root);
+  loadStr(addr_lavel, "addr_lavel", root);
   loadStr(addr_out_i, "addr_out_i", root);
   loadStr(addr_out_w, "addr_out_w", root);
   loadStr(addr_out_con, "addr_out_con", root);
@@ -416,11 +438,32 @@ boolean INA3221Model::load() {
     loadInt(val_minus[k], "minus", root["out"][k]);
     loadInt(val_cur[k], "cur", root["out"][k]);
     loadFloat(min_val[k], "min_val", root["out"][k]);
+    loadFloat(half_val[k], "half_val", root["out"][k]);
     loadFloat(normal_val[k], "normal_val", root["out"][k]);
     loadFloat(max_val[k], "max_val", root["out"][k]);
     loadStr(addr_balance[k], "addr_balance", root["out"][k]);
   }
   return true;
+}
+
+float INA3221Model::get_voltage(byte ch, float persent){
+  persent=persent;
+  float start = min_val[ch];
+  float end_ = max_val[ch];
+
+  byte k=0;
+  while (true){
+    float x = start+(end_-start)/1.618;
+    float p = val_a[ch]*x*x + val_b[ch]*x+val_c[ch];
+    if (abs(p-persent)<0.01) return x;
+    if (p < persent){
+      start = x;
+    }else{
+      end_ = x;
+    }
+    k++;
+    if (k>100) return x;
+  }
 }
 
 bool INA3221Model::save() {
@@ -429,6 +472,7 @@ bool INA3221Model::save() {
   varToDict(out_gr_cnt, "out_gr", root);
   varToDict(gr_div, "gr", root);
   varToDict(addr_out_u, "addr_out_u", root);
+  varToDict(addr_lavel, "addr_lavel", root);
   varToDict(addr_out_i, "addr_out_i", root);
   varToDict(addr_out_w, "addr_out_w", root);
   varToDict(addr_out_con, "addr_out_con", root);
@@ -459,6 +503,7 @@ bool INA3221Model::save() {
     varToDict(val_minus[i], "minus", vals);
     varToDict(val_cur[i], "cur", vals);
     varToDict(min_val[i], "min_val", vals);
+    varToDict(half_val[i], "half_val", vals);
     varToDict(max_val[i], "max_val", vals);
     varToDict(normal_val[i], "normal_val", vals);
     varToDict(addr_balance[i], "addr_balance", vals);
@@ -472,6 +517,29 @@ void INA3221Model::init() {
   for (byte i = 0; i < INA3221_COUNT; i++) {
     ina3221[i].setShuntRes(shunt[i * 3], shunt[i * 3 + 1], shunt[i * 3 + 2]);
     ina3221[i].setFilterRes(filter[i * 3], filter[i * 3 + 1], filter[i * 3 + 2]);
+  }
+  for (byte i = 0; i < count_out; i++) {
+    String out = "";
+    if (half_val[i]<min_val[i] || half_val[i]>normal_val[i]){
+      half_val[i] = min_val[i]+(normal_val[i]-min_val[i])/2;
+    }
+    float x1 = min_val[i];
+    float x2 = half_val[i];
+    float x3 = normal_val[i];
+    val_a[i] = (-50*(x2-x3)+50*(x1-x2))/((x1*x1-x2*x2)*(x2-x3)-(x2*x2-x3*x3)*(x1-x2));
+    val_b[i] = (-50-val_a[i]*(x1*x1-x2*x2))/(x1-x2);
+    val_c[i] = -val_a[i]*x1*x1-val_b[i]*x1;
+
+    out+=String("\ta:")+val_a[i]+"\tb:"+val_b[i]+"\tc:"+val_c[i];
+    if (balance>0){
+      val_balance[i] = ((max_val[i]-min_val[i])*balance/10)/(normal_val[i]-min_val[i]);
+      val_balance[i] = get_voltage(i,val_balance[i]*100);
+      out+=String("\tbalance:")+val_balance[i];
+    };
+
+  }
+  if(changer){
+      val_change = get_voltage(0,changer);
   }
 }
 
@@ -552,7 +620,6 @@ void INA3221Model::loop() {
     }
   }
 
-
   for (byte k = 0; k < count_out; k++) {
     float voltage = ch_voltage[val_plus[k]];
     if (val_minus[k] < 127) voltage -= ch_voltage[val_minus[k]] + ch_voltage_shunt[val_minus[k]];
@@ -573,8 +640,8 @@ void INA3221Model::loop() {
       if (timer_upd >= period_update) {
         if (current != out_current[k]) {
           out_current[k] = current;
-          ModelSetLocalStart(url + ".out." + k + ".current", String(current, 3));
-          pub_value(addr_out_i + "." + k, String(current, 3));
+          ModelSetLocalStart(url + ".out." + k + ".current", String(current, 2));
+          pub_value(addr_out_i + "." + k, String(current, 2));
         }
       }
 
@@ -582,8 +649,8 @@ void INA3221Model::loop() {
       if (timer_upd >= period_update) {
         if (power != out_power[k]) {
           out_power[k] = power;
-          ModelSetLocalStart(url + ".out." + k + ".power", String(power, 3));
-          pub_value(addr_out_w + "." + k, String(power, 3));
+          ModelSetLocalStart(url + ".out." + k + ".power", String(power, 2));
+          pub_value(addr_out_w + "." + k, String(power, 2));
         }
       }
     }
@@ -591,8 +658,17 @@ void INA3221Model::loop() {
     if (timer_upd >= period_update) {
       if (voltage != out_voltage[k]) {
         out_voltage[k] = voltage;
-        ModelSetLocalStart(url + ".out." + k + ".voltage", String(voltage, 3));
-        pub_value(addr_out_u + "." + k, String(voltage, 3));
+        ModelSetLocalStart(url + ".out." + k + ".voltage", String(voltage, 2));
+        pub_value(addr_out_u + "." + k, String(voltage, 2));
+
+        int lavel = val_a[k]*voltage*voltage + val_b[k]*voltage+val_c[k];
+        if (lavel<0)lavel=0;
+        if (lavel>100)lavel=100;
+        if (out_lavel[k]!=lavel){
+          out_lavel[k]=lavel;
+          ModelSetLocalStart(url + ".out." + k + ".lavel", String(lavel));
+          pub_value(addr_lavel + "." + k, String(lavel));          
+        }
       }
     }
   }
@@ -604,7 +680,7 @@ void INA3221Model::loop() {
         // Serial.print("out 0");Serial.print(out_voltage[0]);
         // Serial.print("\tstart from");Serial.print(normal_val[0]*changer/100);
         // Serial.print("\max_val 0");Serial.println(max_val[0]);
-        if (out_voltage[0] < normal_val[0] * changer / 100) {
+        if (out_voltage[0] < val_change) {
           if (!changer_state) {
             changer_state = period_turn_on;
           }
@@ -620,7 +696,8 @@ void INA3221Model::loop() {
       }
       // Serial.print("changer");Serial.println(changer_state);
     }
-    if (balance > 0 and gr_div > 0) {
+    
+    if ((balance > 0) and (gr_div > 0)) {
       for (byte i = out_gr_cnt; i < count_out; i += gr_div) {
         byte max_j = 0;
         byte min_j = 0;
@@ -642,6 +719,7 @@ void INA3221Model::loop() {
             alert_cnt += (out_voltage[i + j] > max_val[i + j] ? 1 : 0);
             if (out_balance[i + j] != (out_voltage[i + j] > max_val[i + j])) {
               byte k = i + j;
+              if (k>=count_out) break;
               out_balance[k] = (out_voltage[i + j] > max_val[i + j]);
               fan_new_state = 255;
               ModelSetLocalStart(url + ".out." + k + ".balance", out_balance[k]);
@@ -656,12 +734,13 @@ void INA3221Model::loop() {
           continue;
         }
 
-        if ((out_voltage[i + min_j] - min_val[i + min_j]) / (max_val[i + min_j] - min_val[i + min_j]) > balance / 10) {
+        if (out_voltage[i + min_j] > val_balance[i + min_j]) {
           if (out_voltage[i + max_j] - out_voltage[i + min_j] > balance_d) {
             start_balsnce = max_j;
           }
         }
         for (byte j = 0; j < gr_div; j++) {
+          byte k = i + j;
           if (out_balance[i + j] != (start_balsnce == j)) {
             byte k = i + j;
             out_balance[k] = (start_balsnce == j);
@@ -701,10 +780,11 @@ bool INA3221Model::config_http(String url_) {
 
   DynamicJsonDocument root(3048);
 
-  if (server.hasArg("url")) {
+  if (server.hasArg("url") && server.hasArg("balance")) {
     out_gr_cnt = StringToInt(server.arg("out_gr"));
     gr_div = StringToInt(server.arg("gr"));
     addr_out_u = server.arg("addr_out_u");
+    addr_lavel = server.arg("addr_lavel");
     addr_out_i = server.arg("addr_out_i");
     addr_out_w = server.arg("addr_out_w");
     addr_out_con = server.arg("addr_out_con");
@@ -781,6 +861,11 @@ bool INA3221Model::config_http(String url_) {
         out_i3++;
         continue;
       }
+      if (name_t == "out_half" || name_t == "out_half[]") {
+        half_val[out_i7] = StringToFloat(value_t);
+        out_i7++;
+        continue;
+      }
       if (name_t == "out_normal" || name_t == "out_normal[]") {
         normal_val[out_i4] = StringToFloat(value_t);
         out_i4++;
@@ -806,10 +891,10 @@ bool INA3221Model::config_http(String url_) {
     if (!save()) {
       to_debug(3, "Failed to open config file for writing");
       root["err"] = "Data updated error.";
-      init();
     }
     else {
       root["msg"] = "Data updated.";
+      init();
     }
   }
 
@@ -837,6 +922,7 @@ bool INA3221Model::config_http(String url_) {
   root["gr"] = gr_div;
 
   root["addr_out_u"] = addr_out_u;
+  root["addr_lavel"] = addr_lavel;
   root["addr_out_i"] = addr_out_i;
   root["addr_out_w"] = addr_out_w;
   root["addr_out_con"] = addr_out_con;
@@ -852,6 +938,7 @@ bool INA3221Model::config_http(String url_) {
   JsonArray out_minus = root.createNestedArray("out_minus");
   JsonArray out_current = root.createNestedArray("out_current");
   JsonArray out_min = root.createNestedArray("out_min");
+  JsonArray out_half = root.createNestedArray("out_half");
   JsonArray out_max = root.createNestedArray("out");
   JsonArray out_normal = root.createNestedArray("out_normal");
   JsonArray out_balance = root.createNestedArray("out_balance");
@@ -862,6 +949,7 @@ bool INA3221Model::config_http(String url_) {
     out_minus.add(val_minus[i]);
     out_current.add(val_cur[i]);
     out_min.add(min_val[i]);
+    out_half.add(half_val[i]);
     out_max.add(max_val[i]);
     out_normal.add(normal_val[i]);
     out_balance.add(addr_balance[i]);
@@ -905,7 +993,7 @@ void INA3221Model::val(JsonDocument& root) {
         data["type"] = "in.analog";
         data["min"] = 0;
         data["max"] = current_k[i * 3 + j] * shunt[i * 3 + j] / 3;
-        data["val"] = ch_current[i * 3 + j];
+        data["val"] = String(ch_current[i * 3 + j],3);
         data["group"] = String("block_") + i;
         data["ch"] = String("ch") + j;
         data["unit_name"] = "current";
@@ -918,7 +1006,7 @@ void INA3221Model::val(JsonDocument& root) {
         data["type"] = "in.analog";
         data["min"] = 0;
         data["max"] = voltag_k[i * 3 + j] * 26;
-        data["val"] = ch_voltage[i * 3 + j];
+        data["val"] = String(ch_voltage[i * 3 + j],3);
         data["group"] = String("block_") + i;
         data["ch"] = String("ch") + j;
         data["addr"] = String(ina3221[i].getAddr(), HEX);
@@ -962,7 +1050,7 @@ void INA3221Model::val(JsonDocument& root) {
       data["type"] = "in.analog";
       data["min"] = 0;
       data["max"] = cur_max;
-      data["val"] = out_current[k];
+      data["val"] = String(out_current[k],2);
       data["mqtt"] = addr_out_i + "." + k;
       data["out"] = String("battery") + k;
       data["group"] = group;
@@ -979,21 +1067,33 @@ void INA3221Model::val(JsonDocument& root) {
       data["min"] = min_val[k];;
       data["max"] = voltage_max;
       data["normal"] = normal_val[k];
-      data["val"] = out_voltage[k];
+      data["val"] = String(out_voltage[k],2);
       data["mqtt"] = addr_out_u + "." + k;
       data["out"] = String("battery") + k;
       data["group"] = group;
       data["unit_name"] = "voltage"; 
       data["unit"] = "U";
     }
-
+    {
+      JsonObject data = array2.createNestedObject();
+      data["code"] = url + ".out." + k + ".lavel";
+      data["type"] = "in.analog";
+      data["min"] = 0;
+      data["max"] = 100;
+      data["val"] = out_lavel[k];
+      data["mqtt"] = addr_lavel + "." + k;
+      data["out"] = String("battery") + k;
+      data["group"] = group;
+      data["unit_name"] = "lavel"; 
+      data["unit"] = "%";
+    }
     if (val_cur[k] > 0) {
       JsonObject data = array2.createNestedObject();
       data["code"] = url + ".out." + k + ".power";
       data["type"] = "in.analog";
       data["min"] = 0;
       data["max"] = voltage_max * cur_max;
-      data["val"] = out_power[k];
+      data["val"] = String(out_power[k],2);
       data["mqtt"] = addr_out_w + "." + k;
       data["out"] = String("battery") + k;
       data["group"] = group;
@@ -1004,7 +1104,7 @@ void INA3221Model::val(JsonDocument& root) {
       JsonObject data = array2.createNestedObject();
       data["code"] = url + ".out." + k + ".balance";
       data["type"] = "in.didgi";
-      data["val"] = out_balance[k];
+      data["val"] = String(out_balance[k],2);
       data["mqtt"] = addr_balance[k];
       data["out"] = String("battery") + k;
       data["group"] = group;

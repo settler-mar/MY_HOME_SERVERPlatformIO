@@ -139,8 +139,8 @@ SoftwareSerial SoftwareSerial0 SoftwareSerialPortPins0;
 #include "module/bmp180.h"
 #endif
 
-#ifdef SI7021_ADDR
-#include "module/SI7021_.h"
+#ifdef AIR_TH_MODE
+#include "module/AIR_TH.h"
 #endif
 
 #ifdef ENCODER
@@ -153,10 +153,6 @@ SoftwareSerial SoftwareSerial0 SoftwareSerialPortPins0;
 
 #ifdef PROGRESS_BAR_NAME
 #include "module/progressbar.h"
-#endif
-
-#ifdef hdc1080_ADDR
-#include "module/hdc1080.h"
 #endif
 
 #ifdef DHT_PIN
@@ -339,12 +335,8 @@ void initModel() {
   Bmp180Model_init();
 #endif
 
-#ifdef SI7021_ADDR
-  SI7021Model_init();
-#endif
-
-#ifdef hdc1080_ADDR
-  HDC1080Model_init();
+#ifdef AIR_TH_MODE
+  AIR_TH_Model_init();
 #endif
 
 #ifdef DHT_PIN
@@ -482,12 +474,12 @@ void setup() {
   to_debug(3, "Chip Speed", ESP.getFlashChipSpeed());
   to_debug(3, "Chip mode", ESP.getFlashChipMode());
   to_debug(3, "Chip revision", getChipRevision());
-  to_debug(3, "Chip cores", ESP.getChipCores());
 #ifdef ESP8266
   to_debug(3, "Reset info", ESP.getResetInfo());
   to_debug(3, "SDK version", system_get_sdk_version());
 #endif
 #ifdef ESP32
+  to_debug(3, "Chip cores", ESP.getChipCores());
   to_debug(3, "Sketch Size", ESP.getSketchSize());
   to_debug(3, "SDK version", esp_get_idf_version());
 #endif

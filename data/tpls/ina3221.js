@@ -36,10 +36,11 @@ for (let key in json_data.ch){
     out_ch+=`<span class=grid_item><span class='title'>${id}</span>`
     for(let param of el){
       if (param.addr)addr = param.addr
+      param.val = parseFloat(param.val)
       let v = 100*(param.val - param.min)/(param.max-param.min)
       out_ch+=`<span class=type_ctrl>
                   <span update="${param.code}" unit_name="${param.unit_name}" unit="${param.unit}">
-                      ${param.val.toFixed(2)}
+                      ${param.val}
                   </span>
                   <span update="${param.code}" class="progressbar" min="${param.min}" max="${param.max}">
                     <span style="width:${v.toFixed(2)}%"></span>
@@ -73,9 +74,10 @@ for (let key in json_data.out){
     }
 
     for(let param of el){
-      if (param.unit_name != 'voltage') continue
+      if (param.unit_name != 'lavel') continue
+      param.val=parseFloat(param.val)
       let v = (100*(param.val - param.min)/(param.max-param.min)).toFixed(0)
-      let code = `update="${param.code}" min="${param.min}" max="${param.normal}"` 
+      let code = `update="${param.code}" min="${param.min}" max="${param.max}"` 
       out_ch+=`
       <div class='battary ctrl_left'>
         <span class=battary_lines></span>
@@ -91,6 +93,8 @@ for (let key in json_data.out){
     
     for(let param of el){
       if (param.type == 'in.didgi') continue
+      if (param.unit_name == 'lavel') continue
+      param.val=parseFloat(param.val)
       out_ch+=`<span class=type_ctrl>
                   <span update="${param.code}" unit_name="${param.unit_name}" unit="${param.unit}">
                       ${param.val.toFixed(2)}
@@ -110,4 +114,3 @@ for (let key in json_data.out){
 out+='</div>'
 out+='</div>'
 return out
-return 'data='+JSON.stringify(data)+'<br>json='+JSON.stringify(json)

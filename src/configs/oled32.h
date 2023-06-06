@@ -16,8 +16,8 @@
 
 //HDC1080 
 //влажности и температуры. 3.3v
-#define hdc1080_ADDR { 0x40 }
-#define HDC1080_NAME {"hdc1080"}
+#define AIR_TH_MODE 0
+#define AIR_TH_NAME "hdc1080"
 
 // //качества воздуха
 // //eCO2: от 400 до 8 192 частей на миллион. Питание 3.3В

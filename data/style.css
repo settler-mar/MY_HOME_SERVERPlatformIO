@@ -1215,6 +1215,7 @@ label .multiinput_wrap:first-child [title]:before {
   width: 40px;
   height: 100px;
   background: #ddd;
+  overflow: hidden;
 }
 
 .battary:before {
@@ -1253,7 +1254,8 @@ label .multiinput_wrap:first-child [title]:before {
   left: 50%;
   position: absolute;
   transform: rotate(20deg) skewX(20deg) translateX(-50%);
-  box-shadow: 0 15px, 0 30px, 0 45px, 0 60px, 0 75px, 0 90px;
+  box-shadow: 0 -15px, 0 -30px, 0 -45px, 0 -60px, 0 -75px, 0 -90px;
+  bottom: -20px;
 }
 
 .battary_value {
