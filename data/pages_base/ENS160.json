@@ -1,0 +1,56 @@
+{
+  "type": "form",
+  "data": [
+    {
+      "type": "text",
+      "title": "Value aqi",
+      "name": "val_aqi"
+    },
+    {
+      "type": "text",
+      "title": "Value eco2",
+      "name": "val_eco2"
+    },
+    {
+      "type": "text",
+      "title": "Value tvoc",
+      "name": "val_tvoc"
+    },
+    {
+      "type": "text",
+      "title": "Local adress aqi",
+      "name": "local_name_aqi"
+    },
+    {
+      "type": "text",
+      "title": "Local adress eco2",
+      "name": "local_name_eco2"
+    },
+    {
+      "type": "text",
+      "title": "Local adress tvoc",
+      "name": "local_name_tvoc"
+    },
+    {
+      "type": "addr_out",
+      "title": "addr for aqi",
+      "name": "mqtt_aqi"
+    },
+    {
+      "type": "addr_out",
+      "title": "addr fot eco2",
+      "name": "mqtt_hum"
+    },
+    {
+      "type": "addr_out",
+      "title": "addr fot tvoc",
+      "name": "mqtt_hum"
+    },
+    {
+      "type": "input",
+      "title": "Интервал обновления (в секундах. Минимум 3.)",
+      "name": "interval"
+    }
+  ]
+  
+}

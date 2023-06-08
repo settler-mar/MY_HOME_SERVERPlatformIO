@@ -143,6 +143,10 @@ SoftwareSerial SoftwareSerial0 SoftwareSerialPortPins0;
 #include "module/AIR_TH.h"
 #endif
 
+#ifdef ENS160_ADDR
+#include "module/ENS160.h"
+#endif
+
 #ifdef ENCODER
 #include "module/encoderMy.h"
 #endif
@@ -337,6 +341,10 @@ void initModel() {
 
 #ifdef AIR_TH_MODE
   AIR_TH_Model_init();
+#endif
+
+#ifdef ENS160_ADDR
+  ENS160_Model_init();
 #endif
 
 #ifdef DHT_PIN

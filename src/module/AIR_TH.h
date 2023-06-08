@@ -1,5 +1,3 @@
-#include "Adafruit_Si7021.h"
-
 #ifndef AIR_TH_ADDR
 #if AIR_TH_MODE == 0 || AIR_TH_MODE == 1 
   #define AIR_TH_ADDR 0x40

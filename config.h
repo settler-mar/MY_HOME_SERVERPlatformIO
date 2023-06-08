@@ -174,14 +174,13 @@
 //  DHT21     // DHT 21 (AM2301)
 
 // ENS160 - качество воздух: Index (1-5); Total Volatile Organic Compounds; CO2 concentration
-// ???CCS811
-#define ENS160_ADDR
+#define ENS160_ADDR 0x53
 #define ENS160_NAME "ENS160*"/**/
 
 // GP2Y10 - загрязнение воздуха, определяя концентрацию пыли в окружающей среде 
 #define GP2Y10_PINS_ANALOG A0
 #define GP2Y10_PINS_LED D3
-#define GP2Y10_NAME "AHT21*"/**/
+#define GP2Y10_NAME "AHT21"/**/
 
 // #define ONE_WIRE_PORT { D3 }
 //#define ONE_WIRE_NAME {"ONE WIRE"}/**/
