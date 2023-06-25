@@ -14,6 +14,8 @@
 #define SCL 22
 #endif
 
+#define WiFiMode WiFiMode_t
+
 #define uint64 uint64_t
 
 #define set_wifi_power esp_wifi_set_max_tx_power

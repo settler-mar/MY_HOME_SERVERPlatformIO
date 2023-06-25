@@ -82,7 +82,7 @@ public:
     if (lastTick > millis()) lastTick = millis() + (wifiIsConnected? 1000: 250);
     
     if (wifiIsConnected) return;
-    
+
     if (WiFi.status() == WL_CONNECTED) {
       if (!wifiIsConnected) {
         onStationModeConnected();
@@ -225,7 +225,13 @@ private:
       if (wifi_cfg[i].sort == currentNetworkIndex) {
         // connectToNetwork(wifi_cfg[i].ssid, wifi_cfg[i].password);
         WiFi.disconnect();
-        WiFi.begin(wifi_cfg[i].ssid, wifi_cfg[i].password, wifi_cfg[i].channel);
+        #ifdef ESP32
+          char* ssid;
+          char* passphrase;
+          WiFi.begin(wifi_cfg[i].ssid.c_str(), wifi_cfg[i].password.c_str(), wifi_cfg[i].channel);
+        #else
+          WiFi.begin(wifi_cfg[i].ssid, wifi_cfg[i].password, wifi_cfg[i].channel);
+        #endif
         to_debug(2, "Start connecting to ", wifi_cfg[i].ssid);
         WiFi.status();
         return true;

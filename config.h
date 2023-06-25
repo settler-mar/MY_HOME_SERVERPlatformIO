@@ -3,7 +3,7 @@
 #define wifi_update
 #define WIFI_SCAN_TIMEOUT 10000
 #define WIFI_CONNECT_TIMEOUT 5500
-#define WIFI_STATUS_LED 16
+// #define WIFI_STATUS_LED 16
 // #define WIFI_POWER 45 /* мощность wifi 1 to 82. При большом значении могут быть проблемы с конектом. Если не задать то будет автоматически выставлятся от уровня сигнала*/
 //#define WEB_REBOOT
 #define WEB_DEBUG
@@ -104,8 +104,8 @@
 // #define TM1637_PINS {{12,14}}
 // #define TM1637_NAME {"TM1637"}/**/
 
-// #define ANALOG_PINS  { A0 }
-// #define ANALOG_NAME {"А1"}/**/
+// #define ANALOG_PINS  { A0, A6}
+// #define ANALOG_NAME {"А0","А1"}/**/
 // https://www.thinksrs.com/downloads/programs/Therm%20Calc/NTCCalibrator/NTCcalculator.htm
 // https://www.electronicwings.com/arduino/thermistor-interfacing-with-arduino-uno
 // https://www.ametherm.com/blog/thermistor/arduino-and-thermistors
@@ -203,8 +203,8 @@
 201–300	150,5–250,4	Очень нездоровое
 301–500	250,5–500	Опасное
 */
-#define GP2Y10_PINS_ANALOG A0
-#define GP2Y10_PINS_LED 0
+// #define GP2Y10_PINS_ANALOG A0
+// #define GP2Y10_PINS_LED 0
 // #define GP2Y10_NAME "GP2Y10*"/**/
 
 

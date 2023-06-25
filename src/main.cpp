@@ -743,7 +743,7 @@ void loop() {
 #ifdef TWO_CORE
   wifiMulti.run();
   // vTaskDelete(NULL); // отключает loop
-  delay(5000);
+  delay(100);
 #else
   if (start_s) {
     loopProcessing();
