@@ -1,632 +1,302 @@
-// #ifdef ESP32
-// #include <WiFiMulti.h>
-// #define WiFiMultiCLS WiFiMulti
-// #else
-// #include <WiFiMultiMY.h>
-// #define WiFiMultiCLS WiFiMultiMY
-// #endif
-
-// class WiFiMultiMY : public WiFiMultiCLS {
-// public:
-//   uint8_t run(uint32_t connectTimeout = 5000);
-// };
-
-#include <limits.h>
-#include <string.h>
-
-#ifdef ESP32
-#include "WiFi.h"
-#else
-#include "ESP8266WiFi.h"
-#endif
-
-#include <vector> 
-
-#ifdef DEBUG_ESP_WIFI
-#ifdef DEBUG_ESP_PORT
-#define DEBUG_WIFI_MULTI(fmt, ...) DEBUG_ESP_PORT.printf_P( (PGM_P)PSTR(fmt), ##__VA_ARGS__ )
-#endif
-#endif
-
-#ifndef DEBUG_WIFI_MULTI
-#define DEBUG_WIFI_MULTI(...) {}
-#endif
-
 //! Default WiFi connection timeout in ms
-#ifndef WIFI_CONNECT_TIMEOUT_MS
-#define WIFI_CONNECT_TIMEOUT_MS     5000
+#ifndef WIFI_SCAN_TIMEOUT
+#define WIFI_SCAN_TIMEOUT     5000
 #endif
 
-//! Default WiFi scan timeout in ms
-#ifndef WIFI_SCAN_TIMEOUT_MS
-#define WIFI_SCAN_TIMEOUT_MS        5000
+#ifndef WIFI_CONNECT_TIMEOUT
+#define WIFI_CONNECT_TIMEOUT WIFI_SCAN_TIMEOUT * 2
 #endif
 
-struct WifiAPEntry {
-  char* ssid;
-  char* passphrase;
-};
+bool wifiIsConnected = false;
 
-typedef std::vector<WifiAPEntry> WifiAPlist;
+struct Config_wifi {
+  String ssid;
+  String password;
+  String bssid;
+  int channel;
+  int sort;
+} wifi_cfg[10];
+byte wifi_cnt;
 
-class WiFiMultiMY
-{
+class WiFiMultiMY {
+private:
+  WiFiMode mode;
+  unsigned long lastTime;
+  unsigned long lastTick;
+  int currentNetworkIndex;
+  bool firstConnect = true;
+  #ifdef WIFI_STATUS_LED
+    byte led_state = 0;
+  #endif
 public:
-  WiFiMultiMY();
-  ~WiFiMultiMY();
+  WiFiMultiMY() {
+    wifi_cnt = 0;
+    mode = WIFI_STA;
+    lastTime = 0;
+    currentNetworkIndex = -1;
+    wifiIsConnected = false;
+    #ifdef WIFI_STATUS_LED
+      pinMode(WIFI_STATUS_LED, OUTPUT);
+      digitalWrite(WIFI_STATUS_LED, HIGH);
+      led_state = 0;
+    #endif
+  }
 
-  bool addAP(const char* ssid, const char* passphrase = NULL);
-  bool existsAP(const char* ssid, const char* passphrase = NULL);
+  void set_mode(WiFiMode newMode) {
+    mode = newMode;
+    if (mode == WIFI_AP) {
+      to_debug(3, "Start WIFI Access Point");
+      //WiFi.begin ( StringToChar(ssid), StringToChar(pass));
 
-  wl_status_t run(uint32_t connectTimeoutMs = WIFI_CONNECT_TIMEOUT_MS);
+      IPAddress local_IP(192, 168, 4, 1);
+      IPAddress subnet(255, 255, 255, 0);
+      WiFi.softAPConfig(local_IP, local_IP, subnet);
 
-  void cleanAPlist();
+      // Set these to your desired credentials.
+      const char* ssid = wifi_ssid;
+      const char* password = wifi_password;
+
+      if (!WiFi.softAP(ssid, password)) {
+        to_debug(3, "Failed stert WIFI");
+      }
+
+      config.my_ip = IpAddress2String(WiFi.softAPIP());
+      config.ssid = wifi_ssid;
+      to_debug(2, "SSID ", wifi_ssid);
+      to_debug(1, "Password", wifi_password);
+      to_debug(1, "IP", WiFi.softAPIP());
+      pub_value("lwifi", wifi_ssid);
+      pub_value("lip", config.my_ip);
+
+      #ifdef WIFI_STATUS_LED
+        digitalWrite(WIFI_STATUS_LED, LOW);
+        led_state = 1;
+      #endif
+    } else {
+      to_debug(2, "WiFi", "STA begin");
+    }
+  }
+
+  void run() {
+    if (mode != WIFI_STA) return; 
+    if (lastTick > millis()) lastTick = millis() + (wifiIsConnected? 1000: 250);
+    
+    if (wifiIsConnected) return;
+    
+    if (WiFi.status() == WL_CONNECTED) {
+      if (!wifiIsConnected) {
+        onStationModeConnected();
+        onStationModeGotIP();
+        #ifndef WIFI_POWER
+          setWiFiPower(WiFi.RSSI());
+        #endif
+        wifiIsConnected = true;
+        #ifdef WIFI_STATUS_LED
+          digitalWrite(WIFI_STATUS_LED, LOW);
+          led_state = 1;
+        #endif
+      };
+      return;
+    }
+    delay(100);
+    unsigned long currentMillis = millis();
+
+    // Если есть подключение к сети, то ждем 
+    if (currentNetworkIndex >= 0){
+      #ifdef WIFI_STATUS_LED
+        led_state = 1 - led_state;
+        digitalWrite(WIFI_STATUS_LED, led_state);
+      #endif
+      if (currentMillis < lastTime) return;
+      if (connectToNextNetwork()) return;
+    }
+
+    if (wifiIsConnected) {
+      onStationModeDisconnected(currentNetworkIndex);
+      wifiIsConnected = false;
+      currentNetworkIndex = -1;
+      #ifdef WIFI_STATUS_LED
+        digitalWrite(WIFI_STATUS_LED, HIGH);
+        led_state = 0;
+      #endif
+    }
+
+    // Если нет подключения к сети, то пробуем подключиться к известной c максимальным сигналом
+    WiFi.mode(WIFI_STA);
+    // Устанавливаем мощность передатчика
+    #ifdef WIFI_POWER
+      set_wifi_power(WIFI_POWER);
+    #else
+      set_wifi_power(60);
+    #endif
+
+    // Формируем список сетей для подключения
+    if (!firstConnect && (currentMillis < lastTime)) return;
+    firstConnect = false;
+
+    to_debug(2, "Start scan networks");
+    ETS_GPIO_INTR_DISABLE();
+    lastTime = currentMillis + WIFI_SCAN_TIMEOUT;
+    int networksFound = WiFi.scanNetworks();
+    ETS_GPIO_INTR_ENABLE();
+    if (networksFound == 0) {
+      to_debug(2, "No networks found");
+      return;
+    }
+    to_debug(2, "Found networks:", networksFound);
+    // Sort WiFi networks by RSSI
+    uint8_t known[networksFound];
+    for (int i = 0; i < networksFound; i++) {
+      known[i] = i;
+    }
+    // Bubble sort
+    for (int i = 0; i < networksFound; i++) {
+      for (int j = i + 1; j < networksFound; j++) {
+        if (WiFi.RSSI(known[j]) > WiFi.RSSI(known[i])) {
+          int8_t tmp;
+
+          // Swap indices
+          tmp = known[i];
+          known[i] = known[j];
+          known[j] = tmp;
+        }
+      }
+    }
+    // try to connect to the first known network with the strongest RSSI
+    reset_order();
+
+    int index = 0;
+    for (int i = 0; i < networksFound; i++) {
+      if (isConfiguredNetwork(known[i], index)) {
+        index++;
+      }
+    }
+    connectToNextNetwork();
+    // ETS_GPIO_INTR_ENABLE();
+    
+  }
 
 private:
-  WifiAPlist _APlist;
-  bool _firstRun;
-
-  bool APlistAdd(const char* ssid, const char* passphrase = NULL);
-  bool APlistExists(const char* ssid, const char* passphrase = NULL);
-  void APlistClean();
-
-  wl_status_t connectWiFiMulti(uint32_t connectTimeoutMs);
-  int8_t startScan();
-  void printWiFiScan();
-};
-
-/**
- * @brief Print WiFi status
- * @details
- *      Macro DEBUG_ESP_WIFI and DEBUG_ESP_PORT must be configured
- * @param status
- *      WiFi status
- */
-static void printWiFiStatus(wl_status_t status)
-{
-#ifdef DEBUG_ESP_WIFI
-  IPAddress ip;
-  uint8_t* mac;
-
-  switch (status) {
-  case WL_CONNECTED:
-    ip = WiFi.localIP();
-    mac = WiFi.BSSID();
-
-    DEBUG_WIFI_MULTI("[WIFIM] Connected:\n");
-    DEBUG_WIFI_MULTI("[WIFIM]   SSID: %s\n", WiFi.SSID().c_str());
-    DEBUG_WIFI_MULTI("[WIFIM]   IP:   %d.%d.%d.%d\n", ip[0], ip[1], ip[2], ip[3]);
-    DEBUG_WIFI_MULTI("[WIFIM]   MAC:  %02X:%02X:%02X:%02X:%02X:%02X\n",
-      mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-    DEBUG_WIFI_MULTI("[WIFIM]   CH:   %d\n", WiFi.channel());
-    DEBUG_WIFI_MULTI("[WIFIM]   RSSI: %d\n", WiFi.RSSI());
-    break;
-  case WL_NO_SSID_AVAIL:
-    DEBUG_WIFI_MULTI("[WIFIM] Connecting failed AP not found.\n");
-    break;
-  case WL_CONNECT_FAILED:
-    DEBUG_WIFI_MULTI("[WIFIM] Connecting failed.\n");
-    break;
-  case WL_WRONG_PASSWORD:
-    DEBUG_WIFI_MULTI("[WIFIM] Wrong password.\n");
-    break;
-  default:
-    DEBUG_WIFI_MULTI("[WIFIM] Connecting failed (%d).\n", status);
-    break;
-  }
-#else
-    // Suppress warning unused variable
-  (void)(status);
-#endif
-}
-
-/**
- * @brief Wait for WiFi connect status change, protected with timeout
- * @param connectTimeoutMs
- *      WiFi connection timeout in ms
- * @return
- *      WiFi connection status
- */
-static wl_status_t waitWiFiConnect(uint32_t connectTimeoutMs)
-{
-  wl_status_t status;
-
-  auto startTime = millis();
-  // wait for connection, fail, or timeout
-  while (status != WL_CONNECTED && status != WL_NO_SSID_AVAIL && status != WL_CONNECT_FAILED && (millis() - startTime) <= connectTimeoutMs) {
-    delay(10);
-    status = WiFi.status();
-  }
-
-
-    // Check status
-  if (status == WL_CONNECTED) {
-      // Connected, print WiFi status
-    printWiFiStatus(status);
-
-    // Return WiFi status
-    return status;
-  }
-  else if (status == WL_CONNECT_FAILED) {
-    DEBUG_WIFI_MULTI("[WIFIM] Connect failed\n");
-
-    // Return WiFi connect failed
-    return WL_CONNECT_FAILED;
-  }
-
-
-
-  DEBUG_WIFI_MULTI("[WIFIM] Connect timeout\n");
-
-  return status;
-}
-
-/**
- * @brief Constructor
- */
-WiFiMultiMY::WiFiMultiMY() : _firstRun(true)
-{
-}
-
-/**
- * @brief Destructor
- */
-WiFiMultiMY::~WiFiMultiMY()
-{
-    // Cleanup memory
-  APlistClean();
-}
-
-/**
- * @brief Add Access Point
- * @param ssid
- *      WiFi SSID char array, max 32 characters + NULL character
- * @param passphrase
- *      WiFi password char array, max 63 characters + NULL character
- * @retval true
- *      Success
- * @retval false
- *      Failure
- */
-bool WiFiMultiMY::addAP(const char* ssid, const char* passphrase)
-{
-  return APlistAdd(ssid, passphrase);
-}
-
-/**
- * @brief Remove all Access Points from list
- */
-void WiFiMultiMY::cleanAPlist(void)
-{
-  APlistClean();
-}
-
-/**
- * @brief Check if Access Point exists in list
- * @param ssid
- *      WiFi SSID
- * @param passphrase
- *      WiFi Password
- * @retval true
- *      Success
- * @retval false
- *      Failure
- */
-bool WiFiMultiMY::existsAP(const char* ssid, const char* passphrase)
-{
-  return APlistExists(ssid, passphrase);
-}
-
-/**
- * @brief Keep WiFi connected to Access Point with strongest WiFi signal (RSSI)
- * @param connectTimeoutMs
- *      Timeout in ms per WiFi connection (excluding fixed 5 seconds scan timeout)
- * @return
- *      WiFi status
- */
-wl_status_t WiFiMultiMY::run(uint32_t connectTimeoutMs)
-{
-  int8_t scanResult;
-  wl_status_t status;
-
-  // Fast connect to previous WiFi on startup
-  if (_firstRun) {
-    _firstRun = false;
-
-    WiFi.mode(WIFI_STA);
-    delay(50);
-    
-    // Check if previous WiFi connection saved
-    if (strlen(WiFi.SSID().c_str())) {
-      DEBUG_WIFI_MULTI("[WIFIM] Connecting saved WiFi\n");
-
-      // Connect to previous saved WiFi
-      WiFi.begin();
-
-      // Wait for status change
-      status = waitWiFiConnect(connectTimeoutMs);
+  void reset_order() {
+    for (byte i = 0; i < wifi_cnt; ++i) {
+      wifi_cfg[i].sort = -1;
     }
   }
-  // Check connection state
-  status = WiFi.status();
-  if (status == WL_CONNECTED) {
-      // Already connected
-    return status;
+
+  bool isConfiguredNetwork(int index_in_search, int sort_index) {
+    String ssid = WiFi.SSID(index_in_search);
+    to_debug(2, "Found network:", ssid);
+    for (byte i = 0; i < wifi_cnt; ++i) {
+      if (ssid.equals(wifi_cfg[i].ssid)) {
+        wifi_cfg[i].sort = sort_index;
+        int32_t rssi;
+        uint8_t encType;
+        uint8_t* bssid;
+        int32_t channel;
+        bool hidden;
+        
+        // Get network information
+        #ifdef ESP32
+            WiFi.getNetworkInfo(index_in_search, ssid, encType, rssi, bssid, channel);
+        #else
+            WiFi.getNetworkInfo(index_in_search, ssid, encType, rssi, bssid, channel, hidden);
+        #endif
+        wifi_cfg[i].channel = channel;
+        wifi_cfg[i].bssid = WiFi.BSSIDstr(index_in_search);
+        // to_debug(2, "RSSI:", rssi);
+        // to_debug(2, "Channel:", channel);
+        // to_debug(2, "BSSID:", wifi_cfg[i].bssid);
+        return true;
+      }
+    }
+    return false;
   }
 
-  // Start WiFi scan
-  scanResult = startScan();
-  if (scanResult < 0) {
-      // No WiFi scan results
-    return WL_NO_SSID_AVAIL;
-  }
+  bool connectToNextNetwork() {
+    currentNetworkIndex++;
+    lastTime = millis() + WIFI_CONNECT_TIMEOUT;
 
-  // Try to connect to multiple WiFi's with strongest signal (RSSI)
-  status = connectWiFiMulti(connectTimeoutMs);
+    if (WiFi.status() == WL_CONNECTED){
+      to_debug(2, "WiFi connected. not need connect to next network");
+      return true;
+    }
 
-  if (status != WL_CONNECTED){
+    for(byte i = 0; i < wifi_cnt; ++i) {
+      if (wifi_cfg[i].sort == currentNetworkIndex) {
+        // connectToNetwork(wifi_cfg[i].ssid, wifi_cfg[i].password);
+        WiFi.disconnect();
+        WiFi.begin(wifi_cfg[i].ssid, wifi_cfg[i].password, wifi_cfg[i].channel);
+        to_debug(2, "Start connecting to ", wifi_cfg[i].ssid);
+        WiFi.status();
+        return true;
+      }
+    }
+    to_debug(2, "No more networks to connect to.");
+    WiFi.softAPdisconnect();
+    WiFi.disconnect();
     WiFi.mode(WIFI_OFF);
-    _firstRun = true;
-  }
-
-  return status;
-}
-
-/**
- * @brief Start WiFi scan
- * @retval >0
- *      Number of detected WiFi SSID's
- * @retval 0
- *      No WiFi connections found
- * @retval -2
- *      WiFi scan failed
- */
-int8_t WiFiMultiMY::startScan()
-{
-#ifdef WIFI_POWER
-  set_wifi_power(WIFI_POWER);
-#else
-  set_wifi_power(80);
-#endif
-  int8_t scanResult;
-  DEBUG_WIFI_MULTI("[WIFIM] Start scan\n");
-
-  // Clean previous scan
-  WiFi.scanDelete();
-
-  // Remove previous WiFi SSID/password
-  WiFi.disconnect();
-
-  // Start wifi scan in async mode
-  WiFi.scanNetworks(true);
-    // Set WiFi scan timeout
-  auto startTime = millis() + WIFI_SCAN_TIMEOUT_MS;
-    // Wait for WiFi scan change or timeout
-  do {
-      // Refresh watchdog
-    delay(0);
-
-    // Check scan timeout which may occur when scan does not report completion
-    if (startTime < millis()) {
-      DEBUG_WIFI_MULTI("[WIFIM] Scan timeout\n");
-      return WIFI_SCAN_FAILED;
-    }
-
-    // Get scan result
-    scanResult = WiFi.scanComplete();
-  } while (scanResult < 0);
-    // Print WiFi scan result
-  printWiFiScan();
-    // Return (positive) number of detected WiFi networks
-  return scanResult;
-}
-
-/**
- * @brief Connect to multiple WiFi's
- * @param connectTimeoutMs
- *      WiFi connect timeout in ms
- * @return
- *      WiFi connection status
- */
-wl_status_t WiFiMultiMY::connectWiFiMulti(uint32_t connectTimeoutMs)
-{
-  int8_t scanResult;
-  String ssid;
-  int32_t rssi;
-  uint8_t encType;
-  uint8_t* bssid;
-  int32_t channel;
-  bool hidden;
-
-  // Get scan results
-  scanResult = WiFi.scanComplete();
-
-  // Find known WiFi networks
-  uint8_t known[_APlist.size()];
-  uint8_t numNetworks = 0;
-  for (int8_t i = 0; i < scanResult; i++) {
-      // Get network information
-#ifdef ESP32
-    WiFi.getNetworkInfo(i, ssid, encType, rssi, bssid, channel);
-#else
-    WiFi.getNetworkInfo(i, ssid, encType, rssi, bssid, channel, hidden);
-#endif
-
-
-    // Check if the WiFi network contains an entry in AP list
-    for (auto entry : _APlist) {
-        // Check SSID
-      if (ssid == entry.ssid) {
-          // Known network
-        known[numNetworks++] = i;
-      }
-    }
-  }
-
-  // Sort WiFi networks by RSSI
-  for (int i = 0; i < numNetworks; i++) {
-    for (int j = i + 1; j < numNetworks; j++) {
-      if (WiFi.RSSI(known[j]) > WiFi.RSSI(known[i])) {
-        int8_t tmp;
-
-        // Swap indices
-        tmp = known[i];
-        known[i] = known[j];
-        known[j] = tmp;
-      }
-    }
-  }
-
-  // Print sorted indices
-  DEBUG_WIFI_MULTI("[WIFIM] Sorted indices: ");
-  for (int8_t i = 0; i < numNetworks; i++) {
-    DEBUG_WIFI_MULTI("%d ", known[i]);
-  }
-  DEBUG_WIFI_MULTI("\n");
-
-  // Create indices for AP connection failures
-  uint8_t connectSkipIndex[_APlist.size()];
-  memset(connectSkipIndex, 0, sizeof(connectSkipIndex));
-
-  // Connect to known WiFi AP's sorted by RSSI
-  for (int8_t i = 0; i < numNetworks; i++) {
-      // Get network information
-#ifdef ESP32
-    WiFi.getNetworkInfo(i, ssid, encType, rssi, bssid, channel);
-#else
-    WiFi.getNetworkInfo(i, ssid, encType, rssi, bssid, channel, hidden);
-#endif
-
-
-    for (uint8_t j = 0; j < _APlist.size(); j++) {
-      auto& entry = _APlist[j];
-
-      // Check SSID
-      if (ssid == entry.ssid) {
-        DEBUG_WIFI_MULTI("[WIFIM] Connecting %s\n", ssid);
-
-#ifdef WIFI_POWER
-        set_wifi_power(WIFI_POWER);
-#else
-/*
-Отличные показатели: от -35 до -50 дБм
-Хорошие показатели: от -50 до -65 дБм
-Удовлетворительные показатели: от -65 до -75 дБм
-Плохие показатели: от -75 до -85 дБм
-Неприемлемые значения: от -85 до -100 дБм
-*/
-        if (rssi < 85)
-          set_wifi_power(25);
-        else if (rssi < 75)
-          set_wifi_power(40);
-        else if (rssi < 65)
-          set_wifi_power(55);
-        else if (rssi < 50)
-          set_wifi_power(70);
-        else
-          set_wifi_power(80);
-#endif
-
-        // Connect to WiFi
-#ifdef ESP32
-        WiFi.begin(entry.ssid, entry.passphrase, channel, bssid);
-#else
-        WiFi.begin(ssid, entry.passphrase, channel, bssid);
-#endif
-
-
-        // Wait for status change
-        if (waitWiFiConnect(connectTimeoutMs) == WL_CONNECTED) {
-          return WL_CONNECTED;
-        }
-        // Failed to connect, skip for hidden SSID connects
-        connectSkipIndex[j] = true;
-      }
-    }
-  }
-
-  // Try to connect to hidden AP's which are not reported by WiFi scan
-  for (uint8_t i = 0; i < _APlist.size(); i++) {
-    auto& entry = _APlist[i];
-
-    if (!connectSkipIndex[i]) {
-      DEBUG_WIFI_MULTI("[WIFIM] Try hidden connect %s\n", entry.ssid);
-
-      WiFi.begin(entry.ssid, entry.passphrase);
-
-      // Wait for status change
-      if (waitWiFiConnect(connectTimeoutMs) == WL_CONNECTED) {
-        return WL_CONNECTED;
-      }
-    }
-  }
-
-  DEBUG_WIFI_MULTI("[WIFIM] Could not connect\n", ssid);
-
-  // Could not connect to any WiFi network
-  return WL_CONNECT_FAILED;
-}
-
-// ##################################################################################
-
-/**
- * @brief Add WiFi connection to internal AP list
- * @param ssid
- *      WiFi SSID
- * @param passphrase
- *      WiFi Password
- * @retval true
- *      Success
- * @retval false
- *      Failure
- */
-bool WiFiMultiMY::APlistAdd(const char* ssid, const char* passphrase)
-{
-  WifiAPEntry newAP;
-
-  if (!ssid || (*ssid == 0x00) || (strlen(ssid) > 32)) {
-      // Fail SSID too long or missing!
-    DEBUG_WIFI_MULTI("[WIFIM][APlistAdd] No ssid or ssid too long\n");
+    Serial.println();
+    currentNetworkIndex = -1;
     return false;
   }
 
-  // For passphrase, max is 63 ascii + null. For psk, 64hex + null.
-  if (passphrase && (strlen(passphrase) > 64)) {
-      // fail passphrase too long!
-    DEBUG_WIFI_MULTI("[WIFIM][APlistAdd] Passphrase too long\n");
-    return false;
+  void setWiFiPower(int signalStrength) {
+    int32_t powerLevel = map(signalStrength, -35, -100, 82, 15);
+    powerLevel = max(powerLevel, 15);
+    powerLevel = min(powerLevel, 82);
+    set_wifi_power(powerLevel);
+    to_debug(2, "WiFi power level set to:", powerLevel);
   }
 
-  if (APlistExists(ssid, passphrase)) {
-    DEBUG_WIFI_MULTI("[WIFIM][APlistAdd] SSID: %s already exists\n", ssid);
-    return true;
+  void onStationModeConnected() {
+    to_debug(2, "Connected to ", WiFi.SSID());
+    to_debug(2, "RSSI: ", WiFi.RSSI());
+    pub_value("lwifi", WiFi.SSID());
+    config.ssid = WiFi.SSID();
   }
 
-  newAP.ssid = strdup(ssid);
+  // Start NTP only after IP network is connected
+  void onStationModeGotIP() {
+    config.my_ip = IpAddress2String(WiFi.localIP());
+    config.mac = GetMacAddress();
 
-  if (!newAP.ssid) {
-    DEBUG_WIFI_MULTI("[WIFIM][APlistAdd] Fail newAP.ssid == 0\n");
-    return false;
+    to_debug(3, "IP address:", config.my_ip);
+    to_debug(2, "MAC address:", config.mac);
+    to_debug(2, "Gateway:", IpAddress2String(WiFi.gatewayIP()));
+    to_debug(2, "DNS:", IpAddress2String(WiFi.dnsIP()));
+    to_debug(2, "Netmask:", IpAddress2String(WiFi.subnetMask()));
+    to_debug(2, "Hostname:", WiFi.getHostname());
+    to_debug(2, "AutoConnect:", WiFi.getAutoConnect() ? "true" : "false");
+    to_debug(2, "AutoReconnect:", WiFi.getAutoReconnect() ? "true" : "false");
+    to_debug(2, "Channel:", WiFi.channel());
+
+    pub_value("lip", config.my_ip);
+
+    //digitalWrite (ONBOARDLED, LOW); // Turn on LED
+    wifiIsConnected = true;
+
+    //timeClient.begin();
+    //timer3.start();
+    //timeSync();
+    //timer3.interval(2000);
   }
 
-  if (passphrase) {
-    newAP.passphrase = strdup(passphrase);
-  }
-  else {
-    newAP.passphrase = strdup("");
-  }
+  // Manage network disconnection
+  void onStationModeDisconnected(int net_id) {
+    // to_debug(3, "Disconnected from SSID: ", event.ssid.c_str ());
+    // to_debug(3, "Reason: ", event.reason);
+    //digitalWrite (ONBOARDLED, HIGH); // Turn off LED
+    to_debug(3, "Disconnected from SSID", WiFi.SSID());
 
-  if (!newAP.passphrase) {
-    DEBUG_WIFI_MULTI("[WIFIM][APlistAdd] Fail newAP.passphrase == 0\n");
-    free(newAP.ssid);
-    return false;
-  }
+    wifiIsConnected = false;
+    pub_value("lwifi", " ");
+    pub_value("lip", " ");
 
-  _APlist.push_back(newAP);
-  DEBUG_WIFI_MULTI("[WIFIM][APlistAdd] Add SSID: %s\n", newAP.ssid);
-  return true;
-}
-
-/**
- * @brief Check if AP exists in list
- * @param ssid
- *      WiFi SSID
- * @param passphrase
- *      WiFi Password
- * @return
- */
-bool WiFiMultiMY::APlistExists(const char* ssid, const char* passphrase)
-{
-  if (!ssid || (*ssid == 0x00) || (strlen(ssid) > 32)) {
-      // Fail SSID too long or missing
-    DEBUG_WIFI_MULTI("[WIFIM][APlistExists] No ssid or ssid too long\n");
-    return false;
+    config.my_ip = "";
+    config.ssid = "";
+    //NTP.stop(); // NTP sync can be disabled to avoid sync errors
+    //WiFi.reconnect ();
+    //timer3.stop();
   }
 
-  for (auto entry : _APlist) {
-    if (!strcmp(entry.ssid, ssid)) {
-      if (!passphrase) {
-        if (!strcmp(entry.passphrase, "")) {
-          return true;
-        }
-      }
-      else {
-        if (!strcmp(entry.passphrase, passphrase)) {
-          return true;
-        }
-      }
-    }
-  }
-  return false;
-}
-
-/**
- * @brief Remove all AP's from list
- */
-void WiFiMultiMY::APlistClean(void)
-{
-    // Remove all entries from APlist
-  for (auto entry : _APlist) {
-    if (entry.ssid) {
-      free(entry.ssid);
-    }
-    if (entry.passphrase) {
-      free(entry.passphrase);
-    }
-  }
-
-  _APlist.clear();
-}
-
-/**
- * @brief Print WiFi scan results
- * @details
- *      Macro DEBUG_ESP_WIFI and DEBUG_ESP_PORT must be configured
- */
-void WiFiMultiMY::printWiFiScan()
-{
-#ifdef DEBUG_ESP_WIFI
-  String ssid;
-  int32_t rssi;
-  uint8_t encryptionType;
-  uint8_t* bssid;
-  int32_t channel;
-  bool hidden;
-  int8_t scanResult;
-
-  scanResult = WiFi.scanComplete();
-
-  DEBUG_WIFI_MULTI("[WIFIM] %d networks found:\n", scanResult);
-
-  // Print unsorted scan results
-  for (int8_t i = 0; i < scanResult; i++) {
-    bool known = false;
-
-    WiFi.getNetworkInfo(i, ssid, encryptionType, rssi, bssid, channel, hidden);
-
-    for (auto entry : _APlist) {
-      if (ssid == entry.ssid) {
-          // SSID match
-        known = true;
-      }
-    }
-
-    if (known) {
-      DEBUG_WIFI_MULTI(" --->");
-    }
-    else {
-      DEBUG_WIFI_MULTI("     ");
-    }
-
-    DEBUG_WIFI_MULTI(" %d: [CH %02d] [%02X:%02X:%02X:%02X:%02X:%02X] %ddBm %c %s\n",
-      i,
-      channel,
-      bssid[0], bssid[1], bssid[2],
-      bssid[3], bssid[4], bssid[5],
-      rssi,
-      (encryptionType == ENC_TYPE_NONE) ? ' ' : '*',
-      ssid.c_str());
-    delay(0);
-  }
-#endif
-}
+};

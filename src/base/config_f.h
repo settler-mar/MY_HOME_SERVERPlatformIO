@@ -207,9 +207,6 @@ void loadConfigWIFI() {
       else {
         wifi_cfg[wifi_cnt].ssid = configJSON["ssid"].as<String>();
         wifi_cfg[wifi_cnt].password = configJSON["password"].as<String>();
-        if (!debug_mode) {
-          wifiMulti.addAP(StringToChar(wifi_cfg[wifi_cnt].ssid), StringToChar(wifi_cfg[wifi_cnt].password));
-        }
         wifi_cnt++;
       }
     }

@@ -1,4 +1,4 @@
-#define VERSION "3.5.0"
+#define VERSION "3.5.2"
 #define FR_NAME "MHOME"
 
 //период кратности для опроса датчиков (раз в секунду)
@@ -9,10 +9,6 @@
 //Скорость uart
 #ifndef UART_SPEAD
 #define UART_SPEAD 115200
-#endif
-
-#ifndef WIFI_MAX_TRY
-#define WIFI_MAX_TRY 60
 #endif
 
 #ifndef CONFIG_FILE
@@ -48,12 +44,6 @@ struct Config_srtuct {
 #ifdef ESP_auth_def
 String auth_ip = "";
 #endif
-
-struct Config_wifi {
-  String ssid;
-  String password;
-} wifi_cfg[10];
-byte wifi_cnt;
 
 void main_config();
 

@@ -1,8 +1,9 @@
 #ifndef NET_HELPER
 #define NET_HELPER
 
-byte WIFI_conetcion_error = 0;
-bool wifiIsConnected = false;
+
+#include "base/WiFiMultiMY.h"
+WiFiMultiMY wifiMulti;
 
 String printEncryptionType(int thisType) {
   // read the encryption type and print out the name:
@@ -64,107 +65,6 @@ void handle_wifi_scan() {
   server.send(200, "application/json", root);
 }
 
-void onSTAConnected() {
-  to_debug(2, "Connected to ", WiFi.SSID());
-  pub_value("lwifi", WiFi.SSID());
-  config.ssid = WiFi.SSID();
-}
-
-// Start NTP only after IP network is connected
-void onSTAGotIP() {
-  config.my_ip = IpAddress2String(WiFi.localIP());
-  config.mac = GetMacAddress();
-
-  to_debug(3, "IP address:", config.my_ip);
-  to_debug(2, "MAC address:", config.mac);
-
-  pub_value("lip", config.my_ip);
-
-  //digitalWrite (ONBOARDLED, LOW); // Turn on LED
-  wifiIsConnected = true;
-
-  //timeClient.begin();
-  //timer3.start();
-  //timeSync();
-  //timer3.interval(2000);
-}
-
-// Manage network disconnection
-void onSTADisconnected() {
-  //to_debug(3, "Disconnected from SSID: ", event_info.ssid.c_str ());
-  //to_debug(3, "Reason: ", event_info.reason);
-  //digitalWrite (ONBOARDLED, HIGH); // Turn off LED
-
-  wifiIsConnected = false;
-  pub_value("lwifi", " ");
-  pub_value("lip", " ");
-
-  config.my_ip = "";
-  config.ssid = "";
-  //NTP.stop(); // NTP sync can be disabled to avoid sync errors
-  //WiFi.reconnect ();
-  //timer3.stop();
-}
-
-void WiFi_STA_test() {
-  boolean st = (wifiMulti.run() == WL_CONNECTED);
-  if (st != wifiIsConnected) {
-    ETS_GPIO_INTR_DISABLE();
-    if (st) {
-      onSTAConnected();
-      onSTAGotIP();
-    }
-    else {
-      onSTADisconnected();
-    }
-    wifiIsConnected = st;
-    ETS_GPIO_INTR_ENABLE();
-  };
-}
-
-void WiFi_STA_begin() {
-  to_debug(2, "WiFi", "STA begin");
-  WiFi.mode(WIFI_STA);
-  to_debug(1);
-
-  //WiFi.onStationModeGotIP (onSTAGotIP);// As soon WiFi is connected, start NTP Client
-  //WiFi.onStationModeDisconnected (onSTADisconnected);
-  //WiFi.onStationModeConnected (onSTAConnected);
-
-  //WiFi.begin ( StringToChar(ssid), StringToChar(pass));
-  WiFi_STA_test();
-
-  //to_debug( 2,"Connected to ",ssid);
-  //to_debug( 1,"Password",pass);
-}
-
-void WiFi_AP_begin() {
-  //wifiMulti.addAP(wifi_ssid, wifi_password);
-  WiFi.mode(WIFI_AP);
-  // Wait for connection
-  to_debug(3, "Start WIFI Access Point");
-  //WiFi.begin ( StringToChar(ssid), StringToChar(pass));
-
-  IPAddress local_IP(192, 168, 4, 1);
-  IPAddress subnet(255, 255, 255, 0);
-  WiFi.softAPConfig(local_IP, local_IP, subnet);
-
-  // Set these to your desired credentials.
-  const char* ssid = wifi_ssid;
-  const char* password = wifi_password;
-
-  if (!WiFi.softAP(ssid, password)) {
-    to_debug(3, "Failed stert WIFI");
-  }
-
-  config.my_ip = IpAddress2String(WiFi.softAPIP());
-  config.ssid = wifi_ssid;
-  to_debug(2, "SSID ", wifi_ssid);
-  to_debug(1, "Password", wifi_password);
-  to_debug(1, "IP", WiFi.softAPIP());
-  pub_value("lwifi", wifi_ssid);
-  pub_value("lip", config.my_ip);
-}
 
 bool downloadFile(String url, String save_to) {
   //Serial.println("[HTTP] Start download " + url + " >> " + save_to);

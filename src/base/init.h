@@ -17,9 +17,6 @@
 #define uint64 uint64_t
 
 #define set_wifi_power esp_wifi_set_max_tx_power
-// From v1.1.0
-#include "base/WiFiMultiMY.h"
-WiFiMultiMY wifiMulti;
 
 String getChipId() {
   uint32_t chipId = 0;
@@ -98,8 +95,6 @@ String getChipId() {
 //#define ESP.getFlashChipRealSize() ESP.getFlashChipRealSize()
 
 #define set_wifi_power system_phy_set_max_tpw
-#include "WiFiMultiMY.h"
-WiFiMultiMY wifiMulti;
 
 #include "LittleFS.h"
 #define FS_Name "LittleFS"

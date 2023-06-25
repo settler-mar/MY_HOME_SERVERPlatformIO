@@ -1,6 +1,9 @@
 #define VCC 3.3
 #define wifi_ota //Нет файла
 #define wifi_update
+#define WIFI_SCAN_TIMEOUT 10000
+#define WIFI_CONNECT_TIMEOUT 5500
+#define WIFI_STATUS_LED 16
 // #define WIFI_POWER 45 /* мощность wifi 1 to 82. При большом значении могут быть проблемы с конектом. Если не задать то будет автоматически выставлятся от уровня сигнала*/
 //#define WEB_REBOOT
 #define WEB_DEBUG
@@ -14,6 +17,7 @@
 
 #define SoftwareSerialPortPins0 (12, 14) 
 #define SoftwareSerial0 sserial0 
+
 
 // ARDUHAL_LOG_LEVEL = 0-5
 #define ARDUHAL_LOG_LEVEL 5 
@@ -50,7 +54,7 @@
 //Протаколы
 // #define MQTT_CLIENT //+
 //#define NARODMON_CLIENT //+
-#define MODULE2MODULE
+// #define MODULE2MODULE
 
 #ifndef CONFIG_FILE
 // #define PID_NAME {"Kotel PID"}
@@ -80,6 +84,17 @@
 // #define BTN_MIN_INTERVAL 2
 // #define BUTTON_CTRL {"BTN"}
 // #define BUTTON_LONG {"BTN LONG"}
+
+// счетчик импульсов
+// mode:
+// LOW - по ризкому укровню
+// HIGH - по высокому уровню
+// CHANGE - по любому изменению
+// FALLING - по падению
+// RISING - по нарастанию
+// #define COUNTER_PINS {5,18}
+// #define COUNTER_MODE {CHANGE, CHANGE}
+// #define COUNTER_NAME {"in","out"}
 
 // 1 - SI4703
 // 2 - TEA5767
@@ -158,9 +173,9 @@
 // 0 - HDC1080 3.3v. 0x40
 // 1 - HT21/SI7021 0x40
 // 2 - AHT(AHT10/AHT15/AHT20/AHT21/AHT25/AM2301B/AM2311B) 0x38/0x39
-#define AIR_TH_MODE 2
+// #define AIR_TH_MODE 2
 // #define AIR_TH_ADDR
-#define AIR_TH_NAME "AIR TH*"
+// #define AIR_TH_NAME "AIR TH*"
 
 
 //влажности и температуры
@@ -174,13 +189,24 @@
 //  DHT21     // DHT 21 (AM2301)
 
 // ENS160 - качество воздух: Index (1-5); Total Volatile Organic Compounds; CO2 concentration
-#define ENS160_ADDR 0x53
-#define ENS160_NAME "ENS160*"/**/
+// #define ENS160_ADDR 0x53
+// #define ENS160_NAME "ENS160"/**/
 
 // GP2Y10 - загрязнение воздуха, определяя концентрацию пыли в окружающей среде 
+/*
+Критерии загрязнённости воздуха микрочастицами пыли
+Значения индекса AQI	Концентрация частиц PM2.5	Качество воздуха
+0–50	0–12,0	Хорошее
+51–100	12,1–35,4	Умеренное
+101–150	35,5–55,4	Нездоровое для чувствительных групп
+151–200	55,5–150,4	Нездоровое
+201–300	150,5–250,4	Очень нездоровое
+301–500	250,5–500	Опасное
+*/
 #define GP2Y10_PINS_ANALOG A0
-#define GP2Y10_PINS_LED D3
-#define GP2Y10_NAME "AHT21"/**/
+#define GP2Y10_PINS_LED 0
+// #define GP2Y10_NAME "GP2Y10*"/**/
+
 
 // #define ONE_WIRE_PORT { D3 }
 //#define ONE_WIRE_NAME {"ONE WIRE"}/**/

@@ -10,7 +10,6 @@
 #include "Ticker.h"
 
 #include "../config.h"
-
 #include "base/pre.h"
 
 #include "base/base_module_pre.h"
@@ -20,6 +19,7 @@
 #include "base/helpers.h"
 #include "base/local_tasks.h"
 #include "base/debuger.h"
+
 
 uint16_t last_sec, last_sec2, t_sec;
 
@@ -121,6 +121,10 @@ SoftwareSerial SoftwareSerial0 SoftwareSerialPortPins0;
 #include "module/analog.h"
 #endif
 
+#ifdef COUNTER_PINS
+#include "module/counter.h"
+#endif
+
 #ifdef SERVO_PINS
 #include "module/servo.h"
 #endif
@@ -145,6 +149,10 @@ SoftwareSerial SoftwareSerial0 SoftwareSerialPortPins0;
 
 #ifdef ENS160_ADDR
 #include "module/ENS160.h"
+#endif
+
+#ifdef GP2Y10_PINS_ANALOG
+#include "module/GP2Y10.h"
 #endif
 
 #ifdef ENCODER
@@ -307,6 +315,10 @@ void initModel() {
   AnalogModel_init();
 #endif
 
+#ifdef COUNTER_PINS
+  CounterModel_init();
+#endif
+
 #ifdef SERVO_PINS
   ServoModel_init();
 #endif
@@ -345,6 +357,10 @@ void initModel() {
 
 #ifdef ENS160_ADDR
   ENS160_Model_init();
+#endif
+
+#ifdef GP2Y10_PINS_ANALOG
+  GP2Y10_Model_init();
 #endif
 
 #ifdef DHT_PIN
@@ -573,20 +589,18 @@ void setup() {
 #endif
 
   if (debug_mode) {
-    WiFi_AP_begin();
-
+    wifiMulti.set_mode(WIFI_AP);
     //printFiles();
-
-#ifdef NOT_DEVISE_ON_DEBUG
-    return;
-#endif
+    #ifdef NOT_DEVISE_ON_DEBUG
+        return;
+    #endif
   }
   else {
-    WiFi_STA_begin();
+    wifiMulti.set_mode(WIFI_STA);
   }
 
-  to_debug(3, "server start");
   server_init();
+  to_debug(3, "server start");
 
 #ifdef Multicast
   mDNS_init();
@@ -642,7 +656,7 @@ void loopDo() {
 #ifdef TWO_CORE
 
 #else
-  WiFi_STA_test();
+  wifiMulti.run();
 #endif
   renderModel(_firstModel);
 }
@@ -727,7 +741,7 @@ void loopMain() {
 
 void loop() {
 #ifdef TWO_CORE
-  WiFi_STA_test();
+  wifiMulti.run();
   // vTaskDelete(NULL); // отключает loop
   delay(5000);
 #else
