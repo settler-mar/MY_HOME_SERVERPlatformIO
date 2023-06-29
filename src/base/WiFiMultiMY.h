@@ -7,6 +7,10 @@
 #define WIFI_CONNECT_TIMEOUT WIFI_SCAN_TIMEOUT * 2
 #endif
 
+#ifdef ESP32
+#define WiFiMode WiFiMode_t
+#endif
+
 bool wifiIsConnected = false;
 
 struct Config_wifi {
@@ -44,6 +48,7 @@ public:
 
   void set_mode(WiFiMode newMode) {
     mode = newMode;
+    WiFi.mode(mode);
     if (mode == WIFI_AP) {
       to_debug(3, "Start WIFI Access Point");
       //WiFi.begin ( StringToChar(ssid), StringToChar(pass));

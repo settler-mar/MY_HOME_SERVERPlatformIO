@@ -68,7 +68,7 @@
 // #define PROGRESS_BAR_NAME {"Progressbar"}
 
 //Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия
-// #define RESENDER {"Resender"}
+#define RESENDER {"Resender"}
 
 // связывает json и отдельные адреса
 // #define JSON_PARSER {"JSON" }
@@ -77,8 +77,8 @@
 // #define CRONE_NAME "CRONE"
 
 // модуль для логирования локальных переменных
-// #define LOGS "LOGS"
-// #define MAX_LOGS_TASK 50
+#define LOGS "LOGS"
+#define MAX_LOGS_TASK 50
 
 //Управление кнопками
 // #define BTN_MIN_INTERVAL 2
@@ -92,9 +92,9 @@
 // CHANGE - по любому изменению
 // FALLING - по падению
 // RISING - по нарастанию
-// #define COUNTER_PINS {5,18}
-// #define COUNTER_MODE {CHANGE, CHANGE}
-// #define COUNTER_NAME {"in","out"}
+#define COUNTER_PINS {5,18}
+#define COUNTER_MODE {CHANGE, CHANGE}
+#define COUNTER_NAME {"in","out"}
 
 // 1 - SI4703
 // 2 - TEA5767
@@ -104,20 +104,13 @@
 // #define TM1637_PINS {{12,14}}
 // #define TM1637_NAME {"TM1637"}/**/
 
-// #define ANALOG_PINS  { A0, A6}
-// #define ANALOG_NAME {"А0","А1"}/**/
+#define ANALOG_PINS  { A5, A6, A7}
+#define ANALOG_NAME {"T","TDS in","TDS out"}/**/
+// https://wiki.iarduino.ru/page/TDS-EC-i2c/
 // https://www.thinksrs.com/downloads/programs/Therm%20Calc/NTCCalibrator/NTCcalculator.htm
 // https://www.electronicwings.com/arduino/thermistor-interfacing-with-arduino-uno
 // https://www.ametherm.com/blog/thermistor/arduino-and-thermistors
 // https://www.circuitbasics.com/arduino-thermistor-temperature-sensor-tutorial/
-
-// mode:
-// 0 - без конвертации
-// 1 - to U
-// 2 - ADC to U to R to temp
-// 3 - ADC to temp
-
-//#define ANALOG_TO_TEMPERATURE_MODE {2}
 //#define ANALOG_TO_TEMPERATURE_A 3.822592456
 //#define ANALOG_TO_TEMPERATURE_B -1.865400299
 //#define ANALOG_TO_TEMPERATURE_C -9.693597682

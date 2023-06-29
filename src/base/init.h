@@ -1,4 +1,7 @@
 #ifdef ESP32
+#define ANALOG_RESOLUTION 12
+#define ANALOG_MAX 4095
+
 #define CONFIG_DISABLE_HAL_LOCKS 1
 #define ARDUHAL_LOG_LEVEL 0
 #define TWO_CORE
@@ -80,7 +83,8 @@ String getChipId() {
   {               \
   }
 #else
-
+#define ANALOG_RESOLUTION 10
+#define ANALOG_MAX 1023
 #include <ESP8266WiFi.h>
 #include <Wire.h> //для сканера
 

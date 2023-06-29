@@ -1,6 +1,16 @@
+#ifndef ANALOG_RESOLUTION
+#ifdef ESP32
+  #define ANALOG_RESOLUTION 12
+  #define ANALOG_MAX 4095
+#else
+  #define ANALOG_RESOLUTION 10
+  #define ANALOG_MAX 1023
+#endif
+#endif
+
 class AnalogModel : public BaseModule {
 public:
-  AnalogModel(uint8_t p, String name_ = "Analog pin", byte calc_mode_ = 0);
+  AnalogModel(uint8_t p, String name_ = "Analog pin");
   boolean sensor();
   bool config_http(String url);
   void val(JsonDocument& root);
@@ -10,15 +20,16 @@ private:
   bool load();
   bool save();
   bool configJson();
-  String baseJson = "/pages_base/analog.json";
   uint8_t pin;
-  int level = 0;
+  float level = 0;
+  float adc = 0;
+  float val_u = 0;
 
   String mqtt;
   boolean active;
   int interval = 10;
 
-  byte mode;
+  byte mode = 0;
 
 #ifdef ANALOG_TO_TEMPERATURE_A
   float a = ANALOG_TO_TEMPERATURE_A;
@@ -35,11 +46,6 @@ private:
 #else
   float c = 6.535076315;
 #endif
-#ifdef ANALOG_TO_TEMPERATURE_R
-  float r_nom = ANALOG_TO_TEMPERATURE_R;
-#else
-  float r_nom = 10000;
-#endif
 #ifdef ANALOG_TO_TEMPERATURE_R_balast
   float r_bals = ANALOG_TO_TEMPERATURE_R_balast;
 #else
@@ -48,10 +54,79 @@ private:
 };
 
 bool AnalogModel::configJson() {
-  tryLoad("ANALOG page", baseJson, JSON, 2024);
+  tryLoad("ANALOG page", "/pages_base/blank.json", JSON, 2024);
 
   JSON["title"] = name;
   JSON["url"] = "/" + url;
+
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "text";
+    data["title"] = "Analog resolution";
+    data["name"] = "resolution";
+  }
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "text";
+    data["title"] = "Analog max";
+    data["name"] = "max";
+  }
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "text";
+    data["title"] = "Value raw";
+    data["name"] = "adc";
+  }{
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "text";
+    data["title"] = "Value";
+    data["name"] = "val";
+  }{
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "text";
+    data["title"] = "Local adress";
+    data["name"] = "local_name";
+  }{
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "addr_out";
+    data["title"] = "addr";
+    data["name"] = "mqtt";
+  }{
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "input";
+    data["title"] = "Интервал обновления (в секундах. Минимум 3.)";
+    data["name"] = "interval";
+  }{
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "select";
+    data["title"] = "mode";
+    data["name"] = "mode";
+    JsonObject variant = data.createNestedObject("variant");
+    variant["0"] = "Only raw";
+    variant["1"] = "to U = (adc / " + String(ANALOG_MAX) + ") * " + String(VCC);
+    variant["2"] = "to T = 1 / (a + b * ln(R) + c * ln(R)^3)";
+    variant["3"] = "to TDS";
+  }{
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "input";
+    data["title"] = "a";
+    data["name"] = "val_a";
+  }{
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "input";
+    data["title"] = "b";
+    data["name"] = "val_b";
+  }{
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "input";
+    data["title"] = "c";
+    data["name"] = "val_c";
+  }{
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "input";
+    data["title"] = "r_bals";
+    data["name"] = "r_bals";
+  }
 
   configFile = FileFS.open("/pages/" + url + ".json", "w");
   if (!configFile) {
@@ -71,44 +146,35 @@ bool AnalogModel::load() {
     interval = 3;
   active = true;
 
-  if (mode) {
-    if (mode == 1) {
-      loadInt(r_nom, "r_nom", root);
-      loadInt(r_bals, "r_bals", root);
-    }  loadFloat(a, "a", root);
-    loadFloat(b, "b", root);
-    loadFloat(c, "c", root);
-  }
+  loadInt(mode, "mode", root);
+  loadInt(r_bals, "r_bals", root);
+  loadFloat(a, "a", root);
+  loadFloat(b, "b", root);
+  loadFloat(c, "c", root);
 }
 
 bool AnalogModel::save() {
-  DynamicJsonDocument root(1024);
+  DynamicJsonDocument root(2048);
 
   varToDict(mqtt, "mqtt", root);
   varToDict(interval, "interval", root);
 
-  if (mode) {
-    varToDict(a, "a", root);
-    varToDict(b, "b", root);
-    varToDict(c, "c", root);
-    if (mode == 1) {
-      varToDict(r_nom, "r_nom", root);
-      varToDict(r_bals, "r_bals", root);
-    }
-  }
+  varToDict(mode, "mode", root);
+  varToDict(a, "a", root);
+  varToDict(b, "b", root);
+  varToDict(c, "c", root);
+  varToDict(r_bals, "r_bals", root);
 
   trySave("ANALOG save config", "/config/" + url + ".json", root);
   return true;
 }
 
-AnalogModel::AnalogModel(uint8_t p, String name_, byte calc_mode) {
+AnalogModel::AnalogModel(uint8_t p, String name_) {
   name = name_;
   pin = p;
   url = "analog-" + String(pin);
   interval = 3;
   mqtt = "m/home/room1/analog_test";
-
-  mode = calc_mode;
 
   configJson();
 
@@ -125,6 +191,11 @@ bool AnalogModel::config_http(String url_) {
 
   if (server.hasArg("interval")) {
     mqtt = server.arg("mqtt");
+    mode = StringToInt(server.arg("mode"));
+    a = StringToFloat(server.arg("val_a"));
+    b = StringToFloat(server.arg("val_b"));
+    c = StringToFloat(server.arg("val_c"));
+    r_bals = StringToInt(server.arg("r_bals"));
     interval = StringToInt(server.arg("interval"));
     if (interval < MIN_INTERVAL)
       interval = 3;
@@ -133,6 +204,13 @@ bool AnalogModel::config_http(String url_) {
 
   root["mqtt"] = mqtt;
   root["interval"] = interval;
+  root["mode"] = mode;
+  root["val_a"] = a;
+  root["val_b"] = b;
+  root["val_c"] = c;
+  root["r_bals"] = r_bals;
+  root["resolution"] = ANALOG_RESOLUTION;
+  root["max"] = ANALOG_MAX;
 
   if (server.hasArg("interval")) {
     if (!save()) {
@@ -144,6 +222,7 @@ bool AnalogModel::config_http(String url_) {
     }  
 }
 
+  root["adc"] = adc;
   root["val"] = level;
   root["local_name"] = url;
 
@@ -155,32 +234,40 @@ bool AnalogModel::config_http(String url_) {
 
 boolean AnalogModel::sensor() {
   sensor_test(interval);
+  adc = analogRead(pin);
 
-  level = analogRead(pin);
+  if (mode == 0) {
+    level = adc;
+    ModelSetLocalStart(url, level);
+    pub_value(mqtt, level);
+    return true;
+  }
+  ModelSetLocalStart(url + ".adc", adc);
 
-  if (mode > 0) {
-    ModelSetLocalStart(url + ".adc", level);
+  val_u = (adc / ANALOG_MAX) * (VCC - 0.2) + 0.1;
+  if (mode == 1) {
+    level = val_u;
+    ModelSetLocalStart(url, level);
+    pub_value(mqtt, level);
+    return true;
+  }
+  ModelSetLocalStart(url + ".u", val_u);
 
-    if (mode < MIN_INTERVAL) {
-      level = (level * 0.1875) / 1000; //пересчитываем в привычные вольты
-      if (mode == 2) {
-        ModelSetLocalStart(url + ".u", level);
-        level = (((r_bals * 5) / level) - r_bals); //считаем сопротивление
-      }
-    }
+  if (mode == 2){
+    float logR2 = log(r_bals * (VCC / val_u - 1));    
+    level = (1.0 / (a + b*logR2 + c*logR2*logR2*logR2));  // Steinhart and Hart Equation. T  = 1 / {A + B[ln(R)] + C[ln(R)]^3}
+    level =  level - 273.15;
+  }
 
-    if (mode > 1) {
-      if (mode == 3) {
-        ModelSetLocalStart(url + ".r", level);
-      }    float logR2 = log(level);
-      level = (1.0 / (a * 0.001 + b * logR2 * 0.0001 + c * logR2 * logR2 * logR2 * 0.0000001)); //пересчет в температуру
-    }  
-}
-
+  if (mode == 3){
+    level = 66.71 * pow(val_u, 3) - 127.93 * pow(val_u, 2) + 428.7 * val_u;
+    float t = 20.0;
+    float t_coef = 1.0 + 0.02 * (t - 25.0);
+    level = level * t_coef;
+  }
   ModelSetLocalStart(url, level);
-  if (active) {
-    pub_value(mqtt, String(level));
-  }return true;
+  pub_value(mqtt, level);
+  return true;
 }
 
 void AnalogModel::val(JsonDocument& root) {
@@ -190,34 +277,35 @@ void AnalogModel::val(JsonDocument& root) {
   JsonArray array2 = data.createNestedArray("data");
   {
     JsonObject data = array2.createNestedObject();
-    data["code"] = url;
     data["type"] = "in.analog";
+    data["val"] = adc;
     if (mode == 0) {
-      data["val"] = level;
-    }  data["mqtt"] = mqtt;
+      data["code"] = url;
+      data["mqtt"] = mqtt;
+      return;
+    } 
+    data["code"] = url + ".adc";
+  }
+    
+  {
+    JsonObject data = array2.createNestedObject();
+    data["type"] = "in.analog";
+    data["val"] = val_u;
+    if (mode == 1) {
+      data["mqtt"] = mqtt;
+      data["code"] = url;
+      return;
+    } 
+    data["code"] = url + ".u";
   }
 
-  if (mode) {    
-{
-      JsonObject data = array2.createNestedObject();
-      data["code"] = url + ".adc";
-      data["type"] = "in.analog";
-    }  if (mode == 2) {
-      JsonObject data = array2.createNestedObject();
-      data["code"] = url + ".u";
-      data["type"] = "in.analog";
-      data["units"] = "V";
-      data["min"] = 0;
-      data["max"] = 3.3;
-    }  if (mode == 2) {
-      JsonObject data = array2.createNestedObject();
-      data["code"] = url + ".r";
-      data["type"] = "in.analog";
-      data["units"] = "Oh";
-      data["min"] = 0;
-      data["max"] = r_nom;
-    }  
-}
+  {
+    JsonObject data = array2.createNestedObject();
+    data["type"] = "in.analog";
+    data["val"] = level;
+    data["code"] = url;
+    data["mqtt"] = mqtt;
+  }
 }
 
 void AnalogModel_init() {
@@ -225,24 +313,13 @@ void AnalogModel_init() {
 #ifdef ANALOG_NAME
   const String ANALOG_NAME_[] = ANALOG_NAME;
 #endif
-#ifdef ANALOG_TO_TEMPERATURE_MODE
-  const byte mode[] = ANALOG_TO_TEMPERATURE_MODE;
-#endif
 
   int cnt = COUNT(analog_pins);
   for (int i = 0; i < cnt; i++) {
 #ifdef ANALOG_NAME
-#ifdef ANALOG_TO_TEMPERATURE_MODE
-    addModel(new AnalogModel(analog_pins[i], ANALOG_NAME_[i], mode[i]));
-#else
     addModel(new AnalogModel(analog_pins[i], ANALOG_NAME_[i]));
-#endif
-#else
-#ifdef ANALOG_TO_TEMPERATURE_MODE
-    addModel(new AnalogModel(analog_pins[i], "Analog", mode[i]));
 #else
     addModel(new AnalogModel(analog_pins[i]));
-#endif
 #endif
   }
 }

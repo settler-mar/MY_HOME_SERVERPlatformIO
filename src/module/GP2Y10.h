@@ -185,7 +185,7 @@ boolean GP2Y10_Model::sensor() {
   digitalWrite(GP2Y10_PINS_LED,HIGH);
   // delayMicroseconds(9680);
   
-  calcVoltage = voMeasured * 3.3 / 1024;
+  calcVoltage = voMeasured * (VCC - 0.2) / ANALOG_MAX + 0.1;
   if (calcVoltage > 0.6)
     dustDensity = 0.17*calcVoltage-0.1;
   else
