@@ -11,6 +11,7 @@ public:
   bool _isFloatParam(String name);
 
   void loop();
+  void getVal(JsonDocument& root);
 
 private:
   byte mode = 0;
@@ -89,5 +90,16 @@ void RSFadeModel::loop() {
     }
 
     pub_value_t(addr_out, String(values_t));
+    ModelSetLocalStart(url, String(values_t));
   }
+}
+
+void RSFadeModel::getVal(JsonDocument& root) {
+  JsonObject data = root.createNestedObject();
+  data["title"] = name;
+  data["href"] = "/#" + url;
+  data["type"] = "in.analog";
+  data["val"] = values_t;
+  data["code"] = url;
+  data["mqtt"] = addr_out; 
 }

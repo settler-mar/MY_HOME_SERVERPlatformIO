@@ -39,12 +39,12 @@
     {
       "type": "addr_out",
       "title": "addr fot eco2",
-      "name": "mqtt_hum"
+      "name": "mqtt_eco2"
     },
     {
       "type": "addr_out",
       "title": "addr fot tvoc",
-      "name": "mqtt_hum"
+      "name": "mqtt_tvoc"
     },
     {
       "type": "input",

@@ -33,7 +33,7 @@ void setMaxListLen(DynamicJsonDocument& root, int l) {
     if (array[i].containsKey("maxLine")) {
       array[i]["maxLine"] = l;
     }  
-}
+  }
 }
 
 void setParamToInput(DynamicJsonDocument& root, String name, String param, String value) {

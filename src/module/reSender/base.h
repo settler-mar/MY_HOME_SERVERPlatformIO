@@ -15,12 +15,16 @@ public:
   void setParams(String param);
   virtual void _setParams(String param) {};
   byte getIndex() { return index; }String getName() { return name; }
-
+  void setUrl(String _url);
+  
   void dataIn(String addr, String val_s);
+
   virtual void _dataIn(String val_s) {
-    Serial.println("!!!base!!!");
     send(addr_out, val_s);
   };
+
+  virtual void _dataInAll(String addr, String val_s) {};
+
 
   virtual bool _isArrParam(String name) { return false; };
   virtual bool _isIntParam(String name) { return false; };
@@ -31,7 +35,7 @@ public:
   bool isFloatParam(String name);
 
   void send(String addr, String value);
-
+  virtual void getVal(JsonDocument& root) {};
 private:
   ReSenderMod* _next = nullptr;
   byte index = 0;
@@ -47,6 +51,7 @@ private:
 protected:
   String addr = "";
   String addr_out = "";
+  String url = "";
   int delay = 0;
   String val = "";
   String name = "";
@@ -59,6 +64,59 @@ protected:
 #include "formula.h"
 #include "case.h"
 #include "morze.h"
+#include "interrupts.h"
+#include "diferent.h"
+
+#define ReSenderModName {\
+    "transit",\
+    "invert",\
+    "min_max",\
+    "triger",\
+    "fade",\
+    "formula",\
+    "case",\
+    "morze",\
+    "interrupts",\
+    "diferent"\
+}
+
+#define ReSenderModInfo {\
+    "transit    - отправляет на выход то жу что на входе<br>"\
+    "invert     - отправляет на выход инвертированное значение со входа<br>"\
+    "min_max    - ограничивает значение на входе трансформируя его в диапазон на выходе<br>"\
+    "triger     - при попадании входного переключает выходное<br>"\
+    "fade       - плавное изменение значения<br>"\
+    "formula    - преобразование по формуле<br>"\
+    "case       - на основании входного выбирает выходное из списка<br>"\
+    "morze      - на основании входного формирует вкл/выйл заданной длительностью каждого состояния<br>"\
+    "interrupts - отправляет на выход значение при изменении входного<br>"\
+    "diferent   - отправляет разницу между входами<br>"\
+}
+#define ReSenderModConfig {\
+    "empty",\
+    "empty",\
+    "min_max",\
+    "empty",\
+    "fade",\
+    "formula",\
+    "case",\
+    "morze",\
+    "interrupts",\
+    "diferent"\
+}
+
+#define CaseReSenderModule \
+    if (param["type"] == 1) res = new ReSenderMod(addr, i, param["type"]);\
+    elif (param["type"] == 2) res = new RSTrigerModel(addr, i, param["type"]);\
+    elif (param["type"] == 3) res = new RSMinMaxModel(addr, i, param["type"]);\
+    elif (param["type"] == 4) res = new RSTrigerModel(addr, i, param["type"]);\
+    elif (param["type"] == 5) res = new RSFadeModel(addr, i, param["type"]);\
+    elif (param["type"] == 6) res = new RSFormulaModel(addr, i, param["type"]);\
+    elif (param["type"] == 7) res = new RSCaseModel(addr, i, param["type"]);\
+    elif (param["type"] == 8) res = new RSMorzeModel(addr, i, param["type"]);\
+    elif (param["type"] == 9) res = new RSInterruptsModel(addr, i, param["type"]);\
+    elif (param["type"] == 10) res = new RSDiferent(addr, i, param["type"]);\
+    else continue;
 
 ReSenderMod::ReSenderMod(String _addr, byte i, byte _mode) {
   addr = _addr;
@@ -66,6 +124,11 @@ ReSenderMod::ReSenderMod(String _addr, byte i, byte _mode) {
   mode = _mode;
   subscribe_value(addr);
 };
+
+void ReSenderMod::setUrl(String _url) {
+  if (_url != "")
+    url = _url;
+}
 
 void ReSenderMod::setParams(String params) {
   DynamicJsonDocument r(4060);
@@ -132,6 +195,7 @@ bool ReSenderMod::isIntParam(String name) {
 bool ReSenderMod::isFloatParam(String name) { return _isFloatParam(name); };
 
 void ReSenderMod::dataIn(String _addr, String val_s) {
+  _dataInAll(_addr, val_s);
   if (addr != _addr)
     return;
 
@@ -187,4 +251,12 @@ void ReSenderDataIn(ReSenderMod* r, String addr, String val_s) {
     return;
   r->dataIn(addr, val_s);
   ReSenderDataIn(r->next(), addr, val_s);
+}
+
+void ReSenderVal(ReSenderMod* r, JsonDocument& root) {
+  if (not r)
+    return;
+  r->getVal(root);
+  ReSenderVal(r->next(), root);
+  
 }

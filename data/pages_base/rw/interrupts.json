@@ -1,0 +1,95 @@
+{
+  "type": "form",
+  "types": {
+    "test_values": [
+      {
+        "type": "input",
+        "title": "value",
+        "name": "@parent"
+      },
+      {
+        "type": "select",
+        "title": "type",
+        "name": "type",
+        "variant": {
+          "0": "time (seconds)",
+          "1": "count"
+        }
+      }
+    ],
+    "output_values": [
+      {
+        "type": "select",
+        "title": "method",
+        "name": "@parent",
+        "variant":{
+          "0": "none",
+          "1": "absolute",
+          "2": "relative",
+          "3": "fix value"
+        }
+      },
+      {
+        "type":"input",
+        "title": "fix value",
+        "name": "fix_value"
+      }
+    ],
+    "interrupts_vals": [
+      {
+        "type": "addr_in",
+        "title": "addr",
+        "name": "@parent"
+      },
+      {
+        "type": "select",
+        "title": "event mode",
+        "name": "mode",
+        "variant": {
+          "0": "change -> not change",
+          "1": "not change -> change",
+          "2": "not change <-> change"
+        }
+      },
+      {
+        "type": "addr_out",
+        "title": "out",
+        "name": "out"
+      },
+      {
+        "type": "output_values",
+        "title": "fix value",
+        "name": "method"
+      }
+    ]
+  },
+  "data": [
+    {
+      "type": "test_values",
+      "title": "test period",
+      "name": "interval"
+    },
+    {
+      "type": "output_values",
+      "title": "method",
+      "name": "mehod"
+    },
+    {
+      "type": "select",
+      "title": "event mode",
+      "name": "mode",
+      "variant": {
+        "0": "change -> not change",
+        "1": "not change -> change",
+        "2": "not change <-> change"
+      }
+    },
+    {
+      "type": "multiinput",
+      "title": "values",
+      "name": "values",
+      "maxLine": 20,
+      "subtype": "interrupts_vals"
+    }
+  ]
+}

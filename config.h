@@ -92,9 +92,9 @@
 // CHANGE - по любому изменению
 // FALLING - по падению
 // RISING - по нарастанию
-#define COUNTER_PINS {5,18}
-#define COUNTER_MODE {CHANGE, CHANGE}
-#define COUNTER_NAME {"in","out"}
+// #define COUNTER_PINS {5,18}
+// #define COUNTER_MODE {CHANGE, CHANGE}
+// #define COUNTER_NAME {"in","out"}
 
 // 1 - SI4703
 // 2 - TEA5767
@@ -104,8 +104,8 @@
 // #define TM1637_PINS {{12,14}}
 // #define TM1637_NAME {"TM1637"}/**/
 
-#define ANALOG_PINS  { A5, A6, A7}
-#define ANALOG_NAME {"T","TDS in","TDS out"}/**/
+// #define ANALOG_PINS  { A5, A6, A7}
+// #define ANALOG_NAME {"T","TDS in","TDS out"}/**/
 // https://wiki.iarduino.ru/page/TDS-EC-i2c/
 // https://www.thinksrs.com/downloads/programs/Therm%20Calc/NTCCalibrator/NTCcalculator.htm
 // https://www.electronicwings.com/arduino/thermistor-interfacing-with-arduino-uno
@@ -182,8 +182,9 @@
 //  DHT21     // DHT 21 (AM2301)
 
 // ENS160 - качество воздух: Index (1-5); Total Volatile Organic Compounds; CO2 concentration
-// #define ENS160_ADDR 0x53
-// #define ENS160_NAME "ENS160"/**/
+// нужно подключить напряжение 3.3В и Vin(5В)
+#define ENS160_ADDR 0x53
+#define ENS160_NAME "ENS160"/**/
 
 // GP2Y10 - загрязнение воздуха, определяя концентрацию пыли в окружающей среде 
 /*

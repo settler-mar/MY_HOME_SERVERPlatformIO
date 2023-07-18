@@ -8,6 +8,7 @@ public:
   bool config_http(String url);
   void dataIn(String addr, String val_s);
   void loop();
+  void val(JsonDocument& root);
 
 private:
   void configJson();
@@ -17,7 +18,6 @@ private:
   bool config_http_root();
   ReSenderMod* model = nullptr;
 
-  String baseJson = "/pages_base/rewriter.json";
 };
 
 ReSender::ReSender(int i, String name_) {
@@ -38,23 +38,8 @@ void ReSender::init(JsonArray& root) {
   for (JsonVariant param : root) {
     String addr = param["addr"].as<String>();
     ReSenderMod* res;
-    if (param["type"] == 1)
-      res = new ReSenderMod(addr, i, param["type"]);
-    elif(param["type"] == 2)
-      res = new RSInvertModel(addr, i, param["type"]);
-    elif(param["type"] == 3)
-      res = new RSMinMaxModel(addr, i, param["type"]);
-    elif(param["type"] == 4)
-      res = new RSTrigerModel(addr, i, param["type"]);
-    elif(param["type"] == 5)
-      res = new RSFadeModel(addr, i, param["type"]);
-    elif(param["type"] == 6)
-      res = new RSFormulaModel(addr, i, param["type"]);
-    elif(param["type"] == 7)
-      res = new RSCaseModel(addr, i, param["type"]);
-    elif(param["type"] == 8)
-      res = new RSMorzeModel(addr, i, param["type"]);
-    else continue;
+    CaseReSenderModule;
+    res->setUrl(url+ "-" + String(res->getType()) + ":id=" + String(i));
     res->setParams(param["param"]);
 
     if (i == 0) {
@@ -72,7 +57,7 @@ void ReSender::loop() {
 }
 
 void ReSender::load() {
-  DynamicJsonDocument root(5000);
+  DynamicJsonDocument root(10000);
 
   File configFile = FileFS.open("/config/" + url + ".json", "r");
   if (!configFile) {
@@ -117,39 +102,13 @@ bool ReSender::json(String url_) {
   if (!url_.startsWith("/pages/" + url))
     return false;
 
-  String pth = url_.substring(url.length() + 8, url_.length() - 5);
+  byte pth = StringToInt(url_.substring(url.length() + 8, url_.length() - 5));
+  const String NAME_[] = ReSenderModName;
+  const String BASE_PATH_[] = ReSenderModConfig;
 
-  String base_path = "empty";
-  if (pth == "3")
-    base_path = "min_max";
-  if (pth == "5")
-    base_path = "fade";
-  if (pth == "6")
-    base_path = "formula";
-  if (pth == "7")
-    base_path = "case";
-  if (pth == "8")
-    base_path = "morze";
+  DynamicJsonDocument JSON(8000);
 
-  String name = "transit";
-  if (pth == "2")
-    name = "didgi invert";
-  if (pth == "3")
-    name = "min-max";
-  if (pth == "4")
-    name = "triger";
-  if (pth == "5")
-    name = "fade";
-  if (pth == "6")
-    name = "formula (a,b,c,d: x)";
-  if (pth == "7")
-    name = "case";
-  if (pth == "8")
-    name = "morze";
-
-  DynamicJsonDocument JSON(3048);
-
-  File configFile = FileFS.open("/pages_base/rw/" + base_path + ".json", "r");
+  File configFile = FileFS.open("/pages_base/rw/" + BASE_PATH_[pth-1] + ".json", "r");
   if (!configFile) {
     to_debug(3, "Failed to open json file");
     return false;
@@ -174,7 +133,7 @@ bool ReSender::json(String url_) {
   deserializeJson(data, buf2.get());
   configFile.close();
 
-  JSON["title"] = name;
+  JSON["title"] = NAME_[pth-1];
   JSON["url"] = "/" + url + "-" + pth;
 
   setMaxListLen(JSON, maxLineCount);
@@ -182,7 +141,8 @@ bool ReSender::json(String url_) {
   if (JSON.containsKey("data"))
     for (byte i = 0; i < JSON["data"].size(); i++) {
       data.add(JSON["data"][i]);
-    }JSON["data"] = data;
+    }
+    JSON["data"] = data;
 
   /*{
     File configFile = FileFS.open(url_, "w");
@@ -203,6 +163,7 @@ bool ReSender::json(String url_) {
 bool ReSender::config_http(String url_) {
   if (!url_.startsWith("/" + url))
     return false;
+  
 
   if (url_ == "/" + url)
     return config_http_root();
@@ -224,7 +185,8 @@ bool ReSender::config_http(String url_) {
     return false;
 
   if (server.hasArg("type")) {
-    DynamicJsonDocument params(3000);
+    to_debug(3, "resender","new config");
+    DynamicJsonDocument params(5000);
     for (byte i = 0; i < server.args(); i++) {
       String value_t = server.arg(i);
       String name_t = server.argName(i);
@@ -270,6 +232,7 @@ bool ReSender::config_http_root() {
   DynamicJsonDocument root(3000);
 
   if (server.hasArg("id")) {
+    to_debug(3, "resender root","new config");
     byte mode_cnt = 0;
     byte cnt_a = 0;
     byte cnt_c = 0;
@@ -308,10 +271,12 @@ bool ReSender::config_http_root() {
         cnt_c++;
       }
     }
+    Serial.println(cnt_c);
 
     if (data_cnt > mode_cnt) {
       data.remove(mode_cnt);
     }
+    Serial.println(mode_cnt);
 
     init(data);
     if (save()) {
@@ -346,7 +311,7 @@ bool ReSender::config_http_root() {
 }
 
 void ReSender::configJson() {
-  File configFile = FileFS.open(baseJson, "r");
+  File configFile = FileFS.open("/pages_base/blank.json", "r");
   if (!configFile) {
     to_debug(3, "Failed to open json file");
     return;
@@ -362,7 +327,70 @@ void ReSender::configJson() {
   JSON["title"] = name;
   JSON["url"] = "/" + url;
 
-  setMaxListLen(JSON, maxLineCount);
+JsonObject types = JSON.createNestedObject("types");
+  {
+    JsonArray item_type = types.createNestedArray("mode");
+    {
+      {
+        JsonObject item = item_type.createNestedObject();
+        item["type"] = "select";
+        item["name"] = "type";
+
+        JsonObject variant = item.createNestedObject("variant");
+        const String NAME_[] = ReSenderModName;
+        int cnt = COUNT(NAME_);
+        for (int i = 0; i < cnt; i++) {
+          variant[String(i+1)] = NAME_[i];
+        }
+      }
+      {
+        JsonObject item = item_type.createNestedObject();
+        item["type"] = "addr_in";
+        item["title"] = "addr from";
+        item["name"] = "@parent";
+      }
+      {
+        JsonObject item = item_type.createNestedObject();
+        item["type"] = "hidden";
+        item["title"] = "name";
+        item["name"] = "name";
+      }
+      {
+        JsonObject item = item_type.createNestedObject();
+        item["type"] = "href";
+        item["title"] = "";
+        item["name"] = "href";
+        item["description"] = "name";
+      }
+      {
+        JsonObject item = item_type.createNestedObject();
+        item["type"] = "input";
+        item["title"] = "params";
+        item["name"] = "param";
+        item["isJson"] = true;
+      }
+    }
+  }
+  {
+    JsonObject item = JSON["data"].createNestedObject();
+    item["type"] = "hidden";
+    item["name"] = "id";
+  }
+  {
+    JsonObject item = JSON["data"].createNestedObject();
+    item["type"] = "multiinput";
+    item["title"] = "Режимы";
+    item["name"] = "mode";
+    item["maxLine"] = maxLineCount;
+    item["subtype"] = "mode";
+    JsonArray info = item.createNestedArray("info");
+    const String INFO_[] = ReSenderModInfo;
+    int cnt = COUNT(INFO_);
+    for (int i = 0; i < cnt; i++) {
+      info[i] = INFO_[i];
+    }
+  }
+
 
   configFile = FileFS.open("/pages/" + url + ".json", "w");
   if (!configFile) {
@@ -374,6 +402,10 @@ void ReSender::configJson() {
 
 void ReSender::dataIn(String addr, String val_s) {
   ReSenderDataIn(model, addr, val_s);
+}
+
+void ReSender::val(JsonDocument& root) {
+  ReSenderVal(model, root);
 }
 
 void ReSender_Model_init() {

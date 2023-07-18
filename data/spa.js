@@ -132,7 +132,7 @@ var spa_page = (function () {
     var content = document.querySelectorAll('#' + pageName + " .content")[0];
     var parent = content.parentNode;
     var out = "";
-    for (i = 0; i < json.length; i++) {
+    for (let i = 0; i < json.length; i++) {
       var sel = (url == json[i].url ? " class='active'" : "");
       out += "<li" + sel + "><a href='" + json[i].url + "'>" + json[i].title + "</a></li>"
     }
@@ -146,7 +146,7 @@ var spa_page = (function () {
     if (typeof (data) == "object") {
       html = '';
       var nav = document.querySelectorAll(this.nav)[0];
-      for (i = 0; i < data.length; i++) {
+      for (let i = 0; i < data.length; i++) {
         html += "<a href='" + data[i].url + "'>" + data[i].title + "</a>"
       }
       nav.innerHTML = html
@@ -275,7 +275,7 @@ function generateTable(pageName, data, json, echo) {
 
   var input_blk = document.querySelectorAll('#' + pageName + " .content")[0];
   var out = "<thead><tr>";
-  for (i = 0; i < data.length; i++) {
+  for (let i = 0; i < data.length; i++) {
     if (data[i].type == "btn") {
       var btn_f = data[i].fn ? data[i].fn : "";
       out += "<th type='btn' fn='" + btn_f + "'  name='" + (data[i].name || "") + "'>";
@@ -457,9 +457,7 @@ function generateForm(pageName, data, json, source) {
     }
 
     classList = ['label']
-    if (data[i].type == 'mini_form') {
-      classList.push('mini_form_wrap')
-    }
+    if (data[i].type == 'mini_form') classList.push('mini_form_wrap')
 
     out += "<" + baze_tag + " class='" + classList.join(' ') + "'"
     if (data[i].title) out += " text='" + data[i].title + "'"
@@ -503,11 +501,11 @@ function generateForm(pageName, data, json, source) {
       if (!!els) {
         outs = JSON.parse(els.getAttribute('vars'))
       }
-      post = serlise_form(form, outs);
+      post = serialize_form(form, outs);
       // updateForm = false
     } else {
       form = this;
-      post = serlise_form(form);
+      post = serialize_form(form);
     }
     form.classList.add("loading");
     getPost(url, post, function (json) {
@@ -531,6 +529,7 @@ function generateForm(pageName, data, json, source) {
 
 function genControl(data_, json, source) {
   var types = Object.assign({}, base_types, source ? source.types || {} : {});
+  let wrap_class = typeof (data_.class) != "undefined" ? data_.class : "";
 
   function gen_custom_type(type_name, value, base = false, is_multi = false) {
     if (!base) {
@@ -958,7 +957,7 @@ function genControl(data_, json, source) {
         value.substr(1)
       ];
     }
-
+    console.log(data_.type)
     data = Object.assign({}, types[data_.type][0]);
     data.name = data_['name'] + "_mode";
     if (data_.event) {
@@ -973,9 +972,10 @@ function genControl(data_, json, source) {
 
     data.name = data_['name'] + "_addr";
     data.type = "input";
+    
     data.class = "big_input"
     out += genControl(data, json_, source);
-    out = "<div class='group-addr'>" + out + "</div>";
+    out = "<div class='group-addr "+wrap_class+"'>" + out + "</div>";
   } else if (data.type && types[data.type]) {
     out += '<div class="one_line">' + gen_custom_type(data.type, value) + '</div>'
   }
@@ -991,37 +991,90 @@ function showAlert(txt) {
   }, 2000)
 }
 
-function serlise_form(form, out_) {
-  out = out_ || {}
-
-  els = form.querySelectorAll('select,[type=text],[type=hidden],[type=password],[type=radio]:checked,[type=checkbox]:checked')
-  if (!form.classList.contains('mini_form_wrap')) {
-    els = els.filter(div => !div.classList.contains('mini_form'))
+function serialize_input_wrap(form, out, is_array = false) {
+  if (is_array){
+    let els = form.querySelectorAll('[type=radio]:not(:checked),[type=checkbox]:not(:checked)')
+    for (let i = 0; i < els.length; i++) {
+      if (els[i].name && typeof (els[i].value) != "undefined") {
+        if (typeof (out[els[i].name]) == "undefined") {
+          out[els[i].name] = []
+        }
+        out[els[i].name].push('')
+      }
+    }
   }
-  for (i = 0; i < els.length; i++) {
-    if (typeof (els[i].value) == "undefined") continue;
-    var add = els[i].value.length > 0;
-    if (!add) {
-      var name = els[i].name.split('_');
-      var t = false;
-      for (var j = 0; j < name.length - 1; j++) {
-        t = (t ? t + '_' : '') + name[j];
-        if (out[t]) {
-          add = true;
-          break;
+  let els = form.querySelectorAll('select,[type=text],[type=hidden],input[type=""],input:not([type]),[type=password],[type=radio]:checked,[type=checkbox]:checked')
+  for (let i = 0; i < els.length; i++) {
+    if (els[i].name && typeof (els[i].value) != "undefined") {
+      if (is_array) {
+        if (typeof (out[els[i].name]) == "undefined") {
+          out[els[i].name] = []
+        }
+        out[els[i].name].push(els[i].value)
+      } else {
+        if (typeof (out[els[i].name]) != "undefined") {
+          if (typeof (out[els[i].name]) != "object") {
+            out[els[i].name] = [out[els[i].name]]
+          }
+          out[els[i].name].push(els[i].value);
+        }else{
+          out[els[i].name] = els[i].value
         }
       }
     }
-    if (add) {
-      if (typeof (out[els[i].name]) == "undefined") {
-        out[els[i].name] = els[i].value
-      } else {
-        if (typeof (out[els[i].name]) == "object") {
-          out[els[i].name].push(els[i].value);
-        } else {
-          out[els[i].name] = [out[els[i].name], els[i].value]
+  }
+  return out
+}
+
+function is_not_empyt_form_line(line){
+  let els = line.querySelectorAll('[type=text],input[type=""],input:not([type]),[type=password],[type=checkbox]:checked')
+  for (let i = 0; i < els.length; i++) {
+    if (typeof (els[i].value) != "undefined" && els[i].value.length > 0) {
+      return true
+    }
+  }
+  return false
+}
+
+function serialize_form(form, out_) {
+  let out = out_ || {}
+
+  let is_mini_form = form.classList.contains('mini_form_wrap')
+
+  let els = form.children;
+  for (let i = 0; i < els.length; i++) {
+    let el = els[i];
+    if (el.tagName == "BUTTON" || el.type=='submit' || el.type=='button') continue;
+    if (is_mini_form && !el.classList.contains('mini_form')) continue;
+    if (el.classList.contains('mini_form_wrap')) continue;
+
+    if (el.name && el.name.length > 0) {
+      if (el.type == "checkbox" || el.type == "radio") {
+        if (el.checked) {
+          if (typeof (out[el.name]) == "undefined") {
+            out[el.name] = el.value;
+          } else {
+            if (typeof (out[el.name]) == "object") {
+              out[el.name].push(el.value);
+            } else {
+              out[el.name] = [out[el.name], el.value]
+            }
+          }
         }
+      } else {
+        out[el.name] = el.value;
       }
+      continue;
+    }
+
+    let multi_element = el.querySelectorAll('.multiinput_wrap')
+    if (multi_element.length > 0) {
+      for (var j = 0; j < multi_element.length; j++) {
+        let line_el = multi_element[j]
+        if (is_not_empyt_form_line(line_el)) out = serialize_input_wrap(line_el, out, true)
+      }
+    }else{
+      out = serialize_input_wrap(el, out)
     }
   }
 
@@ -1052,24 +1105,17 @@ function test_rule() {
 
 function test_multiinput(el_s, not_del) {
   el = el_s.closest('.multiline_line');
+  console.log(el)
   mt_arr = el.parentNode.querySelectorAll('.multiline_line:not(.anim_hide)');
   if (!not_del && el != mt_arr[mt_arr.length - 1] && el_s.value.length < 1) {
-    var els = el_s.closest('.multiinput_wrap').querySelectorAll('input[type=input]');
-    var has_val = false;
-    for (var i = 0; els.length > i; i++) {
-      if (els[i].value.length > 0) {
-        has_val = true;
-        break;
-      }
-    }
-    if (!has_val) {
+    if (!is_not_empyt_form_line(el)) {
       animateAndRemove(el, 'anim_hide')
       return;
     }
   }
 
   if (el == mt_arr[mt_arr.length - 1] && el_s.value.length > 0) {
-    el_wr = el_s.closest('.multiinput_wrap').parentNode;
+    el_wr = el.parentNode;
 
     if (el_wr.dataset.maxLine && mt_arr.length >= el_wr.dataset.maxLine) return
 
@@ -1105,7 +1151,7 @@ function animateAndRemove(element, className) {
 HTMLElement.prototype.hasClass = function (cls) {
   var i;
   var classes = this.className.split(" ");
-  for (i = 0; i < classes.length; i++) {
+  for (let i = 0; i < classes.length; i++) {
     if (classes[i] == cls) {
       return true;
     }
@@ -1143,7 +1189,7 @@ function ws_test(el) {
 
   if (par) {
     inputs = par.getElementsByTagName('input')
-    for (input of inputs) {
+    for (let input of inputs) {
       input.value = val
     }
   }
@@ -1252,7 +1298,7 @@ function colFromNum(pos) {
 function getColorLine() {
   out = '<div class="colorLine">'
   w = 98 / 257;
-  for (i = 0; i < 257; i++) {
+  for (let i = 0; i < 257; i++) {
     style = '';
     style += (i < 256) ? 'width:' + w.toFixed(3) + '%;' : 'flex-grow: 2;'
     style += 'background:' + colFromNum(i) + ';';

@@ -6,10 +6,12 @@ public:
   void _dataIn(String val_s);
   void _setParams(String param);
   String _getParams();
+  void getVal(JsonDocument& root);
 
 private:
   byte mode = 0;
   String pr_val = "";
+  float v_out = 0;
 
   float in_min, out_min, in_max, out_max;
 };
@@ -47,18 +49,30 @@ String RSMinMaxModel::_getParams() {
 void RSMinMaxModel::_dataIn(String val_s) {
   if (pr_val == val_s) return;
   pr_val = val_s;
-  double v = StringToWord(val_s);
+  v_out = StringToWord(val_s);
   if (mode & 1) {
-    if (v > in_max)
-      v = in_max;
-    if (v < in_min)
-      v = in_min;
+    if (v_out > in_max)
+      v_out = in_max;
+    if (v_out < in_min)
+      v_out = in_min;
   }if (mode == 3) {
-    v = out_min + (out_max - out_min) * (v - in_min) / (in_max - in_min);
+    v_out = out_min + (out_max - out_min) * (v_out - in_min) / (in_max - in_min);
   }if (mode & 2) {
-    if (v > out_max)
-      v = out_max;
-    if (v < out_min)
-      v = out_min;
-  }send(addr_out, String(v));
+    if (v_out > out_max)
+      v_out = out_max;
+    if (v_out < out_min)
+      v_out = out_min;
+  }
+  send(addr_out, String(v_out));
+  ModelSetLocalStart(url, String(v_out));
+}
+
+void RSMinMaxModel::getVal(JsonDocument& root){
+  JsonObject data = root.createNestedObject();
+  data["title"] = name;
+  data["href"] = "/#" + url;
+  data["type"] = "in.analog";
+  data["val"] = v_out;
+  data["code"] = url;
+  data["mqtt"] = addr_out; 
 }
