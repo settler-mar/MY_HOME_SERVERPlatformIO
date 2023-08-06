@@ -1,10 +1,14 @@
 //! Default WiFi connection timeout in ms
 #ifndef WIFI_SCAN_TIMEOUT
-#define WIFI_SCAN_TIMEOUT     5000
+#define WIFI_SCAN_TIMEOUT 5000
 #endif
 
 #ifndef WIFI_CONNECT_TIMEOUT
 #define WIFI_CONNECT_TIMEOUT WIFI_SCAN_TIMEOUT * 2
+#endif
+
+#ifndef WIFI_TIMER_BITS
+#define WIFI_TIMER_BITS 9
 #endif
 
 #ifdef ESP32
@@ -13,7 +17,8 @@
 
 bool wifiIsConnected = false;
 
-struct Config_wifi {
+struct Config_wifi
+{
   String ssid;
   String password;
   String bssid;
@@ -22,46 +27,52 @@ struct Config_wifi {
 } wifi_cfg[10];
 byte wifi_cnt;
 
-class WiFiMultiMY {
+class WiFiMultiMY
+{
 private:
   WiFiMode mode;
-  unsigned long lastTime;
-  unsigned long lastTick;
+  byte timer_counter = 0;
+  byte lastTick;
   int currentNetworkIndex;
   bool firstConnect = true;
-  #ifdef WIFI_STATUS_LED
-    byte led_state = 0;
-  #endif
+#ifdef WIFI_STATUS_LED
+  byte led_state = 0;
+#endif
+  int skiped_status_check = 0;
+
 public:
-  WiFiMultiMY() {
+  WiFiMultiMY()
+  {
     wifi_cnt = 0;
     mode = WIFI_STA;
-    lastTime = 0;
     currentNetworkIndex = -1;
     wifiIsConnected = false;
-    #ifdef WIFI_STATUS_LED
-      pinMode(WIFI_STATUS_LED, OUTPUT);
-      digitalWrite(WIFI_STATUS_LED, HIGH);
-      led_state = 0;
-    #endif
+#ifdef WIFI_STATUS_LED
+    pinMode(WIFI_STATUS_LED, OUTPUT);
+    digitalWrite(WIFI_STATUS_LED, HIGH);
+    led_state = 0;
+#endif
   }
 
-  void set_mode(WiFiMode newMode) {
+  void set_mode(WiFiMode newMode)
+  {
     mode = newMode;
     WiFi.mode(mode);
-    if (mode == WIFI_AP) {
+    if (mode == WIFI_AP)
+    {
       to_debug(3, "Start WIFI Access Point");
-      //WiFi.begin ( StringToChar(ssid), StringToChar(pass));
+      // WiFi.begin ( StringToChar(ssid), StringToChar(pass));
 
       IPAddress local_IP(192, 168, 4, 1);
       IPAddress subnet(255, 255, 255, 0);
       WiFi.softAPConfig(local_IP, local_IP, subnet);
 
       // Set these to your desired credentials.
-      const char* ssid = wifi_ssid;
-      const char* password = wifi_password;
+      const char *ssid = wifi_ssid;
+      const char *password = wifi_password;
 
-      if (!WiFi.softAP(ssid, password)) {
+      if (!WiFi.softAP(ssid, password))
+      {
         to_debug(3, "Failed stert WIFI");
       }
 
@@ -73,91 +84,123 @@ public:
       pub_value("lwifi", wifi_ssid);
       pub_value("lip", config.my_ip);
 
-      #ifdef WIFI_STATUS_LED
-        digitalWrite(WIFI_STATUS_LED, LOW);
-        led_state = 1;
-      #endif
-    } else {
+#ifdef WIFI_STATUS_LED
+      digitalWrite(WIFI_STATUS_LED, LOW);
+      led_state = 1;
+#endif
+    }
+    else
+    {
       to_debug(2, "WiFi", "STA begin");
     }
   }
 
-  void run() {
-    if (mode != WIFI_STA) return; 
-    if (lastTick > millis()) lastTick = millis() + (wifiIsConnected? 1000: 250);
-    
-    if (wifiIsConnected) return;
+  void run()
+  {
+    if (mode != WIFI_STA)
+      return;
 
-    if (WiFi.status() == WL_CONNECTED) {
-      if (!wifiIsConnected) {
+    byte tick = (millis() >> WIFI_TIMER_BITS);
+    if (lastTick == tick)
+      return;
+    lastTick = tick;
+    if (timer_counter)
+      timer_counter--;
+
+    if (wifiIsConnected)
+    {
+      skiped_status_check++;
+      to_debug(1, "WiFi status:", "connect");
+      if (skiped_status_check < 300)
+        return;
+
+      to_debug(1, "WiFi status:", "...");
+    }
+
+    skiped_status_check = 0;
+    if (WiFi.status() == WL_CONNECTED)
+    {
+      to_debug(1, "WiFi status:", "connect");
+      if (!wifiIsConnected)
+      {
         onStationModeConnected();
         onStationModeGotIP();
-        #ifndef WIFI_POWER
-          setWiFiPower(WiFi.RSSI());
-        #endif
+#ifndef WIFI_POWER
+        setWiFiPower(WiFi.RSSI());
+#endif
         wifiIsConnected = true;
-        #ifdef WIFI_STATUS_LED
-          digitalWrite(WIFI_STATUS_LED, LOW);
-          led_state = 1;
-        #endif
+#ifdef WIFI_STATUS_LED
+        digitalWrite(WIFI_STATUS_LED, LOW);
+        led_state = 1;
+#endif
       };
       return;
     }
     delay(100);
-    unsigned long currentMillis = millis();
 
-    // Если есть подключение к сети, то ждем 
-    if (currentNetworkIndex >= 0){
-      #ifdef WIFI_STATUS_LED
-        led_state = 1 - led_state;
-        digitalWrite(WIFI_STATUS_LED, led_state);
-      #endif
-      if (currentMillis < lastTime) return;
-      if (connectToNextNetwork()) return;
+    // Если есть подключение к сети, то ждем
+    if (currentNetworkIndex >= 0)
+    {
+#ifdef WIFI_STATUS_LED
+      led_state = 1 - led_state;
+      digitalWrite(WIFI_STATUS_LED, led_state);
+#endif
+      if (timer_counter)
+        return;
+      if (connectToNextNetwork())
+        return;
     }
 
-    if (wifiIsConnected) {
+    if (wifiIsConnected)
+    {
       onStationModeDisconnected(currentNetworkIndex);
       wifiIsConnected = false;
       currentNetworkIndex = -1;
-      #ifdef WIFI_STATUS_LED
-        digitalWrite(WIFI_STATUS_LED, HIGH);
-        led_state = 0;
-      #endif
+#ifdef WIFI_STATUS_LED
+      digitalWrite(WIFI_STATUS_LED, HIGH);
+      led_state = 0;
+#endif
     }
 
     // Если нет подключения к сети, то пробуем подключиться к известной c максимальным сигналом
     WiFi.mode(WIFI_STA);
-    // Устанавливаем мощность передатчика
-    #ifdef WIFI_POWER
-      set_wifi_power(WIFI_POWER);
-    #else
-      set_wifi_power(60);
-    #endif
+    delay(100);
+// Устанавливаем мощность передатчика
+#ifdef WIFI_POWER
+    set_wifi_power(WIFI_POWER);
+#else
+    set_wifi_power(60);
+#endif
 
     // Формируем список сетей для подключения
-    if (!firstConnect && (currentMillis < lastTime)) return;
+    if (!firstConnect && timer_counter)
+      return;
     firstConnect = false;
 
     to_debug(2, "Start scan networks");
     ETS_GPIO_INTR_DISABLE();
-    lastTime = currentMillis + WIFI_SCAN_TIMEOUT;
+    timer_counter = WIFI_SCAN_TIMEOUT >> WIFI_TIMER_BITS;
     int networksFound = WiFi.scanNetworks();
     ETS_GPIO_INTR_ENABLE();
-    if (networksFound == 0) {
+    if (networksFound == 0)
+    {
       to_debug(2, "No networks found");
       return;
     }
     to_debug(2, "Found networks:", networksFound);
     // Sort WiFi networks by RSSI
     uint8_t known[networksFound];
-    for (int i = 0; i < networksFound; i++) {
+    for (int i = 0; i < networksFound; i++)
+    {
       known[i] = i;
     }
     // Bubble sort
-    for (int i = 0; i < networksFound; i++) {
-      for (int j = i + 1; j < networksFound; j++) {
-        if (WiFi.RSSI(known[j]) > WiFi.RSSI(known[i])) {
+    for (int i = 0; i < networksFound; i++)
+    {
+      for (int j = i + 1; j < networksFound; j++)
+      {
+        if (WiFi.RSSI(known[j]) > WiFi.RSSI(known[i]))
+        {
           int8_t tmp;
 
           // Swap indices
@@ -168,44 +211,61 @@ public:
       }
     }
     // try to connect to the first known network with the strongest RSSI
+    currentNetworkIndex = -1;
     reset_order();
 
     int index = 0;
-    for (int i = 0; i < networksFound; i++) {
-      if (isConfiguredNetwork(known[i], index)) {
+    for (int i = 0; i < networksFound; i++)
+    {
+      if (isConfiguredNetwork(known[i], index))
+      {
         index++;
       }
     }
+    Serial.println(" ");
+    Serial.println("Networks list:");
+    for (byte i = 0; i < wifi_cnt; ++i)
+    {
+      Serial.print(i);
+      Serial.print(" ");
+      Serial.print(wifi_cfg[i].ssid);
+      Serial.print(" ");
+      Serial.println(wifi_cfg[i].sort);
+    }
     connectToNextNetwork();
     // ETS_GPIO_INTR_ENABLE();
-    
   }
 
 private:
-  void reset_order() {
-    for (byte i = 0; i < wifi_cnt; ++i) {
+  void reset_order()
+  {
+    for (byte i = 0; i < wifi_cnt; ++i)
+    {
       wifi_cfg[i].sort = -1;
     }
   }
 
-  bool isConfiguredNetwork(int index_in_search, int sort_index) {
+  bool isConfiguredNetwork(int index_in_search, int sort_index)
+  {
     String ssid = WiFi.SSID(index_in_search);
     to_debug(2, "Found network:", ssid);
-    for (byte i = 0; i < wifi_cnt; ++i) {
-      if (ssid.equals(wifi_cfg[i].ssid)) {
+    for (byte i = 0; i < wifi_cnt; ++i)
+    {
+      if (ssid.equals(wifi_cfg[i].ssid))
+      {
         wifi_cfg[i].sort = sort_index;
         int32_t rssi;
         uint8_t encType;
-        uint8_t* bssid;
+        uint8_t *bssid;
         int32_t channel;
         bool hidden;
-        
-        // Get network information
-        #ifdef ESP32
-            WiFi.getNetworkInfo(index_in_search, ssid, encType, rssi, bssid, channel);
-        #else
-            WiFi.getNetworkInfo(index_in_search, ssid, encType, rssi, bssid, channel, hidden);
-        #endif
+
+// Get network information
+#ifdef ESP32
+        WiFi.getNetworkInfo(index_in_search, ssid, encType, rssi, bssid, channel);
+#else
+        WiFi.getNetworkInfo(index_in_search, ssid, encType, rssi, bssid, channel, hidden);
+#endif
         wifi_cfg[i].channel = channel;
         wifi_cfg[i].bssid = WiFi.BSSIDstr(index_in_search);
         // to_debug(2, "RSSI:", rssi);
@@ -217,28 +277,34 @@ private:
     return false;
   }
 
-  bool connectToNextNetwork() {
+  bool connectToNextNetwork()
+  {
     currentNetworkIndex++;
-    lastTime = millis() + WIFI_CONNECT_TIMEOUT;
+    timer_counter = WIFI_CONNECT_TIMEOUT >> WIFI_TIMER_BITS;
 
-    if (WiFi.status() == WL_CONNECTED){
+    if (WiFi.status() == WL_CONNECTED)
+    {
       to_debug(2, "WiFi connected. not need connect to next network");
       return true;
     }
 
-    for(byte i = 0; i < wifi_cnt; ++i) {
-      if (wifi_cfg[i].sort == currentNetworkIndex) {
+    for (byte i = 0; i < wifi_cnt; ++i)
+    {
+      if (wifi_cfg[i].sort == currentNetworkIndex)
+      {
         // connectToNetwork(wifi_cfg[i].ssid, wifi_cfg[i].password);
         WiFi.disconnect();
-        #ifdef ESP32
-          char* ssid;
-          char* passphrase;
-          WiFi.begin(wifi_cfg[i].ssid.c_str(), wifi_cfg[i].password.c_str(), wifi_cfg[i].channel);
-        #else
-          WiFi.begin(wifi_cfg[i].ssid, wifi_cfg[i].password, wifi_cfg[i].channel);
-        #endif
+#ifdef ESP32
+        char *ssid;
+        char *passphrase;
+        WiFi.begin(wifi_cfg[i].ssid.c_str(), wifi_cfg[i].password.c_str(), wifi_cfg[i].channel);
+#else
+        WiFi.begin(wifi_cfg[i].ssid, wifi_cfg[i].password, wifi_cfg[i].channel);
+#endif
         to_debug(2, "Start connecting to ", wifi_cfg[i].ssid);
         WiFi.status();
+        // if (lastTime < millis())
+        //   delay(1000);
         return true;
       }
     }
@@ -246,12 +312,13 @@ private:
     WiFi.softAPdisconnect();
     WiFi.disconnect();
     WiFi.mode(WIFI_OFF);
-    Serial.println();
+    Serial.println("..");
     currentNetworkIndex = -1;
     return false;
   }
 
-  void setWiFiPower(int signalStrength) {
+  void setWiFiPower(int signalStrength)
+  {
     int32_t powerLevel = map(signalStrength, -35, -100, 82, 15);
     powerLevel = max(powerLevel, 15);
     powerLevel = min(powerLevel, 82);
@@ -259,7 +326,8 @@ private:
     to_debug(2, "WiFi power level set to:", powerLevel);
   }
 
-  void onStationModeConnected() {
+  void onStationModeConnected()
+  {
     to_debug(2, "Connected to ", WiFi.SSID());
     to_debug(2, "RSSI: ", WiFi.RSSI());
     pub_value("lwifi", WiFi.SSID());
@@ -267,7 +335,8 @@ private:
   }
 
   // Start NTP only after IP network is connected
-  void onStationModeGotIP() {
+  void onStationModeGotIP()
+  {
     config.my_ip = IpAddress2String(WiFi.localIP());
     config.mac = GetMacAddress();
 
@@ -283,20 +352,21 @@ private:
 
     pub_value("lip", config.my_ip);
 
-    //digitalWrite (ONBOARDLED, LOW); // Turn on LED
+    // digitalWrite (ONBOARDLED, LOW); // Turn on LED
     wifiIsConnected = true;
 
-    //timeClient.begin();
-    //timer3.start();
-    //timeSync();
-    //timer3.interval(2000);
+    // timeClient.begin();
+    // timer3.start();
+    // timeSync();
+    // timer3.interval(2000);
   }
 
   // Manage network disconnection
-  void onStationModeDisconnected(int net_id) {
+  void onStationModeDisconnected(int net_id)
+  {
     // to_debug(3, "Disconnected from SSID: ", event.ssid.c_str ());
     // to_debug(3, "Reason: ", event.reason);
-    //digitalWrite (ONBOARDLED, HIGH); // Turn off LED
+    // digitalWrite (ONBOARDLED, HIGH); // Turn off LED
     to_debug(3, "Disconnected from SSID", WiFi.SSID());
 
     wifiIsConnected = false;
@@ -305,9 +375,8 @@ private:
 
     config.my_ip = "";
     config.ssid = "";
-    //NTP.stop(); // NTP sync can be disabled to avoid sync errors
-    //WiFi.reconnect ();
-    //timer3.stop();
+    // NTP.stop(); // NTP sync can be disabled to avoid sync errors
+    // WiFi.reconnect ();
+    // timer3.stop();
   }
-
 };

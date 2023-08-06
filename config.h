@@ -68,9 +68,9 @@
 // #define PROGRESS_BAR_NAME {"Progressbar"}
 
 //Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия
-#define RESENDER {"Resender"}
+#define RESENDER {"Resender"} 
 
-// связывает json и отдельные адреса
+// связывает json и отдельные адреса (в работе)
 // #define JSON_PARSER {"JSON" }
 
 // Планировщик
@@ -96,6 +96,7 @@
 // #define COUNTER_MODE {CHANGE, CHANGE}
 // #define COUNTER_NAME {"in","out"}
 
+// модуль радио приемника FM
 // 1 - SI4703
 // 2 - TEA5767
 // #define radio 2
@@ -104,6 +105,7 @@
 // #define TM1637_PINS {{12,14}}
 // #define TM1637_NAME {"TM1637"}/**/
 
+// Аналоговые входы
 // #define ANALOG_PINS  { A5, A6, A7}
 // #define ANALOG_NAME {"T","TDS in","TDS out"}/**/
 // https://wiki.iarduino.ru/page/TDS-EC-i2c/
@@ -117,6 +119,7 @@
 //#define ANALOG_TO_TEMPERATURE_R 10000 //in om
 //#define ANALOG_TO_TEMPERATURE_R_balast 470 //in om
 
+// Цифровые входы
 //cant use GPIO 6,7,8,11 for esp8266
 // #define DIDGI_PINS  {0,14}
 //#define DIDGI_PINS  { 16,13,0,10,2,14 }
@@ -133,7 +136,7 @@
 // #define DIDGI_PINS  {32,0,33,25,26,27,14,12}
 // #define DIDGI_PINS  {0,2}
 
-//dimer 220V
+//dimer 220V (в разработке)
 // #define DIMER_ZC D5
 // #define DIMER_OUT_CNT 1
 // #define DIMER_OUT_PINS {D7}
@@ -141,6 +144,7 @@
 // #define DIMER_NAME "Dimer"
 // #define DIMER_INTERRUPT_METHOD RISING
 
+// Сервопривод
 // #define SERVO_PINS {0}
 //#define SERVO_NAME {"D0"}
 
@@ -298,6 +302,7 @@
 // #define MOTOR_STEP_TYPE STEPPER2WIRE
 // #define MOTOR_STEP {{GStepper<MOTOR_STEP_TYPE>(100,10,12,13),"Motor1"}}
 
+// Модуль времени
 // #define TIME_C 0 //2
 // 0 - NO RTC
 // URTCLIB_MODEL_DS1307 1
@@ -305,9 +310,11 @@
 // URTCLIB_MODEL_DS3232 3
 // #define TIME_C_ADDR 0x68
 
+// Сканер отпечатков пальцев
 // #define FPM_CONTROL "FPM"
 // #define FPM_CONTROL_SERIAL SoftwareSerial0
 
+// OLED дисплей (в разработке)
 // #define SCREEN_BTN 5
 // #define SCREEN_NAME "OLED"
 //#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_F_SW_I2C - белая полоса справа в 2 px

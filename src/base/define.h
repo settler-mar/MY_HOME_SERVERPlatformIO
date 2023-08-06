@@ -25,7 +25,7 @@
 
 #ifndef ArrAddAddrArhiveIfStr
 #define ArrAddAddrArhiveIfStr(a)   \
-  if (a.is<char *>()) {            \
+  if (a.is<const char*>()) {            \
     addAddrArhive(a.as<String>()); \
   }
 #endif

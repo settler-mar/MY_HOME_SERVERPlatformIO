@@ -17,4 +17,3 @@
 #define INA3221_COUNT 1
 #define INA3221_ADDR {0}
 #define INA3221_NAME "INA3221"
-
