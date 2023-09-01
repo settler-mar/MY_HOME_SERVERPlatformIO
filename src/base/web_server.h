@@ -12,87 +12,71 @@ WebServer server(HTTP_PORT);
 ESP8266WebServer server(HTTP_PORT);
 #endif
 
-void returnFail(String msg) {
+void returnFail(String msg)
+{
   server.send(500, "text/plain", msg + "\r\n");
 }
 
 File fsUploadFile;
 
-String getContentType(String filename) {
+String getContentType(String filename)
+{
   if (server.hasArg("download"))
     return "application/octet-stream";
-  elif(filename.endsWith(".htm"))
-    return "text/html";
-  elif(filename.endsWith(".html"))
-    return "text/html";
-  elif(filename.endsWith(".css"))
-    return "text/css";
-  elif(filename.endsWith(".js"))
-    return "application/javascript";
-  elif(filename.endsWith(".png"))
-    return "image/png";
-  elif(filename.endsWith(".gif"))
-    return "image/gif";
-  elif(filename.endsWith(".jpg"))
-    return "image/jpeg";
-  elif(filename.endsWith(".ico"))
-    return "image/x-icon";
-  elif(filename.endsWith(".xml"))
-    return "text/xml";
-  elif(filename.endsWith(".pdf"))
-    return "application/x-pdf";
-  elif(filename.endsWith(".zip"))
-    return "application/x-zip";
-  elif(filename.endsWith(".gz"))
-    return "application/x-gzip";
+  elif (filename.endsWith(".htm")) return "text/html";
+  elif (filename.endsWith(".html")) return "text/html";
+  elif (filename.endsWith(".css")) return "text/css";
+  elif (filename.endsWith(".js")) return "application/javascript";
+  elif (filename.endsWith(".png")) return "image/png";
+  elif (filename.endsWith(".gif")) return "image/gif";
+  elif (filename.endsWith(".jpg")) return "image/jpeg";
+  elif (filename.endsWith(".ico")) return "image/x-icon";
+  elif (filename.endsWith(".xml")) return "text/xml";
+  elif (filename.endsWith(".pdf")) return "application/x-pdf";
+  elif (filename.endsWith(".zip")) return "application/x-zip";
+  elif (filename.endsWith(".gz")) return "application/x-gzip";
   return "text/plain";
 }
 
-bool handleFileRead(String path) {
+bool handleFileRead(String path)
+{
   to_debug(3, "handleFileRead: ", path);
   if (path.endsWith("/"))
     path += "index.html";
   String contentType = getContentType(path);
   // String pathWithGz = path + ".gz";
   // if (FileFS.exists(pathWithGz) || FileFS.exists(path)) {
-    // if (FileFS.exists(pathWithGz))
-      // path = pathWithGz;
-  if (FileFS.exists(path)) {
+  // if (FileFS.exists(pathWithGz))
+  // path = pathWithGz;
+  if (FileFS.exists(path))
+  {
     File file = FileFS.open(path, "r");
     size_t sent = server.streamFile(file, contentType);
     return true;
-  }return false;
-}
-
-boolean isStatic(String filename) {
-  if (filename.endsWith(".css"))
-    return true;
-  elif(filename.endsWith(".js"))
-    return true;
-  elif(filename.endsWith(".png"))
-    return true;
-  elif(filename.endsWith(".gif"))
-    return true;
-  elif(filename.endsWith(".jpg"))
-    return true;
-  elif(filename.endsWith(".jpeg"))
-    return true;
-  elif(filename.endsWith(".ico"))
-    return true;
-  elif(filename.endsWith(".html"))
-    return true;
-  elif(filename.endsWith(".json"))
-    return true;
-  elif(filename.endsWith(".txt"))
-    return true;
-  elif(filename.endsWith(".htm"))
-    return true;
-  elif(filename.endsWith(".csv"))
-    return true;
+  }
   return false;
 }
 
-void handleNotFound() {
+boolean isStatic(String filename)
+{
+  if (filename.endsWith(".css"))
+    return true;
+  elif (filename.endsWith(".js")) return true;
+  elif (filename.endsWith(".png")) return true;
+  elif (filename.endsWith(".gif")) return true;
+  elif (filename.endsWith(".jpg")) return true;
+  elif (filename.endsWith(".jpeg")) return true;
+  elif (filename.endsWith(".ico")) return true;
+  elif (filename.endsWith(".html")) return true;
+  elif (filename.endsWith(".json")) return true;
+  elif (filename.endsWith(".txt")) return true;
+  elif (filename.endsWith(".htm")) return true;
+  elif (filename.endsWith(".csv")) return true;
+  return false;
+}
+
+void handleNotFound()
+{
   String message = "File Not Found\n\n";
   message += "URI: ";
   message += server.uri();
@@ -102,7 +86,8 @@ void handleNotFound() {
   message += server.args();
   message += "\n";
 
-  for (uint8_t i = 0; i < server.args(); i++) {
+  for (uint8_t i = 0; i < server.args(); i++)
+  {
     message += " " + server.argName(i) + ": " + server.arg(i) + "\n";
   }
   message += "=================";
@@ -110,7 +95,8 @@ void handleNotFound() {
   server.send(404, "text/plain", message);
 }
 
-void handleFileUpload() {
+void handleFileUpload()
+{
 #ifdef ESP_auth_def
   if (!is_authentified())
     return;
@@ -118,8 +104,9 @@ void handleFileUpload() {
 
   if (server.uri() != "/edit")
     return;
-  HTTPUpload& upload = server.upload();
-  if (upload.status == UPLOAD_FILE_START) {
+  HTTPUpload &upload = server.upload();
+  if (upload.status == UPLOAD_FILE_START)
+  {
     String filename = upload.filename;
     if (!filename.startsWith("/"))
       filename = "/" + filename;
@@ -127,11 +114,15 @@ void handleFileUpload() {
     Serial.println(filename);
     fsUploadFile = FileFS.open(filename, "w");
     filename = String();
-  } elif(upload.status == UPLOAD_FILE_WRITE) {
-    //DBG_OUTPUT_PORT.print("handleFileUpload Data: "); DBG_OUTPUT_PORT.println(upload.currentSize);
+  }
+  elif (upload.status == UPLOAD_FILE_WRITE)
+  {
+    // DBG_OUTPUT_PORT.print("handleFileUpload Data: "); DBG_OUTPUT_PORT.println(upload.currentSize);
     if (fsUploadFile)
       fsUploadFile.write(upload.buf, upload.currentSize);
-  } elif(upload.status == UPLOAD_FILE_END) {
+  }
+  elif (upload.status == UPLOAD_FILE_END)
+  {
     if (fsUploadFile)
       fsUploadFile.close();
     Serial.print("handleFileUpload Size: ");
@@ -141,7 +132,8 @@ void handleFileUpload() {
   }
 }
 
-void handleFileDelete() {
+void handleFileDelete()
+{
   if (server.args() == 0)
     return server.send(500, "text/plain", "BAD ARGS");
   String path = server.arg(0);
@@ -155,7 +147,8 @@ void handleFileDelete() {
   path = String();
 }
 
-void handleFileCreate() {
+void handleFileCreate()
+{
   if (server.args() == 0)
     return server.send(500, "text/plain", "BAD ARGS");
   String path = server.arg(0);
@@ -173,7 +166,8 @@ void handleFileCreate() {
   path = String();
 }
 
-void handleStatus() {
+void handleStatus()
+{
   String json;
   json = "{\"type\":\"";
   json += (String)FS_Name;
@@ -200,8 +194,10 @@ void handleStatus() {
   server.send(200, "application/json", json);
 }
 
-void handleFileList() {
-  if (!server.hasArg("dir")) {
+void handleFileList()
+{
+  if (!server.hasArg("dir"))
+  {
     server.send(500, "text/plain", "BAD ARGS");
     return;
   }
@@ -216,17 +212,20 @@ void handleFileList() {
   path = String();
 
   String output = "[";
-  while_dir() {
+  while_dir()
+  {
     getEntry;
     if (output != "[")
       output += ',';
 
     output += "{\"type\":\"";
     output += (isDir(entry)) ? "dir" : "file";
-    if (!isDir(entry)) {
+    if (!isDir(entry))
+    {
       output += "\",\"size\":\"";
       output += formatBytes(dir_size);
-    }  output += "\",\"name\":\"";
+    }
+    output += "\",\"name\":\"";
     output += String(dir_name());
 
     output += "\"}";
@@ -239,11 +238,12 @@ void handleFileList() {
   server.send(200, "text/json", output);
 }
 
-void main_values() {
+void main_values()
+{
   Serial.println("Generate values json");
 
   DynamicJsonDocument root(13240);
-  //JsonArray root = doc.createArray();
+  // JsonArray root = doc.createArray();
   {
     DynamicJsonDocument data(1024);
     data["title"] = "ip";
@@ -252,7 +252,8 @@ void main_values() {
     data["type"] = "in.text";
     data["val"] = config.my_ip;
     root.add(data);
-  } {
+  }
+  {
     DynamicJsonDocument data(1024);
     data["title"] = "ssid";
     data["href"] = "";
@@ -260,7 +261,8 @@ void main_values() {
     data["type"] = "in.text";
     data["val"] = config.ssid;
     root.add(data);
-  } {
+  }
+  {
     DynamicJsonDocument data(1024);
     data["title"] = "rssi";
     data["href"] = "";
@@ -287,26 +289,28 @@ void main_values() {
 }
 
 #ifdef WEB_REBOOT
-void softRestart() {
+void softRestart()
+{
   server.send(200, "text/html", "reset....");
   delay(100);
 #ifdef ESP32
   WiFi.forceSleepBegin();
   ESP.restart();
 #else
-  //ESP.restart();
-  //ESP.reset();
-  //delay(100);
+  // ESP.restart();
+  // ESP.reset();
+  // delay(100);
   WiFi.forceSleepBegin();
   // wdt_reset();
   ESP.restart();
   // while (1)
-    // wdt_reset();
+  // wdt_reset();
 #endif
 }
 #endif
 
-void main_info() {
+void main_info()
+{
   String out = "{\n\"fr_name\":\"" + (String)FR_NAME + "\",\n";
   out += "\"version\":\"" + (String)VERSION + "\",\n";
   out += "\"name\":\"" + config.name + "\",\n";
@@ -325,24 +329,27 @@ void main_info() {
   out += "\"fs_name\":\"" + (String)FS_Name + "\",\n";
   out += "\"config_name\":\"" + (String)CONFIG_FILE + "\",\n";
   out += "\"run_time\":" + (String)millis() + "\n";
-  //out+=PLATFORMIO_CORE_DIR+"\n";
+  // out+=PLATFORMIO_CORE_DIR+"\n";
   out += "}";
   server.send(200, "text/html", out);
 }
 
-void firmware_config() {
+void firmware_config()
+{
   String out = config.name + "\n";
 #ifdef ESP32
   File dir = FileFS.open("/config");
 #else
   Dir dir = FileFS.openDir("/config");
 #endif
-  while_dir() {
+  while_dir()
+  {
     out += "\n";
     out += (String)dir_name() + "   ";
 
     dir_open_file;
-    if (!f) {
+    if (!f)
+    {
       out = "Read error\n\n";
       continue;
     }
@@ -350,46 +357,57 @@ void firmware_config() {
     out += String(f.size());
     out += "\n---\n";
 
-    while (f.available()) {
+    while (f.available())
+    {
       out += f.readStringUntil('\n');
       out += "\n";
     }
 #ifdef ESP32
     file = dir.openNextFile();
 #endif
-  }server.send(200, "text/html", out);
+  }
+  server.send(200, "text/html", out);
 }
 
-void main_i2c() {
+void main_i2c()
+{
   byte error, address;
   int nDevices;
   nDevices = 0;
 
   String out = "[";
 
-  for (address = 1; address < 127; address++) {
+  for (address = 1; address < 127; address++)
+  {
     // The i2c_scanner uses the return value of
     // the Write.endTransmisstion to see if
     // a device did acknowledge to the address.
     Wire.beginTransmission(address);
     error = Wire.endTransmission();
 
-    if (error == 0) {
-      if (nDevices > 0) {
+    if (error == 0)
+    {
+      if (nDevices > 0)
+      {
         out += ",";
-      }    out += "{\"addr\":";
-      out += "\"0x" + PrintBytes(address)+"\",";
+      }
+      out += "{\"addr\":";
+      out += "\"0x" + PrintBytes(address) + "\",";
       out += "\"status\":\"OK\",";
       byte devId = I2CDiscoverDevice(&Wire, address);
-      out += "\"dev_id\":" + String(devId)+",";
-      out += "\"dev_name\":\"" + I2CDeviceName(devId)+"\"";
+      out += "\"dev_id\":" + String(devId) + ",";
+      out += "\"dev_name\":\"" + I2CDeviceName(devId) + "\"";
       out += "}";
 
       nDevices++;
-    } elif(error == 4) {
-      if (nDevices > 0) {
+    }
+    elif (error == 4)
+    {
+      if (nDevices > 0)
+      {
         out += ",";
-      }    out += "{\"addr\":\"";
+      }
+      out += "{\"addr\":\"";
       out += "0x" + PrintBytes(address);
       out += "\",\"status\":\"err\"}";
       nDevices++;
@@ -399,12 +417,14 @@ void main_i2c() {
   out += "]";
   server.send(200, "text/html", out);
   to_debug(2, out);
-  }
+}
 
-void base_types() {
+void base_types()
+{
   DynamicJsonDocument root(2048);
   {
-    JsonArray resurce = root.createNestedArray("addr_all"); {
+    JsonArray resurce = root.createNestedArray("addr_all");
+    {
       JsonObject data = resurce.createNestedObject();
       data["type"] = "select";
       data["name"] = "mode";
@@ -419,12 +439,15 @@ void base_types() {
 #ifdef MODULE2MODULE
       variant["e"] = "module2module(only out)";
 #endif
-    } {
+    }
+    {
       JsonObject data = resurce.createNestedObject();
       data["type"] = "parent";
     }
-  } {
-    JsonArray resurce = root.createNestedArray("addr_out"); {
+  }
+  {
+    JsonArray resurce = root.createNestedArray("addr_out");
+    {
       JsonObject data = resurce.createNestedObject();
       data["type"] = "select";
       data["name"] = "mode";
@@ -439,11 +462,13 @@ void base_types() {
 #ifdef MODULE2MODULE
       variant["e"] = "module2module";
 #endif
-    } {
+    }
+    {
       JsonObject data = resurce.createNestedObject();
       data["type"] = "parent";
     }
-  } {
+  }
+  {
     JsonArray resurce = root.createNestedArray("addr_in");
     {
       JsonObject data = resurce.createNestedObject();
@@ -454,16 +479,20 @@ void base_types() {
 #ifdef MQTT_CLIENT
       variant["m"] = "MQTT";
 #endif
-    } {
+    }
+    {
       JsonObject data = resurce.createNestedObject();
       data["type"] = "parent";
     }
-  } {
-    JsonArray resurce = root.createNestedArray("if_input"); {
+  }
+  {
+    JsonArray resurce = root.createNestedArray("if_input");
+    {
       JsonObject data = resurce.createNestedObject();
       data["name"] = "v1";
       data["type"] = "addr_in";
-    } {
+    }
+    {
       JsonObject data = resurce.createNestedObject();
       data["type"] = "select";
       data["name"] = "mode";
@@ -474,7 +503,8 @@ void base_types() {
       variant[">="] = " >= ";
       variant["<="] = " <= ";
       variant["<"] = " < ";
-    } {
+    }
+    {
       JsonObject data = resurce.createNestedObject();
       data["name"] = "v2";
       data["type"] = "input";
@@ -486,16 +516,19 @@ void base_types() {
   server.send(200, "text/html", out);
 }
 
-void replyOK() {
+void replyOK()
+{
   server.send(200, "text/html", "");
 }
 
-void HTTP_route() {
+void HTTP_route()
+{
   String uri = server.uri();
   int method = server.method();
 
 #ifdef ESP_auth_def
-  if (!is_authentified()) {
+  if (!is_authentified())
+  {
 #endif
     if (uri == "/wifi.json")
       return handle_wifi_scan();
@@ -505,7 +538,12 @@ void HTTP_route() {
   }
 #endif
 
-  if (isStatic(uri)) {
+#ifndef COSTUM_INDEX
+  if (uri == "/pages/index.json") uri="/pages/main.json";
+#endif
+
+  if (isStatic(uri))
+  {
     if (handleFileRead(server.uri()))
       return;
     if (uri.endsWith(".json") && jsonModel(_firstModel, uri))
@@ -515,7 +553,8 @@ void HTTP_route() {
   }
 
 #ifdef ESP_auth_def
-  if (!is_authentified()) {
+  if (!is_authentified())
+  {
     loginRoute();
     return;
   }
@@ -531,7 +570,7 @@ void HTTP_route() {
     return main_values();
   if (uri == "/info")
     return main_info();
-  ///if(uri == "/firmware_config")return firmware_config ();//данные для congih.h
+  /// if(uri == "/firmware_config")return firmware_config ();//данные для congih.h
   if (uri == "/networks")
     return listNetworks();
 
@@ -555,19 +594,20 @@ void HTTP_route() {
 #ifdef FILE_EDIT
   if (uri == "/status" && method == HTTP_GET)
     return handleStatus();
-  //list directory
+  // list directory
   if (uri == "/list" && method == HTTP_GET)
     return handleFileList();
-  //load editor
-  if (uri == "/edit" && method == HTTP_GET) {
+  // load editor
+  if (uri == "/edit" && method == HTTP_GET)
+  {
     if (!handleFileRead("/edit.htm"))
       server.send(404, "text/plain", "FileNotFound");
     return;
   };
-  //create file
+  // create file
   if (uri == "/edit" && method == HTTP_PUT)
     return handleFileCreate();
-  //delete file
+  // delete file
   if (uri == "/edit" && method == HTTP_DELETE)
     return handleFileDelete();
 
@@ -576,17 +616,17 @@ void HTTP_route() {
   // - second callback handles file upload at that location
   if (uri == "/edit" && method == HTTP_POST, replyOK, handleFileUpload)
     ;
-    //first callback is called after the request has ended with all parsed arguments
-    //second callback handles file uploads at that location
-    //if(uri == "/edit" && method==HTTP_POST){
-    //  handleFileUpload();
-    //  server.send(200, "text/plain", "");
-    //  return;
-    //}
+    // first callback is called after the request has ended with all parsed arguments
+    // second callback handles file uploads at that location
+    // if(uri == "/edit" && method==HTTP_POST){
+    //   handleFileUpload();
+    //   server.send(200, "text/plain", "");
+    //   return;
+    // }
 #endif
 
-  //Serial.print("httpModel  ");
-  //Serial.println(uri);
+  // Serial.print("httpModel  ");
+  // Serial.println(uri);
   if (httpModel(_firstModel, uri))
     return;
   if (handleFileRead(server.uri()))
@@ -594,19 +634,22 @@ void HTTP_route() {
   handleNotFound();
 }
 
-void indexPage() {
+void indexPage()
+{
   to_debug(2, "HTTP", "index");
   handleFileRead("/index.html");
 }
 
-void nav_menu_config() {
+void nav_menu_config()
+{
   DynamicJsonDocument root(1024);
   {
     DynamicJsonDocument data(128);
     data["title"] = "Base";
     data["url"] = "/#config";
     root.add(data);
-  } {
+  }
+  {
     DynamicJsonDocument data(128);
     data["title"] = "WI-FI";
     data["url"] = "/#config-wifi";
@@ -631,20 +674,35 @@ void nav_menu_config() {
 #endif
 
   File configFile = FileFS.open("/nav_config.json", "w");
-  if (!configFile) {
+  if (!configFile)
+  {
     to_debug(3, "Failed to open config file for writing");
     return;
   }
 
   serializeJson(root, configFile);
   to_debug(3, "Create new menu (nav_config.json)");
-  }
+}
 
-void nav_menu() {
-  DynamicJsonDocument root(2048); {
+void nav_menu()
+{
+  DynamicJsonDocument root(2048);
+  #ifndef COSTUM_INDEX
+  {
+    DynamicJsonDocument data(128);
+    data["title"] = "Home";
+    data["url"] = "/";
+    root.add(data);
+  }
+  #endif
+  {
     DynamicJsonDocument data(128);
     data["title"] = "Status";
-    data["url"] = "/";
+    #ifdef COSTUM_INDEX
+      data["url"] = "/#main";
+    #else
+      data["url"] = "/";
+    #endif
     root.add(data);
   }
   {
@@ -680,7 +738,8 @@ void nav_menu() {
     data["title"] = "UPDATE FROM NET";
     data["url"] = "/auto_update";
     root.add(data);
-  } {
+  }
+  {
     DynamicJsonDocument data(128);
     data["title"] = "UPDATE spiffs";
     data["url"] = "/auto_update_spiffs";
@@ -698,24 +757,28 @@ void nav_menu() {
 #endif
 
   File configFile = FileFS.open("/nav.json", "w");
-  if (!configFile) {
+  if (!configFile)
+  {
     to_debug(3, "Failed to open config file for writing");
     return;
-}
+  }
 
   int bytesWritten = serializeJson(root, configFile);
 
-  if (bytesWritten > 0) {
+  if (bytesWritten > 0)
+  {
     to_debug(3, "File was written", bytesWritten);
   }
-  else {
+  else
+  {
     to_debug(3, "File write failed");
   }
 
   to_debug(3, "Create new menu (nav.json)");
 }
 
-void server_init() {
+void server_init()
+{
   nav_menu();
   nav_menu_config();
 
@@ -723,11 +786,12 @@ void server_init() {
   server.on("/", indexPage);
 
 #ifdef FILE_EDIT
-  //first callback is called after the request has ended with all parsed arguments
-  //second callback handles file uploads at that location
+  // first callback is called after the request has ended with all parsed arguments
+  // second callback handles file uploads at that location
   server.on(
-    "/edit", HTTP_POST, []() { server.send(200, "text/plain", ""); },
-    handleFileUpload);
+      "/edit", HTTP_POST, []()
+      { server.send(200, "text/plain", ""); },
+      handleFileUpload);
 #endif
 
 #ifdef ESP32

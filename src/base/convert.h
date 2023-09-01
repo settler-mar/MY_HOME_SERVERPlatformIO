@@ -156,6 +156,12 @@ IPAddress StringToIp(String ip_addr) {
 }
 
 float StringToFloat(String chislo) {
+  char chisloChar[chislo.length() + 1];
+  chislo.toCharArray(chisloChar, chislo.length() + 1);
+  return atof(chisloChar); 
+}
+/*
+float StringToFloat(String chislo) {
   char simw;
   String tmp = "";
   float tmp_f;
@@ -190,7 +196,7 @@ float StringToFloat(String chislo) {
   out = out + tmp_f;
 
   return out;
-}
+}*/
 
 long StringHEXToInt(String txt) {
   char* s = StringToChar(txt);

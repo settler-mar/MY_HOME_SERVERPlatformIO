@@ -40,7 +40,7 @@ void ReSender::init(JsonArray& root) {
     ReSenderMod* res;
     CaseReSenderModule;
     res->setUrl(url+ "-" + String(res->getType()) + ":id=" + String(i));
-    res->setParams(param["param"]);
+    res->setParams(param["param"].as<String>());
 
     if (i == 0) {
       model = res;
@@ -267,7 +267,7 @@ bool ReSender::config_http_root() {
         if (data_cnt == cnt_c) {
           data.createNestedObject();
           data_cnt++;
-        }      data[cnt_c]["params"] = value_t;
+        }      data[cnt_c]["param"] = value_t;
         cnt_c++;
       }
     }
@@ -311,7 +311,7 @@ bool ReSender::config_http_root() {
 }
 
 void ReSender::configJson() {
-  File configFile = FileFS.open("/pages_base/blank.json", "r");
+  File configFile = FileFS.open("/pages_base/rewriter.json", "r");
   if (!configFile) {
     to_debug(3, "Failed to open json file");
     return;
@@ -326,71 +326,6 @@ void ReSender::configJson() {
 
   JSON["title"] = name;
   JSON["url"] = "/" + url;
-
-JsonObject types = JSON.createNestedObject("types");
-  {
-    JsonArray item_type = types.createNestedArray("mode");
-    {
-      {
-        JsonObject item = item_type.createNestedObject();
-        item["type"] = "select";
-        item["name"] = "type";
-
-        JsonObject variant = item.createNestedObject("variant");
-        const String NAME_[] = ReSenderModName;
-        int cnt = COUNT(NAME_);
-        for (int i = 0; i < cnt; i++) {
-          variant[String(i+1)] = NAME_[i];
-        }
-      }
-      {
-        JsonObject item = item_type.createNestedObject();
-        item["type"] = "addr_in";
-        item["title"] = "addr from";
-        item["name"] = "@parent";
-      }
-      {
-        JsonObject item = item_type.createNestedObject();
-        item["type"] = "hidden";
-        item["title"] = "name";
-        item["name"] = "name";
-      }
-      {
-        JsonObject item = item_type.createNestedObject();
-        item["type"] = "href";
-        item["title"] = "";
-        item["name"] = "href";
-        item["description"] = "name";
-      }
-      {
-        JsonObject item = item_type.createNestedObject();
-        item["type"] = "input";
-        item["title"] = "params";
-        item["name"] = "param";
-        item["isJson"] = true;
-      }
-    }
-  }
-  {
-    JsonObject item = JSON["data"].createNestedObject();
-    item["type"] = "hidden";
-    item["name"] = "id";
-  }
-  {
-    JsonObject item = JSON["data"].createNestedObject();
-    item["type"] = "multiinput";
-    item["title"] = "Режимы";
-    item["name"] = "mode";
-    item["maxLine"] = maxLineCount;
-    item["subtype"] = "mode";
-    JsonArray info = item.createNestedArray("info");
-    const String INFO_[] = ReSenderModInfo;
-    int cnt = COUNT(INFO_);
-    for (int i = 0; i < cnt; i++) {
-      info[i] = INFO_[i];
-    }
-  }
-
 
   configFile = FileFS.open("/pages/" + url + ".json", "w");
   if (!configFile) {

@@ -136,7 +136,7 @@ public:
       };
       return;
     }
-    delay(100);
+    delay(10);
 
     // Если есть подключение к сети, то ждем
     if (currentNetworkIndex >= 0)
@@ -146,7 +146,10 @@ public:
       digitalWrite(WIFI_STATUS_LED, led_state);
 #endif
       if (timer_counter)
+      {
+        Serial.print(".");
         return;
+      }
       if (connectToNextNetwork())
         return;
     }
@@ -179,7 +182,7 @@ public:
 
     to_debug(2, "Start scan networks");
     ETS_GPIO_INTR_DISABLE();
-    timer_counter = WIFI_SCAN_TIMEOUT >> WIFI_TIMER_BITS;
+    timer_counter = WIFI_SCAN_TIMEOUT >> (WIFI_TIMER_BITS - 1);
     int networksFound = WiFi.scanNetworks();
     ETS_GPIO_INTR_ENABLE();
     if (networksFound == 0)
@@ -280,12 +283,38 @@ private:
   bool connectToNextNetwork()
   {
     currentNetworkIndex++;
-    timer_counter = WIFI_CONNECT_TIMEOUT >> WIFI_TIMER_BITS;
+    timer_counter = WIFI_CONNECT_TIMEOUT >> (WIFI_TIMER_BITS - 1);
 
     if (WiFi.status() == WL_CONNECTED)
     {
       to_debug(2, "WiFi connected. not need connect to next network");
       return true;
+    }
+
+    Serial.print("WIFI status: ");
+    switch (WiFi.status())
+    {
+    case WL_IDLE_STATUS:
+      Serial.println("IDLE");
+      break;
+    case WL_NO_SSID_AVAIL:
+      Serial.println("No SSID available");
+      break;
+    case WL_SCAN_COMPLETED:
+      Serial.println("Scan completed, network not found");
+      break;
+    case WL_CONNECT_FAILED:
+      Serial.println("Connection failed");
+      break;
+    case WL_CONNECTION_LOST:
+      Serial.println("Connection lost");
+      break;
+    case WL_DISCONNECTED:
+      Serial.println("Disconnected");
+      break;
+    default:
+      Serial.println("Unknown error");
+      break;
     }
 
     for (byte i = 0; i < wifi_cnt; ++i)
@@ -302,6 +331,9 @@ private:
         WiFi.begin(wifi_cfg[i].ssid, wifi_cfg[i].password, wifi_cfg[i].channel);
 #endif
         to_debug(2, "Start connecting to ", wifi_cfg[i].ssid);
+        WiFi.status();
+        delay(100);
+        delay(100);
         WiFi.status();
         // if (lastTime < millis())
         //   delay(1000);

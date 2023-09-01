@@ -3,41 +3,47 @@
 // Раз в заданный период происходит сохранение в пямяти значения величины
 #include "FunctionalInterrupt.h"
 
-class CounterModule : public BaseModule {
+class CounterModule : public BaseModule
+{
 public:
-    CounterModule(uint8_t pin, String name_ = "counter", int mode = FALLING);
-  
-    bool sensor();
-    bool config_http(String url);
-    void val(JsonDocument& root);
- private:
-    bool load();
-    bool save();
-    bool configJson();
-    void init();
-    void inc_count();
+  CounterModule(uint8_t pin, String name_ = "counter", int mode = FALLING);
 
-    int interval = 3;
-    float division = 1;
-    String addr_counter = "";
-    String addr_reacalc = "";
-    float reacalc = 0;
+  void loop();
+  bool sensor();
+  bool config_http(String url);
+  void val(JsonDocument &root);
 
-    unsigned int min_delta = 0;
-    unsigned int max_delta = 1000;
-    unsigned int min_delta_to_save = 1000;
-    unsigned int min_time_to_save = 10;
+private:
+  bool load();
+  bool save();
+  bool configJson();
+  void init();
+  void inc_count();
 
-    unsigned long _count = 0;
-    unsigned long _count_last = 0;
+  byte is_loading = 2;
 
-    unsigned long last_time = 0;
-    unsigned last_save_counter = 0;
+  int interval = 3;
+  float division = 1;
+  String addr_counter = "";
+  String addr_reacalc = "";
+  float reacalc = 0;
 
-    unsigned long last_send = 0;
+  unsigned int min_delta = 0;
+  unsigned int max_delta = 1000;
+  unsigned int min_delta_to_save = 1000;
+  unsigned int min_time_to_save = 10;
+
+  unsigned long _count = 0;
+  unsigned long _count_last = 0;
+
+  unsigned long last_time = 0;
+  unsigned last_save_counter = 0;
+
+  unsigned long last_send = 0;
 };
 
-CounterModule::CounterModule(uint8_t pin, String name_, int mode) {
+CounterModule::CounterModule(uint8_t pin, String name_, int mode)
+{
   name = name_;
   url = "counter-" + String(pin);
 
@@ -55,7 +61,8 @@ CounterModule::CounterModule(uint8_t pin, String name_, int mode) {
   to_debug(2, "Counter init", name_);
 }
 
-bool CounterModule::configJson() {
+bool CounterModule::configJson()
+{
   tryLoad("COUNTER page", "/pages_base/blank.json", JSON, 2024);
 
   JSON["title"] = name;
@@ -84,7 +91,7 @@ bool CounterModule::configJson() {
     data["type"] = "input";
     data["title"] = "reculc_set"; // зназвание счетчика
     data["name"] = "reculc_set";
-    }
+  }
   {
     JsonObject data = JSON["data"].createNestedObject();
     data["type"] = "input";
@@ -94,13 +101,13 @@ bool CounterModule::configJson() {
   {
     JsonObject data = JSON["data"].createNestedObject();
     data["type"] = "input";
-    data["title"] = "division"; //для пересчета величины
+    data["title"] = "division"; // для пересчета величины
     data["name"] = "division";
   }
   {
     JsonObject data = JSON["data"].createNestedObject();
     data["type"] = "input";
-    data["title"] = "min_delta"; // минимальное значение импульсов которое будет учитываться 
+    data["title"] = "min_delta"; // минимальное значение импульсов которое будет учитываться
     data["name"] = "min_delta";
   }
   {
@@ -135,28 +142,36 @@ bool CounterModule::configJson() {
   }
 
   configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile) {
+  if (!configFile)
+  {
     to_debug(3, "Failed to open JSON file for writing");
     return false;
-  }serializeJson(JSON, configFile);
+  }
+  serializeJson(JSON, configFile);
   return true;
 }
 
-void CounterModule::init() {
+void CounterModule::init()
+{
   File configFile = FileFS.open("/values/" + url + ".txt", "r");
-  if (!configFile) {                                            
-    to_debug(3, name, "Failed to open value file for reding");                                              
-  }else{
+  if (!configFile)
+  {
+    to_debug(3, name, "Failed to open value file for reding");
+  }
+  else
+  {
     reacalc = configFile.readStringUntil('\n').toFloat();
     configFile.close();
   }
 }
 
-void CounterModule::inc_count() {
+void CounterModule::inc_count()
+{
   _count++;
 }
 
-bool CounterModule::save() {
+bool CounterModule::save()
+{
   DynamicJsonDocument root(1024);
 
   root["interval"] = interval;
@@ -172,7 +187,8 @@ bool CounterModule::save() {
   return true;
 }
 
-bool CounterModule::load() {
+bool CounterModule::load()
+{
   tryLoad("Counter load config", "/config/" + url + ".json", root, 1024);
 
   loadInt(interval, "interval", root);
@@ -183,38 +199,65 @@ bool CounterModule::load() {
   loadInt(min_time_to_save, "min_time_to_save", root);
   loadStr(addr_counter, "addr_counter", root);
   loadStr(addr_reacalc, "addr_reacalc", root);
-  
-  if (interval < MIN_INTERVAL)  interval = MIN_INTERVAL;
-  if (division == 0)  division = 1;
+
+  if (interval < MIN_INTERVAL)
+    interval = MIN_INTERVAL;
+  if (division == 0)
+    division = 1;
 
   return true;
 }
 
-bool CounterModule::sensor() {
-  if (last_send > millis()) return false;
+void CounterModule::loop()
+{
+  if (is_loading > 0)
+  {
+    is_loading--;
+    if (is_loading == 0)
+    {
+      pub_value(addr_reacalc, String(reacalc));
+      pub_value(addr_counter, String(_count));
+
+      ModelSetLocalStart(url + ".counter", String(_count));
+      ModelSetLocalStart(url + ".reacalc", String(reacalc));
+    }
+  }
+}
+
+bool CounterModule::sensor()
+{
+
+  if (last_send > millis())
+    return false;
 
   if (
-    ((last_time >0) && (last_time + min_time_to_save * 1000 < millis())) ||
-    (_count > last_save_counter + min_delta_to_save)
-   ) {
+      ((last_time > 0) && (last_time + min_time_to_save * 1000 < millis())) ||
+      (_count > last_save_counter + min_delta_to_save))
+  {
     last_time = 0;
     last_save_counter = _count;
 
     File configFile = FileFS.open("/values/" + url + ".txt", "w");
-    if (!configFile) {                                            
-      to_debug(3, name, "Failed to open value file for write");                                              
-    }else{
+    if (!configFile)
+    {
+      to_debug(3, name, "Failed to open value file for write");
+    }
+    else
+    {
       configFile.println(reacalc);
       configFile.close();
     }
   }
 
-  if (_count_last == _count) return false;
+  if (_count_last == _count)
+    return false;
   unsigned long cnt_delta = _count - _count_last;
   _count_last = _count;
 
-  if (cnt_delta < min_delta) return false;
-  if (cnt_delta > max_delta) return false;
+  if (cnt_delta < min_delta)
+    return false;
+  if (cnt_delta > max_delta)
+    return false;
   last_time = millis();
 
   reacalc += cnt_delta / division;
@@ -230,16 +273,19 @@ bool CounterModule::sensor() {
   return true;
 }
 
-bool CounterModule::config_http(String url_) {
+bool CounterModule::config_http(String url_)
+{
   if (url_ != "/" + url)
     return false;
 
   DynamicJsonDocument root(2048);
 
-  if (server.hasArg("interval")) {
+  if (server.hasArg("interval"))
+  {
     interval = StringToInt(server.arg("interval"));
-    if (interval < MIN_INTERVAL) interval = MIN_INTERVAL;
-    
+    if (interval < MIN_INTERVAL)
+      interval = MIN_INTERVAL;
+
     division = StringToFloat(server.arg("division"));
     min_delta = StringToInt(server.arg("min_delta"));
     max_delta = StringToInt(server.arg("max_delta"));
@@ -248,7 +294,8 @@ bool CounterModule::config_http(String url_) {
     addr_counter = server.arg("addr_counter");
     addr_reacalc = server.arg("addr_reacalc");
 
-    if (server.arg("reculc_set").length()>0){
+    if (server.arg("reculc_set").length() > 0)
+    {
       last_time = millis();
       reacalc = StringToFloat(server.arg("reculc_set"));
     }
@@ -267,11 +314,14 @@ bool CounterModule::config_http(String url_) {
   root["count"] = _count;
   root["reacalc"] = reacalc;
 
-  if (server.hasArg("interval")) {
-    if (!save()) {
+  if (server.hasArg("interval"))
+  {
+    if (!save())
+    {
       root["err"] = "Data updated error.";
     }
-    else {
+    else
+    {
       root["msg"] = "Data updated.";
     }
   }
@@ -282,8 +332,8 @@ bool CounterModule::config_http(String url_) {
   return true;
 }
 
-
-void CounterModule::val(JsonDocument& root) {
+void CounterModule::val(JsonDocument &root)
+{
   JsonObject data = root.createNestedObject();
   data["title"] = name;
   data["href"] = "/#" + url;
@@ -305,7 +355,8 @@ void CounterModule::val(JsonDocument& root) {
   }
 }
 
-void CounterModel_init(){
+void CounterModel_init()
+{
   const uint8_t counter_pins[] = COUNTER_PINS;
 #ifdef COUNTER_NAME
   const String counter_name[] = COUNTER_NAME;
@@ -314,19 +365,20 @@ void CounterModel_init(){
   const int counter_mode[] = COUNTER_MODE;
 #endif
 
-  for (uint8_t i = 0; i < COUNT(counter_pins); i++) {
+  for (uint8_t i = 0; i < COUNT(counter_pins); i++)
+  {
 #ifdef COUNTER_NAME
-    #ifdef COUNTER_MODE
+#ifdef COUNTER_MODE
     addModel(new CounterModule(counter_pins[i], counter_name[i], counter_mode[i]));
-    #else
-    addModel(new CounterModule(counter_pins[i], counter_name[i]));  
-    #endif
 #else
-    #ifdef COUNTER_MODE
+    addModel(new CounterModule(counter_pins[i], counter_name[i]));
+#endif
+#else
+#ifdef COUNTER_MODE
     addModel(new CounterModule(counter_pins[i], "counter", counter_mode[i]));
-    #else
+#else
     addModel(new CounterModule(counter_pins[i]));
-    #endif
+#endif
 #endif
   }
 }

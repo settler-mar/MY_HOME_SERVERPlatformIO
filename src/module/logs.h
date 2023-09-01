@@ -170,7 +170,7 @@ bool LOGSModel::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
 
-  DynamicJsonDocument root(3048);
+  DynamicJsonDocument root(4096);
 
   if (server.hasArg("url")) {
     time_addr = server.arg("time_addr");
@@ -223,6 +223,21 @@ bool LOGSModel::config_http(String url_) {
       root["msg"] = "Data updated.";
     }
   }
+
+  JsonArray out_files = root.createNestedArray("files");
+  #ifdef ESP32
+  File dir = FileFS.open("/logs/");
+#else
+  Dir dir = FileFS.openDir("/logs/");
+#endif
+  while_dir() {
+    getEntry;
+    out_files.add("/logs/" + String(dir_name()));
+#ifdef ESP32
+    file = dir.openNextFile();
+#endif
+  }
+  dir.close();
 
   root["time_addr"] = time_addr;
 

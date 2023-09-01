@@ -1,6 +1,8 @@
-class RSFadeModel : public ReSenderMod {
+class RSFadeModel : public ReSenderMod
+{
 public:
-  RSFadeModel(String _addr, byte i, byte _mode) : ReSenderMod(_addr, i, _mode) {
+  RSFadeModel(String _addr, byte i, byte _mode) : ReSenderMod(_addr, i, _mode)
+  {
     name = "fade";
   }
   void _dataIn(String val_s);
@@ -11,38 +13,42 @@ public:
   bool _isFloatParam(String name);
 
   void loop();
-  void getVal(JsonDocument& root);
+  void getVal(JsonDocument &root);
 
 private:
   byte mode = 0;
   float delta = 0;
   bool active = false;
 
-  long values_z;     //для храннения заданного знаения
-  long values_t;     //для храннения промежуточного знаения
-  long values_param; //для храннения параметров длярасчетов знаения
+  long values_z;     // для храннения заданного знаения
+  long values_t;     // для храннения промежуточного знаения
+  long values_param; // для храннения параметров длярасчетов знаения
 };
 
-bool RSFadeModel::_isIntParam(String name) {
+bool RSFadeModel::_isIntParam(String name)
+{
   if (name == "mode")
     return true;
   return false;
 }
 
-bool RSFadeModel::_isFloatParam(String name) {
+bool RSFadeModel::_isFloatParam(String name)
+{
   if (name == "param")
     return true;
   return false;
 }
 
-void RSFadeModel::_setParams(String param) {
+void RSFadeModel::_setParams(String param)
+{
   DynamicJsonDocument r(2048);
   deserializeJson(r, param);
   loadInt(mode, "mode", r);
   loadFloat(delta, "param", r);
 }
 
-String RSFadeModel::_getParams() {
+String RSFadeModel::_getParams()
+{
   DynamicJsonDocument r(2048);
   varToDict(mode, "mode", r);
   varToDict(delta, "param", r);
@@ -52,38 +58,53 @@ String RSFadeModel::_getParams() {
   return out;
 }
 
-void RSFadeModel::_dataIn(String val_s) {
-  if (delta == 0) return;
+void RSFadeModel::_dataIn(String val_s)
+{
+  if (delta == 0)
+    return;
   long values_z_new = StringToWord(val_s);
-  if (values_z == values_z_new) return;
+  if (values_z == values_z_new)
+    return;
   values_z = values_z_new;
-  if (mode == 0) { // fade time
+  if (mode == 0)
+  { // fade time
     values_param = (values_z - values_t) / (delta * T_PERIOD);
-  }if (mode == 1) { // fade step
-    if (values_z < values_t) {
+  }
+  if (mode == 1)
+  { // fade step
+    if (values_z < values_t)
+    {
       values_param = -delta;
     }
-    else {
+    else
+    {
       values_param = delta;
     }
-  }active = true;
+  }
+  active = true;
 }
 
-void RSFadeModel::loop() {
+void RSFadeModel::loop()
+{
   if (!active)
     return;
 
-  if (values_t != values_z) {
+  if (values_t != values_z)
+  {
     values_t += values_param;
 
-    if (values_param > 0) {
-      if (values_t > values_z) {
+    if (values_param > 0)
+    {
+      if (values_t > values_z)
+      {
         values_t = values_z;
         active = false;
       }
     }
-    else {
-      if (values_t < values_z) {
+    else
+    {
+      if (values_t < values_z)
+      {
         values_t = values_z;
         active = false;
       }
@@ -94,12 +115,13 @@ void RSFadeModel::loop() {
   }
 }
 
-void RSFadeModel::getVal(JsonDocument& root) {
+void RSFadeModel::getVal(JsonDocument &root)
+{
   JsonObject data = root.createNestedObject();
-  data["title"] = name;
+  data["title"] = name + " " + String(index);
   data["href"] = "/#" + url;
   data["type"] = "in.analog";
   data["val"] = values_t;
   data["code"] = url;
-  data["mqtt"] = addr_out; 
+  data["mqtt"] = addr_out;
 }

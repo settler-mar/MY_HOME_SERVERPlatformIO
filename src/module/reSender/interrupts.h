@@ -4,6 +4,18 @@ public:
   RSInterruptsModel(String _addr, byte i, byte _mode) : ReSenderMod(_addr, i, _mode)
   {
     name = "interrupts";
+    for (byte i = 0; i < maxLineCount; i++)
+    {
+      values_in[i] = "";
+      values_out[i] = "";
+      values_method[i] = 0;
+      values_method_fix_value[i] = 0;
+      values_mode[i] = 0;
+      data_in[i] = 0;
+      data_in_prev[i] = 0;
+      data_in_has_update[i] = false;
+      last_ch_out[i] = "";
+    }
   }
   void _dataIn(String val_s);
   void _dataInAll(String addr, String val_s);
@@ -33,6 +45,7 @@ private:
 
   float data_in[maxLineCount];
   float data_in_prev[maxLineCount];
+  bool data_in_has_update[maxLineCount];
 
   float val = 0;
   float val_prev = 0;
@@ -108,13 +121,13 @@ String RSInterruptsModel::_getParams()
 
 void RSInterruptsModel::_dataIn(String val_s)
 {
-  Serial.print("status: ");
-  Serial.println(status);
-  Serial.print("RSInterruptsModel::_dataIn: ");
+  // Serial.print("status: ");
+  // Serial.println(status);
+  // Serial.print("RSInterruptsModel::_dataIn: ");
   float value = StringToFloat(val_s);
   if (value == val)
   { // no change
-    Serial.println("no change");
+    // Serial.println("no change");
     if (status == 0)
       return;
     if (interval_type == 0)
@@ -124,7 +137,7 @@ void RSInterruptsModel::_dataIn(String val_s)
       change_status(0);
   }
   val = value;
-  Serial.println("change");
+  // Serial.println("change");
   prev_time = millis();
   interval_cnt = 0;
   if (status == 0)
@@ -138,6 +151,7 @@ void RSInterruptsModel::_dataInAll(String addr, String val_s)
     if (values_in[i] == addr)
     {
       data_in[i] = StringToFloat(val_s);
+      data_in_has_update[i] = true;
     }
   }
 }
@@ -176,8 +190,8 @@ bool RSInterruptsModel::_isArrParam(String name)
 
 void RSInterruptsModel::change_status(byte new_status)
 {
-  Serial.print("change_status: ");
-  Serial.println(new_status);
+  // Serial.print("change_status: ");
+  // Serial.println(new_status);
 
   if (new_status == status)
     return;
@@ -204,10 +218,12 @@ void RSInterruptsModel::change_status(byte new_status)
       else
         last_out = String(val - val_prev);
     }
-    send(addr_out, last_out);
-    ModelSetLocalStart(url + ".val", last_out);
-    Serial.print("send: ");
-    Serial.println(last_out);
+    if (mehod){
+      send(addr_out, last_out);
+      ModelSetLocalStart(url + ".val", last_out);
+    }
+    // Serial.print("send: ");
+    // Serial.println(last_out);
   }
 
   if (status == 0)
@@ -243,7 +259,7 @@ void RSInterruptsModel::change_status(byte new_status)
 void RSInterruptsModel::getVal(JsonDocument &root)
 {
   JsonObject data = root.createNestedObject();
-  data["title"] = name;
+  data["title"] = name + " " + String(index);
   data["href"] = "/#" + url;
   JsonArray array2 = data.createNestedArray("data");
   {

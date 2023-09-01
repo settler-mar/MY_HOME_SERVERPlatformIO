@@ -1,0 +1,49 @@
+{
+  "type": "form",
+  "title": "NTC",
+  "data": [
+    {
+      "type": "select",
+      "title": "connect",
+      "name": "connect",
+      "variant": {
+        "0": "NTC to Vcc",
+        "1": "NTC to GND"
+      }
+    },
+    {
+      "type": "input",
+      "title": "VCC",
+      "name": "vcc"
+    },
+    {
+      "type": "select",
+      "title": "pre set",
+      "name": "preset",
+      "variant": {
+        "0": "",
+        "1": "50K"
+      }
+    },
+    {
+      "type": "input",
+      "title": "a",
+      "name": "val_a"
+    },
+    {
+      "type": "input",
+      "title": "b",
+      "name": "val_b"
+    },
+    {
+      "type": "input",
+      "title": "c",
+      "name": "val_c"
+    },
+    {
+      "type": "input",
+      "title": "r_bals",
+      "name": "r_bals"
+    }
+  ]
+}
