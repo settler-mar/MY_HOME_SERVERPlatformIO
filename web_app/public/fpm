@@ -1,0 +1,21 @@
+{
+  "val": 1,
+  "local_name": "fpm",
+  "local_mode": "fpm.mode",
+  "mode": "live",
+  "addr_val": "l",
+  "addr_err": "m/FPM_Model/err",
+  "addr_confidence": "lgpio-27.0",
+  "color_ok_code": 1,
+  "color_ok": 200,
+  "color_ok_color": 2,
+  "color_ok_time": 3,
+  "color_err_code": 1,
+  "color_err": 50,
+  "color_err_color": 1,
+  "color_err_time": 3,
+  "color_info_code": 1,
+  "color_info": 15,
+  "color_info_color": 3,
+  "color_info_time": 3
+}

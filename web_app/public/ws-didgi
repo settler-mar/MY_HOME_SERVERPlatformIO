@@ -1,0 +1,21 @@
+{
+  "color": 83,
+  "color1": 76,
+  "color2": 62,
+  "color3": 28,
+  "color4": 9,
+  "color5": 0,
+  "color6": 0,
+  "value": "2028",
+  "dot": 11,
+  "val_addr": "lclock.time_sh",
+  "addr_color_mode": "m/ws_didgi/color",
+  "color_addr": "m/ws_didgi/color",
+  "dot_addr": "m/ws_didgi/dot",
+  "br": 10,
+  "addr_br": "m/ws_didgi/br",
+  "msg_addr": "m/ws_didgi/msg_in",
+  "msg_time": 10,
+  "pos": 0,
+  "color_mode": 2
+}

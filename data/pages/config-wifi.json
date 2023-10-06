@@ -1,70 +1,77 @@
 {
-    "type":"form",
-    "title":"Configuration - wifi",
-    "url":"/config",
-    "sub-menu":"/nav_config.json",
-    "types":{
-      "wifi":[
+  "type": "group",
+  "title": "Configuration - wifi",
+  "url": "/config",
+  "sub-menu": "/nav_config.json",
+  "types": {
+    "wifi": [
+      {
+        "type": "parent",
+        "code": "ssid",
+        "title": "SSID"
+      },
+      {
+        "type": "input",
+        "name": "pass",
+        "title": "Password"
+      }
+    ]
+  },
+  "data": [
+    {
+      "name": "networks",
+      "type": "table",
+      "title": "WIFI search",
+      "url": "/wifi.json",
+      "data": [
         {
-          "type":"parent",
-          "title":"SSID"
+          "type": "counter",
+          "title": "#"
         },
         {
-          "type":"input",
-          "name":"pass",
-          "title":"Password"
+          "type": "text",
+          "title": "SSID",
+          "name": "ssid"
+        },
+        {
+          "type": "text",
+          "title": "pass",
+          "name": "pass"
+        },
+        {
+          "type": "text",
+          "title": "dbm",
+          "name": "dbm"
+        },
+        {
+          "type": "text",
+          "title": "channel",
+          "name": "channel"
+        },
+        {
+          "type": "text",
+          "title": "enc",
+          "name": "enc"
+        },
+        {
+          "type": "btn_action",
+          "name": "Add",
+          "thead": "refresh",
+          "target": "network"
         }
       ]
     },
-    "data":[
-      {
-        "name":"networks",
-        "type":"table",
-        "title":"WIFI search",
-        "url":"/wifi.json",
-        "data":[
-          {
-            "type":"counter",
-            "title":"#"
-          },
-          {
-            "type":"text",
-            "title":"SSID",
-            "name":"ssid"
-          },
-          {
-            "type":"text",
-            "title":"pass",
-            "name":"pass"
-          },
-          {
-            "type":"text",
-            "title":"dbm",
-            "name":"dbm"
-          },
-          {
-            "type":"text",
-            "title":"channel",
-            "name":"channel"
-          },
-          {
-            "type":"text",
-            "title":"enc",
-            "name":"enc"
-          },
-          {
-            "type":"btn",
-            "fn":"add_wifi",
-            "name":"Add"
-          }
-        ]
-      },
-      {
-        "name":"network",
-        "type":"multiinput",
-        "title":"WIFI",
-        "subtype":"wifi"
-      }
-    ]
-  }
-  
+    {
+      "type": "form",
+      "data": [
+        {
+          "name": "network",
+          "type": "multiinput",
+          "title": "WIFI",
+          "subtype": "wifi",
+          "data-max-line": 5
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "type": "form",
+  "data": [
+    {
+      "type": "hidden",
+      "name": "id"
+    },
+    {
+      "type": "multiinput",
+      "title": "Режимы",
+      "name": "mode",
+      "maxLine": 30,
+      "subtype": "mode",
+      "info": [
+        "transit    - отправляет на выход то жу что на входе",
+        "invert     - отправляет на выход инвертированное значение со входа",
+        "min_max    - ограничивает значение на входе трансформируя его в диапазон на выходе",
+        "triger     - при попадании входного переключает выходное",
+        "fade       - плавное изменение значения",
+        "formula    - преобразование по формуле",
+        "case       - на основании входного выбирает выходное из списка",
+        "morze      - на основании входного формирует вкл/выйл заданной длительностью каждого состояния",
+        "interrupts - отправляет на выход значение при изменении входного",
+        "diferent   - отправляет разницу между входами",
+        "ntc        - преобразование напряжения в температуру",
+        "tds        - преобразование напряжения в ppm"
+      ]
+    }
+  ],
+  "title": "Resender",
+  "url": "/rewriter-0",
+  "types": {
+    "mode": [
+      {
+        "type": "select",
+        "name": "type",
+        "variant": {
+          "1": "transit",
+          "2": "invert",
+          "3": "min_max",
+          "4": "triger",
+          "5": "fade",
+          "6": "formula",
+          "7": "case",
+          "8": "morze",
+          "9": "interrupts",
+          "10": "diferent",
+          "11": "ntc",
+          "12": "tds"
+        }
+      },
+      {
+        "type": "addr_in",
+        "title": "addr from",
+        "name": "@parent"
+      },
+      {
+        "type": "hidden",
+        "title": "name",
+        "name": "name"
+      },
+      {
+        "type": "href",
+        "title": "",
+        "name": "href",
+        "description": "name"
+      },
+      {
+        "type": "input",
+        "title": "params",
+        "name": "param",
+        "isJson": true
+      }
+    ]
+  }
+}

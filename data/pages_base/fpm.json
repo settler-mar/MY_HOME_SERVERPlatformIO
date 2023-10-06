@@ -1,5 +1,5 @@
 {
-  "type": "form",
+  "type": "group",
   "types": {
     "led_control": [
       {
@@ -38,45 +38,10 @@
   },
   "data": [
     {
-      "type": "addr_out",
-      "title": "addr out",
-      "name": "addr_val"
-    },
-    {
-      "type": "addr_out",
-      "title": "addr confidence",
-      "name": "addr_confidence"
-    },
-    {
-      "type": "addr_out",
-      "title": "addr err",
-      "name": "addr_err"
-    },
-    {
-      "type": "led_control",
-      "title": "color OK",
-      "name": "color_ok"
-    },
-    {
-      "type": "led_control",
-      "title": "color ERR",
-      "name": "color_err"
-    },
-    {
-      "type": "led_control",
-      "title": "color INFO",
-      "name": "color_info"
-    },
-    {
-      "type": "text",
-      "title": "mode ",
-      "name": "mode",
-      "update_name": "local_mode"
-    },
-    {
-      "type": "mini_form",
+      "type": "command_form",
       "title": "command",
-      "elements": [
+      "submit": false,
+      "data": [
         {
           "type": "input",
           "name": "finger",
@@ -113,6 +78,47 @@
           "vars": {
             "command": 3
           }
+        }
+      ]
+    },
+    {
+      "type": "form",
+      "data": [
+        {
+          "type": "addr_out",
+          "title": "addr out",
+          "name": "addr_val"
+        },
+        {
+          "type": "addr_out",
+          "title": "addr confidence",
+          "name": "addr_confidence"
+        },
+        {
+          "type": "addr_out",
+          "title": "addr err",
+          "name": "addr_err"
+        },
+        {
+          "type": "led_control",
+          "title": "color OK",
+          "name": "color_ok"
+        },
+        {
+          "type": "led_control",
+          "title": "color ERR",
+          "name": "color_err"
+        },
+        {
+          "type": "led_control",
+          "title": "color INFO",
+          "name": "color_info"
+        },
+        {
+          "type": "text",
+          "title": "mode ",
+          "name": "mode",
+          "update_name": "local_mode"
         }
       ]
     }

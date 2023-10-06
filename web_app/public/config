@@ -1,0 +1,18 @@
+{
+  "network": [
+    "Settler",
+    "ai"
+  ],
+  "network_pass": [
+    "76250856",
+    "66430346"
+  ],
+  "name": "ESP",
+  "hostname": "MHOME-FB-08",
+  "temp_interval": 10,
+  "update_dir": "http://192.168.0.108:1881/update",
+  "update_file": "wather_filter",
+  "ip": "192.168.0.148",
+  "mac": "24:6F:28:22:FB:08",
+  "nm_name": "MHOME-FB-08"
+}

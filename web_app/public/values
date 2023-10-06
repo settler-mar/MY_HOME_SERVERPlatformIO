@@ -1,0 +1,751 @@
+[
+  {
+    "title": "ip",
+    "href": "",
+    "code": "ip",
+    "type": "in.text",
+    "val": "192.168.0.148"
+  },
+  {
+    "title": "ssid",
+    "href": "",
+    "code": "wifi",
+    "type": "in.text",
+    "val": "Settler"
+  },
+  {
+    "title": "rssi",
+    "href": "",
+    "code": "rssi",
+    "type": "in.text",
+    "val": "-55"
+  },
+  {
+    "title": "run time",
+    "href": "",
+    "code": "millis",
+    "type": "in.text",
+    "val": 19541640
+  },
+  {
+    "title": "T",
+    "href": "/#analog-34",
+    "data": [
+      {
+        "type": "in.analog",
+        "val": 3950,
+        "code": "analog-34.adc"
+      },
+      {
+        "type": "in.analog",
+        "val": 3.090231895,
+        "mqtt": "m/home/room1/analog_test",
+        "code": "analog-34"
+      }
+    ]
+  },
+  {
+    "title": "TDS in",
+    "href": "/#analog-33",
+    "data": [
+      {
+        "type": "in.analog",
+        "val": 283,
+        "code": "analog-33.adc"
+      },
+      {
+        "type": "in.analog",
+        "val": 0.314236879,
+        "mqtt": "m/home/room1/analog_test",
+        "code": "analog-33"
+      }
+    ]
+  },
+  {
+    "title": "TDS out",
+    "href": "/#analog-35",
+    "data": [
+      {
+        "type": "in.analog",
+        "val": 0,
+        "code": "analog-35.adc"
+      },
+      {
+        "type": "in.analog",
+        "val": 0.100000001,
+        "mqtt": "m/home/room1/analog_test",
+        "code": "analog-35"
+      }
+    ]
+  },
+  {
+    "title": "in",
+    "href": "/#counter-23",
+    "data": [
+      {
+        "code": "counter-23.counter",
+        "type": "in.analog",
+        "val": 7600,
+        "mqtt": "m/counter-23/counter"
+      },
+      {
+        "code": "counter-23.reacalc",
+        "type": "in.analog",
+        "val": 281.427124,
+        "mqtt": "m/counter-23/reacalc"
+      }
+    ]
+  },
+  {
+    "title": "out",
+    "href": "/#counter-18",
+    "data": [
+      {
+        "code": "counter-18.counter",
+        "type": "in.analog",
+        "val": 2549,
+        "mqtt": "m/counter-18/counter"
+      },
+      {
+        "code": "counter-18.reacalc",
+        "type": "in.analog",
+        "val": 203.3141632,
+        "mqtt": "m/counter-18/reacalc"
+      }
+    ]
+  },
+  {
+    "href": "/#gpio",
+    "title": "didgi pin",
+    "data": [
+      {
+        "code": "gpio.0",
+        "type": "out.didgi",
+        "val": 255,
+        "mqtt": "/didgital/gpio/0"
+      },
+      {
+        "code": "gpio.1",
+        "type": "in.didgi",
+        "val": 255,
+        "mqtt": "/didgital/gpio/1"
+      }
+    ]
+  },
+  {
+    "title": "NTC 0",
+    "href": "/#rewriter-0-11:id=0",
+    "data": [
+      {
+        "type": "in.analog",
+        "title": "R",
+        "val": 63271.41797,
+        "unit": "Ohm",
+        "code": "rewriter-0-11:id=0.u"
+      },
+      {
+        "type": "in.analog",
+        "title": "temperature",
+        "val": 21.03643227,
+        "code": "rewriter-0-11:id=0",
+        "mqtt": ""
+      }
+    ]
+  },
+  {
+    "title": "TDS 1",
+    "href": "/#rewriter-0-12:id=1",
+    "type": "in.analog",
+    "val": 112.8811417,
+    "code": "rewriter-0-12:id=1.u",
+    "mqtt": "ltds_in"
+  },
+  {
+    "title": "TDS 2",
+    "href": "/#rewriter-0-12:id=2",
+    "type": "in.analog",
+    "val": 38.35814285,
+    "code": "rewriter-0-12:id=2.u",
+    "mqtt": "ltds_out"
+  },
+  {
+    "title": "diferent 3",
+    "href": "/#rewriter-0-10:id=3",
+    "data": [
+      {
+        "type": "in.analog",
+        "val": "-4.56",
+        "code": "rewriter-0-10:id=3.val",
+        "mqtt": "lcounter"
+      },
+      {
+        "type": "in.analog",
+        "val": 1.460000038,
+        "code": "rewriter-0-10:id=3.left",
+        "mqtt": ""
+      },
+      {
+        "type": "in.analog",
+        "val": -0.320000052,
+        "code": "rewriter-0-10:id=3.right",
+        "mqtt": "l"
+      }
+    ]
+  },
+  {
+    "title": "interrupts 4",
+    "href": "/#rewriter-0-9:id=4",
+    "data": [
+      {
+        "type": "in.didgi",
+        "val": 0,
+        "code": "rewriter-0-9:id=4.st"
+      },
+      {
+        "type": "in.analog",
+        "val": "-3.61",
+        "code": "rewriter-0-9:id=4.ch_0",
+        "mqtt": "lcounter_k"
+      },
+      {
+        "type": "in.analog",
+        "val": "281.23",
+        "code": "rewriter-0-9:id=4.ch_1",
+        "mqtt": "lcounter_in"
+      },
+      {
+        "type": "in.analog",
+        "val": "203.31",
+        "code": "rewriter-0-9:id=4.ch_2",
+        "mqtt": "lcounter_out_dark"
+      },
+      {
+        "type": "in.analog",
+        "val": "-77.60",
+        "code": "rewriter-0-9:id=4.ch_3",
+        "mqtt": "lcounter_out_clean"
+      },
+      {
+        "type": "in.analog",
+        "val": "104.59",
+        "code": "rewriter-0-9:id=4.ch_4",
+        "mqtt": "ltds__in"
+      },
+      {
+        "type": "in.analog",
+        "val": "35.54",
+        "code": "rewriter-0-9:id=4.ch_5",
+        "mqtt": "ltds__out"
+      },
+      {
+        "type": "in.analog",
+        "val": "17.66",
+        "code": "rewriter-0-9:id=4.ch_6",
+        "mqtt": "ltemp_in"
+      },
+      {
+        "type": "in.analog",
+        "val": "1.46",
+        "code": "rewriter-0-9:id=4.ch_7",
+        "mqtt": "lcounter-23.reacalc_dif"
+      },
+      {
+        "type": "in.analog",
+        "val": "1.14",
+        "code": "rewriter-0-9:id=4.ch_8",
+        "mqtt": "lcounter-18.reacalc_dif"
+      }
+    ]
+  },
+  {
+    "title": "clock",
+    "href": "/#clock",
+    "data": [
+      {
+        "code": "clock.time",
+        "type": "in.text",
+        "val": "20:54:01",
+        "mqtt": "m/clock/time"
+      },
+      {
+        "code": "clock.time_sh",
+        "type": "in.text",
+        "val": "20:54",
+        "mqtt": "m/clock/time_short"
+      },
+      {
+        "code": "clock.date",
+        "type": "in.text",
+        "val": "05-09-2023",
+        "mqtt": "m/clock/date"
+      },
+      {
+        "code": "clock.datetime",
+        "type": "in.text",
+        "val": "05-09-2023 20:54:01",
+        "mqtt": "m/clock/datetime"
+      },
+      {
+        "code": "clock.timestamp",
+        "type": "in.text",
+        "val": 1693947241,
+        "mqtt": "m/clock/timestamp"
+      }
+    ]
+  },
+  {
+    "title": "ws-Clock",
+    "href": "/#ws-didgi",
+    "data": [
+      {
+        "code": "ws-didgi.color.0",
+        "type": "out.color",
+        "val": 83,
+        "mqtt": "m/ws_didgi/color.0"
+      },
+      {
+        "code": "ws-didgi.color.1",
+        "type": "out.color",
+        "val": 76,
+        "mqtt": "m/ws_didgi/color.1"
+      },
+      {
+        "code": "ws-didgi.color.2",
+        "type": "out.color",
+        "val": 62,
+        "mqtt": "m/ws_didgi/color.2"
+      },
+      {
+        "code": "ws-didgi.color.3",
+        "type": "out.color",
+        "val": 28,
+        "mqtt": "m/ws_didgi/color.3"
+      },
+      {
+        "code": "ws-didgi.color.4",
+        "type": "out.color",
+        "val": 9,
+        "mqtt": "m/ws_didgi/color.4"
+      },
+      {
+        "code": "ws-didgi.br",
+        "type": "out.analog",
+        "val": 10,
+        "min": 0,
+        "max": 255,
+        "mqtt": "m/ws_didgi/br"
+      },
+      {
+        "code": "ws-didgi.txt",
+        "type": "out.text",
+        "val": "2027",
+        "mqtt": "lclock.time_sh"
+      },
+      {
+        "code": "ws-didgi.msg",
+        "type": "out.text",
+        "val": "----",
+        "mqtt": "m/ws_didgi/msg_in"
+      },
+      {
+        "code": "ws-didgi.dot",
+        "type": "out.int",
+        "val": 11
+      },
+      {
+        "code": "ws-didgi.dot_st",
+        "type": "in.didgi",
+        "val": false
+      }
+    ]
+  },
+  {
+    "href": "/#bh1750-23",
+    "title": "Light",
+    "code": "bh1750-23",
+    "type": "in.analog",
+    "val": 0,
+    "units": "lux",
+    "min": 0,
+    "max": 65535,
+    "mqtt": "lhome/bh1750-23"
+  },
+  {
+    "title": "logs",
+    "type": "file_list",
+    "href": "/#logs",
+    "values": [
+      "/logs/_.txt",
+      "/logs/change_end.txt",
+      "/logs/counter.txt",
+      "/logs/counter_k.txt",
+      "/logs/tds.txt",
+      "/logs/temp_in.txt"
+    ]
+  },
+  {
+    "title": "INA3221",
+    "href": "/#ina3221",
+    "tpl": "ina3221",
+    "data": [
+      {
+        "code": "ina3221.fan",
+        "type": "out.didgi",
+        "val": 0,
+        "mqtt": "lgpio-27.1"
+      },
+      {
+        "code": "ina3221.changer",
+        "type": "out.didgi",
+        "val": 0,
+        "mqtt": "lgpio-27.0"
+      },
+      {
+        "code": "ina3221.ch0.0.current",
+        "type": "in.analog",
+        "min": 0,
+        "max": 333.3333435,
+        "val": "0.020",
+        "group": "block_0",
+        "ch": "ch0",
+        "unit_name": "current",
+        "unit": "A"
+      },
+      {
+        "code": "ina3221.ch0.0.voltage",
+        "type": "in.analog",
+        "min": 0,
+        "max": 5246.800293,
+        "val": "24.878",
+        "group": "block_0",
+        "ch": "ch0",
+        "addr": "40",
+        "unit_name": "voltage",
+        "unit": "U"
+      },
+      {
+        "code": "ina3221.ch0.1.current",
+        "type": "in.analog",
+        "min": 0,
+        "max": 158.4300079,
+        "val": "0.951",
+        "group": "block_0",
+        "ch": "ch1",
+        "unit_name": "current",
+        "unit": "A"
+      },
+      {
+        "code": "ina3221.ch0.1.voltage",
+        "type": "in.analog",
+        "min": 0,
+        "max": 2600,
+        "val": "12.440",
+        "group": "block_0",
+        "ch": "ch1",
+        "addr": "40",
+        "unit_name": "voltage",
+        "unit": "U"
+      },
+      {
+        "code": "ina3221.ch0.2.current",
+        "type": "in.analog",
+        "min": 0,
+        "max": 158.4300079,
+        "val": "0.951",
+        "group": "block_0",
+        "ch": "ch2",
+        "unit_name": "current",
+        "unit": "A"
+      },
+      {
+        "code": "ina3221.ch0.2.voltage",
+        "type": "in.analog",
+        "min": 0,
+        "max": 2600,
+        "val": "12.488",
+        "group": "block_0",
+        "ch": "ch2",
+        "addr": "40",
+        "unit_name": "voltage",
+        "unit": "U"
+      },
+      {
+        "code": "ina3221.out.0.current",
+        "type": "in.analog",
+        "min": 0,
+        "max": 316.8600159,
+        "val": "1.90",
+        "mqtt": "m/INA3221Model/current.0",
+        "out": "battery0",
+        "group": "global",
+        "unit_name": "current",
+        "unit": "A"
+      },
+      {
+        "code": "ina3221.out.0.voltage",
+        "type": "in.analog",
+        "min": 21.5,
+        "max": 5246.800293,
+        "normal": 25.37000084,
+        "val": "24.88",
+        "mqtt": "m/INA3221Model/voltage.0",
+        "out": "battery0",
+        "group": "global",
+        "unit_name": "voltage",
+        "unit": "U"
+      },
+      {
+        "code": "ina3221.out.0.lavel",
+        "type": "in.analog",
+        "min": 0,
+        "max": 100,
+        "val": 78,
+        "mqtt": "m/INA3221Model/lavel.0",
+        "out": "battery0",
+        "group": "global",
+        "unit_name": "lavel",
+        "unit": "%"
+      },
+      {
+        "code": "ina3221.out.0.power",
+        "type": "in.analog",
+        "min": 0,
+        "max": 1662501.25,
+        "val": "47.30",
+        "mqtt": "m/INA3221Model/power.0",
+        "out": "battery0",
+        "group": "global",
+        "unit_name": "power",
+        "unit": "W"
+      },
+      {
+        "code": "ina3221.out.1.current",
+        "type": "in.analog",
+        "min": 0,
+        "max": 158.4300079,
+        "val": "0.95",
+        "mqtt": "m/INA3221Model/current.1",
+        "out": "battery1",
+        "group": "group_0",
+        "unit_name": "current",
+        "unit": "A"
+      },
+      {
+        "code": "ina3221.out.1.voltage",
+        "type": "in.analog",
+        "min": 10.5,
+        "max": 2600,
+        "normal": 12.68000031,
+        "val": "12.44",
+        "mqtt": "m/INA3221Model/voltage.1",
+        "out": "battery1",
+        "group": "group_0",
+        "unit_name": "voltage",
+        "unit": "U"
+      },
+      {
+        "code": "ina3221.out.1.lavel",
+        "type": "in.analog",
+        "min": 0,
+        "max": 100,
+        "val": 78,
+        "mqtt": "m/INA3221Model/lavel.1",
+        "out": "battery1",
+        "group": "group_0",
+        "unit_name": "lavel",
+        "unit": "%"
+      },
+      {
+        "code": "ina3221.out.1.power",
+        "type": "in.analog",
+        "min": 0,
+        "max": 411918.0313,
+        "val": "11.83",
+        "mqtt": "m/INA3221Model/power.1",
+        "out": "battery1",
+        "group": "group_0",
+        "unit_name": "power",
+        "unit": "W"
+      },
+      {
+        "code": "ina3221.out.1.balance",
+        "type": "in.didgi",
+        "val": "0",
+        "mqtt": "lgpio-27.5",
+        "out": "battery1",
+        "group": "group_0"
+      },
+      {
+        "code": "ina3221.out.2.current",
+        "type": "in.analog",
+        "min": 0,
+        "max": 158.4300079,
+        "val": "0.95",
+        "mqtt": "m/INA3221Model/current.2",
+        "out": "battery2",
+        "group": "group_0",
+        "unit_name": "current",
+        "unit": "A"
+      },
+      {
+        "code": "ina3221.out.2.voltage",
+        "type": "in.analog",
+        "min": 10.5,
+        "max": 2646.800293,
+        "normal": 12.68000031,
+        "val": "12.44",
+        "mqtt": "m/INA3221Model/voltage.2",
+        "out": "battery2",
+        "group": "group_0",
+        "unit_name": "voltage",
+        "unit": "U"
+      },
+      {
+        "code": "ina3221.out.2.lavel",
+        "type": "in.analog",
+        "min": 0,
+        "max": 100,
+        "val": 78,
+        "mqtt": "m/INA3221Model/lavel.2",
+        "out": "battery2",
+        "group": "group_0",
+        "unit_name": "lavel",
+        "unit": "%"
+      },
+      {
+        "code": "ina3221.out.2.power",
+        "type": "in.analog",
+        "min": 0,
+        "max": 419332.5938,
+        "val": "11.82",
+        "mqtt": "m/INA3221Model/power.2",
+        "out": "battery2",
+        "group": "group_0",
+        "unit_name": "power",
+        "unit": "W"
+      },
+      {
+        "code": "ina3221.out.2.balance",
+        "type": "in.didgi",
+        "val": "0",
+        "mqtt": "lgpio-27.4",
+        "out": "battery2",
+        "group": "group_0"
+      },
+      {
+        "code": "ina3221.out.3.current",
+        "type": "in.analog",
+        "min": 0,
+        "max": 158.4300079,
+        "val": "0.95",
+        "mqtt": "m/INA3221Model/current.3",
+        "out": "battery3",
+        "group": "group_1",
+        "unit_name": "current",
+        "unit": "A"
+      },
+      {
+        "code": "ina3221.out.3.voltage",
+        "type": "in.analog",
+        "min": 10.5,
+        "max": 2600,
+        "normal": 12.68000031,
+        "val": "12.49",
+        "mqtt": "m/INA3221Model/voltage.3",
+        "out": "battery3",
+        "group": "group_1",
+        "unit_name": "voltage",
+        "unit": "U"
+      },
+      {
+        "code": "ina3221.out.3.lavel",
+        "type": "in.analog",
+        "min": 0,
+        "max": 100,
+        "val": 82,
+        "mqtt": "m/INA3221Model/lavel.3",
+        "out": "battery3",
+        "group": "group_1",
+        "unit_name": "lavel",
+        "unit": "%"
+      },
+      {
+        "code": "ina3221.out.3.power",
+        "type": "in.analog",
+        "min": 0,
+        "max": 411918.0313,
+        "val": "11.87",
+        "mqtt": "m/INA3221Model/power.3",
+        "out": "battery3",
+        "group": "group_1",
+        "unit_name": "power",
+        "unit": "W"
+      },
+      {
+        "code": "ina3221.out.3.balance",
+        "type": "in.didgi",
+        "val": "0",
+        "mqtt": "lgpio-27.3",
+        "out": "battery3",
+        "group": "group_1"
+      },
+      {
+        "code": "ina3221.out.4.current",
+        "type": "in.analog",
+        "min": 0,
+        "max": 158.4300079,
+        "val": "0.95",
+        "mqtt": "m/INA3221Model/current.4",
+        "out": "battery4",
+        "group": "group_1",
+        "unit_name": "current",
+        "unit": "A"
+      },
+      {
+        "code": "ina3221.out.4.voltage",
+        "type": "in.analog",
+        "min": 10.5,
+        "max": 2646.800293,
+        "normal": 12.68000031,
+        "val": "12.39",
+        "mqtt": "m/INA3221Model/voltage.4",
+        "out": "battery4",
+        "group": "group_1",
+        "unit_name": "voltage",
+        "unit": "U"
+      },
+      {
+        "code": "ina3221.out.4.lavel",
+        "type": "in.analog",
+        "min": 0,
+        "max": 100,
+        "val": 74,
+        "mqtt": "m/INA3221Model/lavel.4",
+        "out": "battery4",
+        "group": "group_1",
+        "unit_name": "lavel",
+        "unit": "%"
+      },
+      {
+        "code": "ina3221.out.4.power",
+        "type": "in.analog",
+        "min": 0,
+        "max": 419332.5938,
+        "val": "11.78",
+        "mqtt": "m/INA3221Model/power.4",
+        "out": "battery4",
+        "group": "group_1",
+        "unit_name": "power",
+        "unit": "W"
+      },
+      {
+        "code": "ina3221.out.4.balance",
+        "type": "in.didgi",
+        "val": "0",
+        "mqtt": "lgpio-27.2",
+        "out": "battery4",
+        "group": "group_1"
+      }
+    ]
+  }
+]

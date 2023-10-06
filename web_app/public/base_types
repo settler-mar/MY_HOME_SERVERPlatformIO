@@ -1,0 +1,60 @@
+{
+  "addr_all": [
+    {
+      "type": "select",
+      "name": "mode",
+      "variant": {
+        "l": "Local"
+      }
+    },
+    {
+      "type": "parent"
+    }
+  ],
+  "addr_out": [
+    {
+      "type": "select",
+      "name": "mode",
+      "variant": {
+        "l": "Local"
+      }
+    },
+    {
+      "type": "parent"
+    }
+  ],
+  "addr_in": [
+    {
+      "type": "select",
+      "name": "mode",
+      "variant": {
+        "l": "Local"
+      }
+    },
+    {
+      "type": "parent"
+    }
+  ],
+  "if_input": [
+    {
+      "name": "v1",
+      "type": "addr_in"
+    },
+    {
+      "type": "select",
+      "name": "mode",
+      "variant": {
+        "=": " = ",
+        "!=": " != ",
+        ">": " > ",
+        ">=": " >= ",
+        "<=": " <= ",
+        "<": " < "
+      }
+    },
+    {
+      "name": "v2",
+      "type": "input"
+    }
+  ]
+}

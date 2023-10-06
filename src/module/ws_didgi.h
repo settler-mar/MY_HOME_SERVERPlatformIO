@@ -559,8 +559,26 @@ void WS_DIDGI::val(JsonDocument& root) {
   } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".dot";
-    data["type"] = "out.int";
+    data["type"] = "out.list";
     data["val"] = dot;
+    JsonObject list = data.createNestedObject("list");
+    list["0"] = "off";
+    list["1"] = "up";
+    list["2"] = "down";
+    list["3"] = "all";
+    list["4"] = "2 dot 0.25s";
+    list["5"] = "1(up) dot 0.25s";
+    list["6"] = "1(down) dot 0.25s";
+    list["7"] = "1 jump dot 0.25s";
+    list["8"] = "2 dot 0.5s";
+    list["9"] = "1(up) dot 0.5s";
+    list["10"] = "1(down) dot 0.5s";
+    list["11"] = "1 jump dot 0.5s";
+    list["12"] = "2 dot 1s";
+    list["13"] = "1(up) dot 1s";
+    list["14"] = "1(down) dot 1s";
+    list["15"] = "1 jump dot 1s";
+    data["mqtt"] = addr_dot;
   }{
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".dot_st";

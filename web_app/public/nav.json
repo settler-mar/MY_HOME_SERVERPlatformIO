@@ -1,0 +1,36 @@
+[
+  {
+    "title": "Status",
+    "url": "/"
+  },
+  {
+    "title": "Configuration",
+    "url": "/#config",
+    "items": [
+      {
+        "title": "wifi",
+        "url": "/#config-wifi"
+      }
+    ]
+  },
+  {
+    "title": "didgi pin",
+    "url": "/#gpio"
+  },
+  {
+    "title": "Resender",
+    "url": "/#rewriter-0"
+  },
+  {
+    "title": "fpm",
+    "url": "/#fpm"
+  },
+  {
+    "title": "ws-didgi",
+    "url": "/#ws-didgi"
+  },
+  {
+    "title": "ina3221",
+    "url": "/#ina3221"
+  }
+]

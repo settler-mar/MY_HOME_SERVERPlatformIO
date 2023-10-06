@@ -1,0 +1,203 @@
+// arrayToQueryString, serialize_form
+export function serialize_form(form, outs) {
+  let out = outs || {}
+
+
+  let els = form.children;
+  for (let i = 0; i < els.length; i++) {
+    let el = els[i];
+    if (el.tagName == "BUTTON" || el.type == 'submit' || el.type == 'button') continue;
+
+    if (el.name && el.name.length > 0) {
+      if (el.type == "checkbox" || el.type == "radio") {
+        if (el.checked) {
+          if (typeof (out[el.name]) == "undefined") {
+            out[el.name] = el.value;
+          } else {
+            if (typeof (out[el.name]) == "object") {
+              out[el.name].push(el.value);
+            } else {
+              out[el.name] = [out[el.name], el.value]
+            }
+          }
+        }
+      } else {
+        out[el.name] = el.value;
+      }
+      continue;
+    }
+
+    let multi_element = el.querySelectorAll('.multiinput_wrap')
+    if (multi_element.length > 0) {
+      for (var j = 0; j < multi_element.length; j++) {
+        let line_el = multi_element[j]
+        if (is_not_empyt_form_line(line_el)) out = serialize_input_wrap(line_el, out, true)
+      }
+    } else {
+      out = serialize_input_wrap(el, out)
+    }
+  }
+
+  return arrayToQueryString(out);
+}
+
+function serialize_input_wrap(form, out, is_array = false) {
+  if (is_array) {
+    let els = form.querySelectorAll('[type=radio]:not(:checked),[type=checkbox]:not(:checked)')
+    for (let i = 0; i < els.length; i++) {
+      if (els[i].name && typeof (els[i].value) != "undefined") {
+        if (typeof (out[els[i].name]) == "undefined") {
+          out[els[i].name] = []
+        }
+        out[els[i].name].push('')
+      }
+    }
+  }
+  let els = form.querySelectorAll('select,[type=text],[type=hidden],input[type=""],input:not([type]),[type=password],[type=radio]:checked,[type=checkbox]:checked')
+  for (let i = 0; i < els.length; i++) {
+    if (els[i].name && typeof (els[i].value) != "undefined") {
+      if (is_array) {
+        if (typeof (out[els[i].name]) == "undefined") {
+          out[els[i].name] = []
+        }
+        out[els[i].name].push(els[i].value)
+      } else {
+        if (typeof (out[els[i].name]) != "undefined") {
+          if (typeof (out[els[i].name]) != "object") {
+            out[els[i].name] = [out[els[i].name]]
+          }
+          out[els[i].name].push(els[i].value);
+        } else {
+          out[els[i].name] = els[i].value
+        }
+      }
+    }
+  }
+  return out
+}
+
+export function test_rule() {
+  var t_val = {}
+  var t_val = {}
+  for (var j in rule_list) {
+    sel = true;
+    for (var i in rule_list[j]) {
+      if (t_val[i] == undefined) {
+        t_val[i] = document.querySelectorAll('[name=' + i + ']:checked')
+        t_val[i] = t_val[i].length > 0 ? t_val[i][0].value : "";
+      }
+      sel = sel && (t_val[i] == rule_list[j][i]);
+    }
+    el = document.querySelectorAll('[name=' + j + ']')[0].parentNode;
+    if (!el.hasClass('label')) el = el.parentNode
+    if (sel) {
+      el.classList.remove("hiden");
+    } else {
+      el.classList.add("hiden");
+    }
+  }
+}
+
+export function addClassWithCalback(element, className, callback) {
+  var ev_name = ["animationend", "animationend", "webkitAnimationEnd", "oanimationend", "MSAnimationEnd"];
+  element.classList.remove(className);
+  for (var i = 0; i < ev_name.length; i++) {
+    element.addEventListener(ev_name[i], callback, false);
+  }
+  element.classList.add(className);
+}
+
+export function is_not_empyt_form_line(line) {
+  let els = line.querySelectorAll('[type=text],input[type=""],input:not([type]),[type=password],[type=checkbox]:checked')
+  for (let i = 0; i < els.length; i++) {
+    if (typeof (els[i].value) != "undefined" && els[i].value.length > 0) {
+      return true
+    }
+  }
+  return false
+}
+
+
+export function arrayToQueryString(array_in) {
+  var out = new Array();
+  for (var key in array_in) {
+    if (key.length < 2) continue;
+    if (typeof (array_in[key]) == "object") {
+      for (var k in array_in[key]) {
+        out.push(key + '[]=' + encodeURIComponent(array_in[key][k]));
+      }
+    } else {
+      out.push(key + '=' + encodeURIComponent(array_in[key]));
+    }
+  }
+  return out.join('&');
+}
+
+export function colFromNum(pos) {
+  function toHex(a) {
+    return (a < 16 ? '0' : '') + a.toString(16)
+  }
+  var r = 0;
+  var g = 0;
+  var b = 0;
+  if (pos == 256) {
+    r = 255;
+    g = 255;
+    b = 255;
+  } else {
+    pos = pos % 255;
+    pos = pos * 6;
+    if (pos <= 255) {
+      b = pos;
+      r = 255;
+    } else if (pos < 510) {
+      pos = 510 - pos;
+      r = pos;
+      b = 255;
+    } else if (pos < 765) {
+      pos = pos - 510;
+      g = pos;
+      b = 255;
+    } else if (pos < 1020) {
+      pos = 1020 - pos
+      b = pos
+      g = 255
+    } else if (pos < 1275) {
+      pos = pos - 1020
+      r = pos
+      g = 255
+    } else {
+      pos = 1530 - pos
+      g = pos
+      r = 255
+    }
+  }
+
+  return ('#' + toHex(r) + toHex(g) + toHex(b)).toUpperCase()
+}
+
+export function prittyFloat(val) {
+  if (val == null || val === undefined) return '';
+  if (typeof (val) == "string") {
+    val = parseFloat(val)
+  }
+
+  let v = parseFloat(val) || 0
+  if (v > 2000) v = v.toFixed(0)
+  else if (v > 200) v = v.toFixed(1)
+  else if (v > 20) v = v.toFixed(2)
+  else if (v > 2) v = v.toFixed(3)
+  else if (v > 0.2) v = v.toFixed(4)
+  else if (v > 0.02) v = v.toFixed(5)
+  else v = v.toFixed(6)
+
+  if (v.indexOf('.') > 0) {
+    while (v[v.length - 1] == '0') {
+      v = v.substr(0, v.length - 1)
+    }
+    if (v[v.length - 1] == '.') {
+      v = v.substr(0, v.length - 1)
+    }
+  }
+  return v
+}
