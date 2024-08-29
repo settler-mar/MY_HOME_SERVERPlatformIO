@@ -1,4 +1,5 @@
-enum {
+enum
+{
   DEVICE_UNKNOWN = 0,
   DEVICE_SSD1306,
   DEVICE_SH1106,
@@ -23,6 +24,7 @@ enum {
   DEVICE_LIS3DH,
   DEVICE_LIS3DSH,
   DEVICE_INA219,
+  DEVICE_INA3221,
   DEVICE_SHT3X,
   DEVICE_HDC1080,
   DEVICE_MPU6886,
@@ -30,55 +32,73 @@ enum {
   DEVICE_AXP202,
   DEVICE_AXP192,
   DEVICE_24AAXXXE64,
-  DEVICE_DS1307
+  DEVICE_DS1307,
 };
 
-int I2CReadRegister(TwoWire* pI2C, uint8_t iAddr, uint8_t u8Register, uint8_t* pData, int iLen) {
+int I2CReadRegister(TwoWire *pI2C, uint8_t iAddr, uint8_t u8Register, uint8_t *pData, int iLen)
+{
   byte i = 0;
   pI2C->beginTransmission(iAddr);
   pI2C->write(u8Register);
   pI2C->endTransmission();
   pI2C->requestFrom(iAddr, (uint8_t)iLen);
-  while (i < iLen) {
+  while (i < iLen)
+  {
     pData[i++] = pI2C->read();
-  }return 1;
+  }
+  return 1;
 } /* I2CReadRegister() */
 
-int I2CDiscoverDevice(TwoWire* wire, uint8_t i) {
+int I2CDiscoverDevice(TwoWire *wire, uint8_t i)
+{
   uint8_t j, cTemp[8];
   int iDevice = DEVICE_UNKNOWN;
 
-  if (i == 0x3c || i == 0x3d) { // Probably an OLED display{
+  if (i == 0x3c || i == 0x3d)
+  { // Probably an OLED display{
     I2CReadRegister(wire, i, 0x00, cTemp, 1);
     cTemp[0] &= 0xbf;    // mask off power on/off bit
     if (cTemp[0] == 0x8) // SH1106
       iDevice = DEVICE_SH1106;
-    elif(cTemp[0] == 3 || cTemp[0] == 6)
-      iDevice = DEVICE_SSD1306;
+    elif (cTemp[0] == 3 || cTemp[0] == 6)
+        iDevice = DEVICE_SSD1306;
     return iDevice;
   }
 
-  if (i == 0x34 || i == 0x35) {// Probably an AXP202/AXP192 PMU chip{
+  if (i == 0x34 || i == 0x35)
+  {                                           // Probably an AXP202/AXP192 PMU chip{
     I2CReadRegister(wire, i, 0x03, cTemp, 1); // chip ID
     if (cTemp[0] == 0x41)
       return DEVICE_AXP202;
-    elif(cTemp[0] == 0x03)
-      return DEVICE_AXP192;
+    elif (cTemp[0] == 0x03) return DEVICE_AXP192;
   }
 
-  if (i >= 0x40 && i <= 0x4f) {// check for TI INA219 power measurement sensor{
+  if (i >= 0x40 && i <= 0x4f)
+  { // check for TI INA219 power measurement sensor{
     I2CReadRegister(wire, i, 0x00, cTemp, 2);
     if (cTemp[0] == 0x39 && cTemp[1] == 0x9f)
       return DEVICE_INA219;
   }
 
+  if (i >= 0x40 && i <= 0x43)
+  { // check for TI INA3221 power measurement sensor{
+    I2CReadRegister(wire, i, 0xFE, cTemp, 2);
+    if (cTemp[0] == 0x54 && cTemp[1] == 0x49)
+    {
+      I2CReadRegister(wire, i, 0xFF, cTemp, 2);
+      if (cTemp[0] == 0x32 && cTemp[1] == 0x20)
+        return DEVICE_INA3221;
+    }
+  }
+
   // Check for Microchip 24AAXXXE64 family serial 2 Kbit EEPROM
-  if (i >= 0x50 && i <= 0x57) {
+  if (i >= 0x50 && i <= 0x57)
+  {
     uint32_t u32Temp = 0;
-    I2CReadRegister(wire, i, 0xf8, (uint8_t*)&u32Temp,
-      3); // check for Microchip's OUI
+    I2CReadRegister(wire, i, 0xf8, (uint8_t *)&u32Temp,
+                    3); // check for Microchip's OUI
     if (u32Temp == 0x000004a3 || u32Temp == 0x00001ec0 ||
-      u32Temp == 0x00d88039 || u32Temp == 0x005410ec)
+        u32Temp == 0x00d88039 || u32Temp == 0x005410ec)
       return DEVICE_24AAXXXE64;
   }
 
@@ -87,17 +107,18 @@ int I2CDiscoverDevice(TwoWire* wire, uint8_t i) {
   //    I2CReadRegister(wire, i, 0x10, cTemp, 3);
   //    for (j=0; j<3; j++) Serial.println(cTemp[j], HEX);
   //  }// try to identify it from the known devices using register contents{
-    // Check for TI HDC1080
+  // Check for TI HDC1080
   I2CReadRegister(wire, i, 0xff, cTemp, 2);
   if (cTemp[0] == 0x10 && cTemp[1] == 0x50)
     return DEVICE_HDC1080;
 
   // Check for BME680
-  if (i == 0x76 || i == 0x77) {
+  if (i == 0x76 || i == 0x77)
+  {
     I2CReadRegister(wire, i, 0xd0, cTemp, 1); // chip ID
     if (cTemp[0] == 0x61)                     // BME680
       return DEVICE_BME680;
-  }  // Check for VL53L0X
+  } // Check for VL53L0X
   I2CReadRegister(wire, i, 0xc0, cTemp, 3);
   if (cTemp[0] == 0xee && cTemp[1] == 0xaa && cTemp[2] == 0x10)
     return DEVICE_VL53L0X;
@@ -143,7 +164,8 @@ int I2CDiscoverDevice(TwoWire* wire, uint8_t i) {
     return DEVICE_LM8330;
 
   // Check for MAX44009
-  if (i == 0x4a || i == 0x4b) {
+  if (i == 0x4a || i == 0x4b)
+  {
     for (j = 0; j < 8; j++)
       I2CReadRegister(wire, i, j, &cTemp[j], 1); // check for power-up reset state of registers
     if ((cTemp[2] == 3 || cTemp[2] == 2) && cTemp[6] == 0 && cTemp[7] == 0xff)
@@ -166,10 +188,9 @@ int I2CDiscoverDevice(TwoWire* wire, uint8_t i) {
   I2CReadRegister(wire, i, 0xd0, cTemp, 1);
   if (cTemp[0] == 0x55) // BMP180
     return DEVICE_BMP180;
-  elif(cTemp[0] == 0x58)
-    return DEVICE_BMP280;
-  elif(cTemp[0] == 0x60) // BME280
-    return DEVICE_BME280;
+  elif (cTemp[0] == 0x58) return DEVICE_BMP280;
+  elif (cTemp[0] == 0x60) // BME280
+      return DEVICE_BME280;
 
   // Check for LSM6DS3
   I2CReadRegister(wire, i, 0x0f, cTemp, 1); // WHO_AM_I
@@ -185,35 +206,36 @@ int I2CDiscoverDevice(TwoWire* wire, uint8_t i) {
   I2CReadRegister(wire, i, 0x75, cTemp, 1);
   if (cTemp[0] == (i & 0xfe)) // Current I2C address (low bit set to 0)
     return DEVICE_MPU6000;
-  elif(cTemp[0] == 0x71)
-    return DEVICE_MPU9250;
-  elif(cTemp[0] == 0x19)
-    return DEVICE_MPU6886;
+  elif (cTemp[0] == 0x71) return DEVICE_MPU9250;
+  elif (cTemp[0] == 0x19) return DEVICE_MPU6886;
 
   // Check for DS3231 RTC
   I2CReadRegister(wire, i, 0x0e, cTemp, 1); // read the control register
   if (i == 0x68 &&
-    cTemp[0] == 0x1c) // fixed I2C address and power on reset value
+      cTemp[0] == 0x1c) // fixed I2C address and power on reset value
     return DEVICE_DS3231;
 
   // Check for DS1307 RTC
   I2CReadRegister(wire, i, 0x07, cTemp, 1); // read the control register
   if (i == 0x68 &&
-    cTemp[0] == 0x03) { // fixed I2C address and power on reset value
+      cTemp[0] == 0x03)
+  { // fixed I2C address and power on reset value
     return DEVICE_DS1307;
   }
 
-  //BH1750
-  if (i >= 0x23 && i <= 0x57) {
+  // BH1750
+  if (i >= 0x23 && i <= 0x57)
+  {
   }
 
   return iDevice;
 }
 
-String I2CDeviceName(int i) {
-  String szNames[] = { "Unknown", "SSD1306", "SH1106", "VL53L0X", "BMP180", "BMP280", "BME280",
+String I2CDeviceName(int i)
+{
+  String szNames[] = {"Unknown", "SSD1306", "SH1106", "VL53L0X", "BMP180", "BMP280", "BME280",
                       "MPU-60x0", "MPU-9250", "MCP9808", "LSM6DS3", "ADXL345", "ADS1115", "MAX44009",
                       "MAG3110", "CCS811", "HTS221", "LPS25H", "LSM9DS1", "LM8330", "DS3231", "LIS3DH",
-                      "LIS3DSH", "INA219", "SHT3X", "HDC1080", "MPU6886", "BME680", "AXP202", "AXP192", "24AA02XEXX", "DS1307" };
+                      "LIS3DSH", "INA219", "INA3221", "SHT3X", "HDC1080", "MPU6886", "BME680", "AXP202", "AXP192", "24AA02XEXX", "DS1307"};
   return szNames[i];
 }

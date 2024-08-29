@@ -5,6 +5,18 @@ let title = blk.getElementsByClassName('item_title')[0]
 blk.innerHTML = ''
 blk.appendChild(title)
 
+let checkbox_wrap = document.createElement('label')
+title.appendChild(checkbox_wrap)
+let checkbox_filter = document.createElement('input')
+checkbox_filter.type = 'checkbox'
+checkbox_filter.checked = true;
+checkbox_wrap.appendChild(checkbox_filter)
+let checkbox_view = document.createElement('span')
+checkbox_view.setAttribute('OFF', 'filter')
+checkbox_view.setAttribute('ON', 'filter')
+checkbox_view.className = 'slim'
+checkbox_wrap.appendChild(checkbox_view)
+
 let group_box = document.createElement('div')
 group_box.className = 'type_group'
 blk.appendChild(group_box)
@@ -154,7 +166,7 @@ for (let key in json_data.out) {
       ctrl.setAttribute('type', 'checkbox')
       ctrl.setAttribute('value', 'out')
       ctrl.setAttribute('update', param.code)
-      if (param.val) ctrl.setAttribute('checked', '')
+      if (param.val != '0') ctrl.setAttribute('checked', '')
       out_didgit.push(ctrl)
 
       let led = document.createElement('span')
@@ -171,7 +183,7 @@ for (let key in json_data.out) {
     }
 
     for (let param of el) {
-      if (param.unit_name != 'lavel') continue
+      if (param.unit_name != 'level') continue
       param.val = parseFloat(param.val)
       let v = (100 * (param.val - param.min) / (param.max - param.min)).toFixed(0)
       let battary = document.createElement('div')
@@ -223,7 +235,7 @@ for (let key in json_data.out) {
     ctrl_box.appendChild(description)
     for (let param of el) {
       if (param.type == 'in.didgi') continue
-      if (param.unit_name == 'lavel') continue
+      if (param.unit_name == 'level') continue
       param.val = parseFloat(param.val)
       let type_ctrl = document.createElement('span')
       type_ctrl.className = 'type_ctrl'
@@ -240,6 +252,10 @@ for (let key in json_data.out) {
       type_ctrl.appendChild(ctrl_code)
       ws.subscribe(param.code, function (val) {
         val = parseFloat(val)
+        if (checkbox_filter.checked && ctrl_txt.innerHTML != '') {
+          let old_val = parseFloat(ctrl_txt.innerHTML)
+          val = old_val + (val - old_val) / 5
+        }
         ctrl_txt.innerHTML = val.toFixed(2)
       });
     }

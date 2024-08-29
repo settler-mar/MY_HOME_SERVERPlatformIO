@@ -122,7 +122,7 @@ h2 .bg:after {
   bottom: 0;
 }
 
-section>* .info_blk {
+section > * .info_blk {
   font-size: 0.8em;
   color: #000;
   background: #cacaca;
@@ -131,7 +131,7 @@ section>* .info_blk {
   border: 1px solid #999;
 }
 
-section>.info_blk {
+section > .info_blk {
   opacity: 0;
   line-height: 0;
   padding: 5px 0px;
@@ -141,7 +141,7 @@ section>.info_blk {
   font-size: 1.5em;
 }
 
-section.show>.info_blk {
+section.show > .info_blk {
   opacity: 1;
   line-height: 1;
   padding: 5px 10px;
@@ -331,6 +331,122 @@ table a:hover {
   text-decoration: underline;
 }
 
+/* Need a transposed table:  Headings on left, data horizontally to the right.  However, if the table has a caption, we need it to remain above the entire table.  Do this by creating a grid for the caption, head, and body.  Then within the head and body, use flex-box to orientate the cells.
+*/
+
+/* IE-10/11 Grid */
+.vertical, .multiinput.vertical {
+  display: -ms-grid;
+  -ms-grid-rows: auto auto;
+  -ms-grid-columns: auto auto;
+
+  thead {
+    -ms-grid-row: 2;
+    -ms-grid-column: 1;
+  }
+
+  tbody {
+    -ms-grid-row: 2;
+    -ms-grid-column: 2;
+  }
+
+  caption {
+    -ms-grid-row: 1;
+    -ms-grid-column: 1;
+    -ms-grid-column-span: 2;
+  }
+
+  @supports (display: grid) {
+    display: grid;
+    grid-template-columns: min-content min-content;
+    grid-template-rows: auto auto;
+    grid-template-areas:
+       "caption caption"
+       "head body";
+
+    thead {
+      grid-area: head;
+    }
+    tbody {
+      grid-area: body;
+    }
+    caption {
+      grid-area: caption;
+    }
+  }
+
+  /* Flex - Cross Browser CSS */
+  thead {
+    display: flex;
+    flex-shrink: 0;
+    min-width: max-content;
+  }
+
+  tbody {
+    display: flex;
+  }
+
+  tr {
+    display: flex;
+    flex-direction: column;
+    min-width: min-content;
+    flex-shrink: 0;
+  }
+
+  td, th {
+    display: block;
+
+    &:first-child {
+      padding-left: 0;
+      border-left: 0;
+    }
+  }
+
+  th {
+    .action {
+      padding: 0;
+      margin: 0;
+    }
+
+    &:not(.action) {
+      text-align: right;
+      height: 19px;
+      line-height: 19px;
+    }
+  }
+
+  td {
+    width: 120px;
+    text-align: center;
+
+    &.action {
+      position: absolute;
+      top: 0;
+    }
+
+    &:not(.action) {
+      height: 25px;
+      line-height: 16px;
+      border: 0;
+      margin: 1px;
+    }
+
+    input {
+      line-height: 16px;
+    }
+  }
+
+  caption {
+    display: block;
+  }
+
+  .anim_show {
+    overflow: visible;
+    animation: none;
+  }
+}
+
+
 .label {
   padding: 9px;
   margin-bottom: -10px;
@@ -389,7 +505,7 @@ table a:hover {
   }
 
   &[data-max-line][data-min-line]:after {
-    content: 'min ' attr(data-min-line)' /max ' attr(data-max-line);
+    content: 'min ' attr(data-min-line) ' /max ' attr(data-max-line);
   }
 }
 
@@ -422,7 +538,7 @@ input.mini_form:focus:not([type='submit'], [type='button']) {
   display: none;
 }
 
-[type=radio]+span {
+[type=radio] + span {
   display: inline-block;
   border: 2px solid #999;
   color: #999;
@@ -432,8 +548,8 @@ input.mini_form:focus:not([type='submit'], [type='button']) {
   transition: all linear 0.2s;
 }
 
-[type=radio]+span,
-[type=checkbox]+span {
+[type=radio] + span,
+[type=checkbox] + span {
   display: inline-block;
   border: 2px solid #999;
   color: #999;
@@ -444,27 +560,32 @@ input.mini_form:focus:not([type='submit'], [type='button']) {
   min-height: 1em;
   text-align: center;
   cursor: pointer;
+
+  &.slim {
+    margin: -2px 3px;
+    padding: 1px 7px;
+  }
 }
 
-[type=radio][disabled]+span,
-[type=checkbox][disabled]+span {
+[type=radio][disabled] + span,
+[type=checkbox][disabled] + span {
   cursor: default;
 }
 
-[type=radio]:checked+span {
+[type=radio]:checked + span {
   background: #68b705;
   border-color: #81c12b;
   color: #f5f6f7;
 }
 
-[type=radio]:checked+span,
-[type=checkbox]:checked+span {
+[type=radio]:checked + span,
+[type=checkbox]:checked + span {
   background: #68b705;
   border-color: #81c12b;
   color: #f5f6f7;
 }
 
-[type=checkbox]+span:before {
+[type=checkbox] + span:before {
   content: attr(off);
 }
 
@@ -497,7 +618,7 @@ label:first-child span {
   display: none;
 }
 
-[type=checkbox]:checked+span:before {
+[type=checkbox]:checked + span:before {
   content: attr(on);
 }
 
@@ -564,12 +685,12 @@ button {
   animation: cp-boxes-animate-after 1s ease-in-out infinite;
 }
 
-form>* {
+form > * {
   transition: all linear 0.3s;
   opacity: 1;
 }
 
-.loading>* {
+.loading > * {
   opacity: 0.3;
 }
 
@@ -758,7 +879,7 @@ ul#menu:hover li {
   position: relative;
 }
 
-ul#menu li:hover>ul {
+ul#menu li:hover > ul {
   display: block;
 }
 
@@ -906,9 +1027,10 @@ ul#menu li:hover>ul {
   display: flex;
   justify-content: center;
   align-content: center;
+  flex-direction: row-reverse;
 }
 
-.grid_item .item_control>* {
+.grid_item .item_control > * {
   margin: auto;
 }
 
@@ -960,7 +1082,7 @@ ul#menu li:hover>ul {
   background: none;
 }
 
-.grid_item .type_ctrl .progressbar .ctrl>span {
+.grid_item .type_ctrl .progressbar .ctrl > span {
   opacity: 0.1;
   background: #090;
   cursor: pointer;
@@ -968,7 +1090,7 @@ ul#menu li:hover>ul {
   transition: all linear 0.2s;
 }
 
-.grid_item .type_ctrl .progressbar .ctrl>span:hover {
+.grid_item .type_ctrl .progressbar .ctrl > span:hover {
   opacity: 1;
   margin-top: -10px;
 }
@@ -987,7 +1109,7 @@ ul#menu li:hover>ul {
   position: relative;
 }
 
-.grid_item .type_ctrl .progressbar>span {
+.grid_item .type_ctrl .progressbar > span {
   display: block;
   background: #7bd700;
   height: 100%;
@@ -1013,7 +1135,7 @@ label .multiinput_wrap:first-child [title]:before {
   margin-left: 12px;
 }
 
-.multiinput_wrap *+input {
+.multiinput_wrap * + input {
   padding-left: 10px;
 }
 
@@ -1093,13 +1215,13 @@ label .multiinput_wrap:first-child [title]:before {
   margin-top: -1px;
 }
 
-.colorLine>* {
+.colorLine > * {
   transition: margin 0.1s;
   cursor: pointer;
   z-index: 3;
 }
 
-.colorLine>:hover {
+.colorLine > :hover {
   margin-top: -7px;
   margin-bottom: 0px;
   box-shadow: 0 0 4px 2px #000;
@@ -1109,7 +1231,7 @@ label .multiinput_wrap:first-child [title]:before {
   padding: 0 1px;
 }
 
-.colorLine>:hover:before {
+.colorLine > :hover:before {
   content: attr(value);
   position: absolute;
   left: 1px;
@@ -1266,7 +1388,7 @@ label .multiinput_wrap:first-child [title]:before {
   padding: 0 5px
 }
 
-.ctrl_box>* {
+.ctrl_box > * {
   min-width: 20%;
 }
 

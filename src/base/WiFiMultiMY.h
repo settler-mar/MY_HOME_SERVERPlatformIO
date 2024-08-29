@@ -110,7 +110,7 @@ public:
     if (wifiIsConnected)
     {
       skiped_status_check++;
-      to_debug(1, "WiFi status:", "connect");
+      // to_debug(1, "WiFi status:", "connect");
       if (skiped_status_check < 300)
         return;
 
@@ -120,7 +120,7 @@ public:
     skiped_status_check = 0;
     if (WiFi.status() == WL_CONNECTED)
     {
-      to_debug(1, "WiFi status:", "connect");
+      // to_debug(1, "WiFi status:", "connect");
       if (!wifiIsConnected)
       {
         onStationModeConnected();

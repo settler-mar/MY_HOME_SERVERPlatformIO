@@ -265,6 +265,10 @@ SoftwareSerial SoftwareSerial0 SoftwareSerialPortPins0;
 #include "module/motor_step.h"
 #endif
 
+#ifdef TAC11xx_SERIAL
+#include "module/tac11xx.h"
+#endif
+
 #ifdef MQTT_CLIENT
 void loopMQTT();
 #endif
@@ -465,6 +469,10 @@ void initModel()
 
 #ifdef MOTOR_STEP
   MotorStep_Model_init();
+#endif
+
+#ifdef TAC11xx_SERIAL
+  TAC11xx_Model_init();
 #endif
 }
 /*

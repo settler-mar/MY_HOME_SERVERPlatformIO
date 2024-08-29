@@ -1,7 +1,7 @@
-import { arrayToQueryString, serialize_form, addClassWithCalback } from '../utils.js'
-import { getPost } from '../ajax.js'
+import {arrayToQueryString, serialize_form, addClassWithCalback} from '../utils.js'
+import {getPost} from '../ajax.js'
 import spa_page from '../spa.js';
-import { color_check } from './custom_elements/color_check.js';
+import {color_check} from './custom_elements/color_check.js';
 
 const form_element_map = {
   "text": (root, el, values) => {
@@ -46,7 +46,9 @@ const form_element_map = {
           textarea.onfocusout = textarea.onblur;
         }
         textarea.value = this.value;
-        setTimeout(function (textarea) { textarea.focus() }, 200, textarea)
+        setTimeout(function (textarea) {
+          textarea.focus()
+        }, 200, textarea)
         textarea.focus();
       }
     }
@@ -251,7 +253,9 @@ export function render_command_form(pageName, data, values, url) {
 
   if (data.submit !== undefined) {
     if (data.submit === false) {
-      form.onsubmit = function (e) { e.preventDefault() }
+      form.onsubmit = function (e) {
+        e.preventDefault()
+      }
     }
   }
 
@@ -381,6 +385,7 @@ function multiinput(root, el_data, value, types) {
 
   let table = document.createElement('table');
   table.className = 'multiinput';
+  if (el_data.class_name) table.classList.add(el_data.class_name);
   table.id = el_data.name;
   root.appendChild(table);
 
@@ -388,6 +393,9 @@ function multiinput(root, el_data, value, types) {
   table.appendChild(thead);
   let tr = document.createElement('tr');
   thead.appendChild(tr);
+
+  let tbody = document.createElement('tbody');
+  table.appendChild(tbody);
 
   let th_counter = document.createElement('th');
   th_counter.innerHTML = '#';
@@ -413,33 +421,37 @@ function multiinput(root, el_data, value, types) {
 
   function remove_row(el) {
     if (el_data.minLine) {
-      if (table.childNodes.length - 1 == el_data.minLine) {
-        table.classList.add('has_min_line');
+      if (tbody.childNodes.length == el_data.minLine) {
+        tbody.classList.add('has_min_line');
         return
       } else {
-        table.classList.remove('has_min_line');
+        tbody.classList.remove('has_min_line');
       }
     }
-
+    el.classList.remove('anim_show')
     animateAndRemove(el, test_end_line);
-    let last = table.getElementsByClassName('is_last')
+    let last = tbody.getElementsByClassName('is_last')
     if (last.length > 0) {
       last[0].classList.remove('is_last');
     }
   }
 
   function test_end_line() {
-    let max_index = table.childNodes.length - 1;
+    let max_index = tbody.childNodes.length - 1;
     if (max_index >= el_data.maxLine || !el_data.maxLine) return;
-    if (test_input_line(table.childNodes[max_index])) {
-      add_row(-1).classList.add('anim_show');
+    if (test_input_line(tbody.childNodes[max_index])) {
+      let new_line = add_row(-1)
+      new_line.classList.add('anim_show');
+      setTimeout(function () {
+        new_line.classList.remove('anim_show');
+      }, 1500)
     }
   }
 
   function add_row(i) {
     if (i >= el_data.maxLine) return
     let tr = document.createElement('tr');
-    table.appendChild(tr);
+    tbody.appendChild(tr);
 
     let td_counter = document.createElement('td');
     td_counter.className = 'counter';
@@ -473,10 +485,14 @@ function multiinput(root, el_data, value, types) {
           if (col.code) el.setAttribute('code', col.code);
           el.onchange = function () {
             let line = this.closest('tr');
-            let max_index = line.parentNode.childNodes.length - 1;
+            let max_index = line.parentNode.childNodes.length;
             if (this.value.length > 0) {
               if (line.rowIndex == max_index && (max_index < el_data.maxLine || !el_data.maxLine)) {
-                add_row(-1).classList.add('anim_show');
+                let new_line = add_row(-1)
+                new_line.classList.add('anim_show');
+                setTimeout(function () {
+                  new_line.classList.remove('anim_show');
+                }, 1500)
               }
             } else {
               if (max_index > 1 && line.rowIndex != max_index && !test_input_line(line)) {
@@ -491,9 +507,9 @@ function multiinput(root, el_data, value, types) {
     }
     if (el_data.minLine) {
       if (tr.rowIndex == el_data.minLine) {
-        table.classList.add('has_min_line');
+        tbody.classList.add('has_min_line');
       } else {
-        table.classList.remove('has_min_line');
+        tbody.classList.remove('has_min_line');
       }
     }
     return tr;

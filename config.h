@@ -1,60 +1,59 @@
 #define VCC 3.3
-#define wifi_ota //Нет файла
+#define wifi_ota // Нет файла
 #define wifi_update
 #define WIFI_SCAN_TIMEOUT 10000
 #define WIFI_CONNECT_TIMEOUT 5500
 // #define WIFI_STATUS_LED 16
 // #define WIFI_POWER 45 /* мощность wifi 1 to 82. При большом значении могут быть проблемы с конектом. Если не задать то будет автоматически выставлятся от уровня сигнала*/
-//#define WEB_REBOOT
+// #define WEB_REBOOT
 #define WEB_DEBUG
-//#define Multicast
-//#define NetBios
-//#define NOT_DEVISE_ON_DEBUG // Не грузить перефирию при дебаг режиме
+// #define Multicast
+// #define NetBios
+// #define NOT_DEVISE_ON_DEBUG // Не грузить перефирию при дебаг режиме
 #define SSDP_MODE
 // #define LLMNR
 #define HTTP_PORT 80
-//#define TWO_CORE
+// #define TWO_CORE
 
-#define SoftwareSerialPortPins0 (12, 14) 
-#define SoftwareSerial0 sserial0 
-
+#define SoftwareSerialPortPins0 (12, 14)
+#define SoftwareSerial0 sserial0
 
 // ARDUHAL_LOG_LEVEL = 0-5
-#define ARDUHAL_LOG_LEVEL 5 
+#define ARDUHAL_LOG_LEVEL 5
 #define CONFIG_ARDUHAL_LOG_COLORS 1
 
 #define wifi_ssid "MHOME-AP"
 #define wifi_password "12345678"
 
 #define FILE_EDIT //+
-//#define SDA D2
-//#define SCL D1
+// #define SDA D2
+// #define SCL D1
 
-//#define SDA 21
-//#define SCL 22
+// #define SDA 21
+// #define SCL 22
 
-//#define DEBUG_ENABLE
+// #define DEBUG_ENABLE
 #ifndef UN_drebizg
-  #define UN_drebizg 4      // //
+#define UN_drebizg 4 // //
 #endif
-#define MIN_INTERVAL 1    //минимальный интервал в секундах
-#define T_PERIOD 10       //период кратности для опроса датчиков (раз в секунду)
+#define MIN_INTERVAL 1    // минимальный интервал в секундах
+#define T_PERIOD 10       // период кратности для опроса датчиков (раз в секунду)
 #define UART_SPEAD 115200 //
-#define pulse_perion 10   //Через сколько опросов датчика/выключить включенный вывод
-#define maxLineCount 30   //ограничение количества в списках
+#define pulse_perion 10   // Через сколько опросов датчика/выключить включенный вывод
+#define maxLineCount 30   // ограничение количества в списках
 
 #ifndef localAddrMaxCnt
-#define localAddrMaxCnt 100 //максимальное количество сохранных адресов
+#define localAddrMaxCnt 100 // максимальное количество сохранных адресов
 #endif
 
-//#define PRESSURE_TYPE 2 //единица имерения давления 1-Pa 2-mm.rt.st
+// #define PRESSURE_TYPE 2 //единица имерения давления 1-Pa 2-mm.rt.st
 
 // #define ESP_auth_def
 
-//Протаколы
-// #define MQTT_CLIENT //+
-//#define NARODMON_CLIENT //+
-// #define MODULE2MODULE
+// Протаколы
+//  #define MQTT_CLIENT //+
+// #define NARODMON_CLIENT //+
+//  #define MODULE2MODULE
 
 #ifndef CONFIG_FILE
 // #define PID_NAME {"Kotel PID"}
@@ -62,13 +61,13 @@
 
 // #define WATCH_DOG {"WatchDog"}
 
-//постраничная настройка переменных
-// #define MODES_NAME {"MODES"}
+// постраничная настройка переменных
+//  #define MODES_NAME {"MODES"}
 
 // #define PROGRESS_BAR_NAME {"Progressbar"}
 
-//Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия + логика
-#define RESENDER {"Resender"} 
+// Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия + логика
+#define RESENDER {"Resender"}
 
 // связывает json и отдельные адреса (в работе)
 // #define JSON_PARSER {"JSON" }
@@ -80,10 +79,10 @@
 #define LOGS "LOGS"
 #define MAX_LOGS_TASK 50
 
-//Управление кнопками
-// #define BTN_MIN_INTERVAL 2
-// #define BUTTON_CTRL {"BTN"}
-// #define BUTTON_LONG {"BTN LONG"}
+// Управление кнопками
+//  #define BTN_MIN_INTERVAL 2
+//  #define BUTTON_CTRL {"BTN"}
+//  #define BUTTON_LONG {"BTN LONG"}
 
 // счетчик импульсов
 // mode:
@@ -101,9 +100,9 @@
 // 2 - TEA5767
 // #define radio 2
 
-//4-digit 7-Segment
-// #define TM1637_PINS {{12,14}}
-// #define TM1637_NAME {"TM1637"}/**/
+// 4-digit 7-Segment
+//  #define TM1637_PINS {{12,14}}
+//  #define TM1637_NAME {"TM1637"}/**/
 
 // Аналоговые входы
 // #define ANALOG_PINS  { A5, A6, A7}
@@ -113,57 +112,56 @@
 // https://www.electronicwings.com/arduino/thermistor-interfacing-with-arduino-uno
 // https://www.ametherm.com/blog/thermistor/arduino-and-thermistors
 // https://www.circuitbasics.com/arduino-thermistor-temperature-sensor-tutorial/
-//#define ANALOG_TO_TEMPERATURE_A 3.822592456
-//#define ANALOG_TO_TEMPERATURE_B -1.865400299
-//#define ANALOG_TO_TEMPERATURE_C -9.693597682
-//#define ANALOG_TO_TEMPERATURE_R 10000 //in om
-//#define ANALOG_TO_TEMPERATURE_R_balast 470 //in om
+// #define ANALOG_TO_TEMPERATURE_A 3.822592456
+// #define ANALOG_TO_TEMPERATURE_B -1.865400299
+// #define ANALOG_TO_TEMPERATURE_C -9.693597682
+// #define ANALOG_TO_TEMPERATURE_R 10000 //in om
+// #define ANALOG_TO_TEMPERATURE_R_balast 470 //in om
 
 // Цифровые входы
-//cant use GPIO 6,7,8,11 for esp8266
+// cant use GPIO 6,7,8,11 for esp8266
 // #define DIDGI_PINS  {0,14}
-//#define DIDGI_PINS  { 16,13,0,10,2,14 }
-//#define DIDGI_PINS  {13, 0,10,14}
-//#define DIDGI_PINS  { 16,0,2 ,14}
-//#define DIDGI_NAME {"D0","D2"}/**/
-//#define DIDGI_PINS  {9,0,10,14,2,13,12}
+// #define DIDGI_PINS  { 16,13,0,10,2,14 }
+// #define DIDGI_PINS  {13, 0,10,14}
+// #define DIDGI_PINS  { 16,0,2 ,14}
+// #define DIDGI_NAME {"D0","D2"}/**/
+// #define DIDGI_PINS  {9,0,10,14,2,13,12}
 // #define DIDGI_PINS  {0,34, 5,25,26,27,32,33,35,14,12}
-//#define DIDGI_PINS  {14,12,13,0} //WatchDog
+// #define DIDGI_PINS  {14,12,13,0} //WatchDog
 
 // esp32
-//#define DIDGI_PINS  { 4,16,0,17,18,5 }
-//#define DIDGI_PINS  {0,4,5}
+// #define DIDGI_PINS  { 4,16,0,17,18,5 }
+// #define DIDGI_PINS  {0,4,5}
 // #define DIDGI_PINS  {32,0,33,25,26,27,14,12}
 // #define DIDGI_PINS  {0,2}
 
-//dimer 220V (в разработке)
-// #define DIMER_ZC D5
-// #define DIMER_OUT_CNT 1
-// #define DIMER_OUT_PINS {D7}
-// #define DIMER_OUT_PIN D7
-// #define DIMER_NAME "Dimer"
-// #define DIMER_INTERRUPT_METHOD RISING
+// dimer 220V (в разработке)
+//  #define DIMER_ZC D5
+//  #define DIMER_OUT_CNT 1
+//  #define DIMER_OUT_PINS {D7}
+//  #define DIMER_OUT_PIN D7
+//  #define DIMER_NAME "Dimer"
+//  #define DIMER_INTERRUPT_METHOD RISING
 
 // Сервопривод
 // #define SERVO_PINS {0}
-//#define SERVO_NAME {"D0"}
+// #define SERVO_NAME {"D0"}
 
-//PinA PinB Name="encoder"; PinA with interapt
-// #define ENCODER_CNT 1
-// #define ENCODER_TYPE2
-// #define ENCODER {{13,10,"энкодер"}}
-// #define ENCODER {{16,17,"энкодер"}}
-// #define ENCODER {{18,19,"энкодер"}}
+// PinA PinB Name="encoder"; PinA with interapt
+//  #define ENCODER_CNT 1
+//  #define ENCODER_TYPE2
+//  #define ENCODER {{13,10,"энкодер"}}
+//  #define ENCODER {{16,17,"энкодер"}}
+//  #define ENCODER {{18,19,"энкодер"}}
 
 //*
-//датчик температуры, влажности, давления. питание 3.3В(платки 6 пинов); питание 5В(платки 4 пинов)
+// датчик температуры, влажности, давления. питание 3.3В(платки 6 пинов); питание 5В(платки 4 пинов)
 // #define BME_280 { 0x76 }
 // #define BME_280_NAME {"BME_280"}/**/
 
-//датчик температуры, давления
-// #define BMP_180 { 0x76 }
-//#define BMP_180_NAME {"BMP_180"}/**/
-
+// датчик температуры, давления
+//  #define BMP_180 { 0x76 }
+// #define BMP_180_NAME {"BMP_180"}/**/
 
 // AIR_TH - влажность и температура
 // mode:
@@ -174,11 +172,10 @@
 // #define AIR_TH_ADDR
 // #define AIR_TH_NAME "AIR TH*"
 
-
-//влажности и температуры
-// #define DHT_PIN { D2 }
-// #define DHT_TYPE {DHT11}
-// #define DHT_NAME {"DHT11"}/**/
+// влажности и температуры
+//  #define DHT_PIN { D2 }
+//  #define DHT_TYPE {DHT11}
+//  #define DHT_NAME {"DHT11"}/**/
 
 //  DHT_TYPE:
 //  DHT11     // DHT 11
@@ -188,9 +185,9 @@
 // ENS160 - качество воздух: Index (1-5); Total Volatile Organic Compounds; CO2 concentration
 // нужно подключить напряжение 3.3В и Vin(5В)
 #define ENS160_ADDR 0x53
-#define ENS160_NAME "ENS160"/**/
+#define ENS160_NAME "ENS160" /**/
 
-// GP2Y10 - загрязнение воздуха, определяя концентрацию пыли в окружающей среде 
+// GP2Y10 - загрязнение воздуха, определяя концентрацию пыли в окружающей среде
 /*
 Критерии загрязнённости воздуха микрочастицами пыли
 Значения индекса AQI	Концентрация частиц PM2.5	Качество воздуха
@@ -205,81 +202,80 @@
 // #define GP2Y10_PINS_LED 0
 // #define GP2Y10_NAME "GP2Y10*"/**/
 
-
 // #define ONE_WIRE_PORT { D3 }
-//#define ONE_WIRE_NAME {"ONE WIRE"}/**/
+// #define ONE_WIRE_NAME {"ONE WIRE"}/**/
 
 /*
-* {addr,type,name}
-* type:
-*/
+ * {addr,type,name}
+ * type:
+ */
 // #define GPIO_EXP {{0x20,TYPE_MCP23017,"MCP23017"}}
-//#define GPIO_EXP {{0x21,TYPE_PCF8574,"PCF8574*"}}
-//#define GPIO_EXP {{0x21,TYPE_PCA9555,"PCA9555"}}
+// #define GPIO_EXP {{0x21,TYPE_PCF8574,"PCF8574*"}}
+// #define GPIO_EXP {{0x21,TYPE_PCA9555,"PCA9555"}}
 // #define GPIO_EXP {{0x27,TYPE_MCP23017,"MCP23017"}}
 /**/
 
-//качества воздуха
-//eCO2: от 400 до 8 192 частей на миллион. Питание 3.3В
-//#define CCS811 {0x5a}
-// #define CCS811 {0x2f}
-// #define CCS811_resert {14}
-// #define CCS811_NAME {"CCS811*"}
+// качества воздуха
+// eCO2: от 400 до 8 192 частей на миллион. Питание 3.3В
+// #define CCS811 {0x5a}
+//  #define CCS811 {0x2f}
+//  #define CCS811_resert {14}
+//  #define CCS811_NAME {"CCS811*"}
 
-//Модуль АЦП - не раотает
-// #define ADS1115_ADDR {0}
-//#define ADS1115_NAME {"ADS1115*"}/**/
-//#define ADS1115_MODE {2}
-// mode:
-// 0 - без конвертации
-// 1 - to U
-// 2 - ADC to U to R to temp
-// 3 - ADC to temp
+// Модуль АЦП - не раотает
+//  #define ADS1115_ADDR {0}
+// #define ADS1115_NAME {"ADS1115*"}/**/
+// #define ADS1115_MODE {2}
+//  mode:
+//  0 - без конвертации
+//  1 - to U
+//  2 - ADC to U to R to temp
+//  3 - ADC to temp
 
-//ЦАП  0x2f
-//http://www.kosmodrom.com.ua/el.php?name=MCP4017T-502E_LT
-//http://www.kosmodrom.com.ua/el.php?name=MCP4018T-103E-LT
-//http://www.kosmodrom.com.ua/el.php?name=MCP4017T-503ELT
-// #define MCP4017_INIT
-//#define MCP4017_NAME "Resist"
+// ЦАП  0x2f
+// http://www.kosmodrom.com.ua/el.php?name=MCP4017T-502E_LT
+// http://www.kosmodrom.com.ua/el.php?name=MCP4018T-103E-LT
+// http://www.kosmodrom.com.ua/el.php?name=MCP4017T-503ELT
+//  #define MCP4017_INIT
+// #define MCP4017_NAME "Resist"
 
-//Датчик освещенности  x23(addr LOW) x5c(addr HIGH)
-// #define BH1750_ADDR {0}
-// #define BH1750_NAME {"BH1750*"}/**/
+// Датчик освещенности  x23(addr LOW) x5c(addr HIGH)
+//  #define BH1750_ADDR {0}
+//  #define BH1750_NAME {"BH1750*"}/**/
 
-//Датчик растояния 0x29
-// #define VL53L0X_
-// #define VL53L0X_NAME "VL53L0X"
-// #define VL53L0X_TimingBudget 20000 // default = 33000; HIGH_SPEED = 20000; HIGH_ACCURACY = 200000
-// #define VL53L0X_LONG_RANGE
+// Датчик растояния 0x29
+//  #define VL53L0X_
+//  #define VL53L0X_NAME "VL53L0X"
+//  #define VL53L0X_TimingBudget 20000 // default = 33000; HIGH_SPEED = 20000; HIGH_ACCURACY = 200000
+//  #define VL53L0X_LONG_RANGE
 
 // Датчик тока/напряжения INA3221 (0x40)
 // #define INA3221_COUNT 1
 // #define INA3221_ADDR {0}
 // #define INA3221_NAME "INA3221"/**/
 
-//PWM
-// #define PCA9685_ADDR {0}
-//#define PCA9685_NAME {"PCA9685"}/**/
+// PWM
+//  #define PCA9685_ADDR {0}
+// #define PCA9685_NAME {"PCA9685"}/**/
 
 // #define RC433_PINS {D7}
-//#define RC433_NAME {"RC433"}/**/
+// #define RC433_NAME {"RC433"}/**/
 
-//RFID считыватель
-// #define RDM6300_  Serial2
-//#define RDM6300_NAME "RDM6300*"/**/
+// RFID считыватель
+//  #define RDM6300_  Serial2
+// #define RDM6300_NAME "RDM6300*"/**/
 
 // #define WS_COLOR_ORDER GRB
-// #define WS_CHIPSET WS2811 
+// #define WS_CHIPSET WS2811
 
 // #define WS2812_PINS {D3}
-//#define WS2812_PINS {}
-//#define WS2812_NAME "WS2812*"
+// #define WS2812_PINS {}
+// #define WS2812_NAME "WS2812*"
 
-//Семсигметный вывод на основе WS2812
-// #define WS_DIDGI_PINS D3
-// #define WS_DIDGI_PINS 23
-// #define WS_DIDGI_NAME "ws-Clock"
+// Семсигметный вывод на основе WS2812
+//  #define WS_DIDGI_PINS D3
+//  #define WS_DIDGI_PINS 23
+//  #define WS_DIDGI_NAME "ws-Clock"
 
 // #define WS_INDICATOR_PINS 23
 // #define WS_INDICATOR_LESD 8
@@ -293,11 +289,11 @@
  * CHANGE – прерывание будет срабатывать всякий раз, когда меняется состояние вывода
  * RISING – прерывание сработает, когда состояние вывода изменится с низкого уровня на высокий
  * FALLING – прерывание сработает, когда состояние вывода изменится с высокого уровня на низкий.
-*/
-//#define ROLLER_BLINDS_COUNT 1
-//#define ROLLER_BLINDS {{7,9,0,false,10,false,"roller blinds 1"}}
-//#define ROLLER_BLINDS {{6,8,14,false,11,false,"roller blinds 2"}}
-//#define ROLLER_BLINDS {{6,8,14,false,11,false,"roller blinds 2"}}
+ */
+// #define ROLLER_BLINDS_COUNT 1
+// #define ROLLER_BLINDS {{7,9,0,false,10,false,"roller blinds 1"}}
+// #define ROLLER_BLINDS {{6,8,14,false,11,false,"roller blinds 2"}}
+// #define ROLLER_BLINDS {{6,8,14,false,11,false,"roller blinds 2"}}
 
 // #define MOTOR_STEP_TYPE STEPPER2WIRE
 // #define MOTOR_STEP {{GStepper<MOTOR_STEP_TYPE>(100,10,12,13),"Motor1"}}
@@ -314,24 +310,28 @@
 // #define FPM_CONTROL "FPM"
 // #define FPM_CONTROL_SERIAL SoftwareSerial0
 
+// Счетчик электроэнергии TAC11xx/21xx
+#define TAC11xx_SERIAL Serial2
+#define TAC11xx_MAX_CNT 3
+
 // OLED дисплей (в разработке)
 // #define SCREEN_BTN 5
 // #define SCREEN_NAME "OLED"
-//#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_F_SW_I2C - белая полоса справа в 2 px
-//#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_1_SW_I2C - белая полоса справа в 2 px + режит горизонталь
-//#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_1_HW_I2C - не работвет
-//#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_2_SW_I2C - белая полоса справа в 2 px
-//#define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_2_HW_I2C  - не работвет
+// #define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_F_SW_I2C - белая полоса справа в 2 px
+// #define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_1_SW_I2C - белая полоса справа в 2 px + режит горизонталь
+// #define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_1_HW_I2C - не работвет
+// #define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_2_SW_I2C - белая полоса справа в 2 px
+// #define SCREEN_TYPE U8G2_SSD1306_128X64_NONAME_2_HW_I2C  - не работвет
 
 // #define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_SW_I2C
 // #define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0, /* clock=*/ SCL, /* data=*/ SDA, /* reset=*/ U8X8_PIN_NONE)
 
-//#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_HW_I2C
-//#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0);
+// #define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_HW_I2C
+// #define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R0);
 
-//#define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_HW_I2C
-//#define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R2)
+// #define SCREEN_TYPE U8G2_SH1106_128X64_NONAME_F_HW_I2C
+// #define SCREEN_DISPLAY SCREEN_TYPE(U8G2_R2)
 
-//интересные идеи
-//https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-guides/mesh.html
+// интересные идеи
+// https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-guides/mesh.html
 #endif
