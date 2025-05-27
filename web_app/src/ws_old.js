@@ -3,7 +3,7 @@ export default ws = function () {
   var ws = false;
   var ws_timer = false;
   var animationEnd = 'webkitAnimationEnd mozAnimationEnd MSAnimationEnd oanimationend animationend';
-  var ws_error = 0
+  let ws_error = 0
   var ws_values = {}
 
   function ws_start() {
