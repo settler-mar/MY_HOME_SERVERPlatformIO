@@ -19,7 +19,9 @@
 
 #define WiFiMode WiFiMode_t
 
-#define uint64 uint64_t
+// #ifndef uint64
+// #define uint64 uint64_t
+// #endif
 
 #define set_wifi_power esp_wifi_set_max_tx_power
 

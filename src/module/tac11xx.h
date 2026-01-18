@@ -31,12 +31,12 @@
 #define TAC11xx_koef_current_demand 0.001
 #define TAC11xx_koef_import_active_power_demand 0.001
 #define TAC11xx_koef_export_active_power_demand 0.001
-#define TAC11xx_koef_total_import_active_energy 0.001
-#define TAC11xx_koef_total_export_active_energy 0.001
-#define TAC11xx_koef_total_active_energy 0.001
-#define TAC11xx_koef_total_import_reactive_energy 0.001
-#define TAC11xx_koef_total_export_reactive_energy 0.001
-#define TAC11xx_koef_total_reactive_energy 0.001
+#define TAC11xx_koef_total_import_active_energy 0.01
+#define TAC11xx_koef_total_export_active_energy 0.01
+#define TAC11xx_koef_total_active_energy 0.01
+#define TAC11xx_koef_total_import_reactive_energy 0.01
+#define TAC11xx_koef_total_export_reactive_energy 0.01
+#define TAC11xx_koef_total_reactive_energy 0.01
 
 #define TAC11xx_unit_voltage "V"
 #define TAC11xx_unit_current "A"
@@ -95,7 +95,10 @@ public:
   void loopFast();
   void loop();
   bool config_http(String url_);
-  void val(JsonDocument &root);
+  String valStr();
+  void dataIn(String addr, String val);
+  bool canGetLocalValue() { return true; };
+  String getLocalValue(String addr);
 
 private:
   String baseJson = "/pages_base/blank.json";
@@ -110,8 +113,7 @@ private:
   bool read_int(byte addr_index, byte param_index);
 
   void set_online(byte addr_index, bool online);
-  void test_has_10min();
-
+  void test_has_addr_send();
   bool is_init = false;
   bool need_save = false;
 
@@ -122,6 +124,9 @@ private:
   int data_send_data[TAC11xx_MAX_CNT][18];
   int data_send_local_data[TAC11xx_MAX_CNT][18];
   bool is_online[TAC11xx_MAX_CNT];
+  int is_online_send[TAC11xx_MAX_CNT];
+  byte offline_counter[TAC11xx_MAX_CNT];
+  byte try_offline_check = 3;
 
   String out_addr;
 
@@ -132,8 +137,9 @@ private:
   byte read_cnt = 1;
   byte chech_offline_cnt = 1;
 
-  bool has_10min = false;
-  int timer_10min = T_PERIOD * 10;
+  bool has_addr_send = false;
+  String addr_send = "ltac_send";
+  bool has_new_offline = false;
 };
 
 TACModel::TACModel()
@@ -150,6 +156,7 @@ TACModel::TACModel()
   {
     addr_list[i] = i;
     is_online[i] = false;
+    offline_counter[i] = 0;
 
     for (int j = 0; j < TAC11xx_PARAM_CNT; j++)
     {
@@ -172,10 +179,10 @@ TACModel::TACModel()
   }
 
   load();
-  test_has_10min();
+  test_has_addr_send();
 }
 
-void TACModel::test_has_10min()
+void TACModel::test_has_addr_send()
 {
   for (byte i = 0; i < TAC11xx_PARAM_CNT; i++)
   {
@@ -183,7 +190,7 @@ void TACModel::test_has_10min()
     {
       if (params_settings[j][i] == 3)
       {
-        has_10min = true;
+        has_addr_send = true;
         return;
       }
     }
@@ -218,7 +225,7 @@ bool TACModel::configJson()
         variant["0"] = "OFF";
         variant["1"] = "Real time";
         variant["2"] = "Only local";
-        variant["3"] = "1/10 min";
+        variant["3"] = "by command";
       }
     }
   }
@@ -246,6 +253,12 @@ bool TACModel::configJson()
   }
   {
     JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "addr_in";
+    data["title"] = "Command get value (only by command)";
+    data["name"] = "addr_send";
+  }
+  {
+    JsonObject data = JSON["data"].createNestedObject();
     data["type"] = "input";
     data["title"] = "Read period (in tact)";
     data["name"] = "read_period";
@@ -267,6 +280,12 @@ bool TACModel::configJson()
     data["type"] = "input";
     data["title"] = "Check offline period (in tact)";
     data["name"] = "chech_offline_period";
+  }
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "input";
+    data["title"] = "try offline check count";
+    data["name"] = "try_offline_check";
   }
 
   configFile = FileFS.open("/pages/" + url + ".json", "w");
@@ -298,7 +317,9 @@ bool TACModel::load()
     }
   }
   loadStr(out_addr, "out_addr", root);
+  loadStr(addr_send, "addr_send", root);
   loadIntMin(read_period, "read_period", root, T_PERIOD);
+  loadIntMin(try_offline_check, "try_offline_check", root, 2);
   loadInt(chech_offline_by_param, "chech_offline_by_param", root);
   loadIntMin(chech_offline_period, "chech_offline_period", root, T_PERIOD / 2);
   return true;
@@ -322,7 +343,9 @@ bool TACModel::save()
     }
   }
   root["out_addr"] = out_addr;
+  root["addr_send"] = addr_send;
   root["read_period"] = read_period;
+  root["try_offline_check"] = try_offline_check;
   root["chech_offline_by_param"] = chech_offline_by_param;
   root["chech_offline_period"] = chech_offline_period;
   trySave("TAC11xx save config", "/config/" + url + ".json", root);
@@ -417,9 +440,40 @@ void TACModel::set_online(byte addr_index, bool online)
 {
   if (is_online[addr_index] != online)
   {
-    is_online[addr_index] = online;
-    ModelSetLocalStart(url + ".online." + String(addr_index), online ? 255 : 0);
-    pub_value(out_addr + ".online." + String(addr_index), online ? 255 : 0);
+    if (online)
+    {
+      is_online[addr_index] = true;
+      is_online_send[addr_index] = 0;
+    }
+    else
+    {
+      if (offline_counter[addr_index] < try_offline_check)
+      {
+        offline_counter[addr_index]++;
+      }
+      else
+      {
+        has_new_offline = true;
+        is_online[addr_index] = false;
+        is_online_send[addr_index] = 0;
+      }
+    }
+  }
+  if (online)
+  {
+    offline_counter[addr_index] = 0;
+  }
+
+  ModelSetLocalStart(url + ".online_calc." + String(addr_index), String(online ? 255 : 0) + "_" + String(offline_counter[addr_index]));
+  if (is_online_send[addr_index] > 0)
+  {
+    is_online_send[addr_index]--;
+  }
+  else
+  {
+    ModelSetLocalStart(url + ".online." + String(addr_index), is_online[addr_index] ? 255 : 0);
+    pub_value(out_addr + ".online." + String(addr_index), is_online[addr_index] ? 255 : 0);
+    is_online_send[addr_index] = 150;
   }
 }
 
@@ -437,7 +491,11 @@ bool TACModel::config_http(String url_)
     byte param_cnt[TAC11xx_PARAM_CNT];
 
     out_addr = server.arg("out_addr");
+    addr_send = server.arg("addr_send");
     read_period = server.arg("read_period").toInt();
+    try_offline_check = server.arg("try_offline_check").toInt();
+    if (try_offline_check < 2)
+      try_offline_check = 2;
     chech_offline_by_param = server.arg("chech_offline_by_param").toInt();
     chech_offline_period = server.arg("chech_offline_period").toInt();
 
@@ -488,7 +546,9 @@ bool TACModel::config_http(String url_)
   out += "\"url\":\"/" + url + "\",";
   out += "\"tpl\":\"table\",";
   out += "\"out_addr\":\"" + out_addr + "\",";
+  out += "\"addr_send\":\"" + addr_send + "\",";
   out += "\"read_period\":" + String(read_period) + ",";
+  out += "\"try_offline_check\":" + String(try_offline_check) + ",";
   out += "\"chech_offline_by_param\":" + String(chech_offline_by_param) + ",";
   out += "\"chech_offline_period\":" + String(chech_offline_period) + ",";
   out += "\"tac_addr\":[";
@@ -539,17 +599,8 @@ void TACModel::loopFast()
   chech_offline_cnt--;
   read_cnt--;
 
-  // Serial.print("read_cnt:");
-  // Serial.print(read_cnt);
-  // Serial.print(" chech_offline_cnt:");
-  // Serial.print(chech_offline_cnt);
-  // Serial.print(" chech_offline_period:");
-  // Serial.print(chech_offline_period);
-  // Serial.print(" chech_offline_by_param:");
-  // Serial.println(chech_offline_by_param);
   if (read_cnt == 0)
   {
-    Serial.println("TAC11 read");
     chech_offline_cnt = chech_offline_period;
     read_cnt = read_period;
     for (byte i = 0; i < addr_cnt; i++)
@@ -577,7 +628,7 @@ void TACModel::loopFast()
             }
             else
             {
-              set_online(i, false);
+              // set_online(i, false);
               break;
             }
           }
@@ -588,7 +639,6 @@ void TACModel::loopFast()
   }
   if (chech_offline_cnt == 0 && chech_offline_period != 0 && chech_offline_by_param != 255)
   {
-    Serial.println("check offline");
     chech_offline_cnt = chech_offline_period;
     for (byte i = 0; i < addr_cnt; i++)
     {
@@ -599,13 +649,11 @@ void TACModel::loopFast()
       read_cnt = chech_offline_period;
     }
   }
-  if (has_10min)
+  if (has_addr_send && has_new_offline)
   {
-    timer_10min--;
-    if (timer_10min == 0)
+    for (byte i = 0; i < addr_cnt; i++)
     {
-      timer_10min = T_PERIOD * 10;
-      for (byte i = 0; i < addr_cnt; i++)
+      if (is_online[i] == false)
       {
         for (byte j = 0; j < TAC11xx_PARAM_CNT; j++)
         {
@@ -620,29 +668,62 @@ void TACModel::loopFast()
   }
 }
 
-void TACModel::val(JsonDocument &root)
+String TACModel::getLocalValue(String addr)
 {
-  JsonObject d = root.createNestedObject();
-  d["title"] = name;
-  d["href"] = "/#" + url;
-  d["tpl"] = "table";
-  JsonArray array2 = d.createNestedArray("data");
+  if (!addr.startsWith(url))
+  {
+    return "";
+  }
+  addr = addr.substring(url.length() + 1);
+  if (addr.indexOf('.') == -1)
+  {
+    return "";
+  }
+  byte addr_index = addr.substring(0, addr.indexOf('.')).toInt();
+  addr = addr.substring(addr.indexOf('.') + 1);
+  if (addr == "online")
+  {
+    return is_online[addr_index] ? "255" : "0";
+  }
+  byte param_index = addr.toInt();
+  if (param_index >= TAC11xx_PARAM_CNT)
+  {
+    return "";
+  }
+  return String(data[addr_index][param_index] * TAC11xx_data_params[param_index].koef);
+}
+String TACModel::valStr()
+{
+  String out = "{\"title\":\"" + name + "\",\"url\":\"/#" + url + "\",\"tpl\":\"table\",\"data\":[";
+  // JsonObject d = root.createNestedObject();
+  // d["title"] = name;
+  // d["href"] = "/#" + url;
+  // d["tpl"] = "table";
+  // JsonArray array2 = d.createNestedArray("data");
   for (byte i = 0; i < addr_cnt; i++)
   {
+    if (i > 0)
     {
-      JsonObject d_val = array2.createNestedObject();
+      out += ",";
+    }
+    {
+      /*JsonObject d_val = array2.createNestedObject();
       d_val["code"] = url + ".online." + String(i);
       d_val["type"] = "in.didgi";
       d_val["title"] = "Online";
       d_val["val"] = is_online[i] ? "255" : "0";
       d_val["column"] = i;
-      d_val["row"] = -1;
+      d_val["row"] = -1;*/
+      out += "{\"code\":\"" + url + ".online." + String(i) +
+             "\",\"type\":\"in.didgi\",\"title\":\"Online\",\"val\":" + (is_online[i] ? "\"255\"" : "\"0\"") +
+             ",\"column\":" + String(i) +
+             ",\"row\":-1}";
     }
     for (byte j = 0; j < TAC11xx_PARAM_CNT; j++)
     {
       if ((params_settings[i][j] != 0) || (chech_offline_by_param == j))
       {
-        JsonObject d_val = array2.createNestedObject();
+        /*JsonObject d_val = array2.createNestedObject();
         d_val["code"] = url + "." + String(i) + "." + String(j);
         d_val["type"] = "in.analog";
         d_val["title"] = TAC11xx_data_params[j].name;
@@ -650,7 +731,33 @@ void TACModel::val(JsonDocument &root)
         d_val["unit"] = TAC11xx_data_params[j].unit;
         d_val["koef"] = TAC11xx_data_params[j].koef;
         d_val["column"] = i;
-        d_val["row"] = j;
+        d_val["row"] = j;*/
+        out += ",{\"code\":\"" + url + "." + String(i) + "." + String(j) +
+               "\",\"type\":\"in.analog\",\"title\":\"" + TAC11xx_data_params[j].name +
+               "\",\"val\":" + String(data[i][j] * TAC11xx_data_params[j].koef) +
+               ",\"unit\":\"" + TAC11xx_data_params[j].unit +
+               "\",\"koef\":" + String(TAC11xx_data_params[j].koef) +
+               ",\"column\":" + String(i) +
+               ",\"row\":" + String(j) + "}";
+      }
+    }
+  }
+  return out + "]}";
+}
+
+void TACModel::dataIn(String addr, String val)
+{
+  if (addr == addr_send)
+  {
+    for (byte i = 0; i < addr_cnt; i++)
+    {
+      for (byte j = 0; j < TAC11xx_PARAM_CNT; j++)
+      {
+        if (params_settings[i][j] == 3 && data[i][j] != data_send_data[i][j])
+        {
+          data_send_data[i][j] = data[i][j];
+          pub_value(out_addr + "." + String(i) + "." + String(j), data[i][j] * TAC11xx_data_params[j].koef);
+        }
       }
     }
   }

@@ -1,9 +1,9 @@
-import { analog_ctrl } from './grid_ctrl/analog.js'
-import { didgi_ctrl } from './grid_ctrl/didgi.js'
-import { color_ctl } from './grid_ctrl/color.js';
-import { files_ctl } from './grid_ctrl/files.js';
+import {analog_ctrl} from './grid_ctrl/analog.js'
+import {didgi_ctrl} from './grid_ctrl/didgi.js'
+import {color_ctl} from './grid_ctrl/color.js';
+import {files_ctl} from './grid_ctrl/files.js';
 import ws from '../ws.js';
-import { getPost } from '../ajax.js';
+import {getPost} from '../ajax.js';
 
 let tpls_collection = {}
 
@@ -174,11 +174,12 @@ export function render_grid(pageName, data, values, url) {
 
 
   for (let el of values) {
+    if (typeof el == 'undefined') continue;
     let blk = document.createElement('div');
     blk.className = 'grid_item';
 
     if (el.tpl) {
-      const params = { blk, el, grid_el, ws }
+      const params = {blk, el, grid_el, ws}
       if (tpls_collection[el.tpl]) {
         if (typeof (tpls_collection[el.tpl]) == 'function') {
           tpls_collection[el.tpl](...params);

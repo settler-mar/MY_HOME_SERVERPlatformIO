@@ -95,7 +95,7 @@ const form_element_map = {
     root.appendChild(select);
     let val_list = el.variant || {};
     let val = values[el.name];
-    if (el._index !== undefined) val = val[el._index] || '';
+    if (el._index !== undefined && val) val = val[el._index] || '';
     for (let v in val_list) {
       let option = document.createElement('option');
       option.value = v;
@@ -207,12 +207,17 @@ const form_element_map = {
     return input;
   },
   "multiinput": multiinput,
+  "command_form": render_command_form,
 }
 
 export function render_form(pageName, data, values, url) {
   let form = document.createElement('form');
   form.method = "post";
   form.action = url;
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    form_submit.bind(form)(e, {})
+  }
 
   let types = data.types || {};
 
@@ -220,9 +225,14 @@ export function render_form(pageName, data, values, url) {
     for (let el of data['data']) {
       let label = document.createElement('label');
       label.className = 'label';
-      label.setAttribute('text', el.title);
+      if (((typeof (el.submit) === "undefined") ||
+          (el.submit && (typeof (el.title) === "undefined" || (el.title === '')))) &&
+        (el.title !== false)) {
+        label.setAttribute('text', el.title);
+      } else {
+        label.classList.add('no_title');
+      }
       form.appendChild(label);
-      form.onsubmit = form_submit;
 
       render_el(label, el, values, types);
     }
@@ -236,34 +246,24 @@ export function render_form(pageName, data, values, url) {
   return form;
 }
 
-export function render_command_form(pageName, data, values, url) {
+export function render_command_form(root, el, values) {
   let form = document.createElement('form');
   form.method = "post";
-  form.action = url;
+  form.action = el.url || root.closest('form').action;
   form.classList.add('mini_form');
-  let root = form;
-  if (data.title) {
-    let label = document.createElement('label');
-    label.className = 'label';
-    label.setAttribute('text', data.title);
-    form.appendChild(label);
-    root = label;
-  }
-  root.classList.add('mini_form_wrap');
+  root.appendChild(form);
+  form.classList.add('mini_form_wrap');
 
-  if (data.submit !== undefined) {
-    if (data.submit === false) {
-      form.onsubmit = function (e) {
-        e.preventDefault()
-      }
+  if (el.submit !== undefined && el.submit === false) {
+    form.onsubmit = function (e) {
+      e.preventDefault()
     }
   }
 
-  for (let els_data of data.data) {
+  for (let els_data of el.data) {
     els_data.class = 'mini_form'
-    render_el(root, els_data, values, data.types || {});
+    render_el(form, els_data, values, el.types || {});
   }
-
   return form;
 }
 

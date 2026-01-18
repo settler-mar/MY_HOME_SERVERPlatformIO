@@ -23,9 +23,9 @@
     },
     {
       "name": "mode",
-      "type": "radio",
+      "type": "select",
       "title": "Mode",
-      "value": {
+      "variant": {
         "0": "Triger",
         "1": "Pulse"
       },
@@ -33,13 +33,23 @@
     },
     {
       "name": "invert",
-      "type": "radio",
+      "type": "select",
       "title": "Invert",
-      "value": {
+      "variant": {
         "0": "no",
         "1": "yes"
       },
       "width": "80px"
+    },
+    {
+      "name": "min_val",
+      "type": "input",
+      "title": "Min value"
+    },
+    {
+      "name": "max_val",
+      "type": "input",
+      "title": "Max value"
     },
     {
       "type": "hidden",

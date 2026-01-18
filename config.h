@@ -73,7 +73,7 @@
 // #define JSON_PARSER {"JSON" }
 
 // Планировщик
-// #define CRONE_NAME "CRONE"
+#define CRONE_NAME "CRONE"
 
 // модуль для логирования локальных переменных
 #define LOGS "LOGS"
@@ -184,8 +184,8 @@
 
 // ENS160 - качество воздух: Index (1-5); Total Volatile Organic Compounds; CO2 concentration
 // нужно подключить напряжение 3.3В и Vin(5В)
-#define ENS160_ADDR 0x53
-#define ENS160_NAME "ENS160" /**/
+// #define ENS160_ADDR 0x53
+// #define ENS160_NAME "ENS160" /**/
 
 // GP2Y10 - загрязнение воздуха, определяя концентрацию пыли в окружающей среде
 /*
@@ -254,6 +254,10 @@
 // #define INA3221_ADDR {0}
 // #define INA3221_NAME "INA3221"/**/
 
+// jbd-bms
+#define JBD_BMS_NAME "LiFePo4"
+#define JBD_BMS Serial2
+
 // PWM
 //  #define PCA9685_ADDR {0}
 // #define PCA9685_NAME {"PCA9685"}/**/
@@ -299,7 +303,7 @@
 // #define MOTOR_STEP {{GStepper<MOTOR_STEP_TYPE>(100,10,12,13),"Motor1"}}
 
 // Модуль времени
-// #define TIME_C 0 //2
+#define TIME_C 0 // 2
 // 0 - NO RTC
 // URTCLIB_MODEL_DS1307 1
 // URTCLIB_MODEL_DS3231 2
@@ -311,8 +315,8 @@
 // #define FPM_CONTROL_SERIAL SoftwareSerial0
 
 // Счетчик электроэнергии TAC11xx/21xx
-#define TAC11xx_SERIAL Serial2
-#define TAC11xx_MAX_CNT 3
+// #define TAC11xx_SERIAL Serial2
+// #define TAC11xx_MAX_CNT 3
 
 // OLED дисплей (в разработке)
 // #define SCREEN_BTN 5

@@ -240,52 +240,65 @@ void handleFileList()
 
 void main_values()
 {
+  bool hasArg = server.args() > 0;
   Serial.println("Generate values json");
-
-  DynamicJsonDocument root(13240);
+  Serial.println("hasArg: " + String(hasArg));
+  String out = "[";
+  // DynamicJsonDocument root(25240);
   // JsonArray root = doc.createArray();
+  if (not hasArg or server.hasArg("lan"))
   {
-    DynamicJsonDocument data(1024);
-    data["title"] = "ip";
-    data["href"] = "";
-    data["code"] = "ip";
-    data["type"] = "in.text";
-    data["val"] = config.my_ip;
-    root.add(data);
-  }
-  {
-    DynamicJsonDocument data(1024);
+    /*DynamicJsonDocument data(256);
     data["title"] = "ssid";
     data["href"] = "";
     data["code"] = "wifi";
     data["type"] = "in.text";
     data["val"] = config.ssid;
-    root.add(data);
+    // root.add(data);
+    String out_blk;
+    serializeJson(data, out_blk);
+    out += out_blk;*/
+    out += "{\"title\":\"ssid\",\"href\":\"\",\"code\":\"wifi\",\"type\":\"in.text\",\"val\":\"" + config.ssid + "\"},";
   }
+  if (not hasArg or server.hasArg("lan"))
   {
-    DynamicJsonDocument data(1024);
+    /*DynamicJsonDocument data(256);
     data["title"] = "rssi";
     data["href"] = "";
     data["code"] = "rssi";
     data["type"] = "in.text";
     data["val"] = config.rssi;
-    root.add(data);
+    // root.add(data);
+    String out_blk;
+    serializeJson(data, out_blk);
+    out += out_blk;*/
+    out += "{\"title\":\"rssi\",\"href\":\"\",\"code\":\"rssi\",\"type\":\"in.text\",\"val\":\"" + config.rssi + "\"},";
   }
+  if (not hasArg or server.hasArg("millis"))
   {
-    DynamicJsonDocument data(1024);
+    /*DynamicJsonDocument data(256);
     data["title"] = "run time";
     data["href"] = "";
     data["code"] = "millis";
     data["type"] = "in.text";
     data["val"] = millis();
-    root.add(data);
+    // root.add(data);
+    String out_blk;
+    serializeJson(data, out_blk);*/
+    out += "{\"title\":\"run time\",\"href\":\"\",\"code\":\"millis\",\"type\":\"in.text\",\"val\":\"" + String(millis()) + "\"},";
   }
 
-  valModel(_firstModel, root);
+  // valModel(_firstModel, root);
+  out += valModelStr(_firstModel, hasArg);
+  // remove last , if exist
+  if (out.endsWith(","))
+    out.remove(out.length() - 1);
+  // out = out.substring(0, out.length() - 1);
+  out += "]";
 
-  String out;
-  serializeJson(root, out);
-  server.send(200, "text/html", out);
+  // String out;
+  // serializeJson(root, out);
+  server.send(200, "text/json", out);
 }
 
 #ifdef WEB_REBOOT
@@ -294,7 +307,7 @@ void softRestart()
   server.send(200, "text/html", "reset....");
   delay(100);
 #ifdef ESP32
-  WiFi.forceSleepBegin();
+  // WiFi.forceSleepBegin();
   ESP.restart();
 #else
   // ESP.restart();
@@ -539,7 +552,8 @@ void HTTP_route()
 #endif
 
 #ifndef COSTUM_INDEX
-  if (uri == "/pages/index.json") uri="/pages/main.json";
+  if (uri == "/pages/index.json")
+    uri = "/pages/main.json";
 #endif
 
   if (isStatic(uri))
@@ -687,22 +701,22 @@ void nav_menu_config()
 void nav_menu()
 {
   DynamicJsonDocument root(2048);
-  #ifndef COSTUM_INDEX
+#ifndef COSTUM_INDEX
   {
     DynamicJsonDocument data(128);
     data["title"] = "Home";
     data["url"] = "/";
     root.add(data);
   }
-  #endif
+#endif
   {
     DynamicJsonDocument data(128);
     data["title"] = "Status";
-    #ifdef COSTUM_INDEX
-      data["url"] = "/#main";
-    #else
-      data["url"] = "/";
-    #endif
+#ifdef COSTUM_INDEX
+    data["url"] = "/#main";
+#else
+    data["url"] = "/";
+#endif
     root.add(data);
   }
   {

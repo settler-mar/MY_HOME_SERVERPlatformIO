@@ -458,6 +458,14 @@ table a:hover {
   /* overflow:hidden */
   opacity: 1;
   transform: rotate3d(1, 0, 0, 0deg);
+
+  &.no_title {
+    margin-top: 25px;
+  }
+
+  & + form {
+    margin-top: 25px;
+  }
 }
 
 .group-addr {

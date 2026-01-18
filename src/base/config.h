@@ -30,6 +30,7 @@ struct Config_srtuct {
   String mqtt_server;
   String mqtt_user;
   String mqtt_pass;
+  String mqtt_topic_on_connect;
 #endif
   String name;
   String update_dir;

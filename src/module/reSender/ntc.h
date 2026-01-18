@@ -90,11 +90,17 @@ void RSNTCModel::_setParams(String param)
   loadFloat(vcc, "vcc", r);
   byte preset = 0;
   loadInt(preset, "preset", r);
-  if (preset == 1)
+  if (preset == 1) // 50k
   {
     a = -1.97;
     b = 6.36;
     c = -12.3;
+  }
+  elif (preset == 2) // 10k
+  {
+    a = 2.108508173;
+    b = 0.7979204727;
+    c = 6.535076315;
   }
   else
   {

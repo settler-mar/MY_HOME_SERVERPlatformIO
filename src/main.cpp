@@ -228,6 +228,10 @@ SoftwareSerial SoftwareSerial0 SoftwareSerialPortPins0;
 #include "module/INA3221_.h"
 #endif
 
+#ifdef JBD_BMS
+#include "module/JBD_BMS_.h"
+#endif
+
 #ifdef PCA9685_ADDR
 #include <PCA9685.h>
 #include "module/pca9685_.h"
@@ -409,6 +413,10 @@ void initModel()
 
 #ifdef INA3221_ADDR
   INA3221Model_init();
+#endif
+
+#ifdef JBD_BMS
+  JBD_BMSModel_init();
 #endif
 
 #ifdef PCA9685_ADDR

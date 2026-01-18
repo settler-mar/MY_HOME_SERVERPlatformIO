@@ -4,8 +4,11 @@ public:
   INA3221Model();
   void loop();
   bool config_http(String url);
-  void val(JsonDocument &root);
+  String valStr();
   void dataIn(String, String);
+
+  bool canGetLocalValue() { return true; };
+  String getLocalValue(String addr);
 
 private:
   INA3221 ina3221[INA3221_COUNT];
@@ -1288,40 +1291,94 @@ bool INA3221Model::config_http(String url_)
   return true;
 }
 
-void INA3221Model::val(JsonDocument &root)
+String INA3221Model::getLocalValue(String addr)
 {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name;
-  data["href"] = "/#" + url;
-  data["tpl"] = "ina3221";
-  JsonArray array2 = data.createNestedArray("data");
+  if (!addr.startsWith(url))
   {
-    JsonObject data = array2.createNestedObject();
-    data["code"] = url + ".changer_state";
-    data["type"] = "out.analog";
-    data["val"] = changer_state;
+    return "";
+  }
+  addr = addr.substring(url.length() + 1);
+  if (addr == "changer_state")
+  {
+    return String(changer_state);
+  }
+  if (addr == "fan")
+  {
+    return String(fan_state);
+  }
+  if (addr == "changer")
+  {
+    return String(changer_is_on);
+  }
+  if (addr == "power")
+  {
+    return String(power_state);
+  }
+  if (addr.startsWith("ch"))
+  {
+    addr = addr.substring(2);
+    byte i = addr.substring(0, 1).toInt();
+    addr = addr.substring(2);
+    byte j = addr.substring(0, 1).toInt();
+    addr = addr.substring(2);
+    if (addr == "current")
+    {
+      return String(ch_current[i * 3 + j], 3);
+    }
+    if (addr == "voltage")
+    {
+      return String(ch_voltage[i * 3 + j], 3);
+    }
+    if (addr == "shunt")
+    {
+      return String(ch_voltage_shunt[i * 3 + j], 3);
+    }
+  }
+  return "";
+}
+
+String INA3221Model::valStr()
+{
+  String out = "{\"title\":\"" + name + "\",\"href\":\"/#" + url + "\",\"tpl\":\"ina3221\",\"data\":[";
+  // JsonObject data = root.createNestedObject();
+  // data["title"] = name;
+  // data["href"] = "/#" + url;
+  // data["tpl"] = "ina3221";
+  // JsonArray array2 = data.createNestedArray("data");
+  {
+    // JsonObject data = array2.createNestedObject();
+    // data["code"] = url + ".changer_state";
+    // data["type"] = "out.analog";
+    // data["val"] = changer_state;
+    out += "{\"code\":\"" + url + ".changer_state\",\"type\":\"out.analog\",\"val\":\"" + changer_state + "\"}";
   }
   {
-    JsonObject data = array2.createNestedObject();
-    data["code"] = url + ".fan";
-    data["type"] = "out.didgi";
-    data["val"] = fan_state > 0 ? 255 : 0;
-    data["mqtt"] = addr_fan;
+    // JsonObject data = array2.createNestedObject();
+    // data["code"] = url + ".fan";
+    // data["type"] = "out.didgi";
+    // data["val"] = fan_state > 0 ? 255 : 0;
+    // data["mqtt"] = addr_fan;
+    out += ",{\"code\":\"" + url + ".fan\",\"type\":\"out.didgi\",\"val\":\"" + (fan_state > 0 ? 255 : 0) +
+           "\",\"mqtt\":\"" + addr_fan + "\"}";
   }
   {
-    JsonObject data = array2.createNestedObject();
-    data["code"] = url + ".changer";
-    data["type"] = "out.didgi";
-    data["val"] = changer_is_on;
-    data["mqtt"] = addr_changer;
+    // JsonObject data = array2.createNestedObject();
+    // data["code"] = url + ".changer";
+    // data["type"] = "out.didgi";
+    // data["val"] = changer_is_on;
+    // data["mqtt"] = addr_changer;
+    out += ",{\"code\":\"" + url + ".changer\",\"type\":\"out.didgi\",\"val\":\"" + changer_is_on +
+           "\",\"mqtt\":\"" + addr_changer + "\"}";
   }
   if (power_addr.length() > 2)
   {
-    JsonObject data = array2.createNestedObject();
-    data["code"] = url + ".power";
-    data["type"] = "in.didgi";
-    data["val"] = power_state;
-    data["mqtt"] = power_addr;
+    // JsonObject data = array2.createNestedObject();
+    // data["code"] = url + ".power";
+    // data["type"] = "in.didgi";
+    // data["val"] = power_state;
+    // data["mqtt"] = power_addr;
+    out += ",{\"code\":\"" + url + ".power\",\"type\":\"in.didgi\",\"val\":\"" + power_state +
+           "\",\"mqtt\":\"" + power_addr + "\"}";
   }
 
   for (byte i = 0; i < INA3221_COUNT; i++)
@@ -1329,31 +1386,38 @@ void INA3221Model::val(JsonDocument &root)
     for (byte j = 0; j < 3; j++)
     {
       {
-        JsonObject data = array2.createNestedObject();
-        data["code"] = url + ".ch" + i + "." + j + ".current";
-        data["type"] = "in.analog";
-        data["min"] = 0;
-        data["max"] = current_k[i * 3 + j] * shunt[i * 3 + j] / 3;
-        data["val"] = String(ch_current[i * 3 + j], 3);
-        data["group"] = String("block_") + i;
-        data["ch"] = String("ch") + j;
-        data["unit_name"] = "current";
-        data["unit"] = "A";
-        // data["mqtt"] = mqtt_temp;
+        // JsonObject data = array2.createNestedObject();
+        // data["code"] = url + ".ch" + i + "." + j + ".current";
+        // data["type"] = "in.analog";
+        // data["min"] = 0;
+        // data["max"] = current_k[i * 3 + j] * shunt[i * 3 + j] / 3;
+        // data["val"] = String(ch_current[i * 3 + j], 3);
+        // data["group"] = String("block_") + i;
+        // data["ch"] = String("ch") + j;
+        // data["unit_name"] = "current";
+        // data["unit"] = "A";
+        out += ",{\"code\":\"" + url + ".ch" + i + "." + j + ".current\",\"type\":\"in.analog\",\"min\":0,\"max\":" + current_k[i * 3 + j] * shunt[i * 3 + j] / 3 +
+               ",\"val\":\"" + String(ch_current[i * 3 + j], 3) +
+               "\",\"group\":\"block_" + i + "\",\"ch\":\"ch" + j +
+               "\",\"unit_name\":\"current\",\"unit\":\"A\"}";
       }
       {
-        JsonObject data = array2.createNestedObject();
-        data["code"] = url + ".ch" + i + "." + j + ".voltage";
-        data["type"] = "in.analog";
-        data["min"] = 0;
-        data["max"] = voltag_k[i * 3 + j] * 26;
-        data["val"] = String(ch_voltage[i * 3 + j], 3);
-        data["group"] = String("block_") + i;
-        data["ch"] = String("ch") + j;
-        data["addr"] = String(ina3221[i].getAddr(), HEX);
-        data["unit_name"] = "voltage";
-        data["unit"] = "U";
-        // data["mqtt"] = mqtt_temp;
+        // JsonObject data = array2.createNestedObject();
+        // data["code"] = url + ".ch" + i + "." + j + ".voltage";
+        // data["type"] = "in.analog";
+        // data["min"] = 0;
+        // data["max"] = voltag_k[i * 3 + j] * 26;
+        // data["val"] = String(ch_voltage[i * 3 + j], 3);
+        // data["group"] = String("block_") + i;
+        // data["ch"] = String("ch") + j;
+        // data["addr"] = String(ina3221[i].getAddr(), HEX);
+        // data["unit_name"] = "voltage";
+        // data["unit"] = "U";
+        out += ",{\"code\":\"" + url + ".ch" + i + "." + j + ".voltage\",\"type\":\"in.analog\",\"min\":0,\"max\":" + voltag_k[i * 3 + j] * 26 +
+               ",\"val\":\"" + String(ch_voltage[i * 3 + j], 3) +
+               "\",\"group\":\"block_" + i + "\",\"ch\":\"ch" + j +
+               "\",\"addr\":\"" + String(ina3221[i].getAddr(), HEX) +
+               "\",\"unit_name\":\"voltage\",\"unit\":\"U\"}";
       }
       /*{
         JsonObject data = array2.createNestedObject();
@@ -1391,77 +1455,104 @@ void INA3221Model::val(JsonDocument &root)
         v = v * 2;
       }
 
-      JsonObject data = array2.createNestedObject();
-      data["code"] = url + ".out." + k + ".current";
-      data["type"] = "in.analog";
-      data["min"] = 0;
-      data["max"] = cur_max;
-      data["val"] = String(out_current[k], 2);
-      data["mqtt"] = addr_out_i + "." + k;
-      data["out"] = String("battery") + k;
-      data["group"] = group;
-      data["unit_name"] = "current";
-      data["unit"] = "A";
+      // JsonObject data = array2.createNestedObject();
+      // data["code"] = url + ".out." + k + ".current";
+      // data["type"] = "in.analog";
+      // data["min"] = 0;
+      // data["max"] = cur_max;
+      // data["val"] = String(out_current[k], 2);
+      // data["mqtt"] = addr_out_i + "." + k;
+      // data["out"] = String("battery") + k;
+      // data["group"] = group;
+      // data["unit_name"] = "current";
+      // data["unit"] = "A";
+      out += ",{\"code\":\"" + url + ".out." + k + ".current\",\"type\":\"in.analog\",\"min\":0,\"max\":" + cur_max +
+             ",\"val\":\"" + String(out_current[k], 2) +
+             "\",\"mqtt\":\"" + addr_out_i + "." + k +
+             "\",\"out\":\"battery" + k +
+             "\",\"group\":\"" + group +
+             "\",\"unit_name\":\"current\",\"unit\":\"A\"}";
     }
 
     float voltage_max = voltag_k[val_plus[k]] * 26;
     if (val_minus[k] > 0)
       voltage_max -= voltag_k[val_minus[k]] * 26;
     {
-      JsonObject data = array2.createNestedObject();
-      data["code"] = url + ".out." + k + ".voltage";
-      data["type"] = "in.analog";
-      data["min"] = min_val[k];
-      ;
-      data["max"] = voltage_max;
-      data["normal"] = normal_val[k];
-      data["val"] = String(out_voltage[k], 2);
-      data["mqtt"] = addr_out_u + "." + k;
-      data["out"] = String("battery") + k;
-      data["group"] = group;
-      data["unit_name"] = "voltage";
-      data["unit"] = "U";
+      // JsonObject data = array2.createNestedObject();
+      // data["code"] = url + ".out." + k + ".voltage";
+      // data["type"] = "in.analog";
+      // data["min"] = min_val[k];
+      // data["max"] = voltage_max;
+      // data["normal"] = normal_val[k];
+      // data["val"] = String(out_voltage[k], 2);
+      // data["mqtt"] = addr_out_u + "." + k;
+      // data["out"] = String("battery") + k;
+      // data["group"] = group;
+      // data["unit_name"] = "voltage";
+      // data["unit"] = "U";
+      out += ",{\"code\":\"" + url + ".out." + k + ".voltage\",\"type\":\"in.analog\",\"min\":" + min_val[k] +
+             ",\"max\":" + voltage_max +
+             ",\"normal\":" + normal_val[k] +
+             ",\"val\":\"" + String(out_voltage[k], 2) +
+             "\",\"mqtt\":\"" + addr_out_u + "." + k +
+             "\",\"out\":\"battery" + k +
+             "\",\"group\":\"" + group +
+             "\",\"unit_name\":\"voltage\",\"unit\":\"U\"}";
     }
     {
-      JsonObject data = array2.createNestedObject();
-      data["code"] = url + ".out." + k + ".level";
-      data["type"] = "in.analog";
-      data["min"] = 0;
-      data["max"] = 100;
-      data["val"] = out_level[k];
-      data["mqtt"] = addr_level + "." + k;
-      data["out"] = String("battery") + k;
-      data["group"] = group;
-      data["unit_name"] = "level";
-      data["unit"] = "%";
+      // JsonObject data = array2.createNestedObject();
+      // data["code"] = url + ".out." + k + ".level";
+      // data["type"] = "in.analog";
+      // data["min"] = 0;
+      // data["max"] = 100;
+      // data["val"] = out_level[k];
+      // data["mqtt"] = addr_level + "." + k;
+      // data["out"] = String("battery") + k;
+      // data["group"] = group;
+      // data["unit_name"] = "level";
+      // data["unit"] = "%";
+      out += ",{\"code\":\"" + url + ".out." + k + ".level\",\"type\":\"in.analog\",\"min\":0,\"max\":100,\"val\":\"" + out_level[k] +
+             "\",\"mqtt\":\"" + addr_level + "." + k +
+             "\",\"out\":\"battery" + k +
+             "\",\"group\":\"" + group +
+             "\",\"unit_name\":\"level\",\"unit\":\"%\"}";
     }
     if (val_cur[k] > 0)
     {
-      JsonObject data = array2.createNestedObject();
-      data["code"] = url + ".out." + k + ".power";
-      data["type"] = "in.analog";
-      data["min"] = 0;
-      data["max"] = voltage_max * cur_max;
-      data["val"] = String(out_power[k], 2);
-      data["mqtt"] = addr_out_w + "." + k;
-      data["out"] = String("battery") + k;
-      data["group"] = group;
-      data["unit_name"] = "power";
-      data["unit"] = "W";
+      // JsonObject data = array2.createNestedObject();
+      // data["code"] = url + ".out." + k + ".power";
+      // data["type"] = "in.analog";
+      // data["min"] = 0;
+      // data["max"] = voltage_max * cur_max;
+      // data["val"] = String(out_power[k], 2);
+      // data["mqtt"] = addr_out_w + "." + k;
+      // data["out"] = String("battery") + k;
+      // data["group"] = group;
+      // data["unit_name"] = "power";
+      // data["unit"] = "W";
+      out += ",{\"code\":\"" + url + ".out." + k + ".power\",\"type\":\"in.analog\",\"min\":0,\"max\":" + voltage_max * cur_max +
+             ",\"val\":\"" + String(out_power[k], 2) +
+             "\",\"mqtt\":\"" + addr_out_w + "." + k +
+             "\",\"out\":\"battery" + k +
+             "\",\"group\":\"" + group +
+             "\",\"unit_name\":\"power\",\"unit\":\"W\"}";
     }
     if (balance > 0 and k >= out_gr_cnt)
     {
-      JsonObject data = array2.createNestedObject();
-      data["code"] = url + ".out." + k + ".balance";
-      data["type"] = "in.didgi";
-      data["val"] = out_balance[k] > 0 ? "255" : "0";
-      data["mqtt"] = addr_balance[k];
-      data["out"] = String("battery") + k;
-      data["group"] = group;
-      // data["unit_name"] = "consum.";
-      // data["unit"] = "W/h";
+      // JsonObject data = array2.createNestedObject();
+      // data["code"] = url + ".out." + k + ".balance";
+      // data["type"] = "in.didgi";
+      // data["val"] = out_balance[k] > 0 ? "255" : "0";
+      // data["mqtt"] = addr_balance[k];
+      // data["out"] = String("battery") + k;
+      // data["group"] = group;
+      out += ",{\"code\":\"" + url + ".out." + k + ".balance\",\"type\":\"in.didgi\",\"val\":\"" + (out_balance[k] > 0 ? "255" : "0") +
+             "\",\"mqtt\":\"" + addr_balance[k] +
+             "\",\"out\":\"battery" + k +
+             "\",\"group\":\"" + group + "\"}";
     }
   }
+  return out + "]}";
 }
 
 void INA3221Model::dataIn(String addr, String val)

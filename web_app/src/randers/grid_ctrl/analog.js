@@ -1,5 +1,5 @@
 import ws from '../../ws.js';
-import { prittyFloat } from '../../utils.js'
+import {prittyFloat} from '../../utils.js'
 
 export function analog_ctrl(parent, el) {
   let span = document.createElement('span')
@@ -12,7 +12,9 @@ export function analog_ctrl(parent, el) {
   parent.appendChild(span)
 
   if (el.min !== undefined && el.max !== undefined) {
-    let v = parseFloat(el.val) / (parseFloat(el.max) - parseFloat(el.min)) * 100
+    let v = (parseFloat(el.val) - parseFloat(el.min)) / (parseFloat(el.max) - parseFloat(el.min)) * 100
+    if (v < 0) v = 0
+    if (v > 100) v = 100
     let progressbar = document.createElement('span')
     progressbar.className = 'progressbar'
     progressbar.setAttribute('min', el.min)
@@ -38,7 +40,9 @@ export function analog_ctrl(parent, el) {
     bar.style.width = v.toFixed(2) + '%'
 
     ws.subscribe(el.code, function (val) {
-      let v = parseFloat(val) / (parseFloat(el.max) - parseFloat(el.min)) * 100
+      let v = (parseFloat(val) - parseFloat(el.min)) / (parseFloat(el.max) - parseFloat(el.min)) * 100
+      if (v < 0) v = 0
+      if (v > 100) v = 100
       bar.style.width = v.toFixed(2) + '%'
     })
     progressbar.appendChild(bar)
