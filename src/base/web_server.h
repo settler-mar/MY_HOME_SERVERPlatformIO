@@ -287,6 +287,14 @@ void main_values()
     serializeJson(data, out_blk);*/
     out += "{\"title\":\"run time\",\"href\":\"\",\"code\":\"millis\",\"type\":\"in.text\",\"val\":\"" + String(millis()) + "\"},";
   }
+#ifdef ESP32
+#ifdef ETH_PHY_TYPE
+  if (not hasArg or server.hasArg("network_priority"))
+  {
+    out += "{\"title\":\"Network Priority\",\"href\":\"\",\"code\":\"network_priority\",\"type\":\"in.text\",\"val\":\"" + networkPriorityToString(config.network_priority) + "\"},";
+  }
+#endif
+#endif
 
   // valModel(_firstModel, root);
   out += valModelStr(_firstModel, hasArg);
@@ -384,6 +392,7 @@ void firmware_config()
 
 void main_i2c()
 {
+  to_debug(2, "main_i2c");
   byte error, address;
   int nDevices;
   nDevices = 0;
@@ -397,6 +406,7 @@ void main_i2c()
     // a device did acknowledge to the address.
     Wire.beginTransmission(address);
     error = Wire.endTransmission();
+    delay(1);
 
     if (error == 0)
     {
@@ -408,6 +418,7 @@ void main_i2c()
       out += "\"0x" + PrintBytes(address) + "\",";
       out += "\"status\":\"OK\",";
       byte devId = I2CDiscoverDevice(&Wire, address);
+      yield();
       out += "\"dev_id\":" + String(devId) + ",";
       out += "\"dev_name\":\"" + I2CDeviceName(devId) + "\"";
       out += "}";
@@ -429,7 +440,7 @@ void main_i2c()
 
   out += "]";
   server.send(200, "text/html", out);
-  to_debug(2, out);
+  to_debug(2, "i2c scan done: ", out);
 }
 
 void base_types()
@@ -669,6 +680,16 @@ void nav_menu_config()
     data["url"] = "/#config-wifi";
     root.add(data);
   }
+#ifdef ESP32
+#ifdef ETH_PHY_TYPE
+  {
+    DynamicJsonDocument data(128);
+    data["title"] = "Ethernet";
+    data["url"] = "/#config-ethernet";
+    root.add(data);
+  }
+#endif
+#endif
 #ifdef MQTT_CLIENT
   {
     DynamicJsonDocument data(128);

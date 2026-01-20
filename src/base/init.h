@@ -3,7 +3,9 @@
 #define ANALOG_MAX 4095
 
 #define CONFIG_DISABLE_HAL_LOCKS 1
+#ifndef ARDUHAL_LOG_LEVEL
 #define ARDUHAL_LOG_LEVEL 0
+#endif
 #define TWO_CORE
 #include <esp_wifi.h>
 #include <WiFi.h>

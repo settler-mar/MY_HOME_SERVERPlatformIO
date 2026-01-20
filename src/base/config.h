@@ -18,6 +18,26 @@
 #ifndef CONF_H
 #define CONF_H
 
+// Network priority enumeration
+enum NetworkPriority {
+  NETWORK_PRIORITY_ALL = 0,      // WiFi and Ethernet together
+  NETWORK_PRIORITY_WIFI = 1,     // Priority WiFi, fallback to Ethernet
+  NETWORK_PRIORITY_ETH = 2,      // Priority Ethernet, fallback to WiFi
+  NETWORK_PRIORITY_WIFI_ONLY = 3, // WiFi only, Ethernet disabled
+  NETWORK_PRIORITY_ETH_ONLY = 4   // Ethernet only, WiFi disabled
+};
+
+// Network main state enumeration (for priority modes WIFI/ETH)
+enum NetworkMainState {
+  NETWORK_MAIN_NONE = 0,      // No network is active
+  NETWORK_MAIN_WIFI = 1,      // WiFi is the main active network
+  NETWORK_MAIN_ETH = 2        // Ethernet is the main active network
+};
+
+// Conversion functions for network priority (String <-> enum)
+NetworkPriority stringToNetworkPriority(const String& s);
+String networkPriorityToString(NetworkPriority p);
+
 struct Config_srtuct {
   String mac;
   String my_ip;
@@ -26,6 +46,29 @@ struct Config_srtuct {
   String hostname;
 
   int temp_interval;
+  // Network priority (default: NETWORK_PRIORITY_ALL)
+  NetworkPriority network_priority;
+#ifdef ESP32
+#ifdef ETH_PHY_TYPE
+  // Main network state (for NETWORK_PRIORITY_WIFI and NETWORK_PRIORITY_ETH modes)
+  // Indicates which network is currently active as primary
+  NetworkMainState net_main_state;
+#endif
+#endif
+#ifdef ESP32
+#ifdef ETH_PHY_TYPE
+  // Ethernet timeout delays (in seconds)
+  int eth_timeout_no_cable;  // Timeout when no cable detected (link down)
+  int eth_timeout_no_ip;     // Timeout when cable connected but no IP (link up but no connection)
+  // Ethernet IP configuration
+  bool eth_use_dhcp;         // Use DHCP (true) or static IP (false)
+  IPAddress eth_ip;          // Static IP address (0.0.0.0 means use DHCP)
+  IPAddress eth_gateway;     // Gateway IP
+  IPAddress eth_subnet;      // Subnet mask
+  IPAddress eth_dns;         // DNS server IP
+#endif
+#endif
+
 #ifdef MQTT_CLIENT
   String mqtt_server;
   String mqtt_user;
@@ -54,7 +97,10 @@ void main_config();
 #define PRESSURE_TYPE 2
 #endif
 
+#ifndef PRESSURE_TXT_DEFINED
+#define PRESSURE_TXT_DEFINED
 const String PRESSURE_TXT = (PRESSURE_TYPE == 2 ? "mm.rt.st." : "Pa");
+#endif
 
 #ifdef ESP32
 

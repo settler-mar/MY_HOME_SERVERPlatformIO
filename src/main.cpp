@@ -58,6 +58,7 @@ SoftwareSerial SoftwareSerial0 SoftwareSerialPortPins0;
 
 #include "base/web_server.h"
 #include "base/net_helper.h"
+#include "base/network_manager.h"
 
 #ifdef wifi_ota
 #include "base/OTA.h"
@@ -623,7 +624,8 @@ void setup()
   }
   else
   {
-    wifiMulti.set_mode(WIFI_STA);
+    // Initialize network connections based on priority
+    networkManager_init();
   }
 
   server_init();
@@ -687,11 +689,6 @@ void loopDo()
   {
     start_init = start_init - 1;
   }
-#ifdef TWO_CORE
-
-#else
-  wifiMulti.run();
-#endif
   renderModel(_firstModel);
 }
 
@@ -753,14 +750,17 @@ void loopMain()
     loopSecondModel(_firstModel);
   }
 
-  if (!wifiIsConnected)
+  // Check network connection based on priority
+  // networkManager_run() is called cyclically in loop() and updates networkManager_connected
+  if (!networkManager_connected)
   {
     return;
   }
   if (start_s)
   {
 #ifdef MQTT_CLIENT
-    if (wifiIsConnected)
+    // MQTT works with any network (WiFi or Ethernet)
+    if (networkManager_connected)
     {
       loopMQTT();
     }
@@ -788,8 +788,10 @@ void loopMain()
 
 void loop()
 {
+  // Run network manager cyclically regardless of core count
+  networkManager_run();
+  
 #ifdef TWO_CORE
-  wifiMulti.run();
   // vTaskDelete(NULL); // отключает loop
   delay(100);
 #else

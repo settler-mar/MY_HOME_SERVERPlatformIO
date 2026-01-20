@@ -1,6 +1,27 @@
 #ifndef CONF_CPP
 #define CONF_CPP
 
+// Network priority conversion functions
+NetworkPriority stringToNetworkPriority(const String& s) {
+  if (s == "ALL") return NETWORK_PRIORITY_ALL;
+  if (s == "WIFI") return NETWORK_PRIORITY_WIFI;
+  if (s == "ETH") return NETWORK_PRIORITY_ETH;
+  if (s == "WIFI_ONLY") return NETWORK_PRIORITY_WIFI_ONLY;
+  if (s == "ETH_ONLY") return NETWORK_PRIORITY_ETH_ONLY;
+  return NETWORK_PRIORITY_ALL; // Default
+}
+
+String networkPriorityToString(NetworkPriority p) {
+  switch (p) {
+    case NETWORK_PRIORITY_ALL: return "ALL";
+    case NETWORK_PRIORITY_WIFI: return "WIFI";
+    case NETWORK_PRIORITY_ETH: return "ETH";
+    case NETWORK_PRIORITY_WIFI_ONLY: return "WIFI_ONLY";
+    case NETWORK_PRIORITY_ETH_ONLY: return "ETH_ONLY";
+    default: return "ALL";
+  }
+}
+
 void defaultConfig()
 {
 
@@ -18,6 +39,37 @@ void defaultConfig()
   config.update_file = CONFIG_FILE;
   config.rssi = "0";
   config.hostname = GetNmName(); // WiFi.hostname();
+#ifdef ESP32
+#ifdef ETH_PHY_TYPE
+  // If Ethernet is enabled, default to ETH priority (Ethernet priority, WiFi fallback)
+  config.network_priority = NETWORK_PRIORITY_ETH;
+  // Main network state - initially none (will be updated during runtime)
+  config.net_main_state = NETWORK_MAIN_NONE;
+  // Ethernet timeout delays (in seconds)
+  config.eth_timeout_no_cable = 5;   // Wait 5 seconds for cable connection (link down)
+  config.eth_timeout_no_ip = 10;     // Wait 10 seconds for IP when cable connected (link up but no IP)
+  // Ethernet IP configuration - use defaults from hkl_ea8.h if defined, otherwise DHCP
+#ifdef ETH_DEFAULT_IP
+  // Use static IP from hkl_ea8.h if defined (macros are comma-separated numbers)
+  config.eth_ip = IPAddress(ETH_DEFAULT_IP);
+  config.eth_gateway = IPAddress(ETH_DEFAULT_GATEWAY);
+  config.eth_subnet = IPAddress(ETH_DEFAULT_SUBNET);
+  config.eth_dns = IPAddress(ETH_DEFAULT_DNS);
+  config.eth_use_dhcp = (config.eth_ip[0] == 0); // Use DHCP if IP is 0.0.0.0
+#else
+  // No default IP defined - use DHCP
+  config.eth_use_dhcp = true;        // Use DHCP by default
+  config.eth_ip = IPAddress(0, 0, 0, 0);      // 0.0.0.0 = use DHCP
+  config.eth_gateway = IPAddress(0, 0, 0, 0);
+  config.eth_subnet = IPAddress(0, 0, 0, 0);
+  config.eth_dns = IPAddress(0, 0, 0, 0);
+#endif
+#else
+  config.network_priority = NETWORK_PRIORITY_ALL;
+#endif
+#else
+  config.network_priority = NETWORK_PRIORITY_ALL;
+#endif
 
 #ifdef ESP_auth_def
   config.www_login = "admin";
@@ -64,6 +116,18 @@ void saveConfig()
     configJSON["temp_interval"] = config.temp_interval;
     configJSON["update_dir"] = config.update_dir;
     configJSON["update_file"] = config.update_file;
+    configJSON["network_priority"] = networkPriorityToString(config.network_priority);
+#ifdef ESP32
+#ifdef ETH_PHY_TYPE
+    configJSON["eth_timeout_no_cable"] = config.eth_timeout_no_cable;
+    configJSON["eth_timeout_no_ip"] = config.eth_timeout_no_ip;
+    // Save IP addresses as strings in JSON
+    configJSON["eth_ip"] = (config.eth_ip[0] == 0) ? "" : IpAddress2String(config.eth_ip);
+    configJSON["eth_gateway"] = (config.eth_gateway[0] == 0) ? "" : IpAddress2String(config.eth_gateway);
+    configJSON["eth_subnet"] = (config.eth_subnet[0] == 0) ? "" : IpAddress2String(config.eth_subnet);
+    configJSON["eth_dns"] = (config.eth_dns[0] == 0) ? "" : IpAddress2String(config.eth_dns);
+#endif
+#endif
 
     File configFile = FileFS.open("/config/main.json", "w");
     if (!configFile)
@@ -138,6 +202,83 @@ void loadConfigMain()
   config.temp_interval = StringToInt(configJSON["temp_interval"]);
   config.update_dir = clearString(configJSON["update_dir"]);
   config.update_file = clearString(configJSON["update_file"]);
+  String network_priority_str;
+  loadStr(network_priority_str, "network_priority", configJSON);
+  if (network_priority_str == "") {
+    // Set default based on Ethernet support
+#ifdef ESP32
+#ifdef ETH_PHY_TYPE
+    config.network_priority = NETWORK_PRIORITY_ETH; // Default to ETH priority if Ethernet is enabled
+#else
+    config.network_priority = NETWORK_PRIORITY_ALL;
+#endif
+#else
+    config.network_priority = NETWORK_PRIORITY_ALL;
+#endif
+  } else {
+    config.network_priority = stringToNetworkPriority(network_priority_str);
+  }
+#ifdef ESP32
+#ifdef ETH_PHY_TYPE
+  // Load Ethernet timeout delays
+  config.eth_timeout_no_cable = StringToInt(configJSON["eth_timeout_no_cable"]);
+  if (config.eth_timeout_no_cable <= 0) {
+    config.eth_timeout_no_cable = 5; // Default: 5 seconds
+  }
+  config.eth_timeout_no_ip = StringToInt(configJSON["eth_timeout_no_ip"]);
+  if (config.eth_timeout_no_ip <= 0) {
+    config.eth_timeout_no_ip = 10; // Default: 10 seconds
+  }
+  // Load Ethernet IP configuration (from JSON strings to IPAddress)
+  String eth_ip_str, eth_gateway_str, eth_subnet_str, eth_dns_str;
+  loadStr(eth_ip_str, "eth_ip", configJSON);
+  loadStr(eth_gateway_str, "eth_gateway", configJSON);
+  loadStr(eth_subnet_str, "eth_subnet", configJSON);
+  loadStr(eth_dns_str, "eth_dns", configJSON);
+  
+  // Convert strings to IPAddress
+  if (eth_ip_str != "") {
+    config.eth_ip = StringToIp(eth_ip_str);
+  } else {
+    config.eth_ip = IPAddress(0, 0, 0, 0);
+  }
+  if (eth_gateway_str != "") {
+    config.eth_gateway = StringToIp(eth_gateway_str);
+  } else {
+    config.eth_gateway = IPAddress(0, 0, 0, 0);
+  }
+  if (eth_subnet_str != "") {
+    config.eth_subnet = StringToIp(eth_subnet_str);
+  } else {
+    config.eth_subnet = IPAddress(0, 0, 0, 0);
+  }
+  if (eth_dns_str != "") {
+    config.eth_dns = StringToIp(eth_dns_str);
+  } else {
+    config.eth_dns = IPAddress(0, 0, 0, 0);
+  }
+  
+  // If IP settings are empty/zero, use defaults from hkl_ea8.h
+  if (config.eth_ip[0] == 0 && config.eth_gateway[0] == 0 && config.eth_subnet[0] == 0) {
+#ifdef ETH_DEFAULT_IP
+    config.eth_ip = IPAddress(ETH_DEFAULT_IP);
+    config.eth_gateway = IPAddress(ETH_DEFAULT_GATEWAY);
+    config.eth_subnet = IPAddress(ETH_DEFAULT_SUBNET);
+    config.eth_dns = IPAddress(ETH_DEFAULT_DNS);
+    config.eth_use_dhcp = (config.eth_ip[0] == 0); // Use DHCP if IP is 0.0.0.0
+#else
+    config.eth_use_dhcp = true; // Use DHCP if no defaults defined
+    config.eth_ip = IPAddress(0, 0, 0, 0);
+    config.eth_gateway = IPAddress(0, 0, 0, 0);
+    config.eth_subnet = IPAddress(0, 0, 0, 0);
+    config.eth_dns = IPAddress(0, 0, 0, 0);
+#endif
+  } else {
+    // Determine if using DHCP (if IP is 0.0.0.0, use DHCP)
+    config.eth_use_dhcp = (config.eth_ip[0] == 0);
+  }
+#endif
+#endif
 }
 
 #ifdef MQTT_CLIENT
@@ -268,6 +409,8 @@ bool loadConfig()
 
 void main_config()
 {
+  // Flag to indicate if reboot is needed after sending response (for Ethernet IP changes)
+  bool rebootAfterResponse = false;
 
 #ifdef MQTT_CLIENT
   if (server.hasArg("mqtt_server"))
@@ -321,6 +464,220 @@ void main_config()
     saveConfig();
   }
 
+  // Process network priority and Ethernet settings together
+  bool ethernetSettingsChanged = false;
+  NetworkPriority oldPriority = config.network_priority;
+  
+  if (server.hasArg("network_priority"))
+  {
+    String priority_str = clearString(server.arg("network_priority"));
+    NetworkPriority newPriority = stringToNetworkPriority(priority_str);
+    if (config.network_priority != newPriority) {
+      config.network_priority = newPriority;
+      ethernetSettingsChanged = true;
+      to_debug(2, "Network priority changed", networkPriorityToString(newPriority));
+    }
+  }
+
+#ifdef ESP32
+#ifdef ETH_PHY_TYPE
+  // Process Ethernet timeout settings
+  if (server.hasArg("eth_timeout_no_cable"))
+  {
+    int newTimeout = StringToInt(server.arg("eth_timeout_no_cable"));
+    if (newTimeout < 1) newTimeout = 1; // Minimum 1 second
+    if (newTimeout > 300) newTimeout = 300; // Maximum 300 seconds
+    if (config.eth_timeout_no_cable != newTimeout) {
+      config.eth_timeout_no_cable = newTimeout;
+      ethernetSettingsChanged = true;
+    }
+  }
+  if (server.hasArg("eth_timeout_no_ip"))
+  {
+    int newTimeout = StringToInt(server.arg("eth_timeout_no_ip"));
+    if (newTimeout < 1) newTimeout = 1; // Minimum 1 second
+    if (newTimeout > 300) newTimeout = 300; // Maximum 300 seconds
+    if (config.eth_timeout_no_ip != newTimeout) {
+      config.eth_timeout_no_ip = newTimeout;
+      ethernetSettingsChanged = true;
+    }
+  }
+  
+  // Process Ethernet IP configuration (group all IP settings together)
+  bool ipSettingsChanged = false;
+  IPAddress oldEthIP = config.eth_ip;
+  IPAddress oldEthGateway = config.eth_gateway;
+  IPAddress oldEthSubnet = config.eth_subnet;
+  IPAddress oldEthDNS = config.eth_dns;
+  
+  if (server.hasArg("eth_ip") || server.hasArg("eth_gateway") || server.hasArg("eth_subnet") || server.hasArg("eth_dns"))
+  {
+    // Get all IP settings from form
+    String ipStr = server.hasArg("eth_ip") ? clearString(server.arg("eth_ip")) : "";
+    String gwStr = server.hasArg("eth_gateway") ? clearString(server.arg("eth_gateway")) : "";
+    String subStr = server.hasArg("eth_subnet") ? clearString(server.arg("eth_subnet")) : "";
+    String dnsStr = server.hasArg("eth_dns") ? clearString(server.arg("eth_dns")) : "";
+    
+    // Validate and convert IP addresses
+    IPAddress newEthIP = IPAddress(0, 0, 0, 0);
+    IPAddress newEthGateway = IPAddress(0, 0, 0, 0);
+    IPAddress newEthSubnet = IPAddress(0, 0, 0, 0);
+    IPAddress newEthDNS = IPAddress(0, 0, 0, 0);
+    bool validIPs = true;
+    
+    // Validate IP address (if provided)
+    if (server.hasArg("eth_ip")) {
+      if (ipStr != "") {
+        IPAddress testIP;
+        bool isValid = testIP.fromString(ipStr);
+        if (isValid) {
+          newEthIP = testIP;
+        } else {
+          to_debug(2, "Invalid IP address", ipStr);
+          validIPs = false;
+        }
+      } else {
+        // IP field was cleared - use DHCP
+        newEthIP = IPAddress(0, 0, 0, 0);
+      }
+    } else {
+      // IP field not changed - keep current value
+      newEthIP = config.eth_ip;
+    }
+    
+    // Validate Gateway (if provided)
+    if (server.hasArg("eth_gateway")) {
+      if (gwStr != "") {
+        IPAddress testGW;
+        bool isValid = testGW.fromString(gwStr);
+        if (isValid) {
+          newEthGateway = testGW;
+        } else {
+          to_debug(2, "Invalid Gateway address", gwStr);
+          validIPs = false;
+        }
+      } else {
+        newEthGateway = IPAddress(0, 0, 0, 0);
+      }
+    } else {
+      newEthGateway = config.eth_gateway;
+    }
+    
+    // Validate Subnet (if provided)
+    if (server.hasArg("eth_subnet")) {
+      if (subStr != "") {
+        IPAddress testSub;
+        bool isValid = testSub.fromString(subStr);
+        if (isValid) {
+          newEthSubnet = testSub;
+        } else {
+          to_debug(2, "Invalid Subnet mask", subStr);
+          validIPs = false;
+        }
+      } else {
+        newEthSubnet = IPAddress(0, 0, 0, 0);
+      }
+    } else {
+      newEthSubnet = config.eth_subnet;
+    }
+    
+    // Validate DNS (optional, can be empty)
+    if (server.hasArg("eth_dns")) {
+      if (dnsStr != "") {
+        IPAddress testDNS;
+        bool isValid = testDNS.fromString(dnsStr);
+        if (isValid) {
+          newEthDNS = testDNS;
+        } else {
+          to_debug(2, "Invalid DNS address", dnsStr);
+          validIPs = false;
+        }
+      } else {
+        newEthDNS = IPAddress(0, 0, 0, 0);
+      }
+    } else {
+      newEthDNS = config.eth_dns;
+    }
+    
+    // Validate static IP configuration: if IP is set, gateway and subnet must be set too
+    // But allow clearing all fields to switch to DHCP
+    if (validIPs && newEthIP[0] != 0) {
+      // Static IP mode: gateway and subnet are required
+      if (newEthGateway[0] == 0 || newEthSubnet[0] == 0) {
+        to_debug(2, "Static IP requires Gateway and Subnet to be set");
+        validIPs = false;
+      }
+    } else if (validIPs && newEthIP[0] == 0) {
+      // DHCP mode: clear gateway and subnet if they were also cleared
+      // This handles the case when user switches from static to DHCP
+      if (server.hasArg("eth_ip") && ipStr == "") {
+        // User explicitly cleared IP field - allow clearing gateway/subnet too
+        if (server.hasArg("eth_gateway") && gwStr == "") {
+          newEthGateway = IPAddress(0, 0, 0, 0);
+        }
+        if (server.hasArg("eth_subnet") && subStr == "") {
+          newEthSubnet = IPAddress(0, 0, 0, 0);
+        }
+      }
+    }
+    
+    // Apply settings only if valid
+    if (validIPs) {
+      // Update values that were changed
+      if (server.hasArg("eth_ip") && newEthIP != oldEthIP) {
+        config.eth_ip = newEthIP;
+        ipSettingsChanged = true;
+      }
+      if (server.hasArg("eth_gateway") && newEthGateway != oldEthGateway) {
+        config.eth_gateway = newEthGateway;
+        ipSettingsChanged = true;
+      }
+      if (server.hasArg("eth_subnet") && newEthSubnet != oldEthSubnet) {
+        config.eth_subnet = newEthSubnet;
+        ipSettingsChanged = true;
+      }
+      if (server.hasArg("eth_dns") && newEthDNS != oldEthDNS) {
+        config.eth_dns = newEthDNS;
+        ipSettingsChanged = true;
+      }
+      
+      // Update DHCP flag based on IP
+      bool newUseDHCP = (config.eth_ip[0] == 0);
+      if (config.eth_use_dhcp != newUseDHCP) {
+        config.eth_use_dhcp = newUseDHCP;
+        ipSettingsChanged = true;
+      }
+      
+      if (ipSettingsChanged) {
+        ethernetSettingsChanged = true;
+        if (config.eth_use_dhcp) {
+          to_debug(2, "Ethernet IP mode changed to DHCP");
+        } else {
+          to_debug(2, "Ethernet static IP configured", IpAddress2String(config.eth_ip));
+        }
+      }
+    } else {
+      to_debug(2, "Ethernet IP configuration invalid - not saved");
+    }
+  }
+  
+  // Save all Ethernet settings in one operation
+  if (ethernetSettingsChanged) {
+    saveConfig();
+    // If network priority changed, log it
+    if (oldPriority != config.network_priority) {
+      to_debug(2, "Network priority saved", networkPriorityToString(config.network_priority));
+    }
+    // If IP settings changed, note that reboot is required and schedule it
+    if (ipSettingsChanged) {
+      to_debug(2, "Ethernet IP settings saved - reboot required to apply");
+      // Mark that reboot is needed after sending response
+      rebootAfterResponse = true;
+    }
+  }
+#endif
+#endif
+
 #ifdef ESP_auth_def
   if (server.hasArg("www_login"))
   {
@@ -366,10 +723,45 @@ void main_config()
   configJSON["ip"] = config.my_ip;
   configJSON["mac"] = GetMacAddress();
   configJSON["nm_name"] = GetNmName();
+  configJSON["network_priority"] = networkPriorityToString(config.network_priority);
+
+#ifdef ESP32
+#ifdef ETH_PHY_TYPE
+  // Add Ethernet timeout delays
+  configJSON["eth_timeout_no_cable"] = config.eth_timeout_no_cable;
+  configJSON["eth_timeout_no_ip"] = config.eth_timeout_no_ip;
+  // Save configured IP addresses as strings (configuration values)
+  configJSON["eth_ip"] = (config.eth_ip[0] == 0) ? "" : IpAddress2String(config.eth_ip);
+  configJSON["eth_gateway"] = (config.eth_gateway[0] == 0) ? "" : IpAddress2String(config.eth_gateway);
+  configJSON["eth_subnet"] = (config.eth_subnet[0] == 0) ? "" : IpAddress2String(config.eth_subnet);
+  configJSON["eth_dns"] = (config.eth_dns[0] == 0) ? "" : IpAddress2String(config.eth_dns);
+  // Add Ethernet status information (current connection state)
+  if (ethIsConnected && ETH.linkUp()) {
+    configJSON["eth_status"] = "Connected";
+    configJSON["eth_ip_current"] = IpAddress2String(ETH.localIP()); // Current IP (may differ from configured)
+    configJSON["eth_mac"] = ETH.macAddress();
+  } else {
+    configJSON["eth_status"] = "Disconnected";
+    configJSON["eth_ip_current"] = ""; // Current IP (none)
+    configJSON["eth_mac"] = "";
+  }
+#endif
+#endif
 
   String out;
   serializeJson(configJSON, out);
   server.send(200, "text/html", out);
+
+  // If Ethernet IP settings changed, reboot after a short delay to allow response to be sent
+  if (rebootAfterResponse) {
+    to_debug(2, "Rebooting in 500ms to apply new Ethernet IP settings...");
+    delay(500);
+#ifdef ESP32
+    ESP.restart();
+#else
+    ESP.restart();
+#endif
+  }
 
   return;
 }

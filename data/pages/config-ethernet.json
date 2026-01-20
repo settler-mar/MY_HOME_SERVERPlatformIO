@@ -1,0 +1,80 @@
+{
+  "type": "form",
+  "title": "Configuration - Ethernet (RJ45)",
+  "url": "/config",
+  "sub-menu": "/nav_config.json",
+  "data": [
+    {
+      "type": "text",
+      "title": "Status",
+      "name": "eth_status",
+      "readonly": true
+    },
+    {
+      "type": "text",
+      "title": "Current IP Address",
+      "name": "eth_ip_current",
+      "readonly": true
+    },
+    {
+      "type": "text",
+      "title": "MAC Address",
+      "name": "eth_mac",
+      "readonly": true
+    },
+    {
+      "type": "select",
+      "title": "Network Priority",
+      "name": "network_priority",
+      "variant": {
+        "ALL": "ALL (WiFi + Ethernet together)",
+        "WIFI": "WIFI (priority WiFi, fallback to ETH)",
+        "ETH": "ETH (priority Ethernet, fallback to WiFi)",
+        "WIFI_ONLY": "WIFI_ONLY (WiFi only, Ethernet disabled)",
+        "ETH_ONLY": "ETH_ONLY (Ethernet only, WiFi disabled)"
+      }
+    },
+    {
+      "type": "input",
+      "title": "Timeout: No Cable (seconds)",
+      "name": "eth_timeout_no_cable",
+      "hint": "Wait time before WiFi fallback when no cable detected (link down). Default: 5 seconds"
+    },
+    {
+      "type": "input",
+      "title": "Timeout: Connection Problem (seconds)",
+      "name": "eth_timeout_no_ip",
+      "hint": "Wait time before WiFi fallback when cable connected but no IP. Default: 10 seconds"
+    },
+    {
+      "type": "input",
+      "title": "Static IP Address",
+      "name": "eth_ip",
+      "hint": "Leave empty for DHCP, or set static IP (e.g., 192.168.0.222). Requires reboot."
+    },
+    {
+      "type": "input",
+      "title": "Gateway",
+      "name": "eth_gateway",
+      "hint": "Gateway IP address (e.g., 192.168.0.1). Required if static IP is set."
+    },
+    {
+      "type": "input",
+      "title": "Subnet Mask",
+      "name": "eth_subnet",
+      "hint": "Subnet mask (e.g., 255.255.255.0). Required if static IP is set."
+    },
+    {
+      "type": "input",
+      "title": "DNS Server",
+      "name": "eth_dns",
+      "hint": "DNS server IP (e.g., 192.168.0.1). Optional, gateway will be used if empty."
+    },
+    {
+      "type": "info",
+      "title": "Note",
+      "text": "Ethernet PHY settings (type, pins, clock mode) are configured in src/configs/hkl_ea8.h and require firmware recompilation. IP settings require reboot to take effect."
+    }
+  ]
+}
+

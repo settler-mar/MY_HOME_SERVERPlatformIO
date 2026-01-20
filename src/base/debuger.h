@@ -50,6 +50,10 @@ void to_debug(int lavel, String txt) {
   to_debug(lavel, txt, "");
 }
 
+void to_debug(int lavel, const char* txt) {
+  to_debug(lavel, String(txt), "");
+}
+
 void to_debug() {
   to_debug(3, "", "");
 }

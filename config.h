@@ -15,12 +15,32 @@
 #define HTTP_PORT 80
 // #define TWO_CORE
 
+// Ethernet configuration
+// Uncomment and configure for Ethernet support
+// #define ETHERNET_ENABLED
+// Ethernet PHY Type: ETH_PHY_LAN8720, ETH_PHY_TLK110, ETH_PHY_JL1101
+// #define ETH_PHY_TYPE ETH_PHY_LAN8720
+// Ethernet PHY Address (0 or 1)
+// #define ETH_PHY_ADDR 0
+// Ethernet MDC pin
+// #define ETH_PHY_MDC 23
+// Ethernet MDIO pin  
+// #define ETH_PHY_MDIO 18
+// Ethernet Power pin (-1 if not used)
+// #define ETH_PHY_POWER -1
+// Ethernet Clock mode: ETH_CLOCK_GPIO0_IN, ETH_CLOCK_GPIO0_OUT, ETH_CLOCK_GPIO16_OUT, ETH_CLOCK_GPIO17_OUT
+// #define ETH_CLK_MODE ETH_CLOCK_GPIO17_OUT
+
 #define SoftwareSerialPortPins0 (12, 14)
 #define SoftwareSerial0 sserial0
 
 // ARDUHAL_LOG_LEVEL = 0-5
+#ifndef ARDUHAL_LOG_LEVEL
 #define ARDUHAL_LOG_LEVEL 5
+#endif
+#ifndef CONFIG_ARDUHAL_LOG_COLORS
 #define CONFIG_ARDUHAL_LOG_COLORS 1
+#endif
 
 #define wifi_ssid "MHOME-AP"
 #define wifi_password "12345678"

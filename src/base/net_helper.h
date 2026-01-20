@@ -5,6 +5,14 @@
 #include "base/WiFiMultiMY.h"
 WiFiMultiMY wifiMulti;
 
+#ifdef ESP32
+#ifdef ETH_PHY_TYPE
+#include "base/EthernetMY.h"
+// Define ethIsConnected here after EthernetMY.h is included
+bool ethIsConnected = false;
+#endif
+#endif
+
 String printEncryptionType(int thisType) {
   // read the encryption type and print out the name:
   switch (thisType) {
