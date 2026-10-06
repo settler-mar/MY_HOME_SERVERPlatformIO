@@ -8,6 +8,7 @@ bool httpModel(BaseModule*, String);
 bool jsonModel(BaseModule*, String);
 void valModel(BaseModule*, JsonDocument&);
 String valModelStr(BaseModule*, bool);
+void valModelStrStream(BaseModule*, bool, bool&);
 void pub_value(String, String);
 void pub_value(String, byte, String);
 void pub_value(String addr, double val) {

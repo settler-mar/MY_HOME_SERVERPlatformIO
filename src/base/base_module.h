@@ -147,16 +147,17 @@ void valModel(BaseModule *model, JsonDocument &root)
   valModel(model->next(), root);
 }
 
-String valModelStr(BaseModule *model, bool hasArg = false)
+// Потоковая отдача карточек всех модулей прямо в HTTP-ответ.
+// Раньше весь JSON (/values) собирался в одну String — при большом
+// количестве модулей/подэлементов (например, TAC11xx с 5 энергометрами
+// и 18 параметрами на каждый — ~95 карточек в одном valStr) итоговая
+// строка перестаёт помещаться в heap (нужно место сразу на две копии
+// во время realloc), String молча перестаёт расти, итоговый JSON
+// обрезается — и на статусной странице пропадают все карточки.
+// Теперь каждая карточка/модуль отправляется в server.sendContent()
+// и сразу освобождает память.
+void valModelStrStream(BaseModule *model, bool hasArg, bool &need_comma)
 {
-  // Итеративная версия: раньше была рекурсивной и каждый её уровень
-  // держал DynamicJsonDocument(3024) живым до возврата из самого
-  // глубокого вложения. При 20+ модулях это десятки килобайт
-  // одновременно в heap и фрагментация, из-за чего ArduinoJson молча
-  // переставал заполнять документ и модули серилазились в "null" —
-  // карточки не попадали в /values. Теперь каждый DynamicJsonDocument
-  // живёт только внутри одной итерации.
-  String result = "";
   while (model != nullptr)
   {
     BaseModule *next = model->next();
@@ -167,6 +168,57 @@ String valModelStr(BaseModule *model, bool hasArg = false)
       continue;
     }
 
+    {
+      String out = model->valStr();
+      if (out != "")
+      {
+        if (need_comma)
+          server.sendContent(",");
+        server.sendContent(out);
+        need_comma = true;
+        model = next;
+        continue;
+      }
+    } // valStr-строка освобождается перед следующим шагом
+
+    String out;
+    {
+      // Буфер поднят с 3024 до 8192: модули с большим количеством
+      // подэлементов (ReSender с 10+ пересылками, JBD_BMS с кучей
+      // ячеек, ADS1115 в режиме ADC+U+R) переполняли старый лимит,
+      // ArduinoJson молча отбрасывал часть данных.
+      DynamicJsonDocument root(8192);
+      model->val(root);
+      serializeJson(root, out);
+    } // root уничтожается — heap освобождается до отправки
+
+    if (out != "" && out != "null")
+    {
+      if (need_comma)
+        server.sendContent(",");
+      // обрезаем 1-й и последний символ, т.к. это [ и ]
+      server.sendContent(out.substring(1, out.length() - 1));
+      need_comma = true;
+    }
+    model = next;
+  }
+}
+
+// Старая синхронная сигнатура — на случай, если её ещё кто-то дёргает.
+// Делает ту же работу, но без стриминга, поэтому не рекомендована для
+// /values. Для совместимости возвращает содержимое БЕЗ открывающих/
+// закрывающих скобок — то же, что раньше.
+String valModelStr(BaseModule *model, bool hasArg = false)
+{
+  String result = "";
+  while (model != nullptr)
+  {
+    BaseModule *next = model->next();
+    if (hasArg and !server.hasArg(model->get_url()))
+    {
+      model = next;
+      continue;
+    }
     String out = model->valStr();
     if (out != "")
     {
@@ -176,22 +228,13 @@ String valModelStr(BaseModule *model, bool hasArg = false)
       model = next;
       continue;
     }
-
     {
-      // Увеличенный буфер (было 3024): модули с большим количеством
-      // подэлементов (ReSender с 10+ пересылками, JBD_BMS с кучей ячеек,
-      // ADS1115 в режиме с ADC+U+R и т.п.) могли переполнять старый
-      // лимит, и ArduinoJson молча отбрасывал часть данных — на выходе
-      // получался либо обрезанный массив, либо null, и карточка на
-      // статусной странице пропадала.
       DynamicJsonDocument root(8192);
       model->val(root);
       serializeJson(root, out);
-    } // root уничтожается здесь — heap освобождается до следующего модуля
-
+    }
     if (out != "" && out != "null")
     {
-      // обрезаем 1-й и последний символ, т.к. это [ и ]
       if (result != "")
         result += ",";
       result += out.substring(1, out.length() - 1);

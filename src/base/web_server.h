@@ -243,70 +243,51 @@ void main_values()
   bool hasArg = server.args() > 0;
   Serial.println("Generate values json");
   Serial.println("hasArg: " + String(hasArg));
-  String out = "[";
-  // DynamicJsonDocument root(25240);
-  // JsonArray root = doc.createArray();
+
+  // Потоковая отдача: раньше весь JSON собирался в одну String и уходил
+  // одним server.send(). При большом количестве модулей/подэлементов
+  // (например, TAC11xx с 5 энергометрами по 18 параметров) итоговая
+  // строка требовала во время realloc сразу две копии в heap-е, и
+  // расширение String молча прекращалось — ответ обрезался, карточки
+  // пропадали. Теперь каждая карточка отправляется отдельным чанком и
+  // сразу освобождается.
+  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  server.send(200, "text/json", "");
+  server.sendContent("[");
+
+  bool need_comma = false;
+  auto emit_card = [&](const String &card) {
+    if (need_comma)
+      server.sendContent(",");
+    server.sendContent(card);
+    need_comma = true;
+  };
+
   if (not hasArg or server.hasArg("lan"))
   {
-    /*DynamicJsonDocument data(256);
-    data["title"] = "ssid";
-    data["href"] = "";
-    data["code"] = "wifi";
-    data["type"] = "in.text";
-    data["val"] = config.ssid;
-    // root.add(data);
-    String out_blk;
-    serializeJson(data, out_blk);
-    out += out_blk;*/
-    out += "{\"title\":\"ssid\",\"href\":\"\",\"code\":\"wifi\",\"type\":\"in.text\",\"val\":\"" + config.ssid + "\"},";
+    emit_card("{\"title\":\"ssid\",\"href\":\"\",\"code\":\"wifi\",\"type\":\"in.text\",\"val\":\"" + config.ssid + "\"}");
   }
   if (not hasArg or server.hasArg("lan"))
   {
-    /*DynamicJsonDocument data(256);
-    data["title"] = "rssi";
-    data["href"] = "";
-    data["code"] = "rssi";
-    data["type"] = "in.text";
-    data["val"] = config.rssi;
-    // root.add(data);
-    String out_blk;
-    serializeJson(data, out_blk);
-    out += out_blk;*/
-    out += "{\"title\":\"rssi\",\"href\":\"\",\"code\":\"rssi\",\"type\":\"in.text\",\"val\":\"" + config.rssi + "\"},";
+    emit_card("{\"title\":\"rssi\",\"href\":\"\",\"code\":\"rssi\",\"type\":\"in.text\",\"val\":\"" + config.rssi + "\"}");
   }
   if (not hasArg or server.hasArg("millis"))
   {
-    /*DynamicJsonDocument data(256);
-    data["title"] = "run time";
-    data["href"] = "";
-    data["code"] = "millis";
-    data["type"] = "in.text";
-    data["val"] = millis();
-    // root.add(data);
-    String out_blk;
-    serializeJson(data, out_blk);*/
-    out += "{\"title\":\"run time\",\"href\":\"\",\"code\":\"millis\",\"type\":\"in.text\",\"val\":\"" + String(millis()) + "\"},";
+    emit_card("{\"title\":\"run time\",\"href\":\"\",\"code\":\"millis\",\"type\":\"in.text\",\"val\":\"" + String(millis()) + "\"}");
   }
 #ifdef ESP32
 #ifdef ETH_PHY_TYPE
   if (not hasArg or server.hasArg("network_priority"))
   {
-    out += "{\"title\":\"Network Priority\",\"href\":\"\",\"code\":\"network_priority\",\"type\":\"in.text\",\"val\":\"" + networkPriorityToString(config.network_priority) + "\"},";
+    emit_card("{\"title\":\"Network Priority\",\"href\":\"\",\"code\":\"network_priority\",\"type\":\"in.text\",\"val\":\"" + networkPriorityToString(config.network_priority) + "\"}");
   }
 #endif
 #endif
 
-  // valModel(_firstModel, root);
-  out += valModelStr(_firstModel, hasArg);
-  // remove last , if exist
-  if (out.endsWith(","))
-    out.remove(out.length() - 1);
-  // out = out.substring(0, out.length() - 1);
-  out += "]";
+  valModelStrStream(_firstModel, hasArg, need_comma);
 
-  // String out;
-  // serializeJson(root, out);
-  server.send(200, "text/json", out);
+  server.sendContent("]");
+  server.sendContent(""); // завершаем chunked-ответ
 }
 
 #ifdef WEB_REBOOT
