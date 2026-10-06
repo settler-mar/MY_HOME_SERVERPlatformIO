@@ -149,25 +149,56 @@ void valModel(BaseModule *model, JsonDocument &root)
 
 String valModelStr(BaseModule *model, bool hasArg = false)
 {
-  if (!model)
-    return "";
-
-  if (hasArg and !server.hasArg(model->get_url()))
-    return valModelStr(model->next(), hasArg);
-
-  String out = model->valStr();
-  if (out != "")
-    return out + "," + valModelStr(model->next(), hasArg);
-
-  DynamicJsonDocument root(3024);
-  model->val(root);
-  serializeJson(root, out);
-  if (out != "" && out != "null")
+  // Итеративная версия: раньше была рекурсивной и каждый её уровень
+  // держал DynamicJsonDocument(3024) живым до возврата из самого
+  // глубокого вложения. При 20+ модулях это десятки килобайт
+  // одновременно в heap и фрагментация, из-за чего ArduinoJson молча
+  // переставал заполнять документ и модули серилазились в "null" —
+  // карточки не попадали в /values. Теперь каждый DynamicJsonDocument
+  // живёт только внутри одной итерации.
+  String result = "";
+  while (model != nullptr)
   {
-    // обрезаем 1-й и последний символ, т.к. это [ и ]
-    return out.substring(1, out.length() - 1) + "," + valModelStr(model->next(), hasArg);
+    BaseModule *next = model->next();
+
+    if (hasArg and !server.hasArg(model->get_url()))
+    {
+      model = next;
+      continue;
+    }
+
+    String out = model->valStr();
+    if (out != "")
+    {
+      if (result != "")
+        result += ",";
+      result += out;
+      model = next;
+      continue;
+    }
+
+    {
+      // Увеличенный буфер (было 3024): модули с большим количеством
+      // подэлементов (ReSender с 10+ пересылками, JBD_BMS с кучей ячеек,
+      // ADS1115 в режиме с ADC+U+R и т.п.) могли переполнять старый
+      // лимит, и ArduinoJson молча отбрасывал часть данных — на выходе
+      // получался либо обрезанный массив, либо null, и карточка на
+      // статусной странице пропадала.
+      DynamicJsonDocument root(8192);
+      model->val(root);
+      serializeJson(root, out);
+    } // root уничтожается здесь — heap освобождается до следующего модуля
+
+    if (out != "" && out != "null")
+    {
+      // обрезаем 1-й и последний символ, т.к. это [ и ]
+      if (result != "")
+        result += ",";
+      result += out.substring(1, out.length() - 1);
+    }
+    model = next;
   }
-  return valModelStr(model->next(), hasArg);
+  return result;
 }
 
 String getLocalVal(BaseModule *model, String addr)
