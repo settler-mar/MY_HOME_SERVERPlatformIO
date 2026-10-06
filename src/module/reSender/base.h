@@ -42,7 +42,20 @@ public:
   bool isFloatParam(String name);
 
   void send(String addr, String value);
-  virtual void getVal(JsonDocument &root){};
+  virtual void getVal(JsonDocument &root)
+  {
+    // Базовая карточка для подмодулей, не переопределяющих getVal
+    // (transit/invert/triger/formula/case/morze): конфиг у них есть,
+    // но собственного значения для отображения — нет, поэтому показываем
+    // связку addr -> addr_out с ссылкой на страницу настройки.
+    JsonObject data = root.createNestedObject();
+    data["title"] = name + " " + String(index);
+    data["href"] = "/#" + url;
+    data["type"] = "in.text";
+    data["val"] = addr_out;
+    data["code"] = addr;
+    data["mqtt"] = addr;
+  };
 
 private:
   ReSenderMod *_next = nullptr;

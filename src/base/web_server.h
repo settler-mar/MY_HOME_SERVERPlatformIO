@@ -287,18 +287,6 @@ void main_values()
     serializeJson(data, out_blk);*/
     out += "{\"title\":\"run time\",\"href\":\"\",\"code\":\"millis\",\"type\":\"in.text\",\"val\":\"" + String(millis()) + "\"},";
   }
-  if (not hasArg or server.hasArg("hostname"))
-  {
-    out += "{\"title\":\"hostname\",\"href\":\"\",\"code\":\"hostname\",\"type\":\"in.text\",\"val\":\"" + config.hostname + "\"},";
-  }
-  if (not hasArg or server.hasArg("ip"))
-  {
-    out += "{\"title\":\"IP\",\"href\":\"\",\"code\":\"ip\",\"type\":\"in.text\",\"val\":\"" + config.my_ip + "\"},";
-  }
-  if (not hasArg or server.hasArg("mac"))
-  {
-    out += "{\"title\":\"MAC\",\"href\":\"\",\"code\":\"mac\",\"type\":\"in.text\",\"val\":\"" + GetMacAddress() + "\"},";
-  }
 #ifdef ESP32
 #ifdef ETH_PHY_TYPE
   if (not hasArg or server.hasArg("network_priority"))
