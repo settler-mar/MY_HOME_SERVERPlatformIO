@@ -28,7 +28,6 @@ public:
 
   String get_name() { return url; };
   String get_url() { return url; };
-  String get_title() { return name; };
   BaseModule *next() { return _next; }
   void next(BaseModule *r) { _next = r; }
 
@@ -148,13 +147,6 @@ void valModel(BaseModule *model, JsonDocument &root)
   valModel(model->next(), root);
 }
 
-String defaultCardStr(BaseModule *model)
-{
-  if (model->get_url() == "")
-    return "";
-  return "{\"title\":\"" + model->get_title() + "\",\"href\":\"/#" + model->get_url() + "\"}";
-}
-
 String valModelStr(BaseModule *model, bool hasArg = false)
 {
   if (!model)
@@ -175,10 +167,6 @@ String valModelStr(BaseModule *model, bool hasArg = false)
     // обрезаем 1-й и последний символ, т.к. это [ и ]
     return out.substring(1, out.length() - 1) + "," + valModelStr(model->next(), hasArg);
   }
-  // модуль есть в меню, но его val() ничего не вернул - выдаём базовую карточку-заглушку
-  out = defaultCardStr(model);
-  if (out != "")
-    return out + "," + valModelStr(model->next(), hasArg);
   return valModelStr(model->next(), hasArg);
 }
 
