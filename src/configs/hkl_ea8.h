@@ -1,5 +1,18 @@
 #define CONFIG_FILE "hkl_ea8"
 
+// Модуль времени (NTP, без RTC)
+#define TIME_C 0
+
+// Планировщик
+#define CRONE_NAME "CRONE"
+
+// Модуль для логирования локальных переменных
+#define LOGS "LOGS"
+#define MAX_LOGS_TASK 50
+
+// Пересылка сообщений между адресами + простые условия + логика
+#define RESENDER {"Resender"}
+
 // Ethernet configuration - LAN8720 PHY
 #define ETH_PHY_TYPE ETH_PHY_LAN8720
 #define ETH_PHY_ADDR 0
