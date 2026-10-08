@@ -1,0 +1,20 @@
+{
+  "type": "form",
+  "data": [
+    {
+      "type": "input",
+      "title": "window depth (1-30)",
+      "name": "depth"
+    },
+    {
+      "type": "input",
+      "title": "trim lowest N samples",
+      "name": "trim_lo"
+    },
+    {
+      "type": "input",
+      "title": "trim highest N samples",
+      "name": "trim_hi"
+    }
+  ]
+}

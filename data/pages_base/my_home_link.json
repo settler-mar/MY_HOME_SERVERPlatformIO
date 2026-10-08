@@ -1,0 +1,91 @@
+{
+  "type": "group",
+  "title": "MY_HOME Link",
+  "url": "/my_home_link",
+  "data": [
+    {
+      "type": "form",
+      "submit": false,
+      "data": [
+        {"type": "text", "title": "Status", "name": "status_message", "readonly": true},
+        {"type": "text", "title": "Node ID", "name": "node_id", "readonly": true},
+        {"type": "text", "title": "Hardware UID", "name": "node_uid", "readonly": true},
+        {"type": "text", "title": "Local IP", "name": "local_ip", "readonly": true},
+        {"type": "text", "title": "Pairing remaining", "name": "pairing_remaining", "readonly": true},
+        {"type": "button", "title": false, "value": "Find devices (90 seconds)", "vars": {"command": 1}},
+        {"type": "button", "title": false, "value": "Stop pairing", "vars": {"command": 0}}
+      ]
+    },
+    {
+      "type": "form",
+      "submit": false,
+      "data": [
+        {"type": "input", "title": "Node name", "name": "node_name"},
+        {"type": "select", "title": "Node role", "name": "node_role", "variant": {"0": "Generic", "1": "Floor controller", "2": "Boiler owner", "3": "Room sensor"}},
+        {"type": "text", "title": "UDP port", "name": "udp_port", "readonly": true},
+        {"type": "input", "title": "UDP state interval, s", "name": "state_interval"},
+        {"type": "input", "title": "MQTT backup interval, s", "name": "mqtt_interval"},
+        {"type": "input", "title": "UDP failover timeout, s", "name": "udp_failover_timeout"},
+        {"type": "input", "title": "Offline timeout, s", "name": "offline_timeout"},
+        {"type": "select", "title": "MQTT backup", "name": "mqtt_backup", "variant": {"0": "Disabled", "1": "Enabled"}},
+        {"type": "submit", "value": "Save settings", "vars": {"save_settings": 1}}
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Discovered devices",
+      "name": "discovered",
+      "data": [
+        {"type": "text", "title": "Node ID", "name": "node_id"},
+        {"type": "text", "title": "Name", "name": "name"},
+        {"type": "text", "title": "Role", "name": "role"},
+        {"type": "text", "title": "UID", "name": "uid"},
+        {"type": "text", "title": "IP", "name": "ip"},
+        {"type": "button", "title": "Action", "value": "Pair", "vars": {"command": 2}}
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Paired devices",
+      "name": "peers",
+      "data": [
+        {"type": "text", "title": "Node ID", "name": "node_id"},
+        {"type": "text", "title": "Name", "name": "name"},
+        {"type": "text", "title": "Role", "name": "role"},
+        {"type": "text", "title": "IP", "name": "ip"},
+        {"type": "text", "title": "Online", "name": "online"},
+        {"type": "text", "title": "Transport", "name": "transport"},
+        {"type": "text", "title": "Compatible", "name": "compatible"},
+        {"type": "text", "title": "Last seen, s", "name": "last_seen"},
+        {"type": "text", "title": "Failovers", "name": "failovers"},
+        {"type": "button", "title": "Action", "value": "Remove", "vars": {"command": 3}}
+      ]
+    },
+    {
+      "type": "form",
+      "submit": false,
+      "data": [
+        {"type": "input", "title": "Peer node ID", "name": "peer_id"},
+        {"type": "input", "title": "Channel ID (1-255)", "name": "channel_id"},
+        {"type": "select", "title": "Direction", "name": "direction", "variant": {"0": "Receive", "1": "Transmit"}},
+        {"type": "select", "title": "Value type", "name": "value_type", "variant": {"0": "Integer", "1": "Decimal x100", "2": "Boolean", "3": "Text"}},
+        {"type": "input", "title": "Local address", "name": "address", "placeholder": "lmodule.value"},
+        {"type": "button", "title": false, "value": "Add or update channel", "vars": {"command": 4}}
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Data channels",
+      "name": "channels",
+      "data": [
+        {"type": "text", "title": "Peer node ID", "name": "peer_id"},
+        {"type": "text", "title": "Channel ID", "name": "channel_id"},
+        {"type": "hidden", "name": "direction"},
+        {"type": "text", "title": "Direction", "name": "direction_text"},
+        {"type": "text", "title": "Value type", "name": "value_type"},
+        {"type": "text", "title": "Local address", "name": "address"},
+        {"type": "button", "title": "Action", "value": "Remove", "vars": {"command": 5}}
+      ]
+    }
+  ]
+}

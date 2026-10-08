@@ -1,0 +1,10 @@
+node_modules/
+log.jsonl
+log.jsonl.*
+history.db
+history.db-journal
+history.db-wal
+history.db-shm
+devices.json
+manifests/
+backups/

@@ -1,0 +1,6 @@
+---
+description: Core architecture, style, safety, and validation rules for MY_HOME
+alwaysApply: true
+---
+
+Follow the repository instructions in `AGENTS.md` at the project root.

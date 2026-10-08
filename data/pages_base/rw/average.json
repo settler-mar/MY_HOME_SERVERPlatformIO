@@ -1,0 +1,10 @@
+{
+  "type": "form",
+  "data": [
+    {
+      "type": "input",
+      "title": "window depth (1-30)",
+      "name": "depth"
+    }
+  ]
+}

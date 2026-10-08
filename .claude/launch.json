@@ -1,0 +1,14 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web-dev",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-lc",
+        "export NVM_DIR=$HOME/.nvm && . $NVM_DIR/nvm.sh && nvm use 16 >/dev/null && cd web_app && npx webpack-dev-server --mode development --host 0.0.0.0 --port 8080"
+      ],
+      "port": 8080
+    }
+  ]
+}

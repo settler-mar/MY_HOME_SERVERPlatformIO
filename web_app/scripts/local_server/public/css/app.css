@@ -1,0 +1,39 @@
+* { box-sizing: border-box; }
+body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: #f6f7f9; color: #1a1a1a; }
+header { background: #222; color: #fff; padding: 10px 20px; display: flex; align-items: center; gap: 24px; }
+header h1 { font-size: 18px; margin: 0; }
+nav button {
+  background: transparent; color: #ccc; border: 0; padding: 6px 12px; cursor: pointer;
+  font: inherit; border-radius: 4px;
+}
+nav button.active, nav button:hover { background: #444; color: #fff; }
+main { padding: 20px; max-width: 1400px; margin: 0 auto; }
+.tab { display: none; }
+.tab.active { display: block; }
+.row { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+input, select, button { font: inherit; padding: 6px 10px; border: 1px solid #ccc; border-radius: 4px; background: #fff; }
+button { cursor: pointer; }
+button:hover { background: #eef; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+table { width: 100%; border-collapse: collapse; background: #fff; }
+th, td { padding: 6px 10px; border-bottom: 1px solid #eee; text-align: left; vertical-align: top; }
+th { background: #fafafa; font-weight: 600; position: sticky; top: 0; }
+tr.config td { color: #999; background: #fafafa; }
+tr.changed td { background: #fff8e1; }
+tr.missing td { background: #ffebee; }
+tr.same td { color: #666; }
+.hint { color: #666; font-size: 12px; margin: 8px 0; }
+pre { background: #111; color: #0f0; padding: 10px; overflow: auto; max-height: 400px; font-size: 12px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+#chart { width: 100%; height: 300px; background: #fff; border: 1px solid #ddd; }
+.chart-line { fill: none; stroke: #2e7cd6; stroke-width: 1.5; }
+.chart-axis { stroke: #ccc; stroke-width: 1; }
+.chart-grid { stroke: #eee; stroke-width: 1; }
+.chart-text { fill: #666; font: 10px system-ui; }
+.badge { display: inline-block; padding: 2px 6px; border-radius: 3px; font-size: 11px; }
+.badge.changed { background: #ffb74d; color: #000; }
+.badge.same { background: #c8e6c9; color: #000; }
+.badge.missing { background: #ef5350; color: #fff; }
+.badge.ok { background: #c8e6c9; color: #000; }
+.badge.error { background: #ef5350; color: #fff; }
+.badge.skipped { background: #ddd; color: #000; }

@@ -1,0 +1,20 @@
+{
+  "name": "my-home-local-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local management server for MY_HOME devices: deploy UI files, backup/restore configs, collect value history.",
+  "type": "commonjs",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "deploy": "node deploy.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.3.0",
+    "express": "^4.19.2",
+    "form-data": "^4.0.0",
+    "node-fetch": "^2.7.0",
+    "ws": "^8.18.0"
+  }
+}

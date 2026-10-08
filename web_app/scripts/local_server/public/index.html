@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>MY_HOME local server</title>
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+  <header>
+    <h1>MY_HOME · local server</h1>
+    <nav id="tabs">
+      <button data-tab="devices" class="active">Devices</button>
+      <button data-tab="push">Push</button>
+      <button data-tab="reflash">Reflash</button>
+      <button data-tab="values">Values</button>
+      <button data-tab="log">Log</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="tab-devices" class="tab active">
+      <div class="row">
+        <input id="new-ip" placeholder="IP (напр. 192.168.1.42)" />
+        <input id="new-name" placeholder="name (опционально)" />
+        <button id="add-device">Add</button>
+      </div>
+      <table id="devices-table">
+        <thead><tr>
+          <th>IP</th><th>Name</th><th>Status</th><th>Free FS</th><th>Collect</th><th></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section id="tab-push" class="tab">
+      <div class="row">
+        <select id="push-device"></select>
+        <button id="push-diff">Scan diff</button>
+        <button id="push-selected">Push selected</button>
+        <label><input type="checkbox" id="push-only-changed" checked> only changed</label>
+      </div>
+      <table id="push-table">
+        <thead><tr>
+          <th><input type="checkbox" id="push-all"></th>
+          <th>File</th><th>State</th><th>Local size</th><th>Remote size</th><th>Config</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section id="tab-reflash" class="tab">
+      <div class="row">
+        <select id="reflash-device"></select>
+      </div>
+      <div class="row">
+        <label>Firmware URL
+          <input id="reflash-fw" placeholder="http://<pc-ip>:3030/dist/firmware.bin (optional)" size="60" />
+        </label>
+      </div>
+      <div class="row">
+        <label>SPIFFS/LittleFS URL
+          <input id="reflash-fs" placeholder="http://<pc-ip>:3030/dist/littlefs.bin (optional)" size="60" />
+        </label>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="reflash-push" checked> push files after (вместо spiffs OTA)</label>
+        <button id="reflash-run">Run reflash</button>
+      </div>
+      <div class="hint">Пошагово: backup configs → firmware OTA → (fs OTA или push files) → restore configs.</div>
+      <pre id="reflash-out"></pre>
+    </section>
+
+    <section id="tab-values" class="tab">
+      <div class="row">
+        <select id="val-device"></select>
+        <button id="val-refresh">Refresh addrs</button>
+        <input id="val-filter" placeholder="filter…" />
+      </div>
+      <div class="grid-2">
+        <div>
+          <table id="val-table">
+            <thead><tr><th>Address</th><th>Value</th><th>Updated</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div>
+          <div class="row">
+            <strong id="chart-title">— pick address —</strong>
+            <select id="chart-range">
+              <option value="300000">5m</option>
+              <option value="3600000" selected>1h</option>
+              <option value="21600000">6h</option>
+              <option value="86400000">24h</option>
+              <option value="604800000">7d</option>
+            </select>
+            <button id="chart-reload">Reload</button>
+            <button id="chart-csv">CSV</button>
+          </div>
+          <svg id="chart" viewBox="0 0 600 300" preserveAspectRatio="none"></svg>
+          <div id="chart-info" class="hint"></div>
+          <h3>История списком</h3>
+          <table id="hist-table">
+            <thead><tr><th>Time</th><th>Value</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-log" class="tab">
+      <div class="row">
+        <select id="log-device"><option value="">— all —</option></select>
+        <select id="log-action">
+          <option value="">— any action —</option>
+          <option>push</option><option>pull</option><option>backup</option>
+          <option>restore</option><option>auto_update</option><option>auto_update_spiffs</option>
+          <option>reflash</option><option>collect_start</option><option>collect_stop</option>
+        </select>
+        <button id="log-reload">Reload</button>
+        <button id="log-csv">Export CSV</button>
+      </div>
+      <table id="log-table">
+        <thead><tr>
+          <th>Time</th><th>Device</th><th>Action</th><th>File</th><th>Size</th><th>Status</th><th>Err</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>

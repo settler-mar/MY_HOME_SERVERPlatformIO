@@ -12,3 +12,5 @@ log.txt
 /upload
 Ticker
 lib/*/example*
+__pycache__/
+*.pyc

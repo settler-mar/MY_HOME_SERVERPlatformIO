@@ -1,0 +1,75 @@
+{
+  "type": "group",
+  "title": "MY_485 RS-485 Module",
+  "url": "/my_485",
+  "types": {
+    "rs485_device": [
+      {"type": "parent", "title": "Address"},
+      {"type": "select", "title": "Type", "name": "device_type", "variant": {"0": "Air Control", "1": "Curtain"}},
+      {"type": "input", "title": "Name", "name": "name"},
+      {"type": "input", "title": "MQTT Prefix", "name": "mqtt_prefix"},
+      {"type": "hidden", "name": "href_name"},
+      {"type": "href", "title": "Open", "name": "href", "description": "href_name"}
+    ]
+  },
+  "data": [
+    {
+      "type": "form",
+      "submit": false,
+      "data": [
+        {"type": "text", "title": "Status", "name": "status_message", "readonly": true},
+        {"type": "text", "title": "Mode", "name": "mode_text", "readonly": true, "update_name": "local_mode"},
+        {"type": "text", "title": "Device Count", "name": "device_count", "readonly": true},
+        {"type": "button", "title": false, "value": "Normal Operation", "vars": {"command": 0, "mode": 0}},
+        {"type": "button", "title": false, "value": "Wait for New Devices", "vars": {"command": 0, "mode": 1}}
+      ]
+    },
+    {
+      "type": "form",
+      "submit": false,
+      "data": [
+        {"type": "text", "title": "Serial Port", "name": "serial_port", "readonly": true},
+        {"type": "text", "title": "Baudrate", "name": "baudrate", "readonly": true},
+        {"type": "input", "title": "Response Timeout (ms)", "name": "response_timeout", "hint": "100-10000 ms"},
+        {"type": "input", "title": "Polling Interval (seconds)", "name": "polling_interval", "hint": "1-3600 seconds"},
+        {"type": "submit", "value": "Save Settings", "vars": {"save_settings": 1}}
+      ]
+    },
+    {
+      "type": "form",
+      "submit": false,
+      "data": [
+        {"type": "multiinput", "title": "RS-485 Devices", "name": "device", "minLine": 1, "maxLine": 16, "subtype": "rs485_device"},
+        {"type": "submit", "value": "Save Devices", "vars": {"save_devices": 1}}
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Connected Devices",
+      "name": "devices",
+      "data": [
+        {"type": "text", "title": "Address", "name": "address"},
+        {"type": "text", "title": "Type", "name": "device_type_text"},
+        {"type": "text", "title": "Name", "name": "name"},
+        {"type": "text", "title": "Online", "name": "online"},
+        {"type": "text", "title": "Last Seen", "name": "last_seen"},
+        {"type": "text", "title": "Position", "name": "position"},
+        {"type": "text", "title": "State", "name": "state"},
+        {"type": "text", "title": "Error", "name": "error"},
+        {"type": "href", "title": "Open", "name": "href", "description": "href_name"}
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Devices Found in Bind Mode",
+      "name": "discovered_devices",
+      "data": [
+        {"type": "text", "title": "UID", "name": "uid"},
+        {"type": "text", "title": "Type", "name": "device_type"},
+        {"type": "text", "title": "Firmware", "name": "firmware"},
+        {"type": "text", "title": "Last Seen", "name": "last_seen"},
+        {"type": "button", "title": "Action", "value": "Assign Free Address", "vars": {"command": 6}}
+      ]
+    }
+  ]
+}
