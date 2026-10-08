@@ -1,3 +1,10 @@
+
+/**
+ * motor_step module.  Stepper motor (GyverStepper).
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #include <GyverStepper.h>
 struct MotorStepStruct {
   GStepper<MOTOR_STEP_TYPE> motor;

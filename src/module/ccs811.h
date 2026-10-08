@@ -1,3 +1,15 @@
+
+/**
+ * ccs811 module.  CCS811 digital gas sensor (eCO2, TVOC).
+ *
+ * Parameters:
+ *   CCS811_                      — enables this module (required)
+ *   CCS811_280_NAME              — flag (optional)
+ *   CCS811_NAME                  — flag (optional)
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #include "Adafruit_CCS811.h"
 
 class CCS811Model : public BaseModule {

@@ -3,14 +3,26 @@
 #define ANALOG_MAX 4095
 
 #define CONFIG_DISABLE_HAL_LOCKS 1
-#ifndef ARDUHAL_LOG_LEVEL
-#define ARDUHAL_LOG_LEVEL 0
-#endif
 #define TWO_CORE
+#ifndef ETHERNET_ONLY
 #include <esp_wifi.h>
+#endif
 #include <WiFi.h>
 #include <WiFiClient.h>
 #include <HTTPClient.h>
+#ifdef ETHERNET_ONLY
+#include <ETH.h>
+
+String getEthernetMacAddress()
+{
+  uint8_t mac[6];
+  char value[18];
+  esp_read_mac(mac, ESP_MAC_ETH);
+  snprintf(value, sizeof(value), "%02X:%02X:%02X:%02X:%02X:%02X",
+           mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+  return String(value);
+}
+#endif
 #include <Wire.h> //для сканера
 #include <dummy.h>
 
@@ -19,13 +31,17 @@
 #define SCL 22
 #endif
 
+#ifndef ETHERNET_ONLY
 #define WiFiMode WiFiMode_t
+#endif
 
 // #ifndef uint64
 // #define uint64 uint64_t
 // #endif
 
+#ifndef ETHERNET_ONLY
 #define set_wifi_power esp_wifi_set_max_tx_power
+#endif
 
 String getChipId() {
   uint32_t chipId = 0;
@@ -67,10 +83,12 @@ String getChipId() {
 #define dir_size entry.size()
 #define dir_open_file File f = FileFS.open("/config" + (String)dir.name())
 
+#ifndef ETHERNET_ONLY
 #define ENC_TYPE_NONE WIFI_AUTH_OPEN
 #define ENC_TYPE_WEP WIFI_AUTH_WEP
 #define ENC_TYPE_TKIP (WIFI_AUTH_WPA_PSK or WIFI_AUTH_WPA_WPA2_PSK)
 #define ENC_TYPE_CCMP (WIFI_AUTH_WPA2_PSK or WIFI_AUTH_WPA2_ENTERPRISE)
+#endif
 
 #define ISR_PREFIX ICACHE_RAM_ATTR
 
@@ -81,7 +99,11 @@ String getChipId() {
   {                            \
   }
 
+#ifdef ETHERNET_ONLY
+#define set_host(host) ETH.setHostname(StringToChar(host))
+#else
 #define set_host(host) WiFi.setHostname(StringToChar(host))
+#endif
 
 #define wdtFeed() \
   {               \

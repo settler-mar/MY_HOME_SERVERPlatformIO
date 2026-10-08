@@ -1,3 +1,13 @@
+
+/**
+ * rdm6300 module.  RDM6300 125 kHz RFID reader (UART).
+ *
+ * Parameters:
+ *   RDM6300_NAME                 — enables this module (required)
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 class RDM6300Model : public BaseModule {
 public:
   RDM6300Model(String name_ = "RDM6300");

@@ -103,6 +103,9 @@ export function render_grid(pageName, data, values, url) {
   wrapper.className = 'grid_wrap';
 
   let head = document.getElementById(pageName).getElementsByTagName('h2')[0];
+  head.querySelectorAll('.head_btn, #i2c_list, #info_list').forEach(function (el) {
+    el.remove();
+  });
   let head_btn = document.createElement('span');
   head_btn.className = 'head_btn';
   head_btn.innerHTML = 'i2c';
@@ -125,7 +128,6 @@ export function render_grid(pageName, data, values, url) {
       i2c_list.classList.remove('show');
     })
     i2c_list.appendChild(btn_close);
-    i2c_list.classList.add('show');
 
     getPost('/i2c', '', function (json) {
       head_btn.classList.remove('loading');
@@ -145,9 +147,9 @@ export function render_grid(pageName, data, values, url) {
       th = document.createElement('th');
       th.innerText = 'dev_name';
       tr.appendChild(th);
-      i2c_list.appendChild(tbl_head);
 
       let out = document.createElement('table');
+      out.appendChild(tbl_head);
       for (let el of json) {
         let tr = document.createElement('tr');
         out.appendChild(tr);
@@ -166,6 +168,7 @@ export function render_grid(pageName, data, values, url) {
       }
 
       i2c_list.appendChild(out);
+      i2c_list.classList.add('show');
     }, 'GET')
 
   })
@@ -173,18 +176,86 @@ export function render_grid(pageName, data, values, url) {
   head.appendChild(i2c_list);
 
 
+  let info_btn = document.createElement('span');
+  info_btn.className = 'head_btn';
+  info_btn.innerHTML = 'info';
+
+  let info_list = document.createElement('div');
+  info_list.id = 'info_list';
+
+  info_btn.addEventListener('click', function () {
+    if (info_btn.classList.contains('loading')) {
+      return;
+    }
+    info_list.innerHTML = '';
+    info_btn.classList.add('loading');
+
+    let btn_close = document.createElement('span');
+    btn_close.className = 'close';
+    btn_close.addEventListener('click', function () {
+      info_list.innerHTML = '';
+      info_list.classList.remove('show');
+    })
+    info_list.appendChild(btn_close);
+
+    getPost('/info', '', function (json) {
+      info_btn.classList.remove('loading');
+      json = JSON.parse(json)
+
+      let tbl_head = document.createElement('thead');
+      let tr = document.createElement('tr');
+      tbl_head.appendChild(tr);
+      let th = document.createElement('th');
+      th.innerText = 'key';
+      tr.appendChild(th);
+      th = document.createElement('th');
+      th.innerText = 'value';
+      tr.appendChild(th);
+
+      let out = document.createElement('table');
+      out.appendChild(tbl_head);
+      for (let key in json) {
+        let tr = document.createElement('tr');
+        out.appendChild(tr);
+        let td = document.createElement('td');
+        td.innerText = key;
+        tr.appendChild(td);
+        td = document.createElement('td');
+        td.innerText = json[key];
+        tr.appendChild(td);
+      }
+
+      info_list.appendChild(out);
+    info_list.classList.add('show');
+    }, 'GET')
+
+  })
+  head.appendChild(info_btn);
+  head.appendChild(info_list);
+
+
   for (let el of values) {
     if (typeof el == 'undefined') continue;
     let blk = document.createElement('div');
     blk.className = 'grid_item';
 
+    let item_title = document.createElement(el.href ? 'a' : 'div');
+    blk.appendChild(item_title);
+    item_title.className = 'item_title';
+    item_title.innerHTML = el.title;
+    if (el.href) {
+      item_title.href = el.href;
+    }
+
     if (el.tpl) {
+      blk.classList.add('grid_item-line', 'grid_item--tpl');
+      wrapper.appendChild(blk);
       const params = {blk, el, grid_el, ws}
       if (tpls_collection[el.tpl]) {
         if (typeof (tpls_collection[el.tpl]) == 'function') {
-          tpls_collection[el.tpl](...params);
+          tpls_collection[el.tpl](params);
         } else {
-          tpls_collection[el.tpl].append(params);
+          tpls_collection[el.tpl].push(params);
         }
         continue
       }
@@ -196,13 +267,7 @@ export function render_grid(pageName, data, values, url) {
         }
         tpls_collection[el.tpl] = tpl
       }, 'GET')
-    }
-    let item_title = document.createElement(el.href ? 'a' : 'div');
-    blk.appendChild(item_title);
-    item_title.className = 'item_title';
-    item_title.innerHTML = el.title;
-    if (el.href) {
-      item_title.href = el.href;
+      continue
     }
 
     let item_control = document.createElement('div');

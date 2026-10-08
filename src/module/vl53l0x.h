@@ -1,3 +1,14 @@
+
+/**
+ * vl53l0x module.  VL53L0X time-of-flight distance sensor (I2C).
+ *
+ * Parameters:
+ *   VL53L0X_NAME                 — enables this module (required)
+ *   VL53L0X_T                    — flag (optional)
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #include <VL53L0X.h>
 
 class VL53L0X_Model : public BaseModule {

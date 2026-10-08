@@ -1,3 +1,14 @@
+
+/**
+ * AIR_TH module.  AHTx temperature + humidity sensor (I2C).
+ *
+ * Parameters:
+ *   AIR_TH_ADDR                  — enables this module (required)
+ *   AIR_TH_NAME                  — flag (optional)
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #ifndef AIR_TH_ADDR
 #if AIR_TH_MODE == 0 || AIR_TH_MODE == 1 
   #define AIR_TH_ADDR 0x40

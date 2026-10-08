@@ -1,3 +1,12 @@
+
+/**
+ * logs module.  In-RAM/FS log of local variable changes.
+ *
+ * Dependencies: ESP32, GS_LINE_IN_BATCH
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 HTTPClient http;
 #ifndef GS_LINE_IN_BATCH
 #define GS_LINE_IN_BATCH 10

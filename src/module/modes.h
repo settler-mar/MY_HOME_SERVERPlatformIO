@@ -1,3 +1,10 @@
+
+/**
+ * modes module.  Per-page / per-mode variable groups.
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 class MODES : public BaseModule {
 public:
   MODES(byte, String);

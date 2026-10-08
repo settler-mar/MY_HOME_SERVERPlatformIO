@@ -1,3 +1,13 @@
+
+/**
+ * rc433 module.  433 MHz RF transmit/receive.
+ *
+ * Parameters:
+ *   RC433_NAME                   — enables this module (required)
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #include <RCSwitch.h>
 
 class RC433Model : public BaseModule {

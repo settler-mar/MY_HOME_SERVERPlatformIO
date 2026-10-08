@@ -1,4 +1,14 @@
-// https://www.mikrocontroller.net/attachment/378394/Problems_with_external_Interrupts.pdf
+
+/**
+ * roller_binds module.  Roller-blind binds (buttons ↔ roller logic).
+ *
+ * https://www.mikrocontroller.net/attachment/378394/Problems_with_external_Interrupts.pdf
+ *
+ * Dependencies: UN_
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 struct ROLLER_BLINDS_STRUCT {
   uint8_t counter_pin;
   byte counter_type;

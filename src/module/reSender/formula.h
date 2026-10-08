@@ -60,7 +60,7 @@ String RSFormulaModel::_getParams() {
 }
 
 void RSFormulaModel::_dataIn(String val_s) {
-  double x = StringToWord(val_s);
+  double x = StringToFloat(val_s);
   if (mode == 0)
     x = a * x * x * x + b * x * x + c * x + d;
   elif(mode == 1)

@@ -1,3 +1,12 @@
+
+/**
+ * bme280 module.  BME280 temperature / humidity / pressure sensor (I2C).
+ *
+ * Dependencies: BME_280_NAME, LOACAL_DO
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 class Bme280Model : public BaseModule {
 public:
   Bme280Model(uint8_t addr_, String name_ = "BME280");

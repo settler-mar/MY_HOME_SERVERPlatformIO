@@ -1,3 +1,13 @@
+
+/**
+ * INA3221_ module.  INA3221 3-channel voltage/current monitor (I2C).
+ *
+ * Parameters:
+ *   INA3221_NAME                 — enables this module (required)
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 class INA3221Model : public BaseModule
 {
 public:

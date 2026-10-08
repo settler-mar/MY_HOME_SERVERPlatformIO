@@ -1,3 +1,13 @@
+
+/**
+ * MCP4017 module.  MCP4017 I2C digital potentiometer.
+ *
+ * Parameters:
+ *   MCP4017_NAME                 — enables this module (required)
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 class MCP4017 : public BaseModule {
 public:
   MCP4017(String _name = "MCP4017");

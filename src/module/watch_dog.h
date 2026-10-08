@@ -1,3 +1,12 @@
+
+/**
+ * watch_dog module.  Software/hardware watchdog.
+ *
+ * Dependencies: ESP32
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #ifdef ESP32
 #include <ESP32Ping.h>
 #else

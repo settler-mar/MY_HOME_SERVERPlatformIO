@@ -1,4 +1,14 @@
 
+/**
+ * dimer module.  AC phase-cut dimmer output.
+ *
+ * Parameters:
+ *   DIMER_NAME                   — enables this module (required)
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
+
 int dimer_val = 0;                 // переменная, которая определяет мощность от 0 до 255
 int dimer_power[DIMER_OUT_CNT][2]; // мощность отрисовываемая от 0 до 255
 int dimer_power_n[DIMER_OUT_CNT][2];

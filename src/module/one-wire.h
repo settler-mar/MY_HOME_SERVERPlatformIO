@@ -1,3 +1,12 @@
+
+/**
+ * one-wire module.
+ *
+ * Dependencies: ONE_WIRE_NAME
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 class oneWireModel : public BaseModule {
 public:
   oneWireModel(uint8_t pin_, String name_ = "1-WIRE");

@@ -1,3 +1,13 @@
+
+/**
+ * pca9685_ module.  PCA9685 16-ch PWM driver (I2C).
+ *
+ * Parameters:
+ *   PCA9685_NAME                 — enables this module (required)
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #define PCA9685_MAX_VALUE 0xFFF
 #define PCA9685_FULL_ON 0xFFF
 #define PCA9685_FULL_OFF 0x0

@@ -1,3 +1,10 @@
+
+/**
+ * buttons_long module.  Long-press / hold button inputs.
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #define btn_max_list 3
 
 class BUTTON_LONG_Model : public BaseModule {

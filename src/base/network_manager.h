@@ -12,8 +12,29 @@
 #endif
 #endif
 
+#ifdef ETHERNET_ONLY
+
+void networkManager_init()
+{
+  ethernetMulti.init();
+  set_host(config.hostname);
+  config.network_priority = NETWORK_PRIORITY_ETH_ONLY;
+}
+
+bool networkManager_connected = false;
+
+bool networkManager_run()
+{
+  ethernetMulti.run();
+  networkManager_connected = ethIsConnected;
+  config.net_main_state = ethIsConnected ? NETWORK_MAIN_ETH : NETWORK_MAIN_NONE;
+  return networkManager_connected;
+}
+
+#else
+
 // Forward declarations
-void to_debug(int lavel, String txt, String param = "");
+void to_debug(int lavel, String txt, String param);
 void to_debug(int lavel, String txt);
 String networkPriorityToString(NetworkPriority p);
 extern struct Config_srtuct config;
@@ -97,6 +118,11 @@ bool networkManager_run()
   else if (priority == NETWORK_PRIORITY_ETH_ONLY)
   {
     // Ethernet only - don't run WiFi
+    if (WiFi.getMode() != WIFI_OFF)
+    {
+      WiFi.disconnect();
+      WiFi.mode(WIFI_OFF);
+    }
     ethernetMulti.run();
     connected = ethIsConnected;
   }
@@ -248,5 +274,6 @@ bool networkManager_run()
   return connected;
 }
 
-#endif // NETWORK_MANAGER_H
+#endif // ETHERNET_ONLY
 
+#endif // NETWORK_MANAGER_H

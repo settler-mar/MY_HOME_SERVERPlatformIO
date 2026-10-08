@@ -28,6 +28,10 @@ uint16_t last_sec, last_sec2, t_sec;
 #else
 #include <ESP8266SSDP.h>
 #endif
+#ifdef ETHERNET_ONLY
+bool ssdp_started = false;
+uint32_t ssdp_last_attempt = 0;
+#endif
 #endif
 
 #ifdef Multicast
@@ -75,6 +79,10 @@ SoftwareSerial SoftwareSerial0 SoftwareSerialPortPins0;
 #include "base/config_f.h"
 
 #include "base/base_module.h"
+#include "base/entity_registry.h"
+#if defined(HA_DISCOVERY) && defined(MQTT_CLIENT)
+#include "module/ha_discovery.h"
+#endif
 // #include "module/test.h"
 
 #ifdef WATCH_DOG
@@ -274,6 +282,17 @@ SoftwareSerial SoftwareSerial0 SoftwareSerialPortPins0;
 #include "module/tac11xx.h"
 #endif
 
+#ifdef KWS306L_SERIAL
+#include "module/kws_306l.h"
+#endif
+#ifdef MY_485
+#include "module/my_485.h"
+#endif
+
+#ifdef MY_HOME_LINK
+#include "module/my_home_link.h"
+#endif
+
 #ifdef MQTT_CLIENT
 void loopMQTT();
 #endif
@@ -304,6 +323,9 @@ void loopCore1(void *parameter)
 
 void initModel()
 {
+#if defined(HA_DISCOVERY) && defined(MQTT_CLIENT)
+  HA_Discovery_Model_init();
+#endif
 #ifdef WS2812_PINS
   WS2812Model_init();
 #endif
@@ -483,6 +505,16 @@ void initModel()
 #ifdef TAC11xx_SERIAL
   TAC11xx_Model_init();
 #endif
+
+#ifdef KWS306L_SERIAL
+  KWS306L_Model_init();
+#endif
+#ifdef MY_485
+  MY_485_Model_init();
+#endif
+#ifdef MY_HOME_LINK
+  MY_HOME_LINK_Model_init();
+#endif
 }
 /*
 void printFiles() {
@@ -497,11 +529,15 @@ void printFiles() {
 void setup()
 {
   Serial.begin(UART_SPEAD);
+#ifndef ETHERNET_ONLY
   WiFi.mode(WIFI_OFF);
+#endif
   delay(20);
 
 // ESP.wdtDisable();
-#ifdef SDA
+#if defined(I2C_SDA_PIN) && defined(I2C_SCL_PIN)
+  Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
+#elif defined(SDA) && defined(SCL)
   Wire.begin(SDA, SCL);
 #else
   Wire.begin();
@@ -556,7 +592,9 @@ void setup()
     debug_mode = true;
     // saveConfig();
   };
+#ifndef ETHERNET_ONLY
   set_host(config.hostname);
+#endif
   to_debug(3, "Hostname ", config.hostname);
 
   init_global();
@@ -577,10 +615,6 @@ void setup()
     initModel();
     to_debug(3, "start addr arhive");
     startInitAddrArhive();
-
-#ifdef MQTT_CLIENT
-    mqtt_init();
-#endif
 
     to_debug(3, "start first loop");
     loopModel(_firstModel);
@@ -614,6 +648,9 @@ void setup()
 
 #endif
 
+#ifdef ETHERNET_ONLY
+  networkManager_init();
+#else
   if (debug_mode)
   {
     wifiMulti.set_mode(WIFI_AP);
@@ -627,6 +664,7 @@ void setup()
     // Initialize network connections based on priority
     networkManager_init();
   }
+#endif
 
   server_init();
   to_debug(3, "server start");
@@ -660,7 +698,9 @@ void setup()
   char str1[30] = "upnp:";
   strcat(str1, FR_NAME);
   SSDP.setDeviceType(str1);
+#ifndef ETHERNET_ONLY
   SSDP.begin();
+#endif
 #endif
   to_debug(3, "setup finish");
   to_debug(3);
@@ -673,6 +713,9 @@ void loopDo()
   longInterval++;
   if (longInterval > 100)
   {
+#ifdef ETHERNET_ONLY
+    config.rssi = -100;
+#else
     if (wifiIsConnected)
     {
       config.rssi = (String)WiFi.RSSI();
@@ -681,6 +724,7 @@ void loopDo()
     {
       config.rssi = -100;
     }
+#endif
     pub_value("lrssi", config.rssi);
     longInterval = 0;
   }
@@ -700,12 +744,28 @@ void sensorDo()
 #ifdef MQTT_CLIENT
 void loopMQTT()
 {
+  bool was_connected = mqtt_connect;
   mqtt.loop();
   mqtt_connect = mqtt.connected();
 
   if (!mqtt_connect)
   {
-    mqtt_init();
+    if (was_connected)
+    {
+      mqtt_last_connect_attempt = 0;
+      mqtt_reconnect_interval = MQTT_RECONNECT_INTERVAL_MS;
+    }
+    if (mqtt_last_connect_attempt == 0 ||
+        millis() - mqtt_last_connect_attempt >= mqtt_reconnect_interval)
+    {
+      bool is_retry = mqtt_last_connect_attempt != 0;
+      mqtt_init();
+      if (!mqtt_connect && is_retry)
+      {
+        mqtt_reconnect_interval = min(mqtt_reconnect_interval * 2UL,
+                                      MQTT_RECONNECT_MAX_INTERVAL_MS);
+      }
+    }
   }
   else
   {
@@ -790,6 +850,23 @@ void loop()
 {
   // Run network manager cyclically regardless of core count
   networkManager_run();
+
+#if defined(SSDP_MODE) && defined(ETHERNET_ONLY)
+  if (!networkManager_connected)
+  {
+    if (ssdp_started)
+    {
+      SSDP.end();
+      ssdp_started = false;
+    }
+  }
+  else if (!ssdp_started &&
+           (ssdp_last_attempt == 0 || millis() - ssdp_last_attempt >= 5000))
+  {
+    ssdp_last_attempt = millis();
+    ssdp_started = SSDP.begin();
+  }
+#endif
   
 #ifdef TWO_CORE
   // vTaskDelete(NULL); // отключает loop

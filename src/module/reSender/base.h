@@ -76,6 +76,8 @@ protected:
 #include "diferent.h"
 #include "ntc.h"
 #include "tds.h"
+#include "average.h"
+#include "trim_mean.h"
 
 #define ReSenderModName \
   {                     \
@@ -91,6 +93,8 @@ protected:
         "diferent",     \
         "ntc",          \
         "tds",          \
+        "average",      \
+        "trim_mean",    \
   }
 
 #define ReSenderModConfig \
@@ -106,7 +110,9 @@ protected:
         "interrupts",     \
         "diferent",       \
         "ntc",            \
-        "tds"           \
+        "tds",            \
+        "average",        \
+        "trim_mean"       \
   }
 
 #define CaseReSenderModule                                                       \
@@ -123,6 +129,8 @@ protected:
   elif (param["type"] == 10) res = new RSDiferent(addr, i, param["type"]);       \
   elif (param["type"] == 11) res = new RSNTCModel(addr, i, param["type"]);       \
   elif (param["type"] == 12) res = new RSTDSModel(addr, i, param["type"]);       \
+  elif (param["type"] == 13) res = new RSAverageModel(addr, i, param["type"]);   \
+  elif (param["type"] == 14) res = new RSTrimMeanModel(addr, i, param["type"]);  \
   else continue;
 
 ReSenderMod::ReSenderMod(String _addr, byte i, byte _mode)

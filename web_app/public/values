@@ -28,6 +28,114 @@
     "val": 19541640
   },
   {
+    "title": "TAC11xx",
+    "tpl": "table",
+    "data": [
+      {
+        "title": "Online",
+        "row": 1,
+        "column": "1.0",
+        "type": "in.text",
+        "val": "OK",
+        "code": "tac.1.online"
+      },
+      {
+        "title": "Online",
+        "row": 1,
+        "column": "2.0",
+        "type": "in.text",
+        "val": "OK",
+        "code": "tac.2.online"
+      },
+      {
+        "title": "Voltage",
+        "row": 2,
+        "column": "1.0",
+        "type": "in.text",
+        "val": "220",
+        "code": "tac.1.v"
+      },
+      {
+        "title": "Voltage",
+        "row": 2,
+        "column": "2.0",
+        "type": "in.text",
+        "val": "219",
+        "code": "tac.2.v"
+      },
+      {
+        "title": "Current",
+        "row": 3,
+        "column": "1.0",
+        "type": "in.text",
+        "val": "0.5",
+        "code": "tac.1.a"
+      },
+      {
+        "title": "Current",
+        "row": 3,
+        "column": "2.0",
+        "type": "in.text",
+        "val": "0.3",
+        "code": "tac.2.a"
+      },
+      {
+        "title": "Active",
+        "row": 4,
+        "column": "1.0",
+        "type": "in.text",
+        "val": "110",
+        "code": "tac.1.w"
+      },
+      {
+        "title": "Active",
+        "row": 4,
+        "column": "2.0",
+        "type": "in.text",
+        "val": "66",
+        "code": "tac.2.w"
+      }
+    ]
+  },
+  {
+    "title": "KWS-306L",
+    "tpl": "table",
+    "data": [
+      {
+        "title": "P",
+        "row": 1,
+        "column": "1.0",
+        "type": "in.text",
+        "val": "230",
+        "code": "kws.1.p"
+      },
+      {
+        "title": "P",
+        "row": 1,
+        "column": "2.0",
+        "type": "in.text",
+        "val": "231",
+        "code": "kws.2.p"
+      },
+      {
+        "title": "I",
+        "row": 2,
+        "column": "1.0",
+        "type": "in.text",
+        "val": "1.1",
+        "code": "kws.1.i"
+      },
+      {
+        "title": "I",
+        "row": 2,
+        "column": "2.0",
+        "type": "in.text",
+        "val": "1.2",
+        "code": "kws.2.i"
+      }
+    ]
+  },
+  {
     "title": "T",
     "href": "/#analog-34",
     "data": [
@@ -745,6 +853,28 @@
         "mqtt": "lgpio-27.2",
         "out": "battery4",
         "group": "group_1"
+      }
+    ]
+  },
+  {
+    "href": "/#my_485",
+    "title": "MY_485",
+    "code": "my_485",
+    "data": [
+      {
+        "code": "my_485.status",
+        "type": "out.text",
+        "val": "Active"
+      },
+      {
+        "code": "my_485.mode",
+        "type": "out.text",
+        "val": "Normal"
+      },
+      {
+        "code": "my_485.device_count",
+        "type": "out.text",
+        "val": 2
       }
     ]
   }

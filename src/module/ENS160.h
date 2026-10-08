@@ -1,6 +1,17 @@
+
+/**
+ * ENS160 module.  ENS160 air-quality sensor (eCO2, TVOC, AQI).
+ *
+ * OPMODE(Address 0x10) register mode
+ *
+ * Parameters:
+ *   ENS160_NAME                  — enables this module (required)
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #define ENS160_OPMODE_REG uint8_t(0x10) ///< This 1-byte register sets the Operating Mode of the ENS160.
 
-/* OPMODE(Address 0x10) register mode */
 #define ENS160_SLEEP_MODE uint8_t(0x00)    ///< DEEP SLEEP mode (low power standby).
 #define ENS160_IDLE_MODE uint8_t(0x01)     ///< IDLE mode (low-power).
 #define ENS160_STANDARD_MODE uint8_t(0x02) ///< STANDARD Gas Sensing Modes.

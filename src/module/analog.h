@@ -1,3 +1,16 @@
+
+/**
+ * analog module.  Direct ESP ADC input (one or more pins).
+ *
+ * Parameters:
+ *   ANALOG_NAME                  — enables this module (required)
+ *   ANALOG_RESOLUTION            — flag (optional)
+ *
+ * Dependencies: ESP32
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #ifndef ANALOG_RESOLUTION
 #ifdef ESP32
   #define ANALOG_RESOLUTION 12

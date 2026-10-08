@@ -1,3 +1,12 @@
+
+/**
+ * buttons module.  Short-press button inputs.
+ *
+ * Dependencies: BTN_MIN_INTERVAL
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #define btn_max_list 3
 #ifndef BTN_MIN_INTERVAL
 #define BTN_MIN_INTERVAL 2

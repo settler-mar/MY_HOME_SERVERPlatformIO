@@ -1,3 +1,15 @@
+
+/**
+ * dht module.  DHT11 / DHT22 temperature + humidity sensor (1-wire).
+ *
+ * Parameters:
+ *   DHT_NAME                     — enables this module (required)
+ *
+ * Dependencies: ANALOG_NAME
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 class DHTModel : public BaseModule {
 public:
   DHTModel(uint8_t pin_, uint8_t type_, String name_ = "DHT");

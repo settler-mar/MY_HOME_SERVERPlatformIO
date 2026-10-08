@@ -1,9 +1,15 @@
+
+/**
+ * radio_ module.  Si4703 / TEA FM radio tuner.
+ *
+ * #include <RDA5807M.h> #include <SI4705.h> #include <SI4721.h>
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #define FIX_BAND RADIO_BAND_FM
 #include <radio.h>
 
-//#include <RDA5807M.h>
-//#include <SI4705.h>
-//#include <SI4721.h>
 #ifdef radio == 1
 #include <SI4703.h> //+
 #endif

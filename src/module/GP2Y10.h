@@ -1,3 +1,13 @@
+
+/**
+ * GP2Y10 module.  Sharp GP2Y10 optical dust sensor.
+ *
+ * Parameters:
+ *   GP2Y10_NAME                  — enables this module (required)
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 class GP2Y10_Model : public BaseModule {
 public:
   GP2Y10_Model(String name_ = "GP2Y10");

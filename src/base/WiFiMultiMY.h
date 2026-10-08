@@ -24,7 +24,12 @@ struct Config_wifi
   String bssid;
   int channel;
   int sort;
-} wifi_cfg[10];
+};
+
+#ifndef WIFI_CONFIG_MAX
+#define WIFI_CONFIG_MAX 10
+#endif
+Config_wifi wifi_cfg[WIFI_CONFIG_MAX];
 byte wifi_cnt;
 
 class WiFiMultiMY

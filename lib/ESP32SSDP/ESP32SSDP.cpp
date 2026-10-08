@@ -154,6 +154,9 @@ void SSDPClass::end()
 
 IPAddress SSDPClass::localIP()
 {
+#ifdef ETHERNET_ONLY
+    return ETH.localIP();
+#else
     tcpip_adapter_ip_info_t ip;
     if (WiFi.getMode() == WIFI_STA) {
         if (tcpip_adapter_get_ip_info(TCPIP_ADAPTER_IF_STA, &ip)) {
@@ -165,6 +168,7 @@ IPAddress SSDPClass::localIP()
         }
     }
     return IPAddress(ip.ip.addr);
+#endif
 }
 
 void SSDPClass::setUUID(const char *uuid, bool rootonly)

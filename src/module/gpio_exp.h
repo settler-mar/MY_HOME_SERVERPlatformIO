@@ -1,3 +1,15 @@
+
+/**
+ * gpio_exp module.  I2C GPIO expanders (PCF8574 / MCP23017 / PCA9555).
+ *
+ * Parameters:
+ *   GPIO_EXP                     — enables this module (required)
+ *
+ * Dependencies: DIDGI_NAME, DIDGI_PINS, UN_
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #define TYPE_DIDGI 0
 #define TYPE_PCF8574 1
 #define TYPE_MCP23017 2

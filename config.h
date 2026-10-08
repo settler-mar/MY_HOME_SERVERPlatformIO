@@ -1,16 +1,42 @@
 #define VCC 3.3
+#ifndef wifi_ota
 #define wifi_ota // Нет файла
+#endif
+// Pull-based HTTP/HTTPS updates are disabled by default for every device config.
+// ENABLE_WIFI_UPDATE restores the legacy updater:
+//   /auto_update        - downloads <update_dir>/<update_file>.bin and flashes firmware;
+//   /auto_update_spiffs - downloads the SPIFFS/LittleFS file list and listed files.
+// It does NOT disable ArduinoOTA (/wifi_ota).
+// WARNING: enable only if the device must pull firmware/files from update_dir;
+// server-initiated OTA does not require this feature and avoids its TLS flash cost.
+#ifdef ENABLE_WIFI_UPDATE
 #define wifi_update
+#endif
 #define WIFI_SCAN_TIMEOUT 10000
 #define WIFI_CONNECT_TIMEOUT 5500
+#ifndef MQTT_SERVER_DEFAULT
+#define MQTT_SERVER_DEFAULT ""
+#endif
+#ifndef MQTT_RECONNECT_INTERVAL_MS
+#define MQTT_RECONNECT_INTERVAL_MS 5000UL
+#endif
+#ifndef MQTT_RECONNECT_MAX_INTERVAL_MS
+#define MQTT_RECONNECT_MAX_INTERVAL_MS 60000UL
+#endif
 // #define WIFI_STATUS_LED 16
 // #define WIFI_POWER 45 /* мощность wifi 1 to 82. При большом значении могут быть проблемы с конектом. Если не задать то будет автоматически выставлятся от уровня сигнала*/
-// #define WEB_REBOOT
+// #define WEB_REBOOTDIDGI_PINS
+// DISABLE_WEB_DEBUG keeps Serial diagnostics but stops duplicating them to the browser WebSocket.
+#ifndef DISABLE_WEB_DEBUG
 #define WEB_DEBUG
+#endif
 // #define Multicast
 // #define NetBios
 // #define NOT_DEVISE_ON_DEBUG // Не грузить перефирию при дебаг режиме
+// DISABLE_SSDP removes UPnP/SSDP discovery. It does not disable ArduinoOTA/mDNS.
+#ifndef DISABLE_SSDP
 #define SSDP_MODE
+#endif
 // #define LLMNR
 #define HTTP_PORT 80
 // #define TWO_CORE
@@ -31,8 +57,13 @@
 // Ethernet Clock mode: ETH_CLOCK_GPIO0_IN, ETH_CLOCK_GPIO0_OUT, ETH_CLOCK_GPIO16_OUT, ETH_CLOCK_GPIO17_OUT
 // #define ETH_CLK_MODE ETH_CLOCK_GPIO17_OUT
 
+// The default software UART is opt-in: define ENABLE_SOFTWARE_SERIAL0 only in
+// a device config that really uses SoftwareSerial0 on GPIO 12/14.
+// Hardware Serial/Serial2 are not affected.
+#ifdef ENABLE_SOFTWARE_SERIAL0
 #define SoftwareSerialPortPins0 (12, 14)
 #define SoftwareSerial0 sserial0
+#endif
 
 // ARDUHAL_LOG_LEVEL = 0-5
 #ifndef ARDUHAL_LOG_LEVEL
@@ -45,7 +76,11 @@
 #define wifi_ssid "MHOME-AP"
 #define wifi_password "12345678"
 
+// DISABLE_FILE_EDIT removes the browser file manager (/status, /list and /edit).
+// Module configuration pages and ArduinoOTA remain available.
+#ifndef DISABLE_FILE_EDIT
 #define FILE_EDIT //+
+#endif
 // #define SDA D2
 // #define SCL D1
 
@@ -275,8 +310,8 @@
 // #define INA3221_NAME "INA3221"/**/
 
 // jbd-bms
-#define JBD_BMS_NAME "LiFePo4"
-#define JBD_BMS Serial2
+// #define JBD_BMS_NAME "LiFePo4"
+// #define JBD_BMS Serial2
 
 // PWM
 //  #define PCA9685_ADDR {0}
@@ -337,6 +372,20 @@
 // Счетчик электроэнергии TAC11xx/21xx
 // #define TAC11xx_SERIAL Serial2
 // #define TAC11xx_MAX_CNT 3
+
+// Счетчик электроэнергии KWS-306L (3-фазный, Modbus RTU)
+// Протокол: Modbus RTU, 9600 8N1, RS-485
+// Поддерживает чтение измерений (R), настройки (RW) и команды (W)
+// RW параметры читаются отдельно: при старте и каждые 60 секунд
+// W команды (Clear Energy, Clear Timer) доступны как кнопки
+// Пример:
+#define KWS306L_SERIAL Serial2
+#define KWS306L_MAX_CNT 1
+
+// Модуль RS-485 для работы с устройствами air_control
+// #define MY_485 "MY_485"
+// #define MY_485_SERIAL Serial2
+// #define MY_485_BAUDRATE 9600
 
 // OLED дисплей (в разработке)
 // #define SCREEN_BTN 5

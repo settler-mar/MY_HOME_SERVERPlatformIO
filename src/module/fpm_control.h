@@ -1,3 +1,10 @@
+
+/**
+ * fpm_control module.  FPM10a optical fingerprint sensor (UART).
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #define FPM_DEBUG_LEVEL 0
 #include <FPM.h>
 FPM finger(&Serial2);

@@ -19,7 +19,7 @@ class SPA {
     this.wrapper = false;
     this.nav = false;
     this.nav_url_last = false;
-    this.costume_function = {};
+    this.custom_function = {};
     this.fn = {};
     this.base_url = '/';
     this.base_types = {}
@@ -32,15 +32,15 @@ class SPA {
         this.nav = params.nav.parant;
         this.set_menu(params.nav.url)
       }
-      if (params.costume_function) {
-        this.costume_function = params.costume_function;
+      if (params.custom_function) {
+        this.custom_function = params.custom_function;
       }
-      if (!params.costume_function ||
-        !params.costume_function.base_url ||
-        typeof (params.costume_function.base_url) == "undefined") {
+      if (!params.custom_function ||
+        !params.custom_function.base_url ||
+        typeof (params.custom_function.base_url) == "undefined") {
         this.base_url = "/";
       } else {
-        this.base_url = params.costume_function.base_url;
+        this.base_url = params.custom_function.base_url;
         if (this.base_url[this.base_url.length - 1] != '/') {
           this.base_url += '/';
         }
@@ -93,18 +93,37 @@ class SPA {
     this.all_section.forEach(function (el) {
       el.classList.remove("show");
       let content = el.getElementsByClassName('content')
-      content[0].innerHTML = "";
+      if (content.length > 0) {
+        content[0].innerHTML = "";
+      }
     })
 
     let this_page = document.getElementById(pageName);
     if (!this_page) {
-      this_page = '<section id="' + pageName + '"><h2><span class="bg"></span><span class="text">' + pageName + '</span></h2><div class="content"></div></section>';
-      this.wrapper.innerHTML += this_page
-      this_page = document.getElementById(pageName);
+      this_page = document.createElement('section');
+      this_page.id = pageName;
+      const h2 = document.createElement('h2');
+      const bg = document.createElement('span');
+      bg.className = 'bg';
+      const txt = document.createElement('span');
+      txt.className = 'text';
+      txt.innerText = pageName;
+      h2.appendChild(bg);
+      h2.appendChild(txt);
+      const content = document.createElement('div');
+      content.className = 'content';
+      this_page.appendChild(h2);
+      this_page.appendChild(content);
+      this.wrapper.appendChild(this_page);
 
       this.all_section = document.querySelectorAll('section');
     }
     let this_content = this_page.getElementsByClassName('content')[0];
+    if (!this_content) {
+      this_content = document.createElement('div');
+      this_content.className = 'content';
+      this_page.appendChild(this_content);
+    }
 
     function addContent(parent, content) {
       if (typeof (content) == "string") {
@@ -171,11 +190,15 @@ class SPA {
   }
 
   onhashchange() {
-    var hash = location.hash || spa_page.def;
-    if (hash.length < 2) hash = spa_page.def;
+    var hash = location.hash;
+    if (!hash || hash == "#" || hash == "#/") hash = spa_page.def;
 
-    var re = /#([-0-9A-Za-z]+)(\:(.+))?/;
+    var re = /#([-_0-9A-Za-z]+)(\:(.+))?/;
     var match = re.exec(hash);
+    if (!match) {
+      hash = spa_page.def;
+      match = re.exec(hash);
+    }
     hash = match[1];
     var param = match[3];
     spa_page.show(hash, param);

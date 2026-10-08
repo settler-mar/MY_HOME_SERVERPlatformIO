@@ -238,10 +238,12 @@ export function render_form(pageName, data, values, url) {
     }
   }
 
-  let submit = document.createElement('input');
-  submit.type = "submit";
-  submit.value = "Save";
-  form.appendChild(submit);
+  if (data.submit !== false) {
+    let submit = document.createElement('input');
+    submit.type = "submit";
+    submit.value = "Save";
+    form.appendChild(submit);
+  }
 
   return form;
 }
@@ -368,6 +370,9 @@ function form_submit(e, outs = {}) {
       if (json.reload) {
         location.reload();
       }
+      if (json.refresh) {
+        spa_page.onhashchange();
+      }
     }
     // if (updateForm) generateForm(pageName, data, json, source)
   })
@@ -388,6 +393,35 @@ function multiinput(root, el_data, value, types) {
   if (el_data.class_name) table.classList.add(el_data.class_name);
   table.id = el_data.name;
   root.appendChild(table);
+
+  let highlighted_row = [];
+  function clear_highlighted_row() {
+    for (let cell of highlighted_row) cell.classList.remove('parameter-row-hover');
+    highlighted_row = [];
+  }
+  function highlight_parameter_row(target) {
+    let cell = target.closest('th,td');
+    if (!cell || !table.contains(cell)) return;
+    let row_index = Array.prototype.indexOf.call(cell.parentNode.children, cell);
+    if (row_index < 0) return;
+    clear_highlighted_row();
+    for (let column of table.querySelectorAll('thead tr, tbody tr')) {
+      if (column.children[row_index]) {
+        column.children[row_index].classList.add('parameter-row-hover');
+        highlighted_row.push(column.children[row_index]);
+      }
+    }
+  }
+  table.addEventListener('mouseover', function (e) {
+    highlight_parameter_row(e.target);
+  });
+  table.addEventListener('focusin', function (e) {
+    highlight_parameter_row(e.target);
+  });
+  table.addEventListener('mouseleave', clear_highlighted_row);
+  table.addEventListener('focusout', function (e) {
+    if (!table.contains(e.relatedTarget)) clear_highlighted_row();
+  });
 
   let thead = document.createElement('thead');
   table.appendChild(thead);
@@ -504,6 +538,19 @@ function multiinput(root, el_data, value, types) {
         }
       }
       tr.appendChild(td);
+    }
+    let device_type = tr.querySelector('[name="' + el_data.name + '_device_type"]');
+    if (device_type) {
+      let update_supported_params = function () {
+        for (let col_index = 0; col_index < this_types.length; col_index++) {
+          let device_mask = this_types[col_index].device_mask;
+          if (device_mask === undefined) continue;
+          let td = tr.children[col_index + 2];
+          td.classList.toggle('unsupported', (device_mask & (1 << parseInt(device_type.value))) == 0);
+        }
+      }
+      device_type.addEventListener('change', update_supported_params);
+      update_supported_params();
     }
     if (el_data.minLine) {
       if (tr.rowIndex == el_data.minLine) {

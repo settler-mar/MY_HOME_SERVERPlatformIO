@@ -1,3 +1,15 @@
+
+/**
+ * ws2812 module.  WS2812B / NeoPixel LED strip.
+ *
+ * Parameters:
+ *   WS2812_NAME                  — enables this module (required)
+ *
+ * Dependencies: MQTT_CLIENT
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #include <Adafruit_NeoPixel.h>
 
 #define color_cnt 5

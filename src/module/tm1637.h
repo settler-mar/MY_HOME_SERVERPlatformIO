@@ -1,3 +1,13 @@
+
+/**
+ * tm1637 module.  TM1637 4-digit 7-segment display.
+ *
+ * Parameters:
+ *   TM1637_NAME                  — enables this module (required)
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #include <TM1637Display.h>
 
 class TM1637 : public BaseModule {

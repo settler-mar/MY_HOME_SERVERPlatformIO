@@ -1,3 +1,12 @@
+
+/**
+ * progressbar module.  Progress-bar module.
+ *
+ * Dependencies: MQTT_CLIENT
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 class Progressbar : public BaseModule {
 public:
   Progressbar(uint8_t p, String name_ = "Progress bar");

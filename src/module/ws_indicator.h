@@ -1,4 +1,17 @@
-// #include <FastLED.h>
+
+/**
+ * ws_indicator module.  Status indicator on WS2812 strip.
+ *
+ * #include <FastLED.h>
+ *
+ * Parameters:
+ *   WS_INDICATOR_NAME            — enables this module (required)
+ *
+ * Dependencies: ESP32
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #include <NeoPixelBus.h>
 #ifdef ESP32
 NeoPixelBus<NeoGrbFeature, Neo800KbpsMethod> pixels(WS_INDICATOR_LESD, WS_INDICATOR_PINS);

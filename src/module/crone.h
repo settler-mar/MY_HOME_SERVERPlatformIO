@@ -1,3 +1,10 @@
+
+/**
+ * crone module.  Cron-expression scheduler, publishes on a timetable.
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #include "ccronexpr.h"
 
 class CRONE : public BaseModule

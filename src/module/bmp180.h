@@ -1,3 +1,12 @@
+
+/**
+ * bmp180 module.  BMP180 temperature + pressure sensor (I2C).
+ *
+ * Dependencies: BMP_180_NAME, LOACAL_DO
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 class Bmp180Model : public BaseModule {
 public:
   Bmp180Model(uint8_t addr_, String name_ = "BMP180");

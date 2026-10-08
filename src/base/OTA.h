@@ -44,6 +44,12 @@ void OTA_init() {
 }
 
 void OTA_loop() {
+#ifdef wifi_ota_autostart
+  if (!wifi_ota_run && config.net_main_state != NETWORK_MAIN_NONE) {
+    wifi_ota_run = true;
+    ArduinoOTA.begin();
+  }
+#endif
   if (!wifi_ota_run)
     return;
   ArduinoOTA.handle();

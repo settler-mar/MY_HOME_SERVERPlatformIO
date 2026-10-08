@@ -1,3 +1,10 @@
+
+/**
+ * pid module.  PID loop (process variable → actuator).
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #include "PID_v1.h"
 
 class PIDModel : public BaseModule {

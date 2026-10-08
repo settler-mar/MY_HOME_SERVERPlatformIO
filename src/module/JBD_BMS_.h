@@ -1,4 +1,15 @@
-// https://github.com/syssi/esphome-jbd-bms/blob/main/components/jbd_bms/jbd_bms.cpp#L177
+
+/**
+ * JBD_BMS_ module.  JBD-style BMS over UART.
+ *
+ * https://github.com/syssi/esphome-jbd-bms/blob/main/components/jbd_bms/jbd_bms.cpp#L177
+ *
+ * Parameters:
+ *   JBD_BMS_NAME                 — enables this module (required)
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #define JBM_CHANGER_TIMER 50
 #define MAX_NO_RESPONSE_COUNT 5
 

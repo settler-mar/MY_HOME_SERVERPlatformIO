@@ -30,7 +30,12 @@ License (MIT license):
 #define ESP32SSDP_H
 
 #include <Arduino.h>
+#ifdef ETHERNET_ONLY
+#include <ETH.h>
+#include <WiFiClient.h>
+#else
 #include <WiFi.h>
+#endif
 #include <WiFiUdp.h>
 
 #define SSDP_UUID_SIZE              37

@@ -1,3 +1,10 @@
+
+/**
+ * termostat module.  Hysteresis thermostat (setpoint + sensor → relay).
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 class TERMOSTATModel : public BaseModule {
 public:
   TERMOSTATModel(uint8_t p, String name_ = "TERMOSTAT");

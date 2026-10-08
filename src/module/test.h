@@ -1,3 +1,10 @@
+
+/**
+ * test module.  Diagnostic test harness.
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 class FPM_Model : public BaseModule {
 public:
   FPM_Model(String _name = "fpm");

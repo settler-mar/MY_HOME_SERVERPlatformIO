@@ -1,3 +1,20 @@
+
+/**
+ * resender module.  Forwards messages between addresses with conditions / logic.
+ *
+ * Parameters:
+ *   RESENDER_DEFAULT_CONFIG      — enables this module (required)
+ *   RESENDER_OUTPUTS             — transport-neutral metadata for computed
+ *                                   outputs: {topic, name, unit, device_class}.
+ *                                   Each entry is exposed via the generic
+ *                                   EntityRegistry; bridges (HA Discovery,
+ *                                   future REST) pick it up on their own.
+ *
+ * Dependencies: EntityRegistry (via entityExpose)
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #include <base/delaySend.h>
 #include <module/reSender/base.h>
 
@@ -9,6 +26,7 @@ public:
   void dataIn(String addr, String val_s);
   void loop();
   void val(JsonDocument& root);
+  void haDiscovery(bool remove);
 
 private:
   void configJson();
@@ -40,7 +58,12 @@ void ReSender::init(JsonArray& root) {
     ReSenderMod* res;
     CaseReSenderModule;
     res->setUrl(url+ "-" + String(res->getType()) + ":id=" + String(i));
-    res->setParams(param["param"].as<String>());
+    String params;
+    if (param["param"].is<const char*>())
+      params = param["param"].as<String>();
+    else
+      serializeJson(param["param"], params);
+    res->setParams(params);
 
     if (i == 0) {
       model = res;
@@ -61,6 +84,15 @@ void ReSender::load() {
 
   File configFile = FileFS.open("/config/" + url + ".json", "r");
   if (!configFile) {
+#ifdef RESENDER_DEFAULT_CONFIG
+    if (url == "rewriter-0") {
+      deserializeJson(root, RESENDER_DEFAULT_CONFIG);
+      JsonArray defaults = root.as<JsonArray>();
+      if (!defaults.isNull())
+        init(defaults);
+      return;
+    }
+#endif
     to_debug(3, "Failed to open RESENDER config file for reding");
     return;
   }
@@ -70,7 +102,7 @@ void ReSender::load() {
   if (root.isNull()) {
     to_debug(3, "parseObject() failed");
     return;
-  }JsonArray r = root.as<JsonArray>();
+  }JsonArray r = root.is<JsonArray>() ? root.as<JsonArray>() : root["configs"].as<JsonArray>();
   init(r);
 }
 
@@ -341,6 +373,34 @@ void ReSender::dataIn(String addr, String val_s) {
 
 void ReSender::val(JsonDocument& root) {
   ReSenderVal(model, root);
+}
+
+void ReSender::haDiscovery(bool remove) {
+#ifdef RESENDER_OUTPUTS
+  struct ReSenderOutput { const char* code; const char* topic;
+                          const char* name; const char* unit;
+                          const char* device_class; const char* device_id;
+                          const char* device_name; };
+  const ReSenderOutput outputs[] = RESENDER_OUTPUTS;
+  for (byte i = 0; i < COUNT(outputs); i++) {
+    String legacy_code = "recalc_" + String(i);
+    String code = outputs[i].code && outputs[i].code[0] ? outputs[i].code : legacy_code;
+    if (remove) { entityWithdraw(code); continue; }
+    if (code != legacy_code)
+      haDiscoveryRemove("sensor", legacy_code);
+    Entity e;
+    e.code         = code;
+    e.component    = "sensor";
+    e.name         = outputs[i].name;
+    e.unit         = outputs[i].unit ? outputs[i].unit : "";
+    e.device_class = outputs[i].device_class ? outputs[i].device_class : "";
+    e.state_class  = "measurement";
+    e.state_topic  = outputs[i].topic;
+    e.device_id    = outputs[i].device_id ? outputs[i].device_id : "industrial_panel";
+    e.device_name  = outputs[i].device_name ? outputs[i].device_name : "Industrial panel";
+    entityExpose(e);
+  }
+#endif
 }
 
 void ReSender_Model_init() {

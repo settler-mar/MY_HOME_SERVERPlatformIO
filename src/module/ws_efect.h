@@ -1,3 +1,10 @@
+
+/**
+ * ws_efect module.  WS2812 strip effects.
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 void WS2812Model::ws_efect_run(boolean is_big) {
   uint32_t color;
   int i;

@@ -38,12 +38,12 @@ void init_main_json() {
     return;
   }
 
-  size_t size = configFile.size();
-  std::unique_ptr<char[]> buf(new char[size]);
-  configFile.readBytes(buf.get(), size);
-
   DynamicJsonDocument JSON(1024);
-  deserializeJson(JSON, buf.get());
+  DeserializationError error = deserializeJson(JSON, configFile);
+  if (error) {
+    to_debug(3, "Failed to parse main page", error.c_str());
+    return;
+  }
 
 #ifndef MQTT_CLIENT
   removeItemByName(JSON["data"], "mqtt");
@@ -62,12 +62,12 @@ void init_config_json() {
     return;
   }
 
-  size_t size = configFile.size();
-  std::unique_ptr<char[]> buf(new char[size]);
-  configFile.readBytes(buf.get(), size);
-
   DynamicJsonDocument JSON(1024);
-  deserializeJson(JSON, buf.get());
+  DeserializationError error = deserializeJson(JSON, configFile);
+  if (error) {
+    to_debug(3, "Failed to parse config page", error.c_str());
+    return;
+  }
 
 #ifndef NARODMON_CLIENT
   removeItemByName(JSON["data"], "nm_name");

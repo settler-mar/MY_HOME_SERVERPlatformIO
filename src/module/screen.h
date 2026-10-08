@@ -1,7 +1,20 @@
+
+/**
+ * screen module.  OLED/LCD screen rendering.
+ *
+ * #define cos_(x)x-x*x*x/6
+ *
+ * Parameters:
+ *   SCREEN_NAME                  — enables this module (required)
+ *
+ * Dependencies: ESP32
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #include <U8g2lib.h>
 
 #ifndef rotX
-//#define cos_(x)x-x*x*x/6
 #define rotXr(cx, r, rad) cx + (r)*cos(rad + PI)
 #define rotX(cx, r, degrees) rotXr(cx, r, 2 * PI * (degrees / 2.0 + 90) / 180)
 #endif

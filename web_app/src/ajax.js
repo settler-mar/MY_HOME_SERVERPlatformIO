@@ -1,43 +1,40 @@
 import { arrayToQueryString } from './utils';
 
-export function getXmlHttp() {
-  var xmlhttp;
-  try {
-    xmlhttp = new ActiveXObject("Msxml2.XMLHTTP");
-  } catch (e) {
-    try {
-      xmlhttp = new ActiveXObject("Microsoft.XMLHTTP");
-    } catch (E) {
-      xmlhttp = false;
-    }
-  }
-  if (!xmlhttp && typeof XMLHttpRequest != 'undefined') {
-    xmlhttp = new XMLHttpRequest();
-  }
-  return xmlhttp;
-}
+const DEFAULT_TIMEOUT = 10000;
+// ESP32 WebServer handles one HTTP request at a time. Bursts of parallel
+// XHR from the SPA (nav, pages, values, tpls, …) occasionally lose TCP
+// connects with net::ERR_ADDRESS_UNREACHABLE. One silent retry with a tiny
+// back-off hides this without noisy user-facing errors.
+const RETRIES_ON_NETWORK = 2;
+const RETRY_BACKOFF_MS = 400;
 
-export function getPost(url, data, callback, type) {
-  var xmlhttp = getXmlHttp();
-  if (url[0] == '/') {
-    url = url.substring(1);
-  }
-  if (!base_url || typeof (base_url) == "undefined") {
-    var base_url = "/";
-  }
-  if (url.indexOf('http') == 0) base_url = '';
+export function getPost(url, data, callback, type, errCb) {
+  const body = typeof data === 'string' ? data : arrayToQueryString(data);
+  let normalized = url;
+  if (normalized[0] === '/') normalized = normalized.substring(1);
+  if (normalized.indexOf('http') !== 0) normalized = '/' + normalized;
 
-  xmlhttp.open(type || 'POST', base_url + url, true);
-  xmlhttp.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-  if (typeof (data) != "string") {
-    data = arrayToQueryString(data);
-  }
-  xmlhttp.send(data);
-  xmlhttp.onreadystatechange = function () {
-    if (xmlhttp.readyState == 4) {
-      if (xmlhttp.status == 200) {
-        callback(xmlhttp.responseText);
-      }
-    }
+  const attempt = (left) => {
+    const x = new XMLHttpRequest();
+    x.open(type || 'POST', normalized, true);
+    x.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    x.timeout = DEFAULT_TIMEOUT;
+    x.onreadystatechange = () => {
+      if (x.readyState !== 4) return;
+      if (x.status === 200) callback(x.responseText);
+      else if (x.status === 0 && left > 0)
+        setTimeout(() => attempt(left - 1), RETRY_BACKOFF_MS);
+      else errCb && errCb(x.status, x.responseText);
+    };
+    x.ontimeout = () => {
+      if (left > 0) setTimeout(() => attempt(left - 1), RETRY_BACKOFF_MS);
+      else errCb && errCb(0, 'timeout');
+    };
+    x.onerror = () => {
+      if (left > 0) setTimeout(() => attempt(left - 1), RETRY_BACKOFF_MS);
+      else errCb && errCb(0, 'network');
+    };
+    x.send(body);
   };
+  attempt(RETRIES_ON_NETWORK);
 }

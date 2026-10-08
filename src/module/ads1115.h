@@ -1,3 +1,16 @@
+
+/**
+ * ads1115 module.  16-bit, 4-channel I2C ADC (Texas Instruments ADS1115/ADS1015).
+ *
+ * Parameters:
+ *   ADS1115_MODE                 — enables this module (required)
+ *   ADS1115_NAME                 — flag (optional)
+ *
+ * Dependencies: ANALOG_TO_TEMPERATURE_A, ANALOG_TO_TEMPERATURE_B, ANALOG_TO_TEMPERATURE_C, ANALOG_TO_TEMPERATURE_R, ANALOG_TO_TEMPERATURE_R_
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 class ADS1115Model : public BaseModule
 {
 public:
@@ -8,12 +21,17 @@ public:
 
 private:
   unsigned long prev_period;
+  unsigned long prev_detect = 0;
   bool configJson();
   bool load();
   bool save();
+  bool detect();
   String baseJson = "/pages_base/ds2450.json";
   uint8_t addr;
+  uint8_t i2c_addr;
   float level[4];
+  bool detected = false;
+  bool detect_initialized = false;
 
   Adafruit_ADS1115 ads;
 
@@ -72,6 +90,7 @@ bool ADS1115Model::load()
     loadFloat(b, "b", root);
     loadFloat(c, "c", root);
   }
+  return true;
 }
 
 bool ADS1115Model::save()
@@ -112,26 +131,35 @@ bool ADS1115Model::configJson()
   return true;
 }
 
-ADS1115Model::ADS1115Model(uint8_t p, String name_, byte mode_)
+bool ADS1115Model::detect()
+{
+  Wire.beginTransmission(i2c_addr);
+  bool found = Wire.endTransmission() == 0;
+
+  if (!detect_initialized || detected != found)
+  {
+    to_debug(found ? 2 : 3, found ? "ADS1115 connected" : "ADS1115 unavailable", "0x" + PrintBytes(i2c_addr));
+  }
+
+  detected = found;
+  detect_initialized = true;
+  return detected;
+}
+
+ADS1115Model::ADS1115Model(uint8_t p, String name_, byte mode_) : ads(p > 0 ? p : 0x48)
 {
   name = name_;
   addr = p;
+  i2c_addr = p > 0 ? p : 0x48;
   mode = mode_;
 
   url = "ads1115-" + PrintBytes(addr);
 
   configJson();
 
-  if (addr > 0)
-  {
-    ads.begin(addr);
-  }
-  else
-  {
-    ads.begin();
-  }
-
   load();
+  detect();
+  prev_detect = millis();
 
   to_debug(2, "ADS1115 init", name_);
 }
@@ -179,6 +207,13 @@ bool ADS1115Model::config_http(String url_)
 boolean ADS1115Model::sensor()
 {
   sensor_test(interval);
+
+  if (!detected && millis() - prev_detect < 60000UL)
+    return false;
+
+  prev_detect = millis();
+  if (!detect())
+    return false;
 
   int16_t adc0;
   for (byte i = 0; i < 4; i++)

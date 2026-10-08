@@ -1,3 +1,13 @@
+
+/**
+ * bh1750 module.  BH1750 ambient-light sensor (I2C, lux).
+ *
+ * Parameters:
+ *   BH1750_NAME                  — enables this module (required)
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 class BH1750Model : public BaseModule {
 public:
   BH1750Model(uint8_t addr_, String name_ = "BH1750");

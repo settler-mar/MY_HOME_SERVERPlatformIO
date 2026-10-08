@@ -23,10 +23,11 @@ String getContentType(String filename)
 {
   if (server.hasArg("download"))
     return "application/octet-stream";
-  elif (filename.endsWith(".htm")) return "text/html";
-  elif (filename.endsWith(".html")) return "text/html";
-  elif (filename.endsWith(".css")) return "text/css";
-  elif (filename.endsWith(".js")) return "application/javascript";
+  elif (filename.endsWith(".htm")) return "text/html; charset=utf-8";
+  elif (filename.endsWith(".html")) return "text/html; charset=utf-8";
+  elif (filename.endsWith(".css")) return "text/css; charset=utf-8";
+  elif (filename.endsWith(".js")) return "application/javascript; charset=utf-8";
+  elif (filename.endsWith(".json")) return "application/json; charset=utf-8";
   elif (filename.endsWith(".png")) return "image/png";
   elif (filename.endsWith(".gif")) return "image/gif";
   elif (filename.endsWith(".jpg")) return "image/jpeg";
@@ -43,15 +44,41 @@ bool handleFileRead(String path)
   to_debug(3, "handleFileRead: ", path);
   if (path.endsWith("/"))
     path += "index.html";
+  // Short-circuit well-known noisy probes we don't serve, to avoid vfs E-logs.
+  if (path == "/description.xml" || path == "/apple-touch-icon.png" ||
+      path == "/apple-touch-icon-precomposed.png" || path == "/robots.txt")
+  {
+    server.send(404, "text/plain", "");
+    return true;
+  }
   String contentType = getContentType(path);
-  // String pathWithGz = path + ".gz";
-  // if (FileFS.exists(pathWithGz) || FileFS.exists(path)) {
-  // if (FileFS.exists(pathWithGz))
-  // path = pathWithGz;
+
+  // JS/CSS filenames are stable between releases, so revalidate them to avoid
+  // keeping an old UI after an OTA update. Images remain safely cacheable.
+  bool is_code_bundle = path.endsWith(".js") || path.endsWith(".css");
+  bool is_bundle = path.endsWith(".jpg") || path.endsWith(".png") ||
+                   path.endsWith(".ico") || path.endsWith(".gif") ||
+                   path.startsWith("/tpls/");
+  if (is_code_bundle)
+    server.sendHeader("Cache-Control", "no-cache");
+  else if (is_bundle)
+    server.sendHeader("Cache-Control", "public, max-age=3600");
+
+  // Pre-gzipped sibling (foo.js.gz) is preferred — ~3-4× smaller over the wire.
+  String gzPath = path + ".gz";
+  if (FileFS.exists(gzPath))
+  {
+    File file = FileFS.open(gzPath, "r");
+    // streamFile() already appends Content-Encoding: gzip when the on-disk
+    // name ends in .gz — do not add it again or Chrome double-decodes and
+    // fails with ERR_CONTENT_DECODING_FAILED.
+    server.streamFile(file, contentType);
+    return true;
+  }
   if (FileFS.exists(path))
   {
     File file = FileFS.open(path, "r");
-    size_t sent = server.streamFile(file, contentType);
+    server.streamFile(file, contentType);
     return true;
   }
   return false;
@@ -243,7 +270,10 @@ void main_values()
   bool hasArg = server.args() > 0;
   Serial.println("Generate values json");
   Serial.println("hasArg: " + String(hasArg));
-  String out = "[";
+  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  server.send(200, "text/json", "");
+  server.sendContent("[");
+  bool hasValue = false;
   // DynamicJsonDocument root(25240);
   // JsonArray root = doc.createArray();
   if (not hasArg or server.hasArg("lan"))
@@ -258,7 +288,8 @@ void main_values()
     String out_blk;
     serializeJson(data, out_blk);
     out += out_blk;*/
-    out += "{\"title\":\"ssid\",\"href\":\"\",\"code\":\"wifi\",\"type\":\"in.text\",\"val\":\"" + config.ssid + "\"},";
+    server.sendContent("{\"title\":\"ssid\",\"href\":\"\",\"code\":\"wifi\",\"type\":\"in.text\",\"val\":\"" + config.ssid + "\"}");
+    hasValue = true;
   }
   if (not hasArg or server.hasArg("lan"))
   {
@@ -272,7 +303,10 @@ void main_values()
     String out_blk;
     serializeJson(data, out_blk);
     out += out_blk;*/
-    out += "{\"title\":\"rssi\",\"href\":\"\",\"code\":\"rssi\",\"type\":\"in.text\",\"val\":\"" + config.rssi + "\"},";
+    if (hasValue)
+      server.sendContent(",");
+    server.sendContent("{\"title\":\"rssi\",\"href\":\"\",\"code\":\"rssi\",\"type\":\"in.text\",\"val\":\"" + config.rssi + "\"}");
+    hasValue = true;
   }
   if (not hasArg or server.hasArg("millis"))
   {
@@ -285,28 +319,26 @@ void main_values()
     // root.add(data);
     String out_blk;
     serializeJson(data, out_blk);*/
-    out += "{\"title\":\"run time\",\"href\":\"\",\"code\":\"millis\",\"type\":\"in.text\",\"val\":\"" + String(millis()) + "\"},";
+    if (hasValue)
+      server.sendContent(",");
+    server.sendContent("{\"title\":\"run time\",\"href\":\"\",\"code\":\"millis\",\"type\":\"in.text\",\"val\":\"" + String(millis()) + "\"}");
+    hasValue = true;
   }
 #ifdef ESP32
 #ifdef ETH_PHY_TYPE
   if (not hasArg or server.hasArg("network_priority"))
   {
-    out += "{\"title\":\"Network Priority\",\"href\":\"\",\"code\":\"network_priority\",\"type\":\"in.text\",\"val\":\"" + networkPriorityToString(config.network_priority) + "\"},";
+    if (hasValue)
+      server.sendContent(",");
+    server.sendContent("{\"title\":\"Network Priority\",\"href\":\"\",\"code\":\"network_priority\",\"type\":\"in.text\",\"val\":\"" + networkPriorityToString(config.network_priority) + "\"}");
+    hasValue = true;
   }
 #endif
 #endif
 
-  // valModel(_firstModel, root);
-  out += valModelStr(_firstModel, hasArg);
-  // remove last , if exist
-  if (out.endsWith(","))
-    out.remove(out.length() - 1);
-  // out = out.substring(0, out.length() - 1);
-  out += "]";
-
-  // String out;
-  // serializeJson(root, out);
-  server.send(200, "text/json", out);
+  sendValModelResponse(_firstModel, hasArg, hasValue);
+  server.sendContent("]");
+  server.sendContent("");
 }
 
 #ifdef WEB_REBOOT
@@ -339,8 +371,13 @@ void main_info()
   out += "\"flesh_size\":\"" + (String)getFlashSize() + "\",\n";
   out += "\"flash_chip_speed\":\"" + (String)ESP.getFlashChipSpeed() + "\",\n";
   out += "\"flash_chip_revision\":\"" + (String)getChipRevision() + "\",\n";
+#ifdef ETHERNET_ONLY
+  out += "\"ssid\":\"\",\n";
+  out += "\"rssi\":\"-100\",\n";
+#else
   out += "\"ssid\":\"" + (String)WiFi.SSID() + "\",\n";
   out += "\"rssi\":\"" + (String)WiFi.RSSI() + "\",\n";
+#endif
   out += "\"mac\":\"" + GetMacAddress() + "\",\n";
 
   out += "\"flash_counter\":\"" + (String)__COUNTER__ + "\",\n";

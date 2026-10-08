@@ -1,4 +1,17 @@
-// #include <FastLED.h>
+
+/**
+ * ws_didgi module.  7-segment digit renderer on WS2812 strip.
+ *
+ * #include <FastLED.h>
+ *
+ * Parameters:
+ *   WS_DIDGI_NAME                — enables this module (required)
+ *
+ * Dependencies: ESP32
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #include <NeoPixelBus.h>
 #include "Ticker.h"
 #define max_color_count 7

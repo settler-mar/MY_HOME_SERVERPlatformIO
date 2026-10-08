@@ -2,8 +2,12 @@
 #define NET_HELPER
 
 
+#ifndef ETHERNET_ONLY
 #include "base/WiFiMultiMY.h"
 WiFiMultiMY wifiMulti;
+#else
+bool wifiIsConnected = false;
+#endif
 
 #ifdef ESP32
 #ifdef ETH_PHY_TYPE
@@ -13,6 +17,7 @@ bool ethIsConnected = false;
 #endif
 #endif
 
+#ifndef ETHERNET_ONLY
 String printEncryptionType(int thisType) {
   // read the encryption type and print out the name:
   switch (thisType) {
@@ -46,6 +51,7 @@ String printEncryptionType(int thisType) {
   }
   return "";
 }
+#endif
 
 String GetNmName() {
   String addr = GetMacAddress();
@@ -56,6 +62,9 @@ String GetNmName() {
 
 // ---------------- сканирование сети на доступные точки доступа
 void handle_wifi_scan() {
+#ifdef ETHERNET_ONLY
+  server.send(200, "application/json", "{\"networks\":[]}");
+#else
   int n = WiFi.scanNetworks();
   DynamicJsonDocument json(2048);
   JsonArray networks = json.createNestedArray("networks");
@@ -71,6 +80,7 @@ void handle_wifi_scan() {
   }String root;
   serializeJson(json, root);
   server.send(200, "application/json", root);
+#endif
 }
 
 
@@ -122,6 +132,9 @@ bool downloadFile(String url, String save_to) {
 }
 
 void listNetworks() {
+#ifdef ETHERNET_ONLY
+  server.send(200, "text/plain", "");
+#else
   String out;
   // scan for nearby networks:
 
@@ -152,6 +165,7 @@ void listNetworks() {
   }
 
   server.send(200, "text/html", out);
+#endif
 }
 
 String GetMacAddressL() {

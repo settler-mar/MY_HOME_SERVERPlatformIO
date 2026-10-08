@@ -28,7 +28,7 @@ void defaultConfig()
 #ifdef MQTT_CLIENT
   config.mqtt_user = "";
   config.mqtt_pass = "";
-  config.mqtt_server = "192.168.0.78";
+  config.mqtt_server = MQTT_SERVER_DEFAULT;
   config.mqtt_topic_on_connect = "myhome/connected";
 #endif
 
@@ -42,7 +42,11 @@ void defaultConfig()
 #ifdef ESP32
 #ifdef ETH_PHY_TYPE
   // If Ethernet is enabled, default to ETH priority (Ethernet priority, WiFi fallback)
+#ifdef NETWORK_PRIORITY_DEFAULT
+  config.network_priority = NETWORK_PRIORITY_DEFAULT;
+#else
   config.network_priority = NETWORK_PRIORITY_ETH;
+#endif
   // Main network state - initially none (will be updated during runtime)
   config.net_main_state = NETWORK_MAIN_NONE;
   // Ethernet timeout delays (in seconds)
@@ -91,6 +95,7 @@ void defaultConfig()
   return;
 }
 
+#ifndef ETHERNET_ONLY
 void saveConfigWiFi()
 {
   File configFile = FileFS.open("/config/wifi.jsonl", "w");
@@ -106,6 +111,7 @@ void saveConfigWiFi()
     configFile.println();
   }
 }
+#endif
 
 void saveConfig()
 {
@@ -184,16 +190,12 @@ void loadConfigMain()
     to_debug(3, "Failed to open config file");
     return;
   }
-  size_t size = configFile.size();
-  std::unique_ptr<char[]> buf(new char[size]);
-  configFile.readBytes(buf.get(), size);
-
   DynamicJsonDocument configJSON(1024);
-  deserializeJson(configJSON, buf.get());
+  DeserializationError error = deserializeJson(configJSON, configFile);
 
-  if (configJSON.isNull())
+  if (error)
   {
-    to_debug(3, "Failed to parse config file");
+    to_debug(3, "Failed to parse config file", error.c_str());
     return;
   }
   config.name = clearString(configJSON["name"]);
@@ -204,11 +206,18 @@ void loadConfigMain()
   config.update_file = clearString(configJSON["update_file"]);
   String network_priority_str;
   loadStr(network_priority_str, "network_priority", configJSON);
+#ifdef ETHERNET_ONLY
+  config.network_priority = NETWORK_PRIORITY_ETH_ONLY;
+#else
   if (network_priority_str == "") {
     // Set default based on Ethernet support
 #ifdef ESP32
 #ifdef ETH_PHY_TYPE
+#ifdef NETWORK_PRIORITY_DEFAULT
+    config.network_priority = NETWORK_PRIORITY_DEFAULT;
+#else
     config.network_priority = NETWORK_PRIORITY_ETH; // Default to ETH priority if Ethernet is enabled
+#endif
 #else
     config.network_priority = NETWORK_PRIORITY_ALL;
 #endif
@@ -218,6 +227,7 @@ void loadConfigMain()
   } else {
     config.network_priority = stringToNetworkPriority(network_priority_str);
   }
+#endif
 #ifdef ESP32
 #ifdef ETH_PHY_TYPE
   // Load Ethernet timeout delays
@@ -292,16 +302,12 @@ void loadConfigMQTT()
   }
   else
   {
-    size_t size = configFile.size();
-    std::unique_ptr<char[]> buf(new char[size]);
-    configFile.readBytes(buf.get(), size);
-
     DynamicJsonDocument configJSON(256);
-    deserializeJson(configJSON, buf.get());
+    DeserializationError error = deserializeJson(configJSON, configFile);
 
-    if (configJSON.isNull())
+    if (error)
     {
-      to_debug(3, "Failed to parse mqtt config file");
+      to_debug(3, "Failed to parse mqtt config file", error.c_str());
     }
     else
     {
@@ -325,16 +331,12 @@ void loadConfigAuth()
   }
   else
   {
-    size_t size = configFile.size();
-    std::unique_ptr<char[]> buf(new char[size]);
-    configFile.readBytes(buf.get(), size);
-
     DynamicJsonDocument configJSON(256);
-    deserializeJson(configJSON, buf.get());
+    DeserializationError error = deserializeJson(configJSON, configFile);
 
-    if (configJSON.isNull())
+    if (error)
     {
-      to_debug(3, "Failed to parse user config file");
+      to_debug(3, "Failed to parse user config file", error.c_str());
     }
     else
     {
@@ -355,6 +357,7 @@ void loadConfigAuth()
 }
 #endif
 
+#ifndef ETHERNET_ONLY
 void loadConfigWIFI()
 {
   wifi_cnt = 0;
@@ -380,6 +383,11 @@ void loadConfigWIFI()
       }
       else
       {
+        if (wifi_cnt >= WIFI_CONFIG_MAX)
+        {
+          to_debug(2, "Too many WiFi networks in config", String(WIFI_CONFIG_MAX));
+          break;
+        }
         wifi_cfg[wifi_cnt].ssid = configJSON["ssid"].as<String>();
         wifi_cfg[wifi_cnt].password = configJSON["password"].as<String>();
         wifi_cnt++;
@@ -387,6 +395,7 @@ void loadConfigWIFI()
     }
   }
 }
+#endif
 
 bool loadConfig()
 {
@@ -402,7 +411,9 @@ bool loadConfig()
   loadConfigAuth();
 #endif
 
+#ifndef ETHERNET_ONLY
   loadConfigWIFI();
+#endif
   to_debug(3, "Load config file successfully");
   return true;
 }
@@ -423,6 +434,7 @@ void main_config()
   }
 #endif
 
+#ifndef ETHERNET_ONLY
   if (server.hasArg("network") || server.hasArg("network[]"))
   {
     byte ssid_cnt = 0;
@@ -431,13 +443,19 @@ void main_config()
     {
       if ((server.argName(i) == "network") || (server.argName(i) == "network[]"))
       {
-        wifi_cfg[ssid_cnt].ssid = (String)server.arg(i);
-        ssid_cnt++;
+        if (ssid_cnt < WIFI_CONFIG_MAX)
+        {
+          wifi_cfg[ssid_cnt].ssid = (String)server.arg(i);
+          ssid_cnt++;
+        }
       }
       if ((server.argName(i) == "network_pass") || (server.argName(i) == "network_pass[]"))
       {
-        wifi_cfg[pass_cnt].password = (String)server.arg(i);
-        pass_cnt++;
+        if (pass_cnt < WIFI_CONFIG_MAX)
+        {
+          wifi_cfg[pass_cnt].password = (String)server.arg(i);
+          pass_cnt++;
+        }
       }
     }
 
@@ -445,6 +463,7 @@ void main_config()
     to_debug(3, "add wifi", wifi_cnt);
     saveConfigWiFi();
   }
+#endif
 
   if (server.hasArg("name"))
   {
@@ -468,6 +487,7 @@ void main_config()
   bool ethernetSettingsChanged = false;
   NetworkPriority oldPriority = config.network_priority;
   
+#ifndef ETHERNET_ONLY
   if (server.hasArg("network_priority"))
   {
     String priority_str = clearString(server.arg("network_priority"));
@@ -478,6 +498,9 @@ void main_config()
       to_debug(2, "Network priority changed", networkPriorityToString(newPriority));
     }
   }
+#else
+  config.network_priority = NETWORK_PRIORITY_ETH_ONLY;
+#endif
 
 #ifdef ESP32
 #ifdef ETH_PHY_TYPE
@@ -695,11 +718,13 @@ void main_config()
   JsonArray data_ssid = configJSON.createNestedArray("network");
   JsonArray data_pass = configJSON.createNestedArray("network_pass");
 
+#ifndef ETHERNET_ONLY
   for (int i = 0; i < wifi_cnt; i++)
   {
     data_ssid.add(wifi_cfg[i].ssid);
     data_pass.add(wifi_cfg[i].password);
   }
+#endif
 
   configJSON["name"] = config.name;
   configJSON["hostname"] = config.hostname;

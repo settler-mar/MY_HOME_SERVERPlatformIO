@@ -1,3 +1,13 @@
+
+/**
+ * time module.  NTP-synced wall-clock time.
+ *
+ * Parameters:
+ *   TIME_C_ADDR                  — enables this module (required)
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #include <WiFiUdp.h>
 #include <NTPClient.h>
 

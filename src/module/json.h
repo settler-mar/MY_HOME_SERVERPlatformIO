@@ -1,3 +1,10 @@
+
+/**
+ * json module.  Expose JSON structures as addressable values.
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 class JSON_Model : public BaseModule {
 public:
   JSON_Model(String _name = "JSON", byte i = 0);

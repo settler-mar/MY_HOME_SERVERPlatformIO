@@ -1,5 +1,10 @@
 bool mqtt_connect = false;
-MQTTClient mqtt;
+unsigned long mqtt_last_connect_attempt = 0;
+unsigned long mqtt_reconnect_interval = MQTT_RECONNECT_INTERVAL_MS;
+#ifndef MQTT_BUFFER_SIZE
+#define MQTT_BUFFER_SIZE 128
+#endif
+MQTTClient mqtt(MQTT_BUFFER_SIZE);
 
 void updateMQTT(String mqtt_str, String val_s)
 {
@@ -34,6 +39,18 @@ void mqtt_pub(String mqtt_addr, String data)
   }
 }
 
+void mqtt_pub_retained(String mqtt_addr, String data)
+{
+  if (mqtt_addr.length() < 5)
+    return;
+  if (start_init)
+    return;
+  if (mqtt_connect)
+  {
+    mqtt.publish(mqtt_addr, data, true, 0);
+  }
+}
+
 void messageReceived(String &topic, String &payload)
 {
   // to_debug(2,"incoming: "+topic,payload);
@@ -65,6 +82,7 @@ void mqtt_subscribe()
 void mqtt_init()
 {
   subsribe = 0;
+  mqtt_last_connect_attempt = millis();
 
   to_debug(3);
 
@@ -103,6 +121,11 @@ void mqtt_init()
   {
     mqtt.connect(n);
   }
+  mqtt_connect = mqtt.connected();
+  if (mqtt_connect)
+  {
+    mqtt_reconnect_interval = MQTT_RECONNECT_INTERVAL_MS;
+  }
   to_debug(3);
 }
 
@@ -118,6 +141,11 @@ void mqtt_add_out(String txt)
     {
       return;
     }
+  }
+  if (mqtt_count >= COUNT(mqtt_output))
+  {
+    to_debug(2, "MQTT subscription limit reached", String(COUNT(mqtt_output)));
+    return;
   }
   mqtt_output[mqtt_count] = txt;
   if (mqtt_connect && txt.length() > 2)

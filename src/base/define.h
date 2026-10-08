@@ -131,6 +131,11 @@
 #ifndef tryLoad
 #define tryLoad(name, file, json, size)                         \
   DynamicJsonDocument json(size);                               \
+  if (!FileFS.exists(file)) {                                   \
+    to_debug(3, name, file);                                    \
+    to_debug(3, name, "config file does not exist");            \
+    return false;                                               \
+  }                                                             \
   File configFile = FileFS.open(file, "r");                     \
   if (!configFile) {                                            \
     to_debug(3, name, file);                                    \
@@ -189,4 +194,8 @@
   }
 #endif
 
+#if defined(ESP32) && defined(ETHERNET_ONLY)
+#define GetMacAddress() getEthernetMacAddress()
+#else
 #define GetMacAddress() WiFi.macAddress()
+#endif

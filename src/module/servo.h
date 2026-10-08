@@ -1,4 +1,17 @@
-// https://alexgyver.ru/servosmooth/
+
+/**
+ * servo module.  Servo motor output (ServoSmooth).
+ *
+ * https://alexgyver.ru/servosmooth/
+ *
+ * Parameters:
+ *   SERVO_NAME                   — enables this module (required)
+ *
+ * Dependencies: MQTT_CLIENT, UN_
+ *
+ * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
+ */
+
 #include "ServoSmooth.h"
 
 class ServoModel : public BaseModule

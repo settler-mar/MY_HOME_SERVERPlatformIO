@@ -4,6 +4,7 @@ public:
   virtual void loop() {}; // для обычных задач
   virtual void loopFast() {};
   virtual void loopSecond() {};
+  virtual void haDiscovery(bool remove) {};
   virtual boolean sensor() { return false; }; // для сентсоров если не нужна сверх опреративность
   virtual void render() {};                   // только для отрисовки. выполлняется после всех data и loop
   virtual void menuItem(JsonDocument &root)
@@ -100,6 +101,14 @@ void loopSecondModel(BaseModule *model)
   loopSecondModel(model->next());
 }
 
+void haDiscoveryModel(BaseModule *model, bool remove)
+{
+  if (!model)
+    return;
+  model->haDiscovery(remove);
+  haDiscoveryModel(model->next(), remove);
+}
+
 void renderModel(BaseModule *model)
 {
   if (!model)
@@ -168,6 +177,37 @@ String valModelStr(BaseModule *model, bool hasArg = false)
     return out.substring(1, out.length() - 1) + "," + valModelStr(model->next(), hasArg);
   }
   return valModelStr(model->next(), hasArg);
+}
+
+void sendValModelResponse(BaseModule *model, bool hasArg, bool &hasValue)
+{
+  while (model)
+  {
+    if (hasArg && !server.hasArg(model->get_url()))
+    {
+      model = model->next();
+      continue;
+    }
+
+    String out = model->valStr();
+    if (out == "")
+    {
+      DynamicJsonDocument root(3024);
+      model->val(root);
+      serializeJson(root, out);
+      if (out != "" && out != "null")
+        out = out.substring(1, out.length() - 1);
+    }
+
+    if (out != "" && out != "null")
+    {
+      if (hasValue)
+        server.sendContent(",");
+      server.sendContent(out);
+      hasValue = true;
+    }
+    model = model->next();
+  }
 }
 
 String getLocalVal(BaseModule *model, String addr)
