@@ -35,6 +35,37 @@ void MY_485_Model::nt18b07SetBaud(uint32_t baudrate) {
   to_debug(3, "MY_485 serial speed", String(baudrate));
 }
 
+// Приватный хелпер: один путь TX для всех трёх Start* методов. Вызывающий
+// заполняет payload[0..5] (адрес, функция, регистр, значение) — функция
+// дописывает CRC в [6..7], переключает DE_PIN на передачу, шлёт кадр и
+// возвращает линию в приём.
+static inline void nt18b07TxModbusFrame(uint8_t payload[8]) {
+  uint16_t crc = 0xFFFF;
+  for (uint8_t pos = 0; pos < 6; pos++) {
+    crc ^= payload[pos];
+    for (uint8_t bit = 0; bit < 8; bit++)
+      crc = (crc & 1) ? (crc >> 1) ^ 0xA001 : crc >> 1;
+  }
+  payload[6] = crc & 0xFF;
+  payload[7] = crc >> 8;
+
+#ifdef MY_485_DE_PIN
+  digitalWrite(MY_485_DE_PIN, HIGH);
+  delayMicroseconds(100);
+#endif
+  MY_485_SERIAL.write(payload, 8);
+  // Без MY_485_DE_PIN направление переключается автоматически — всё равно ждём
+  // полного выхода кадра из UART, иначе быстрый ответ NT38D01 попадёт в момент,
+  // когда RS-485 передатчик ESP ещё удерживает линию.
+  MY_485_SERIAL.flush();
+#ifdef MY_485_DE_PIN
+  delayMicroseconds(100);
+  digitalWrite(MY_485_DE_PIN, LOW);
+#else
+  delayMicroseconds(100);
+#endif
+}
+
 uint32_t MY_485_Model::nt18b07BaudForAddress(uint8_t address) {
   if (nt18b07_baud_override != 0 && address == nt18b07_request_address) {
     uint32_t baudrate = nt18b07_baud_override;
@@ -50,33 +81,15 @@ uint32_t MY_485_Model::nt18b07BaudForAddress(uint8_t address) {
 }
 
 void MY_485_Model::nt18b07StartRead(uint8_t address, uint8_t first_channel, uint8_t channel_count) {
-  uint32_t baudrate = nt18b07BaudForAddress(address);
+  const uint32_t baudrate = nt18b07BaudForAddress(address);
   nt18b07SetBaud(baudrate);
-  // После смены 9600/4800 выдерживаем Modbus RTU межкадровую паузу (на 4800 бод
-  // 3.5 символа ≈ 8 мс).
+  // Межкадровая пауза Modbus RTU: на 4800 бод 3.5 символа ≈ 8 мс. При
+  // переключении 9600/4800 даём шине устояться.
   if (baudrate == nt38d01ProtocolProfile().baudrate) delay(10);
   while (MY_485_SERIAL.available()) MY_485_SERIAL.read();
 
   uint8_t request[8] = {address, 0x03, 0x00, first_channel, 0x00, channel_count, 0, 0};
-  uint16_t crc = nt18b07Crc(request, 6);
-  request[6] = crc & 0xFF;
-  request[7] = crc >> 8;
-
-#ifdef MY_485_DE_PIN
-  digitalWrite(MY_485_DE_PIN, HIGH);
-  delayMicroseconds(100);
-#endif
-  MY_485_SERIAL.write(request, sizeof(request));
-  // Без MY_485_DE_PIN направление переключается автоматически. Ждём полного
-  // выхода кадра из UART — иначе быстрый ответ NT38D01 попадёт в момент, когда
-  // RS-485 передатчик ESP ещё удерживает линию.
-  MY_485_SERIAL.flush();
-#ifdef MY_485_DE_PIN
-  delayMicroseconds(100);
-  digitalWrite(MY_485_DE_PIN, LOW);
-#else
-  delayMicroseconds(100);
-#endif
+  nt18b07TxModbusFrame(request);
 
   nt18b07_request = NT18B07_REQUEST_TEMPERATURES;
   nt18b07_request_address = address;
@@ -117,22 +130,7 @@ void MY_485_Model::nt18b07StartSetAddress(uint8_t old_address, uint8_t new_addre
   uint8_t request[8] = {old_address, 0x06,
                         (uint8_t)(address_register >> 8), (uint8_t)address_register,
                         0x00, new_address, 0, 0};
-  uint16_t crc = nt18b07Crc(request, 6);
-  request[6] = crc & 0xFF;
-  request[7] = crc >> 8;
-
-#ifdef MY_485_DE_PIN
-  digitalWrite(MY_485_DE_PIN, HIGH);
-  delayMicroseconds(100);
-#endif
-  MY_485_SERIAL.write(request, sizeof(request));
-  MY_485_SERIAL.flush();
-#ifdef MY_485_DE_PIN
-  delayMicroseconds(100);
-  digitalWrite(MY_485_DE_PIN, LOW);
-#else
-  delayMicroseconds(100);
-#endif
+  nt18b07TxModbusFrame(request);
 
   nt18b07_request = NT18B07_REQUEST_SET_ADDRESS;
   nt18b07_request_address = old_address;
@@ -148,27 +146,12 @@ void MY_485_Model::nt18b07StartSetAddress(uint8_t old_address, uint8_t new_addre
 
 void MY_485_Model::nt18b07StartSetBaud(uint8_t address, uint32_t baudrate) {
   // Eletechsup: регистр 0x00FE, 2 = 4800, 3 = 9600.
-  uint8_t baud_value = baudrate == 9600 ? 3 : 2;
+  const uint8_t baud_value = baudrate == 9600 ? 3 : 2;
   nt18b07SetBaud(nt18b07BaudForAddress(address));
   while (MY_485_SERIAL.available()) MY_485_SERIAL.read();
 
   uint8_t request[8] = {address, 0x06, 0x00, 0xFE, 0x00, baud_value, 0, 0};
-  uint16_t crc = nt18b07Crc(request, 6);
-  request[6] = crc & 0xFF;
-  request[7] = crc >> 8;
-
-#ifdef MY_485_DE_PIN
-  digitalWrite(MY_485_DE_PIN, HIGH);
-  delayMicroseconds(100);
-#endif
-  MY_485_SERIAL.write(request, sizeof(request));
-  MY_485_SERIAL.flush();
-#ifdef MY_485_DE_PIN
-  delayMicroseconds(100);
-  digitalWrite(MY_485_DE_PIN, LOW);
-#else
-  delayMicroseconds(100);
-#endif
+  nt18b07TxModbusFrame(request);
 
   nt18b07_request = NT18B07_REQUEST_SET_BAUD;
   nt18b07_request_address = address;
