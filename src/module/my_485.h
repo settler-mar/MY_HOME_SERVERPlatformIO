@@ -19,10 +19,73 @@
 #include <HardwareSerial.h>
 #include <ArduinoJson.h>
 
+#ifndef MY_485_NT18B07_SCAN_LAST_ADDR
+#define MY_485_NT18B07_SCAN_LAST_ADDR 16
+#endif
+#ifndef MY_485_NT18B07_POLL_INTERVAL_MS
+#define MY_485_NT18B07_POLL_INTERVAL_MS 5000UL
+#endif
+#ifndef MY_485_NT18B07_PROBE_INTERVAL_MS
+#define MY_485_NT18B07_PROBE_INTERVAL_MS 30000UL
+#endif
+#ifndef MY_485_NT18B07_RESPONSE_TIMEOUT_MS
+#define MY_485_NT18B07_RESPONSE_TIMEOUT_MS 250UL
+#endif
+#ifndef MY_485_NT18B07_CHANNEL_COUNT
+#define MY_485_NT18B07_CHANNEL_COUNT 7
+#endif
+#ifndef MY_485_NT38D01_PROFILE
+#define MY_485_NT38D01_PROFILE 0
+#endif
+#ifndef MY_485_NT38D01_AUTO_BAUD_UPGRADE
+#define MY_485_NT38D01_AUTO_BAUD_UPGRADE 1
+#endif
+
+// NT38D01 protocol profiles. Keep device-specific differences here so the
+// polling and address-management logic stays shared between revisions.
+struct NT38D01ProtocolProfile {
+  uint32_t baudrate;
+};
+
+static const NT38D01ProtocolProfile NT38D01_PROTOCOL_PROFILES[] = {
+  {4800},
+  {9600}
+};
+static const uint8_t NT38D01_PROTOCOL_PROFILE_COUNT =
+  sizeof(NT38D01_PROTOCOL_PROFILES) / sizeof(NT38D01_PROTOCOL_PROFILES[0]);
+
+static const NT38D01ProtocolProfile& nt38d01ProtocolProfile() {
+  uint8_t profile = MY_485_NT38D01_PROFILE < NT38D01_PROTOCOL_PROFILE_COUNT
+                      ? MY_485_NT38D01_PROFILE : 0;
+  return NT38D01_PROTOCOL_PROFILES[profile];
+}
+
+static uint32_t nt38d01AlternateBaud(uint32_t current_baudrate) {
+  for (uint8_t i = 0; i < NT38D01_PROTOCOL_PROFILE_COUNT; i++) {
+    if (NT38D01_PROTOCOL_PROFILES[i].baudrate != current_baudrate)
+      return NT38D01_PROTOCOL_PROFILES[i].baudrate;
+  }
+  return 0;
+}
+
+// Полный скан пробегает по всем этим скоростям; штатный опрос работает только
+// на MY_485_BAUDRATE и 4800 (для найденных NT38D01).
+static const uint32_t NT18B07_FULL_SCAN_BAUDS[] = {9600, 4800, 19200, 38400, 2400, 1200};
+static const uint8_t NT18B07_FULL_SCAN_BAUD_COUNT =
+  sizeof(NT18B07_FULL_SCAN_BAUDS) / sizeof(NT18B07_FULL_SCAN_BAUDS[0]);
+
 enum RS485DeviceType : uint8_t {
   RS485_DEVICE_AIR_CONTROL = 0,
-  RS485_DEVICE_CURTAIN = 1
+  RS485_DEVICE_CURTAIN = 1,
+  RS485_DEVICE_NT18B07 = 2,
+  RS485_DEVICE_NT38D01 = 3
 };
+
+static const uint8_t RS485_MAX_TEMPERATURE_CHANNELS = 8;
+static const uint8_t NT18B07_CHANNEL_COUNT = MY_485_NT18B07_CHANNEL_COUNT;
+static const uint8_t NT38D01_CHANNEL_COUNT = 1;
+static const uint32_t TEMPERATURE_POLL_INTERVAL_MIN_SECONDS = 1;
+static const uint32_t TEMPERATURE_POLL_INTERVAL_MAX_SECONDS = 3600;
 
 enum RS485CurtainAction : uint8_t {
   RS485_CURTAIN_NONE = 0,
@@ -62,13 +125,37 @@ struct RS485Device {
   uint8_t missed_responses;
   String error;
   unsigned long last_poll;
-  
+  int16_t temperatures[RS485_MAX_TEMPERATURE_CHANNELS];
+  int16_t temperature_corrections[RS485_MAX_TEMPERATURE_CHANNELS];
+  bool temperature_valid[RS485_MAX_TEMPERATURE_CHANNELS];
+  uint8_t temperature_channel_count;
+  uint8_t temperature_enabled_mask;
+  uint32_t temperature_poll_interval_ms;
+  // 0 = not detected yet; temperature modules may use different baudrates
+  // on the same RS-485 bus.
+  uint32_t temperature_baudrate;
+  bool temperature_baud_upgrade_attempted;
+
+  // Авто-калибровка после bind: 0=idle, 1=open-run, 2=close-run.
+  uint8_t calibration_phase;
+  unsigned long calibration_since;
+
   // Указатель на следующее устройство в списке
   RS485Device* next;
-  
+
   RS485Device() : address(0), device_type(RS485_DEVICE_AIR_CONTROL), active(false), last_seen(0),
                   position(-1), target_position(-1), state("unknown"), moving(false), online(false),
-                  missed_responses(0), last_poll(0), next(nullptr) {}
+                  missed_responses(0), last_poll(0), temperature_channel_count(0),
+                  temperature_enabled_mask(0), temperature_poll_interval_ms(5000),
+                  temperature_baudrate(0),
+                  temperature_baud_upgrade_attempted(false),
+                  calibration_phase(0), calibration_since(0), next(nullptr) {
+    for (uint8_t channel = 0; channel < RS485_MAX_TEMPERATURE_CHANNELS; channel++) {
+      temperatures[channel] = INT16_MIN;
+      temperature_corrections[channel] = 0;
+      temperature_valid[channel] = false;
+    }
+  }
 };
 
 struct RS485DiscoveredDevice {
@@ -133,10 +220,39 @@ private:
   bool queueCurtainCommand(uint8_t address, const String& action, int position = -1);
   void processQueuedCommand();
   void pollNextDevice();
+  void startCurtainCalibration(RS485Device* dev);
+  void progressCurtainCalibration(RS485Device* dev);
   
   // Отправка команд
   void sendCommand(uint8_t device_addr, String cmd);
   void sendCommandBroadcast(String cmd);
+
+#ifdef MY_485_NT18B07
+  enum NT18B07Request : uint8_t {
+    NT18B07_REQUEST_NONE = 0,
+    NT18B07_REQUEST_TEMPERATURES,
+    NT18B07_REQUEST_SET_ADDRESS,
+    NT18B07_REQUEST_SET_BAUD
+  };
+  uint16_t nt18b07Crc(const uint8_t* data, uint8_t length);
+  void nt18b07SetBaud(uint32_t baudrate);
+  uint32_t nt18b07BaudForAddress(uint8_t address);
+  bool nt18b07Loop();
+  void nt18b07StartRead(uint8_t address, uint8_t first_channel = 0,
+                        uint8_t channel_count = NT18B07_CHANNEL_COUNT);
+  void nt18b07StartSetAddress(uint8_t old_address, uint8_t new_address,
+                              uint16_t address_register = 0x00FD);
+  void applyAddressChange(uint8_t old_address, uint8_t new_address);
+  void nt18b07StartSetBaud(uint8_t address, uint32_t baudrate);
+  void nt18b07FinishRequest(bool timeout);
+  void nt18b07ScheduleNext();
+  void nt18b07StartFullScan();
+  void nt18b07ProcessTemperatures(uint8_t address);
+  uint8_t nt18b07FirstFreeAddress();
+  RS485Device* nt18b07NextDevice();
+  void publishNT18B07Discovery(RS485Device* dev);
+  void removeNT18B07Discovery(RS485Device* dev);
+#endif
   
   String baseJson = "/pages_base/my_485.json";
   
@@ -173,6 +289,37 @@ private:
   // Статус
   bool active = false;
   String status_message = "Ready";
+
+#ifdef MY_485_NT18B07
+  NT18B07Request nt18b07_request = NT18B07_REQUEST_NONE;
+  uint8_t nt18b07_request_address = 0;
+  uint8_t nt18b07_assigned_address = 0;
+  uint8_t nt18b07_set_address_old = 0;
+  uint8_t nt18b07_set_address_new = 0;
+  uint8_t nt18b07_set_address_verify_tries = 0;
+  uint16_t nt18b07_address_register = 0x00FD;
+  uint32_t nt18b07_assigned_baud = 0;
+  uint8_t nt18b07_pending_address = 0;
+  uint8_t nt18b07_response[21] = {};
+  uint8_t nt18b07_response_length = 0;
+  uint8_t nt18b07_expected_length = 0;
+  uint8_t nt18b07_first_channel = 0;
+  uint8_t nt18b07_channel_count = NT18B07_CHANNEL_COUNT;
+  uint16_t nt18b07_scan_address = 2;
+  uint8_t nt18b07_poll_address = 0;
+  bool nt18b07_boot_scan = true;
+  bool nt18b07_full_scan = false;
+  uint8_t nt18b07_scan_baud_phase = 0;
+  bool nt18b07_factory_address_mode = false;
+  bool nt18b07_address_register_retry = false;
+  bool nt18b07_baud_retry = false;
+  uint32_t nt18b07_baud_override = 0;
+  uint32_t nt18b07_current_baud = 0;
+  unsigned long nt18b07_request_started = 0;
+  unsigned long nt18b07_next_request = 0;
+  unsigned long nt18b07_next_poll = 0;
+  unsigned long nt18b07_next_factory_probe = 0;
+#endif
 };
 
 MY_485_Model::MY_485_Model() {
@@ -200,12 +347,50 @@ boolean MY_485_Model::configJson() {
 
   {
     tryLoad("MY_485 device page", "/pages_base/my_485_device.json", detailJson, 4096);
-    detailJson["title"] = "MY_485 Device";
+    detailJson["title"] = "NT18B07 temperature module";
     detailJson["url"] = "/" + url + "_device";
 
     File detailFile = FileFS.open("/pages/" + url + "_device.json", "w");
     if (!detailFile) {
       to_debug(3, "Failed to open MY_485 device JSON file for writing");
+      return false;
+    }
+    serializeJson(detailJson, detailFile);
+    detailFile.close();
+  }
+  {
+    tryLoad("MY_485 NT38D01 page", "/pages_base/my_485_nt38d01.json", detailJson, 4096);
+    detailJson["title"] = "NT38D01 temperature module";
+    detailJson["url"] = "/" + url + "_nt38d01";
+    File detailFile = FileFS.open("/pages/" + url + "_nt38d01.json", "w");
+    if (!detailFile) {
+      to_debug(3, "Failed to open MY_485 NT38D01 JSON file for writing");
+      return false;
+    }
+    serializeJson(detailJson, detailFile);
+    detailFile.close();
+  }
+  {
+    tryLoad("MY_485 curtain page", "/pages_base/my_485_curtain.json", detailJson, 4096);
+    detailJson["title"] = "RS-485 curtain";
+    detailJson["url"] = "/" + url + "_curtain";
+
+    File detailFile = FileFS.open("/pages/" + url + "_curtain.json", "w");
+    if (!detailFile) {
+      to_debug(3, "Failed to open MY_485 curtain JSON file for writing");
+      return false;
+    }
+    serializeJson(detailJson, detailFile);
+    detailFile.close();
+  }
+  {
+    tryLoad("MY_485 air control page", "/pages_base/my_485_air_control.json", detailJson, 4096);
+    detailJson["title"] = "RS-485 air control";
+    detailJson["url"] = "/" + url + "_air_control";
+
+    File detailFile = FileFS.open("/pages/" + url + "_air_control.json", "w");
+    if (!detailFile) {
+      to_debug(3, "Failed to open MY_485 air control JSON file for writing");
       return false;
     }
     serializeJson(detailJson, detailFile);
@@ -233,7 +418,7 @@ boolean MY_485_Model::load() {
       int addr_value = device_json["address"] | 0;
       int type_value = device_json["device_type"] | -1;
       if (addr_value < 1 || addr_value > 254 ||
-          type_value < RS485_DEVICE_AIR_CONTROL || type_value > RS485_DEVICE_CURTAIN) {
+          type_value < RS485_DEVICE_AIR_CONTROL || type_value > RS485_DEVICE_NT38D01) {
         to_debug(2, "MY_485: Invalid device in config", String(addr_value));
         continue;
       }
@@ -253,6 +438,22 @@ boolean MY_485_Model::load() {
         dev->uid = device_json["uid"].as<String>();
         dev->firmware = device_json["firmware"].as<String>();
         dev->active = device_json["active"] | false;
+        if (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01) {
+          uint8_t available_mask = (1U << dev->temperature_channel_count) - 1;
+          dev->temperature_enabled_mask = (device_json["channel_mask"] | dev->temperature_enabled_mask) & available_mask;
+          if (dev->temperature_enabled_mask == 0)
+            dev->temperature_enabled_mask = 1;
+          uint32_t poll_seconds = device_json["poll_interval"] | 5;
+          if (poll_seconds < TEMPERATURE_POLL_INTERVAL_MIN_SECONDS ||
+              poll_seconds > TEMPERATURE_POLL_INTERVAL_MAX_SECONDS)
+            poll_seconds = 5;
+          dev->temperature_poll_interval_ms = poll_seconds * 1000UL;
+          uint32_t saved_baudrate = device_json["baudrate"] | 0UL;
+          dev->temperature_baudrate = (saved_baudrate == 4800 || saved_baudrate == 9600) ? saved_baudrate : 0;
+          JsonArray corrections = device_json["temperature_corrections"];
+          for (uint8_t channel = 0; channel < dev->temperature_channel_count; channel++)
+            dev->temperature_corrections[channel] = corrections[channel] | 0;
+        }
       }
     }
   }
@@ -280,6 +481,15 @@ bool MY_485_Model::save() {
     dev_obj["firmware"] = dev->firmware;
     dev_obj["mqtt_prefix"] = dev->mqtt_prefix;
     dev_obj["active"] = dev->active;
+    if (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01) {
+      dev_obj["channel_mask"] = dev->temperature_enabled_mask;
+      dev_obj["poll_interval"] = dev->temperature_poll_interval_ms / 1000UL;
+      if (dev->temperature_baudrate != 0)
+        dev_obj["baudrate"] = dev->temperature_baudrate;
+      JsonArray corrections = dev_obj.createNestedArray("temperature_corrections");
+      for (uint8_t channel = 0; channel < dev->temperature_channel_count; channel++)
+        corrections.add(dev->temperature_corrections[channel]);
+    }
     dev = dev->next;
   }
   
@@ -317,7 +527,7 @@ bool MY_485_Model::saveDevicesFromHttp() {
     int type_value = i < type_count ? StringToInt(types[i]) : RS485_DEVICE_AIR_CONTROL;
     if (addresses[i].length() == 0)
       continue;
-    if (address_value < 1 || address_value > 254 || type_value < 0 || type_value > 1)
+    if (address_value < 1 || address_value > 254 || type_value < 0 || type_value > RS485_DEVICE_NT38D01)
       return false;
 
     uint8_t address = (uint8_t)address_value;
@@ -353,7 +563,17 @@ bool MY_485_Model::saveDevicesFromHttp() {
       removeCurtainDiscovery(dev);
     if (dev->device_type == RS485_DEVICE_AIR_CONTROL && type_value != RS485_DEVICE_AIR_CONTROL)
       removeAirControlDiscovery(dev);
+#ifdef MY_485_NT18B07
+    if ((dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01) &&
+        type_value != RS485_DEVICE_NT18B07 && type_value != RS485_DEVICE_NT38D01)
+      removeNT18B07Discovery(dev);
+#endif
     dev->device_type = (uint8_t)type_value;
+    if (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01) {
+      dev->temperature_channel_count = dev->device_type == RS485_DEVICE_NT38D01 ? NT38D01_CHANNEL_COUNT : NT18B07_CHANNEL_COUNT;
+      dev->temperature_enabled_mask &= (1U << dev->temperature_channel_count) - 1;
+      if (dev->temperature_enabled_mask == 0) dev->temperature_enabled_mask = 1;
+    }
     if (i < name_count && names[i].length() > 0)
       dev->name = names[i];
     if (i < prefix_count && prefixes[i].length() > 0)
@@ -361,6 +581,10 @@ bool MY_485_Model::saveDevicesFromHttp() {
     if (dev->device_type == RS485_DEVICE_CURTAIN) {
       subscribeCurtainCommands(dev);
       publishCurtainDiscovery(dev);
+    } else if (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01) {
+#ifdef MY_485_NT18B07
+      publishNT18B07Discovery(dev);
+#endif
     } else if (dev->device_type == RS485_DEVICE_AIR_CONTROL) {
       publishAirControlDiscovery(dev);
     }
@@ -387,16 +611,31 @@ void MY_485_Model::init() {
 #ifdef MY_485_SERIAL
   input_buffer.reserve(192);
   // Инициализация Serial порта из дефайна
+#ifdef MY_485_NT18B07
+  // Start with the selected NT38D01 profile; requests switch the port
+  // between the selected NT38D01 speed and the regular bus speed.
+#if defined(MY_485_RX_PIN) && defined(MY_485_TX_PIN)
+  MY_485_SERIAL.begin(nt38d01ProtocolProfile().baudrate, SERIAL_8N1, MY_485_RX_PIN, MY_485_TX_PIN);
+#else
+  MY_485_SERIAL.begin(nt38d01ProtocolProfile().baudrate, SERIAL_8N1);
+#endif
+  nt18b07_current_baud = nt38d01ProtocolProfile().baudrate;
+#else
 #if defined(MY_485_RX_PIN) && defined(MY_485_TX_PIN)
   MY_485_SERIAL.begin(MY_485_BAUDRATE, SERIAL_8N1, MY_485_RX_PIN, MY_485_TX_PIN);
 #else
   MY_485_SERIAL.begin(MY_485_BAUDRATE, SERIAL_8N1);
+#endif
 #endif
 #ifdef MY_485_DE_PIN
   pinMode(MY_485_DE_PIN, OUTPUT);
   digitalWrite(MY_485_DE_PIN, LOW);
 #endif
   active = true;
+#ifdef MY_485_NT18B07
+  // Даём RS-485-трансиверу и подключённым модулям стабилизироваться после старта.
+  nt18b07_next_request = millis() + 5000;
+#endif
   
   if (active) {
     to_debug(2, "MY_485 initialized on MY_485_SERIAL at", String(MY_485_BAUDRATE));
@@ -423,7 +662,7 @@ RS485Device* MY_485_Model::findDevice(uint8_t address) {
 }
 
 RS485Device* MY_485_Model::addDevice(uint8_t address, uint8_t type, String name) {
-  if (address == 0 || address == 255 || type > RS485_DEVICE_CURTAIN ||
+  if (address == 0 || address == 255 || type > RS485_DEVICE_NT38D01 ||
       device_count >= MAX_CONFIG_DEVICES) {
     return nullptr;
   }
@@ -440,6 +679,17 @@ RS485Device* MY_485_Model::addDevice(uint8_t address, uint8_t type, String name)
   new_dev->last_seen = millis();
   if (type == RS485_DEVICE_CURTAIN) {
     new_dev->mqtt_prefix = "myhome/rs485/curtain/" + String(address);
+  } else if (type == RS485_DEVICE_NT18B07 || type == RS485_DEVICE_NT38D01) {
+    new_dev->mqtt_prefix = "my_home/heating/nt18b07/" + String(address);
+    new_dev->temperature_channel_count = type == RS485_DEVICE_NT38D01 ? NT38D01_CHANNEL_COUNT : NT18B07_CHANNEL_COUNT;
+    // Conservative default: only CH1 is read until the installer enables connected sensors.
+    new_dev->temperature_enabled_mask = 1;
+    new_dev->temperature_poll_interval_ms = MY_485_NT18B07_POLL_INTERVAL_MS;
+    // Если шина сконфигурирована на 4800/9600 — сразу используем её для нового
+    // NT38D01, иначе остаётся авто-подбор через alternate_baud/upgrade.
+    if (type == RS485_DEVICE_NT38D01 &&
+        (MY_485_BAUDRATE == 4800 || MY_485_BAUDRATE == 9600))
+      new_dev->temperature_baudrate = MY_485_BAUDRATE;
   } else {
     new_dev->mqtt_prefix = "air_control/" + String(address);
   }
@@ -452,6 +702,10 @@ RS485Device* MY_485_Model::addDevice(uint8_t address, uint8_t type, String name)
   subscribeCurtainCommands(new_dev);
   if (type == RS485_DEVICE_CURTAIN) {
     publishCurtainDiscovery(new_dev);
+  } else if (type == RS485_DEVICE_NT18B07 || type == RS485_DEVICE_NT38D01) {
+#ifdef MY_485_NT18B07
+    publishNT18B07Discovery(new_dev);
+#endif
   } else if (type == RS485_DEVICE_AIR_CONTROL) {
     publishAirControlDiscovery(new_dev);
   }
@@ -468,6 +722,9 @@ void MY_485_Model::removeDevice(uint8_t address) {
     if (dev->address == address) {
       removeCurtainDiscovery(dev);
       removeAirControlDiscovery(dev);
+#ifdef MY_485_NT18B07
+      removeNT18B07Discovery(dev);
+#endif
       if (pending_address == address) {
         pending_address = 0;
       }
@@ -545,7 +802,8 @@ bool MY_485_Model::validUid(const String& uid) {
   if (uid.length() == 0 || uid.length() > 32) return false;
   for (int i = 0; i < uid.length(); i++) {
     char c = uid[i];
-    if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-')) {
+    if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+          (c >= '0' && c <= '9') || c == '_' || c == '-')) {
       return false;
     }
   }
@@ -611,9 +869,19 @@ void MY_485_Model::handleBindResponse(const String& response, uint8_t response_a
     if (dev) {
       dev->uid = uid;
       dev->firmware = firmware;
+      // Автоматически выходим из Waiting — иначе очередь команд (калибровка)
+      // не будет обрабатываться, pollNextDevice в mode==1 не вызывается.
+      mode = 0;
+      pending_address = 0;
+      command_queue_head = 0;
+      command_queue_tail = 0;
+      command_queue_count = 0;
       save();
       publishCurtainDiscovery(dev);
       status_message = "RS-485 device bound to address " + String(id);
+      if (type == RS485_DEVICE_CURTAIN) {
+        startCurtainCalibration(dev);
+      }
     }
     for (uint8_t i = 0; i < discovered_count; i++) {
       if (discovered_devices[i].uid == uid) {
@@ -648,6 +916,13 @@ bool MY_485_Model::assignDiscoveredDevice(const String& uid) {
   pending_bind_uid = uid;
   pending_bind_address = free_addr;
   pending_bind_since = millis();
+  // Пробуждаем bindMode у slave на случай, если его локальный 60-с таймер уже
+  // истёк: мастер отправляет BIND_START, затем ждёт слэйву успеть принять
+  // кадр и войти в режим привязки, и уже после — SET_ID с UID-фильтром.
+  sendCommandBroadcast("BIND_START");
+  // slave успевает ответить на 1-2 команды из очереди (возможный хвост GET_ID
+  // + сам BIND_START). Ждём пока шина освободится, чтобы SET_ID шёл в чистую.
+  delay(300);
   sendCommandBroadcast("SET_ID " + String(free_addr) + " UID=" + uid);
   status_message = "Assigning RS-485 address " + String(free_addr);
   return true;
@@ -680,6 +955,475 @@ void MY_485_Model::sendCommandBroadcast(String cmd) {
   // Отправка команды на адрес 0 (broadcast)
   sendCommand(0, cmd);
 }
+
+#ifdef MY_485_NT18B07
+uint16_t MY_485_Model::nt18b07Crc(const uint8_t* data, uint8_t length) {
+  uint16_t crc = 0xFFFF;
+  for (uint8_t pos = 0; pos < length; pos++) {
+    crc ^= data[pos];
+    for (uint8_t bit = 0; bit < 8; bit++)
+      crc = (crc & 1) ? (crc >> 1) ^ 0xA001 : crc >> 1;
+  }
+  return crc;
+}
+
+void MY_485_Model::nt18b07SetBaud(uint32_t baudrate) {
+  if (nt18b07_current_baud == baudrate) return;
+  while (MY_485_SERIAL.available()) MY_485_SERIAL.read();
+  MY_485_SERIAL.end();
+#if defined(MY_485_RX_PIN) && defined(MY_485_TX_PIN)
+  MY_485_SERIAL.begin(baudrate, SERIAL_8N1, MY_485_RX_PIN, MY_485_TX_PIN);
+#else
+  MY_485_SERIAL.begin(baudrate, SERIAL_8N1);
+#endif
+  nt18b07_current_baud = baudrate;
+  delay(2);
+  to_debug(3, "MY_485 serial speed", String(baudrate));
+}
+
+uint32_t MY_485_Model::nt18b07BaudForAddress(uint8_t address) {
+  if (nt18b07_baud_override != 0 && address == nt18b07_request_address) {
+    uint32_t baudrate = nt18b07_baud_override;
+    nt18b07_baud_override = 0;
+    return baudrate;
+  }
+  RS485Device* dev = findDevice(address);
+  if (dev && dev->device_type == RS485_DEVICE_NT38D01)
+    return dev->temperature_baudrate != 0 ? dev->temperature_baudrate : nt38d01ProtocolProfile().baudrate;
+  if (nt18b07_full_scan && nt18b07_scan_baud_phase < NT18B07_FULL_SCAN_BAUD_COUNT)
+    return NT18B07_FULL_SCAN_BAUDS[nt18b07_scan_baud_phase];
+  return MY_485_BAUDRATE;
+}
+
+void MY_485_Model::nt18b07StartRead(uint8_t address, uint8_t first_channel, uint8_t channel_count) {
+  uint32_t baudrate = nt18b07BaudForAddress(address);
+  nt18b07SetBaud(baudrate);
+  // После смены 9600/4800 выдерживаем Modbus RTU межкадровую паузу.
+  // На 4800 бод 3.5 символа занимают примерно 8 мс.
+  if (baudrate == nt38d01ProtocolProfile().baudrate)
+    delay(10);
+  while (MY_485_SERIAL.available()) MY_485_SERIAL.read();
+  uint8_t request[] = {address, 0x03, 0x00, first_channel, 0x00, channel_count, 0x00, 0x00};
+  uint16_t crc = nt18b07Crc(request, 6);
+  request[6] = crc & 0xFF;
+  request[7] = crc >> 8;
+#ifdef MY_485_DE_PIN
+  digitalWrite(MY_485_DE_PIN, HIGH);
+  delayMicroseconds(100);
+#endif
+  MY_485_SERIAL.write(request, sizeof(request));
+  // Без MY_485_DE_PIN направление переключается автоматически. Ждём
+  // полного выхода кадра из UART, иначе быстрый ответ NT38D01 может попасть
+  // в момент, когда RS-485 передатчик ESP ещё удерживает линию.
+  MY_485_SERIAL.flush();
+#ifdef MY_485_DE_PIN
+  delayMicroseconds(100);
+  digitalWrite(MY_485_DE_PIN, LOW);
+#else
+  delayMicroseconds(100);
+#endif
+  nt18b07_request = NT18B07_REQUEST_TEMPERATURES;
+  nt18b07_request_address = address;
+  nt18b07_first_channel = first_channel;
+  nt18b07_channel_count = channel_count;
+  nt18b07_response_length = 0;
+  nt18b07_expected_length = 5 + channel_count * 2;
+  nt18b07_request_started = millis();
+}
+
+void MY_485_Model::applyAddressChange(uint8_t old_address, uint8_t new_address) {
+  RS485Device* dev = findDevice(old_address);
+  RS485Device* stale = findDevice(new_address);
+  if (stale && stale != dev) {
+    removeDevice(new_address);
+    stale = nullptr;
+  }
+  if (dev) {
+    removeNT18B07Discovery(dev);
+    dev->address = new_address;
+    if (dev->mqtt_prefix == "my_home/heating/nt18b07/" + String(old_address))
+      dev->mqtt_prefix = "my_home/heating/nt18b07/" + String(new_address);
+    dev->last_seen = millis();
+    dev->online = false;
+    dev->missed_responses = 0;
+    publishNT18B07Discovery(dev);
+  } else {
+    dev = addDevice(new_address, RS485_DEVICE_NT18B07,
+                    "NT18B07 " + String(new_address));
+  }
+  if (dev) save();
+}
+
+void MY_485_Model::nt18b07StartSetAddress(uint8_t old_address, uint8_t new_address,
+                                          uint16_t address_register) {
+  nt18b07SetBaud(nt18b07BaudForAddress(old_address));
+  while (MY_485_SERIAL.available()) MY_485_SERIAL.read();
+  uint8_t request[] = {old_address, 0x06, (uint8_t)(address_register >> 8),
+                       (uint8_t)address_register, 0x00, new_address, 0x00, 0x00};
+  uint16_t crc = nt18b07Crc(request, 6);
+  request[6] = crc & 0xFF;
+  request[7] = crc >> 8;
+#ifdef MY_485_DE_PIN
+  digitalWrite(MY_485_DE_PIN, HIGH);
+  delayMicroseconds(100);
+#endif
+  MY_485_SERIAL.write(request, sizeof(request));
+  MY_485_SERIAL.flush();
+#ifdef MY_485_DE_PIN
+  delayMicroseconds(100);
+  digitalWrite(MY_485_DE_PIN, LOW);
+#else
+  delayMicroseconds(100);
+#endif
+  nt18b07_request = NT18B07_REQUEST_SET_ADDRESS;
+  nt18b07_request_address = old_address;
+  nt18b07_assigned_address = new_address;
+  nt18b07_set_address_old = old_address;
+  nt18b07_set_address_new = new_address;
+  nt18b07_set_address_verify_tries = 3;
+  nt18b07_address_register = address_register;
+  nt18b07_response_length = 0;
+  nt18b07_expected_length = 8;
+  nt18b07_request_started = millis();
+}
+
+void MY_485_Model::nt18b07StartSetBaud(uint8_t address, uint32_t baudrate) {
+  // Eletechsup uses register 0x00FE: 2 = 4800, 3 = 9600.
+  uint8_t baud_value = baudrate == 9600 ? 3 : 2;
+  nt18b07SetBaud(nt18b07BaudForAddress(address));
+  while (MY_485_SERIAL.available()) MY_485_SERIAL.read();
+  uint8_t request[] = {address, 0x06, 0x00, 0xFE, 0x00, baud_value, 0x00, 0x00};
+  uint16_t crc = nt18b07Crc(request, 6);
+  request[6] = crc & 0xFF;
+  request[7] = crc >> 8;
+#ifdef MY_485_DE_PIN
+  digitalWrite(MY_485_DE_PIN, HIGH);
+  delayMicroseconds(100);
+#endif
+  MY_485_SERIAL.write(request, sizeof(request));
+  MY_485_SERIAL.flush();
+#ifdef MY_485_DE_PIN
+  delayMicroseconds(100);
+  digitalWrite(MY_485_DE_PIN, LOW);
+#else
+  delayMicroseconds(100);
+#endif
+  nt18b07_request = NT18B07_REQUEST_SET_BAUD;
+  nt18b07_request_address = address;
+  nt18b07_assigned_baud = baudrate;
+  nt18b07_response_length = 0;
+  nt18b07_expected_length = 8;
+  nt18b07_request_started = millis();
+}
+
+uint8_t MY_485_Model::nt18b07FirstFreeAddress() {
+  for (uint16_t address = 2; address <= 247; address++)
+    if (!findDevice((uint8_t)address)) return (uint8_t)address;
+  return 0;
+}
+
+RS485Device* MY_485_Model::nt18b07NextDevice() {
+  RS485Device* selected = nullptr;
+  unsigned long selected_overdue = 0;
+  unsigned long now = millis();
+  for (RS485Device* dev = devices; dev; dev = dev->next) {
+    if (!dev->active || (dev->device_type != RS485_DEVICE_NT18B07 && dev->device_type != RS485_DEVICE_NT38D01)) continue;
+    unsigned long elapsed = now - dev->last_poll;
+    if (elapsed < dev->temperature_poll_interval_ms) continue;
+    unsigned long overdue = elapsed - dev->temperature_poll_interval_ms;
+    if (!selected || overdue > selected_overdue) {
+      selected = dev;
+      selected_overdue = overdue;
+    }
+  }
+  return selected;
+}
+
+void MY_485_Model::nt18b07ProcessTemperatures(uint8_t address) {
+  if (nt18b07_response[1] != 0x03 || nt18b07_response[2] != nt18b07_channel_count * 2) return;
+  RS485Device* existing_device = findDevice(address);
+  bool configured_nt38 = existing_device && existing_device->device_type == RS485_DEVICE_NT38D01;
+  bool scan_nt38_baud = nt18b07_full_scan && nt18b07_current_baud != MY_485_BAUDRATE;
+  if (address == 1 && nt18b07_factory_address_mode && !configured_nt38 &&
+      !scan_nt38_baud) {
+    uint8_t target = nt18b07FirstFreeAddress();
+    if (target) {
+      nt18b07_pending_address = target;
+      to_debug(2, "MY_485 NT18B07 assigning address", String(target));
+    }
+    return;
+  }
+
+  RS485Device* dev = existing_device;
+  if (!dev) {
+    uint8_t detected_type = scan_nt38_baud ?
+                            RS485_DEVICE_NT38D01 : RS485_DEVICE_NT18B07;
+    dev = addDevice(address, detected_type,
+                    (detected_type == RS485_DEVICE_NT38D01 ? "NT38D01 " : "NT18B07 ") + String(address));
+    if (!dev) return;
+    save();
+  }
+  if (dev->device_type != RS485_DEVICE_NT18B07 && dev->device_type != RS485_DEVICE_NT38D01) return;
+  // Устройство, найденное сканером, должно сразу войти в циклический опрос.
+  // Вручную отключать NT18B0x через UI пока нельзя, поэтому не оставляем
+  // автоматически добавленный адрес в состоянии active=false.
+  dev->active = true;
+  // Для ранее найденной записи с пустой конфигурацией включаем первый канал.
+  // Это не меняет настройки уже настроенных датчиков.
+  if (dev->temperature_enabled_mask == 0) dev->temperature_enabled_mask = 1;
+  dev->last_seen = millis();
+  dev->missed_responses = 0;
+  if (!dev->online) {
+    dev->online = true;
+    ModelSetLocalStart(url + ".dev" + String(address) + ".online", 255);
+  }
+
+  for (uint8_t item = 0; item < nt18b07_channel_count; item++) {
+    uint8_t channel = nt18b07_first_channel + item;
+    if (channel >= dev->temperature_channel_count) break;
+    uint8_t pos = 3 + item * 2;
+    int16_t raw = (int16_t)(((uint16_t)nt18b07_response[pos] << 8) | nt18b07_response[pos + 1]);
+    bool channel_valid = raw != (int16_t)0xF555;
+    bool changed = dev->temperature_valid[channel] != channel_valid || dev->temperatures[channel] != raw;
+    dev->temperature_valid[channel] = channel_valid;
+    dev->temperatures[channel] = raw;
+    if (!(dev->temperature_enabled_mask & (1U << channel)) || !channel_valid || !changed) continue;
+    String value = String((raw + dev->temperature_corrections[channel]) / 10.0f, 1);
+    String local_addr = url + ".dev" + String(address) + ".temperature" + String(channel + 1);
+    ModelSetLocalStart(local_addr, value);
+    pub_value("m" + dev->mqtt_prefix + "/temperature/" + String(channel + 1), value);
+  }
+}
+
+void MY_485_Model::nt18b07FinishRequest(bool timeout) {
+  NT18B07Request completed = nt18b07_request;
+  uint8_t completed_address = nt18b07_request_address;
+  bool valid_frame = !timeout && nt18b07_response_length == nt18b07_expected_length &&
+                     nt18b07_response[0] == completed_address;
+  if (valid_frame) {
+    uint16_t received = nt18b07_response[nt18b07_expected_length - 2] |
+                        ((uint16_t)nt18b07_response[nt18b07_expected_length - 1] << 8);
+    valid_frame = nt18b07Crc(nt18b07_response, nt18b07_expected_length - 2) == received;
+  }
+  nt18b07_request = NT18B07_REQUEST_NONE;
+  nt18b07_next_request = millis() + 25;
+
+  if (completed == NT18B07_REQUEST_TEMPERATURES) {
+    if (nt18b07_set_address_verify_tries > 0 &&
+        completed_address == nt18b07_set_address_new &&
+        nt18b07_set_address_new != 0) {
+      if (valid_frame) {
+        applyAddressChange(nt18b07_set_address_old, nt18b07_set_address_new);
+        nt18b07_set_address_verify_tries = 0;
+        nt18b07_next_factory_probe = millis() + MY_485_NT18B07_PROBE_INTERVAL_MS;
+        to_debug(2, "MY_485 NT18B07 address assigned (verified)",
+                 String(nt18b07_set_address_new));
+        return;
+      }
+      if (--nt18b07_set_address_verify_tries > 0) {
+        nt18b07StartRead(nt18b07_set_address_new, 0, 1);
+        return;
+      }
+      to_debug(2, "MY_485 NT18B07 address change failed", "verify timeout");
+      nt18b07_set_address_new = 0;
+      nt18b07_set_address_old = 0;
+      return;
+    }
+    RS485Device* dev = findDevice(completed_address);
+    if (valid_frame) {
+      if (dev && dev->device_type == RS485_DEVICE_NT38D01 &&
+          dev->temperature_baudrate != nt18b07_current_baud) {
+        dev->temperature_baudrate = nt18b07_current_baud;
+        save();
+      }
+      nt18b07_baud_retry = false;
+      nt18b07ProcessTemperatures(completed_address);
+#if MY_485_NT38D01_AUTO_BAUD_UPGRADE
+      if (dev && dev->device_type == RS485_DEVICE_NT38D01 &&
+          nt18b07_current_baud == 4800 &&
+          !dev->temperature_baud_upgrade_attempted) {
+        dev->temperature_baud_upgrade_attempted = true;
+        nt18b07StartSetBaud(completed_address, 9600);
+        to_debug(2, "MY_485 NT38D01 trying baud upgrade", "4800->9600");
+      }
+#endif
+    } else if (!nt18b07_boot_scan && dev && dev->device_type == RS485_DEVICE_NT38D01 &&
+               !nt18b07_baud_retry) {
+      uint32_t alternate_baud = nt38d01AlternateBaud(nt18b07_current_baud);
+      if (alternate_baud != nt18b07_current_baud) {
+        nt18b07_baud_retry = true;
+        nt18b07_baud_override = alternate_baud;
+        nt18b07StartRead(completed_address, nt18b07_first_channel, nt18b07_channel_count);
+        return;
+      }
+    } else if (!nt18b07_boot_scan && dev &&
+               (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01)) {
+      if (dev->missed_responses < 255) dev->missed_responses++;
+      if (dev->missed_responses >= 3 && dev->online) {
+        dev->online = false;
+        ModelSetLocalStart(url + ".dev" + String(dev->address) + ".online", 0);
+      }
+    }
+    return;
+  }
+
+  if (completed == NT18B07_REQUEST_SET_BAUD) {
+    if (valid_frame && nt18b07_response[1] == 0x06 &&
+        nt18b07_response[2] == 0x00 && nt18b07_response[3] == 0xFE &&
+        nt18b07_response[5] == 0x03) {
+      RS485Device* dev = findDevice(completed_address);
+      if (dev) {
+        dev->temperature_baudrate = nt18b07_assigned_baud;
+        save();
+      }
+      nt18b07SetBaud(nt18b07_assigned_baud);
+      to_debug(2, "MY_485 NT38D01 baud upgraded", String(nt18b07_assigned_baud));
+    } else {
+      to_debug(2, "MY_485 NT38D01 baud upgrade failed", "keeping 4800");
+    }
+    return;
+  }
+
+  if (completed == NT18B07_REQUEST_SET_ADDRESS && valid_frame &&
+      nt18b07_response[1] == 0x06 &&
+      nt18b07_response[2] == (uint8_t)(nt18b07_address_register >> 8) &&
+      nt18b07_response[3] == (uint8_t)nt18b07_address_register &&
+      nt18b07_response[5] == nt18b07_assigned_address) {
+    applyAddressChange(completed_address, nt18b07_assigned_address);
+    nt18b07_address_register_retry = false;
+    nt18b07_set_address_verify_tries = 0;
+    nt18b07_next_factory_probe = millis() + MY_485_NT18B07_PROBE_INTERVAL_MS;
+    to_debug(2, "MY_485 NT18B07 address assigned", String(nt18b07_assigned_address));
+  } else if (completed == NT18B07_REQUEST_SET_ADDRESS) {
+    // Некоторые NT38D01 не возвращают эхо на запись 0x00FD, либо кадр теряется
+    // в UART. Проверим фактическое состояние устройства по новому адресу.
+    nt18b07_address_register_retry = false;
+    to_debug(2, "MY_485 NT18B07 address change pending verify",
+             "len=" + String(nt18b07_response_length));
+    if (nt18b07_set_address_verify_tries > 0 && nt18b07_set_address_new > 0) {
+      nt18b07StartRead(nt18b07_set_address_new, 0, 1);
+      return;
+    }
+  }
+}
+
+void MY_485_Model::nt18b07StartFullScan() {
+  if (nt18b07_request != NT18B07_REQUEST_NONE) {
+    nt18b07_request = NT18B07_REQUEST_NONE;
+    nt18b07_response_length = 0;
+  }
+  nt18b07_pending_address = 0;
+  nt18b07_scan_address = 1;
+  nt18b07_boot_scan = true;
+  nt18b07_full_scan = true;
+  nt18b07_scan_baud_phase = 0;
+  nt18b07_next_request = millis();
+  nt18b07_next_factory_probe = 0;
+  pending_address = 0;
+  mode = 0;
+  status_message = "Full RS-485 scan started (addresses 1-254)";
+}
+
+void MY_485_Model::nt18b07ScheduleNext() {
+  if (nt18b07_pending_address) {
+    uint8_t target = nt18b07_pending_address;
+    nt18b07_pending_address = 0;
+    nt18b07StartSetAddress(1, target);
+    return;
+  }
+  if (nt18b07_boot_scan) {
+    uint16_t scan_last_address = nt18b07_full_scan ? 254 : MY_485_NT18B07_SCAN_LAST_ADDR;
+    while (nt18b07_scan_address <= scan_last_address) {
+      uint8_t address = (uint8_t)nt18b07_scan_address++;
+      RS485Device* known = findDevice(address);
+      if (nt18b07_full_scan || !known || known->device_type == RS485_DEVICE_NT18B07 ||
+          known->device_type == RS485_DEVICE_NT38D01) {
+        bool scan_phase_nt38 = nt18b07_full_scan &&
+                               (nt18b07_scan_baud_phase > 0 ||
+                                NT18B07_FULL_SCAN_BAUDS[0] != MY_485_BAUDRATE);
+        uint8_t scan_channels = scan_phase_nt38 ? 1 :
+                                 (known && known->device_type == RS485_DEVICE_NT38D01 ? 1 : NT18B07_CHANNEL_COUNT);
+        nt18b07StartRead(address, 0, scan_channels);
+        return;
+      }
+    }
+    nt18b07_boot_scan = false;
+    if (nt18b07_full_scan) {
+      if (nt18b07_scan_baud_phase + 1 < NT18B07_FULL_SCAN_BAUD_COUNT) {
+        // Пройти все скорости из NT18B07_FULL_SCAN_BAUDS по очереди.
+        nt18b07_scan_baud_phase++;
+        nt18b07_scan_address = 1;
+        nt18b07_boot_scan = true;
+        nt18b07_next_request = millis();
+        return;
+      }
+      nt18b07_full_scan = false;
+      String bauds = "";
+      for (uint8_t i = 0; i < NT18B07_FULL_SCAN_BAUD_COUNT; i++) {
+        if (i) bauds += "/";
+        bauds += String(NT18B07_FULL_SCAN_BAUDS[i]);
+      }
+      status_message = "Full RS-485 scan complete (" + bauds + ")";
+      save();
+    }
+    nt18b07_next_factory_probe = millis();
+  }
+  if ((int32_t)(millis() - nt18b07_next_factory_probe) >= 0 && !findDevice(1)) {
+    nt18b07_next_factory_probe = millis() + MY_485_NT18B07_PROBE_INTERVAL_MS;
+    nt18b07StartRead(1);
+    return;
+  }
+  RS485Device* dev = nt18b07NextDevice();
+  if (!dev) {
+    nt18b07_next_request = millis() + 250;
+    return;
+  }
+  uint8_t first_channel = 0;
+  while (first_channel < dev->temperature_channel_count &&
+         !(dev->temperature_enabled_mask & (1U << first_channel)))
+    first_channel++;
+  uint8_t last_channel = dev->temperature_channel_count - 1;
+  while (last_channel > first_channel && !(dev->temperature_enabled_mask & (1U << last_channel)))
+    last_channel--;
+  dev->last_poll = millis();
+  nt18b07StartRead(dev->address, first_channel, last_channel - first_channel + 1);
+}
+
+bool MY_485_Model::nt18b07Loop() {
+  if (nt18b07_request != NT18B07_REQUEST_NONE) {
+    while (MY_485_SERIAL.available() && nt18b07_response_length < sizeof(nt18b07_response))
+      nt18b07_response[nt18b07_response_length++] = MY_485_SERIAL.read();
+    // При переключении 9600/4800 в буфере могут остаться несколько мусорных
+    // байт. Ищем валидный Modbus RTU кадр внутри буфера, а не требуем, чтобы
+    // он начинался с нулевой позиции.
+    for (uint8_t offset = 0;
+         offset + nt18b07_expected_length <= nt18b07_response_length;
+         offset++) {
+      uint8_t* candidate = nt18b07_response + offset;
+      if (candidate[0] != nt18b07_request_address || candidate[1] != 0x03 ||
+          candidate[2] != nt18b07_channel_count * 2)
+        continue;
+      uint16_t received = candidate[nt18b07_expected_length - 2] |
+                          ((uint16_t)candidate[nt18b07_expected_length - 1] << 8);
+      if (nt18b07Crc(candidate, nt18b07_expected_length - 2) != received)
+        continue;
+      memmove(nt18b07_response, candidate, nt18b07_expected_length);
+      nt18b07_response_length = nt18b07_expected_length;
+      nt18b07FinishRequest(false);
+      return true;
+    }
+    if (millis() - nt18b07_request_started >= MY_485_NT18B07_RESPONSE_TIMEOUT_MS)
+      nt18b07FinishRequest(true);
+    return true;
+  }
+  if (pending_address != 0 || mode != 0) return false;
+  if ((int32_t)(millis() - nt18b07_next_request) >= 0) {
+    nt18b07ScheduleNext();
+    return nt18b07_request != NT18B07_REQUEST_NONE;
+  }
+  return false;
+}
+#endif
 
 bool MY_485_Model::getResponseField(const String& response, const String& key, String& value) {
   String token = key + "=";
@@ -733,6 +1477,8 @@ bool MY_485_Model::parseFloatStrict(const String& value, float& result) {
 
 String MY_485_Model::deviceTypeName(uint8_t type) {
   if (type == RS485_DEVICE_CURTAIN) return "Curtain";
+  if (type == RS485_DEVICE_NT18B07) return "NT18B07";
+  if (type == RS485_DEVICE_NT38D01) return "NT38D01";
   return "Air Control";
 }
 
@@ -777,7 +1523,33 @@ bool MY_485_Model::parseCurtainState(RS485Device* dev, const String& response) {
   dev->moving = moving == 1;
   dev->error = "";
   publishCurtainState(dev);
+  progressCurtainCalibration(dev);
   return true;
+}
+
+void MY_485_Model::startCurtainCalibration(RS485Device* dev) {
+  if (!dev || dev->device_type != RS485_DEVICE_CURTAIN) return;
+  dev->calibration_phase = 1;
+  dev->calibration_since = millis();
+  status_message = "Calibrating " + dev->name + ": full OPEN";
+  queueCurtainCommand(dev->address, "OPEN");
+}
+
+void MY_485_Model::progressCurtainCalibration(RS485Device* dev) {
+  if (!dev || dev->calibration_phase == 0) return;
+
+  if (dev->calibration_phase == 1 && dev->state == "open" && !dev->moving) {
+    dev->calibration_phase = 2;
+    dev->calibration_since = millis();
+    status_message = "Calibrating " + dev->name + ": full CLOSE";
+    queueCurtainCommand(dev->address, "CLOSE");
+    return;
+  }
+
+  if (dev->calibration_phase == 2 && dev->state == "closed" && !dev->moving) {
+    dev->calibration_phase = 0;
+    status_message = "Calibration finished for " + dev->name;
+  }
 }
 
 void MY_485_Model::subscribeCurtainCommands(RS485Device* dev) {
@@ -916,12 +1688,47 @@ void MY_485_Model::removeAirControlDiscovery(RS485Device* dev) {
 #endif
 }
 
+#ifdef MY_485_NT18B07
+void MY_485_Model::publishNT18B07Discovery(RS485Device* dev) {
+#if defined(HA_DISCOVERY) && defined(MQTT_CLIENT)
+  if (!dev || (dev->device_type != RS485_DEVICE_NT18B07 && dev->device_type != RS485_DEVICE_NT38D01) ||
+      dev->mqtt_prefix.length() == 0) return;
+  uint8_t channel_count = dev->device_type == RS485_DEVICE_NT38D01 ? 1 : NT18B07_CHANNEL_COUNT;
+  for (uint8_t channel = 1; channel <= channel_count; channel++) {
+    DynamicJsonDocument discovery(640);
+    discovery["name"] = dev->name + " channel " + String(channel);
+    discovery["state_topic"] = dev->mqtt_prefix + "/temperature/" + String(channel);
+    discovery["device_class"] = "temperature";
+    discovery["state_class"] = "measurement";
+    discovery["unit_of_measurement"] = "°C";
+    discovery["my_home_code"] = url + ".dev" + String(dev->address) + ".temperature" + String(channel);
+    discovery["my_home_parent"] = url + ".dev" + String(dev->address);
+    haDiscoveryPublish("sensor", "rs485_nt18b07_" + String(dev->address) + "_" + String(channel), discovery,
+                       "rs485_" + String(dev->address), dev->name);
+  }
+#endif
+}
+
+void MY_485_Model::removeNT18B07Discovery(RS485Device* dev) {
+#if defined(HA_DISCOVERY) && defined(MQTT_CLIENT)
+  if (!dev || (dev->device_type != RS485_DEVICE_NT18B07 && dev->device_type != RS485_DEVICE_NT38D01)) return;
+  uint8_t channel_count = dev->device_type == RS485_DEVICE_NT38D01 ? 1 : NT18B07_CHANNEL_COUNT;
+  for (uint8_t channel = 1; channel <= channel_count; channel++)
+    haDiscoveryRemove("sensor", "rs485_nt18b07_" + String(dev->address) + "_" + String(channel));
+#endif
+}
+#endif
+
 void MY_485_Model::publishAllCurtainDiscovery() {
   RS485Device* dev = devices;
   while (dev) {
     if (dev->device_type == RS485_DEVICE_CURTAIN) {
       publishCurtainDiscovery(dev);
       publishCurtainState(dev);
+    } else if (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01) {
+#ifdef MY_485_NT18B07
+      publishNT18B07Discovery(dev);
+#endif
     } else if (dev->device_type == RS485_DEVICE_AIR_CONTROL) {
       publishAirControlDiscovery(dev);
     }
@@ -943,6 +1750,10 @@ void MY_485_Model::haDiscovery(bool remove) {
     if (remove) {
       if (dev->device_type == RS485_DEVICE_CURTAIN) {
         removeCurtainDiscovery(dev);
+      } else if (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01) {
+#ifdef MY_485_NT18B07
+        removeNT18B07Discovery(dev);
+#endif
       } else if (dev->device_type == RS485_DEVICE_AIR_CONTROL) {
         removeAirControlDiscovery(dev);
       }
@@ -950,6 +1761,10 @@ void MY_485_Model::haDiscovery(bool remove) {
       if (dev->device_type == RS485_DEVICE_CURTAIN) {
         publishCurtainDiscovery(dev);
         publishCurtainState(dev);
+      } else if (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01) {
+#ifdef MY_485_NT18B07
+        publishNT18B07Discovery(dev);
+#endif
       } else {
         publishAirControlDiscovery(dev);
       }
@@ -1022,23 +1837,56 @@ void MY_485_Model::dataIn(String addr, String val) {
 
   RS485Device* dev = devices;
   while (dev) {
-    if (dev->device_type == RS485_DEVICE_CURTAIN && dev->mqtt_prefix.length() > 0) {
-      String topic_base = "m" + dev->mqtt_prefix;
-      if (addr == topic_base + "/set") {
-        val.toUpperCase();
-        if (!queueCurtainCommand(dev->address, val)) {
-          to_debug(2, "MY_485: Invalid curtain MQTT command", val);
+    if (dev->device_type == RS485_DEVICE_CURTAIN) {
+      // Локальные адреса кнопок стартового экрана (out.didgi пишет сюда с префиксом "l").
+      // После срабатывания возвращаем виджет в 0 — чтобы следующий клик снова триггерил.
+      String local_base = "l" + url + ".dev" + String(dev->address);
+      String reset_base = url + ".dev" + String(dev->address);
+      if (addr == local_base + ".open") {
+        if (val == "1") queueCurtainCommand(dev->address, "OPEN");
+        ModelSetLocalStart(reset_base + ".open", "0");
+        return;
+      }
+      if (addr == local_base + ".close") {
+        if (val == "1") queueCurtainCommand(dev->address, "CLOSE");
+        ModelSetLocalStart(reset_base + ".close", "0");
+        return;
+      }
+      if (addr == local_base + ".stop") {
+        if (val == "1") queueCurtainCommand(dev->address, "STOP");
+        ModelSetLocalStart(reset_base + ".stop", "0");
+        return;
+      }
+      // Ввод позиции в поле на стартовом экране: 0..100 → SET_POS.
+      if (addr == local_base + ".position") {
+        int target;
+        if (parseUInt(val, 0, 100, target)) {
+          queueCurtainCommand(dev->address, "SET_POS", target);
+        } else {
+          // некорректный ввод — вернуть на экране текущую позицию
+          ModelSetLocalStart(reset_base + ".position", String(dev->position));
         }
         return;
       }
 
-      if (addr == topic_base + "/set_position") {
-        int position;
-        if (!parseUInt(val, 0, 100, position) ||
-            !queueCurtainCommand(dev->address, "SET_POS", position)) {
-          to_debug(2, "MY_485: Invalid curtain MQTT position", val);
+      if (dev->mqtt_prefix.length() > 0) {
+        String topic_base = "m" + dev->mqtt_prefix;
+        if (addr == topic_base + "/set") {
+          val.toUpperCase();
+          if (!queueCurtainCommand(dev->address, val)) {
+            to_debug(2, "MY_485: Invalid curtain MQTT command", val);
+          }
+          return;
         }
-        return;
+
+        if (addr == topic_base + "/set_position") {
+          int position;
+          if (!parseUInt(val, 0, 100, position) ||
+              !queueCurtainCommand(dev->address, "SET_POS", position)) {
+            to_debug(2, "MY_485: Invalid curtain MQTT position", val);
+          }
+          return;
+        }
       }
     }
     dev = dev->next;
@@ -1079,6 +1927,25 @@ void MY_485_Model::processCommand(String cmd) {
     String data = cmd.substring(3);
     data.trim();
     
+    // Проактивный announce от slave (ID=0 с broadcast-адреса, с полями TYPE/UID/FW)
+    // переводит мастер в режим ожидания новых устройств автоматически —
+    // это нужно для сценария, когда bind инициируется кнопкой на моторе шторы.
+    if (mode == 0 && device_addr == 0 && data.indexOf("ID=0 ") >= 0 &&
+        data.indexOf("UID=") >= 0 &&
+        (data.indexOf("TYPE=curtain") >= 0 || data.indexOf("TYPE=air_control") >= 0)) {
+      mode = 1;
+      waiting_mode_start = millis();
+      discovered_count = 0;
+      pending_bind_uid = "";
+      pending_bind_address = 0;
+      pending_address = 0;
+      command_queue_head = 0;
+      command_queue_tail = 0;
+      command_queue_count = 0;
+      status_message = "Auto-bind: device announced itself";
+      save();
+    }
+
     // В bind mode устройство добавляется только после UID-qualified SET_ID
     if (mode == 1 && data.indexOf("ID=") >= 0) {
       handleBindResponse(data, device_addr);
@@ -1301,7 +2168,7 @@ void MY_485_Model::pollNextDevice() {
   unsigned long selected_overdue = 0;
   RS485Device* dev = devices;
   while (dev) {
-    if (dev->active) {
+    if (dev->active && dev->device_type != RS485_DEVICE_NT18B07 && dev->device_type != RS485_DEVICE_NT38D01) {
       unsigned long interval = (dev->device_type == RS485_DEVICE_CURTAIN && dev->moving)
                                    ? 500UL
                                    : (unsigned long)polling_interval * 1000UL;
@@ -1326,10 +2193,25 @@ void MY_485_Model::pollNextDevice() {
 
 void MY_485_Model::loop() {
   if (!active) return;
+
+#ifdef MY_485_NT18B07
+  if (nt18b07Loop()) {
+    yield();
+    return;
+  }
+#endif
   
   // Обрабатываем входящие данные
   processIncomingData();
-  
+
+  // Таймаут авто-калибровки (2 мин на фазу — хватает полному открытию/закрытию).
+  for (RS485Device* d = devices; d; d = d->next) {
+    if (d->calibration_phase != 0 && millis() - d->calibration_since > 120000UL) {
+      d->calibration_phase = 0;
+      status_message = "Calibration timed out for " + d->name;
+    }
+  }
+
   // В зависимости от режима
   if (mode == 1) {
     // Режим ожидания новых подключений
@@ -1343,7 +2225,7 @@ void MY_485_Model::loop() {
 }
 
 bool MY_485_Model::config_http_device() {
-  DynamicJsonDocument root(4096);
+  DynamicJsonDocument root(6144);
   if (!server.hasArg("id")) {
     root["err"] = "Device address is missing";
     String out;
@@ -1363,8 +2245,30 @@ bool MY_485_Model::config_http_device() {
     return true;
   }
 
+  if (server.uri() == "/" + url + "_device" &&
+      dev->device_type != RS485_DEVICE_NT18B07 && dev->device_type != RS485_DEVICE_NT38D01) {
+    root["err"] = "Device is not a temperature module";
+  }
+
   if (server.hasArg("command")) {
     byte command = StringToInt(server.arg("command"));
+
+#ifdef MY_485_NT18B07
+    if (command == 8 && (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01)) {
+      int new_address = server.hasArg("new_address") ? StringToInt(server.arg("new_address")) : 0;
+      if (new_address < 1 || new_address > 254 || new_address == addr ||
+          findDevice((uint8_t)new_address) != nullptr ||
+          nt18b07_request != NT18B07_REQUEST_NONE || nt18b07_pending_address != 0 || mode != 0) {
+        root["err"] = "Address is invalid, busy, or already registered";
+      } else {
+        // Eletechsup stores the NT38D01 address in 0x00FD.
+        uint16_t address_register = 0x00FD;
+        nt18b07_address_register_retry = false;
+        nt18b07StartSetAddress(addr, (uint8_t)new_address, address_register);
+        root["msg"] = "Address change started; keep only this device connected";
+      }
+    }
+#endif
 
     if (command == 2) {
       removeDevice(addr);
@@ -1392,23 +2296,83 @@ bool MY_485_Model::config_http_device() {
 
     if (command == 5) {
       int type_value = server.hasArg("device_type") ? StringToInt(server.arg("device_type")) : dev->device_type;
-      if (type_value < 0 || type_value > 1) {
+      if (type_value < 0 || type_value > RS485_DEVICE_NT38D01) {
         root["err"] = "Unsupported device type";
       } else {
         if (dev->device_type == RS485_DEVICE_CURTAIN && type_value != RS485_DEVICE_CURTAIN)
           removeCurtainDiscovery(dev);
+#ifdef MY_485_NT18B07
+        if ((dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01) &&
+            type_value != RS485_DEVICE_NT18B07 && type_value != RS485_DEVICE_NT38D01)
+          removeNT18B07Discovery(dev);
+#endif
         dev->device_type = (uint8_t)type_value;
+        if (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01) {
+          dev->temperature_channel_count = dev->device_type == RS485_DEVICE_NT38D01 ? NT38D01_CHANNEL_COUNT : NT18B07_CHANNEL_COUNT;
+          dev->temperature_enabled_mask &= (1U << dev->temperature_channel_count) - 1;
+          if (dev->temperature_enabled_mask == 0) dev->temperature_enabled_mask = 1;
+        }
         if (server.hasArg("name"))
           dev->name = server.arg("name");
         if (server.hasArg("mqtt_prefix"))
           dev->mqtt_prefix = server.arg("mqtt_prefix");
+        if ((dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01) &&
+            server.hasArg("baudrate")) {
+          uint32_t selected_baudrate = StringToInt(server.arg("baudrate"));
+          if (selected_baudrate == 0 || selected_baudrate == 4800 || selected_baudrate == 9600)
+            dev->temperature_baudrate = selected_baudrate;
+        }
         if (dev->device_type == RS485_DEVICE_CURTAIN) {
           subscribeCurtainCommands(dev);
           publishCurtainDiscovery(dev);
+        } else if (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01) {
+#ifdef MY_485_NT18B07
+          publishNT18B07Discovery(dev);
+#endif
         }
         save();
         root["msg"] = "Device saved";
       }
+    }
+  }
+
+
+  if (server.hasArg("save_temperature") &&
+      (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01)) {
+    uint8_t available_mask = (1U << dev->temperature_channel_count) - 1;
+    uint8_t channel_mask = StringToInt(server.arg("channel_mask")) & available_mask;
+    int parsed_poll_seconds = 0;
+    bool valid_poll_interval = server.hasArg("poll_interval") &&
+                               parseUInt(server.arg("poll_interval"),
+                                         TEMPERATURE_POLL_INTERVAL_MIN_SECONDS,
+                                         TEMPERATURE_POLL_INTERVAL_MAX_SECONDS,
+                                         parsed_poll_seconds);
+    uint32_t poll_seconds = valid_poll_interval ? (uint32_t)parsed_poll_seconds : 0;
+    bool valid_settings = channel_mask != 0 &&
+                          valid_poll_interval;
+    int16_t corrections[RS485_MAX_TEMPERATURE_CHANNELS] = {};
+    for (uint8_t channel = 0; channel < dev->temperature_channel_count; channel++) {
+      String field = "correction_" + String(channel + 1);
+      float correction;
+      if (!server.hasArg(field) || !parseFloatStrict(server.arg(field), correction) ||
+          correction < -50.0f || correction > 50.0f) {
+        valid_settings = false;
+        break;
+      }
+      corrections[channel] = (int16_t)roundf(correction * 10.0f);
+    }
+    if (valid_settings) {
+      dev->temperature_enabled_mask = channel_mask;
+      dev->temperature_poll_interval_ms = poll_seconds * 1000UL;
+      dev->last_poll = 0;
+      for (uint8_t channel = 0; channel < dev->temperature_channel_count; channel++) {
+        dev->temperature_corrections[channel] = corrections[channel];
+        dev->temperature_valid[channel] = false;
+      }
+      save();
+      root["msg"] = "Temperature settings saved";
+    } else {
+      root["err"] = "Select at least one channel; polling interval must be 1-3600 seconds and corrections -50.0 to 50.0 C";
     }
   }
 
@@ -1428,6 +2392,30 @@ bool MY_485_Model::config_http_device() {
   root["state"] = dev->state;
   root["moving"] = dev->moving;
   root["error"] = dev->error;
+  root["channel_count"] = dev->temperature_channel_count;
+  root["baudrate"] = dev->temperature_baudrate;
+  root["channel_mask"] = dev->temperature_enabled_mask;
+  root["poll_interval"] = dev->temperature_poll_interval_ms / 1000UL;
+  JsonArray temperature_channels = root.createNestedArray("temperature_channels");
+  for (uint8_t channel = 0; channel < dev->temperature_channel_count; channel++) {
+    String key = "temperature_" + String(channel + 1);
+    String correction_key = "correction_" + String(channel + 1);
+    root[correction_key] = String(dev->temperature_corrections[channel] / 10.0f, 1);
+    JsonObject channel_data = temperature_channels.createNestedObject();
+    channel_data["channel"] = channel + 1;
+    channel_data["enabled"] = (dev->temperature_enabled_mask & (1U << channel)) ? "yes" : "no";
+    channel_data["correction"] = root[correction_key];
+    if ((dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01) &&
+        (dev->temperature_enabled_mask & (1U << channel)) && dev->temperature_valid[channel]) {
+      root[key] = String((dev->temperatures[channel] + dev->temperature_corrections[channel]) / 10.0f, 1);
+      channel_data["raw"] = String(dev->temperatures[channel] / 10.0f, 1);
+      channel_data["value"] = root[key];
+    } else {
+      root[key] = "-";
+      channel_data["raw"] = "-";
+      channel_data["value"] = "-";
+    }
+  }
   root["href"] = "#" + url;
   root["back"] = name;
 
@@ -1438,7 +2426,8 @@ bool MY_485_Model::config_http_device() {
 }
 
 bool MY_485_Model::config_http(String url_) {
-  if (url_ == "/" + url + "_device")
+  if (url_ == "/" + url + "_device" || url_ == "/" + url + "_nt38d01" || url_ == "/" + url + "_curtain" ||
+      url_ == "/" + url + "_air_control")
     return config_http_device();
   if (url_ != "/" + url)
     return false;
@@ -1460,6 +2449,18 @@ bool MY_485_Model::config_http(String url_) {
       command_queue_head = 0;
       command_queue_tail = 0;
       command_queue_count = 0;
+#ifdef MY_485_NT18B07
+      // Любой переход режима гасит зависший full-scan / in-flight запрос,
+      // чтобы штатный поллинг не оставался заблокированным.
+      nt18b07_full_scan = false;
+      nt18b07_boot_scan = false;
+      nt18b07_request = NT18B07_REQUEST_NONE;
+      nt18b07_response_length = 0;
+      nt18b07_pending_address = 0;
+      nt18b07_baud_retry = false;
+      nt18b07_baud_override = 0;
+      nt18b07_next_request = millis();
+#endif
       if (mode == 1) {
         waiting_mode_start = millis();
         discovered_count = 0;
@@ -1478,7 +2479,7 @@ bool MY_485_Model::config_http(String url_) {
       if (server.hasArg("address") && server.hasArg("device_type")) {
         int addr_value = StringToInt(server.arg("address"));
         int type_value = StringToInt(server.arg("device_type"));
-        if (addr_value < 1 || addr_value > 254 || type_value < 0 || type_value > 1) {
+        if (addr_value < 1 || addr_value > 254 || type_value < 0 || type_value > RS485_DEVICE_NT38D01) {
           root["err"] = "Address must be 1-254 and device type must be supported";
         } else {
         uint8_t addr = (uint8_t)addr_value;
@@ -1511,7 +2512,7 @@ bool MY_485_Model::config_http(String url_) {
       if (server.hasArg("address") && server.hasArg("device_type")) {
         int addr_value = StringToInt(server.arg("address"));
         int type_value = StringToInt(server.arg("device_type"));
-        if (addr_value < 1 || addr_value > 254 || type_value < 0 || type_value > 1) {
+        if (addr_value < 1 || addr_value > 254 || type_value < 0 || type_value > RS485_DEVICE_NT38D01) {
           root["err"] = "Address must be 1-254 and device type must be supported";
         } else {
         uint8_t addr = (uint8_t)addr_value;
@@ -1553,6 +2554,20 @@ bool MY_485_Model::config_http(String url_) {
         root["err"] = "Device UID not found or bind is busy";
       }
     }
+#ifdef MY_485_NT18B07
+    else if (command == 7) {
+      nt18b07StartFullScan();
+      root["msg"] = "Full RS-485 scan started (addresses 1-254)";
+      root["refresh"] = true;
+    }
+    else if (command == 9) {
+      nt18b07_factory_address_mode = server.hasArg("factory_address_mode") &&
+                                     StringToInt(server.arg("factory_address_mode")) != 0;
+      root["msg"] = nt18b07_factory_address_mode
+                       ? "Factory address assignment mode enabled"
+                       : "Factory address assignment mode disabled";
+    }
+#endif
   }
   
   // Сохранение параметров
@@ -1605,7 +2620,14 @@ bool MY_485_Model::config_http(String url_) {
     device_types.add(config_dev->device_type);
     device_names.add(config_dev->name);
     device_prefixes.add(config_dev->mqtt_prefix);
-    device_hrefs.add("#" + url + "_device:id=" + String(config_dev->address));
+    String detail_page = config_dev->device_type == RS485_DEVICE_NT38D01
+                             ? "#" + url + "_nt38d01:id="
+                             : config_dev->device_type == RS485_DEVICE_NT18B07
+                             ? "#" + url + "_device:id="
+                             : (config_dev->device_type == RS485_DEVICE_CURTAIN
+                                    ? "#" + url + "_curtain:id="
+                                    : "#" + url + "_air_control:id=");
+    device_hrefs.add(detail_page + String(config_dev->address));
     device_href_names.add("open");
     config_dev = config_dev->next;
   }
@@ -1623,16 +2645,37 @@ bool MY_485_Model::config_http(String url_) {
     dev_obj["firmware"] = current_dev->firmware;
     dev_obj["mqtt_prefix"] = current_dev->mqtt_prefix;
     dev_obj["active"] = current_dev->active;
-    dev_obj["last_seen"] = (millis() - current_dev->last_seen) / 1000;  // секунд назад
-    dev_obj["href"] = "#" + url + "_device:id=" + String(current_dev->address);
+    dev_obj["online"] = current_dev->online;
+    dev_obj["last_seen"] = String((millis() - current_dev->last_seen) / 1000) + " s";
+    String detail_page = current_dev->device_type == RS485_DEVICE_NT38D01
+                             ? "#" + url + "_nt38d01:id="
+                             : current_dev->device_type == RS485_DEVICE_NT18B07
+                             ? "#" + url + "_device:id="
+                             : (current_dev->device_type == RS485_DEVICE_CURTAIN
+                                    ? "#" + url + "_curtain:id="
+                                    : "#" + url + "_air_control:id=");
+    dev_obj["href"] = detail_page + String(current_dev->address);
     dev_obj["href_name"] = "open";
     if (current_dev->device_type == RS485_DEVICE_CURTAIN) {
       dev_obj["position"] = current_dev->position;
       dev_obj["target_position"] = current_dev->target_position;
       dev_obj["state"] = current_dev->state;
       dev_obj["moving"] = current_dev->moving;
-      dev_obj["online"] = current_dev->online;
       dev_obj["error"] = current_dev->error;
+      dev_obj["summary"] = current_dev->state + " · " + String(current_dev->position) + "%";
+    } else if (current_dev->device_type == RS485_DEVICE_NT18B07 || current_dev->device_type == RS485_DEVICE_NT38D01) {
+      String summary = "No enabled data";
+      for (uint8_t channel = 0; channel < current_dev->temperature_channel_count; channel++) {
+        if ((current_dev->temperature_enabled_mask & (1U << channel)) && current_dev->temperature_valid[channel]) {
+          summary = "CH" + String(channel + 1) + " " +
+                    String((current_dev->temperatures[channel] + current_dev->temperature_corrections[channel]) / 10.0f, 1) +
+                    " °C · " + String(current_dev->temperature_poll_interval_ms / 1000UL) + " s";
+          break;
+        }
+      }
+      dev_obj["summary"] = summary;
+    } else {
+      dev_obj["summary"] = "Air control";
     }
     current_dev = current_dev->next;
   }
@@ -1664,21 +2707,21 @@ void MY_485_Model::val(JsonDocument& root) {
   {
     JsonObject item = array2.createNestedObject();
     item["code"] = url + ".status";
-    item["type"] = "out.text";
+    item["type"] = "in.text";
     item["val"] = status_message;
   }
-  
+
   {
     JsonObject item = array2.createNestedObject();
     item["code"] = url + ".mode";
-    item["type"] = "out.text";
+    item["type"] = "in.text";
     item["val"] = mode == 0 ? "Normal" : "Waiting";
   }
   
   {
     JsonObject item = array2.createNestedObject();
     item["code"] = url + ".device_count";
-    item["type"] = "out.text";
+    item["type"] = "in.text";
     item["val"] = device_count;
   }
   
@@ -1690,70 +2733,116 @@ void MY_485_Model::val(JsonDocument& root) {
       {
         JsonObject item = array2.createNestedObject();
         item["code"] = url + ".dev" + String(current_device->address) + ".temperature";
-        item["type"] = "out.text";
+        item["type"] = "in.text";
         item["val"] = "-";
         item["mqtt"] = current_device->mqtt_prefix + "/temperature";
       }
       {
         JsonObject item = array2.createNestedObject();
         item["code"] = url + ".dev" + String(current_device->address) + ".humidity";
-        item["type"] = "out.text";
+        item["type"] = "in.text";
         item["val"] = "-";
         item["mqtt"] = current_device->mqtt_prefix + "/humidity";
       }
       {
         JsonObject item = array2.createNestedObject();
         item["code"] = url + ".dev" + String(current_device->address) + ".pressure";
-        item["type"] = "out.text";
+        item["type"] = "in.text";
         item["val"] = "-";
         item["mqtt"] = current_device->mqtt_prefix + "/pressure";
       }
       {
         JsonObject item = array2.createNestedObject();
         item["code"] = url + ".dev" + String(current_device->address) + ".angle";
-        item["type"] = "out.text";
+        item["type"] = "in.text";
         item["val"] = "-";
         item["mqtt"] = current_device->mqtt_prefix + "/angle";
       }
       {
         JsonObject item = array2.createNestedObject();
         item["code"] = url + ".dev" + String(current_device->address) + ".valve_angle";
-        item["type"] = "out.text";
+        item["type"] = "in.text";
         item["val"] = "-";
         item["mqtt"] = current_device->mqtt_prefix + "/valve_angle";
       }
       {
         JsonObject item = array2.createNestedObject();
         item["code"] = url + ".dev" + String(current_device->address) + ".valve_state";
-        item["type"] = "out.text";
+        item["type"] = "in.text";
         item["val"] = "-";
         item["mqtt"] = current_device->mqtt_prefix + "/valve_state";
       }
     }
     else if (current_device->device_type == RS485_DEVICE_CURTAIN) {
+      String devBase = url + ".dev" + String(current_device->address);
       {
         JsonObject item = array2.createNestedObject();
-        item["code"] = url + ".dev" + String(current_device->address) + ".position";
-        item["type"] = "out.text";
-        item["val"] = current_device->position;
+        item["code"] = devBase + ".online";
+        item["type"] = "in.didgi";
+        item["title"] = current_device->name + " online";
+        item["val"] = current_device->online ? 255 : 0;
       }
       {
         JsonObject item = array2.createNestedObject();
-        item["code"] = url + ".dev" + String(current_device->address) + ".target_position";
-        item["type"] = "out.text";
-        item["val"] = current_device->target_position;
-      }
-      {
-        JsonObject item = array2.createNestedObject();
-        item["code"] = url + ".dev" + String(current_device->address) + ".state";
-        item["type"] = "out.text";
+        item["code"] = devBase + ".state";
+        item["type"] = "in.text";
+        item["title"] = current_device->name + " state";
         item["val"] = current_device->state;
       }
       {
         JsonObject item = array2.createNestedObject();
-        item["code"] = url + ".dev" + String(current_device->address) + ".online";
+        item["code"] = devBase + ".position";
         item["type"] = "out.text";
-        item["val"] = current_device->online;
+        item["title"] = current_device->name + " position";
+        item["val"] = current_device->position;
+      }
+      {
+        JsonObject item = array2.createNestedObject();
+        item["code"] = devBase + ".open";
+        item["type"] = "out.didgi";
+        item["title"] = current_device->name + ": Open";
+        item["val"] = 0;
+        item["on"] = "OPEN";
+        item["off"] = "OPEN";
+      }
+      {
+        JsonObject item = array2.createNestedObject();
+        item["code"] = devBase + ".close";
+        item["type"] = "out.didgi";
+        item["title"] = current_device->name + ": Close";
+        item["val"] = 0;
+        item["on"] = "CLOSE";
+        item["off"] = "CLOSE";
+      }
+      {
+        JsonObject item = array2.createNestedObject();
+        item["code"] = devBase + ".stop";
+        item["type"] = "out.didgi";
+        item["title"] = current_device->name + ": Stop";
+        item["val"] = 0;
+        item["on"] = "STOP";
+        item["off"] = "STOP";
+      }
+    }
+    else if (current_device->device_type == RS485_DEVICE_NT18B07 || current_device->device_type == RS485_DEVICE_NT38D01) {
+      {
+        JsonObject item = array2.createNestedObject();
+        item["code"] = url + ".dev" + String(current_device->address) + ".online";
+        item["type"] = "in.didgi";
+        item["val"] = current_device->online ? 255 : 0;
+      }
+      for (uint8_t channel = 0; channel < current_device->temperature_channel_count; channel++) {
+        if (!(current_device->temperature_enabled_mask & (1U << channel))) continue;
+        JsonObject item = array2.createNestedObject();
+        item["code"] = url + ".dev" + String(current_device->address) + ".temperature" + String(channel + 1);
+        item["type"] = "in.analog";
+        item["title"] = current_device->name + " CH" + String(channel + 1);
+        item["units"] = "°C";
+        if (current_device->temperature_valid[channel])
+          item["val"] = String((current_device->temperatures[channel] + current_device->temperature_corrections[channel]) / 10.0f, 1);
+        else
+          item["val"] = "";
+        item["mqtt"] = current_device->mqtt_prefix + "/temperature/" + String(channel + 1);
       }
     }
     current_device = current_device->next;
