@@ -9,6 +9,9 @@ export function mount() {
     <strong>MY_HOME · Локальная модель</strong>
     <select aria-label="Сценарий">
       <option value="normal">Штатный режим</option>
+      <option value="branches">Схема с циклом</option>
+      <option value="chain">Цепь из 1 000 правил</option>
+      <option value="empty">Без правил</option>
       <option value="low">Нехватка памяти</option>
       <option value="offline">Разрыв связи</option>
     </select>
@@ -55,7 +58,7 @@ export function mount() {
   scenario.onchange = () => {
     setScenario(scenario.value);
     update();
-    if (scenario.value === 'normal' && !document.querySelector('section.show form')) spa.onhashchange();
+    if (!['offline', 'low'].includes(scenario.value) && !document.querySelector('section.show form')) spa.onhashchange();
   };
   panel.querySelector('button').onclick = () => {
     reset();

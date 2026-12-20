@@ -1,3 +1,4 @@
+import { renderCanvas } from './canvas.js'
 import { buildDiagrams } from '../diagrams.mjs'
 
 function add(parent, tag, text, className = '') {
@@ -42,24 +43,54 @@ export function renderDiagram(parent, rule, signals, follow) {
   if (rule.feedback.length) add(card, 'footer', '↶ Обратная связь · ' + rule.feedback.join(', '));
 }
 
-export function renderDiagrams(results, catalog, search, filter, status, summary) {
+export function renderDiagrams(results, catalog, search, filter, status, summary, load, savedView) {
   const diagrams = buildDiagrams(catalog);
   const signals = new Map(catalog.nodes.map(node => [node.address, node]));
+  const views = add(results.parentNode, 'div', '', 'views');
+  results.before(views);
+  const cards = add(views, 'button', 'Карточки');
+  const canvas = add(views, 'button', 'Схема');
+  const view = savedView || {};
+  let graph = !!savedView;
+  if (savedView) {
+    const rule = diagrams.find(item => 'r:' + item.id === view.selected);
+    if (rule) {
+      delete search.dataset.address;
+      filter.value = '';
+      search.value = rule.id;
+      status.setAttribute('role', 'status');
+    } else graph = false;
+  }
+  cards.type = canvas.type = 'button';
+  cards.onclick = () => {
+    graph = false;
+    display();
+  };
+  canvas.onclick = () => {
+    graph = true;
+    display();
+  };
   function follow(address) {
     filter.value = '';
     search.value = address;
     search.dataset.address = address;
-    display();
+    reset();
     search.scrollIntoView({ block: 'center' });
   }
   function display() {
+    cards.setAttribute('aria-pressed', !graph);
+    canvas.setAttribute('aria-pressed', graph);
     const exact = search.dataset.address;
     const query = search.value.trim().toLowerCase();
-    const matches = diagrams.filter(rule => {
+    const available = diagrams.filter(rule => {
       if (filter.value === 'unknown' && !rule.unknown) return false;
       if (filter.value === 'feedback' && !rule.feedback.length) return false;
+      return true;
+    });
+    const matches = available.filter(rule => {
       if (exact) return rule.inputs.includes(exact) || rule.outputs.includes(exact);
-      return !query || [rule.id, rule.title, ...rule.inputs, ...rule.outputs]
+      return !query || [rule.id, rule.title, ...rule.inputs, ...rule.outputs,
+        ...[...rule.inputs, ...rule.outputs].map(address => signals.get(address)?.title || '')]
         .some(text => text.toLowerCase().includes(query));
     });
     status.textContent = summary + ' · Правил ' + matches.length + ' из ' + diagrams.length;
@@ -82,12 +113,19 @@ export function renderDiagrams(results, catalog, search, filter, status, summary
       add(controls, 'span', (start + 1) + '–' + Math.min(matches.length, start + 20) + ' из ' + matches.length);
       if (start + 20 < matches.length) move('Далее', 20);
     }
-    if (matches.length) page(0);
+    if (!matches.length) return;
+    if (!graph) return page(0);
+    view.reload = id => load({ selected: 'r:' + id, origin: 'r:' + id, scale: view.scale });
+    renderCanvas(results, available, signals, catalog.routes, matches, exact || query, view, renderDiagram);
+  }
+  function reset() {
+    for (const key of Object.keys(view)) delete view[key];
+    display();
   }
   search.oninput = () => {
     delete search.dataset.address;
-    display();
+    reset();
   };
-  filter.onchange = display;
+  filter.onchange = reset;
   display();
 }

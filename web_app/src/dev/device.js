@@ -98,10 +98,47 @@ export async function request(url, body, callback, errCb) {
   if (scenario === 'low' && ['/values', '/rewriter-0', '/status'].includes(path))
     return errCb?.(503, '{"error":"low_memory"}');
   const reply = data => callback(JSON.stringify(data));
+  const single = /^\/rewriter-0-(\d+)$/.exec(path);
+  if (single) {
+    if (scenario !== 'normal') return errCb?.(scenario === 'low' ? 503 : 409, 'Read only');
+    const params = new URLSearchParams(body || target.search);
+    const id = Number(params.get('id'));
+    const type = Number(single[1]);
+    const block = await new Promise(resolve => request('/rewriter-0', '', text => resolve(JSON.parse(text)), () => resolve(null)));
+    if (!block || !params.has('id') || block.mode_type[id] !== type) return errCb?.(409, 'Changed');
+    const values = JSON.parse(block.mode_param[id]);
+    if (params.has('type')) {
+      if (Number(params.get('type')) !== type || scenario !== 'normal') return errCb?.(409, 'Changed');
+      for (const key of new Set(params.keys())) {
+        if (key === 'type' || key === 'id') continue;
+        const name = key.replace(/\[\]$/, '');
+        if (!/^[a-z][a-z0-9_]*$/.test(name)) return errCb?.(400, 'Invalid field');
+        const number = value => typeof value === 'number' || ['delay', 'publish_value'].includes(name);
+        if (key !== name) values[name] = params.getAll(key).map((v, i) => number(values[name]?.[i]) ? Number(v) : v);
+        else values[name] = number(values[name]) ? Number(params.get(key)) : params.get(key);
+      }
+      if (type === 11) delete values.preset;
+      block.mode_param[id] = JSON.stringify(values);
+      sessionStorage.setItem(rulesKey, JSON.stringify(block));
+    }
+    return reply({ ...values, type, id, href: '#rewriter-0' });
+  }
   if (path === '/rewriter-0') {
     const params = new URLSearchParams(body);
     if (params.has('id'))
       return reply({ ...saveRules(params), msg: 'Настройки сохранены в этой вкладке' });
+    if (['#diagrams', '#signals'].includes(location.hash) && ['branches', 'chain', 'empty'].includes(scenario)) {
+      const pairs = scenario === 'branches' ? [
+        ['ldemo.relay', 'lstart'], ['lstart', 'lbranch'], ['lbranch', 'lresult'],
+        ['lstart', 'lresult'], ['lresult', 'lbranch'], ['lloop', 'lloop'],
+        ['lunknown_' + 'long_name_'.repeat(8), 'lmissing']
+      ] : Array.from({ length: scenario === 'chain' ? 1000 : 0 }, (_, i) => ['lx' + i, 'lx' + (i + 1)]);
+      return reply({
+        id: 'rewriter-0', mode: pairs.map(pair => pair[0]),
+        mode_type: pairs.map((_, i) => scenario === 'branches' && i === 6 ? 999 : 1),
+        mode_param: pairs.map(pair => ({ addr_out: pair[1], check: 0 }))
+      });
+    }
     const saved = sessionStorage.getItem(rulesKey);
     if (saved) return callback(saved);
   } else if (body) {

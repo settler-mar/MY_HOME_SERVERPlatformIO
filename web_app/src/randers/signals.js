@@ -50,7 +50,7 @@ export async function renderSignals(parent, current, diagrams = false) {
       <option value="">Все правила</option>
       <option value="feedback">С обратной связью</option>
       <option value="unknown">Неизвестные блоки</option>`;
-    parent.querySelector('small').textContent = 'Только просмотр. Выберите адрес для поиска связанных правил. Обратная связь показывает возможный цикл по конфигурации.';
+    parent.querySelector('small').textContent = 'Выберите блок или стрелку. Пунктир показывает возможную обратную связь. Схема показывает настройки, а не выполнение правил.';
   }
   let nodes = [];
   let summary;
@@ -116,9 +116,10 @@ export async function renderSignals(parent, current, diagrams = false) {
     }
   }
 
-  async function load() {
+  async function load(savedView) {
     refresh.disabled = true;
     if (diagrams) {
+      parent.querySelector('.views')?.remove();
       search.oninput = () => { delete search.dataset.address; };
       filter.onchange = null;
     }
@@ -172,7 +173,7 @@ export async function renderSignals(parent, current, diagrams = false) {
       summary = [location.host, 'Браузер получил значения в ' + new Date(receivedAt).toLocaleTimeString(),
         'MQTT ' + (state[mqtt] || 'без статуса'), 'Блоков ReSender ' + rules.length, ...warnings].join(' · ');
       if (diagrams) {
-        renderDiagrams(results, catalog, search, filter, status, summary);
+        renderDiagrams(results, catalog, search, filter, status, summary, load, savedView);
       } else display();
     } catch (error) {
       if (current()) status.textContent = 'Ошибка чтения. ' + error.message;
@@ -182,6 +183,6 @@ export async function renderSignals(parent, current, diagrams = false) {
   }
 
   if (!diagrams) search.oninput = filter.onchange = () => display();
-  refresh.onclick = load;
+  refresh.onclick = () => load();
   await load();
 }

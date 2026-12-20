@@ -16,6 +16,8 @@ class Assets extends ResourceLoader {
 const dom = new JSDOM(read('public/index.html'), {
   url: 'http://localhost/#signals', runScripts: 'dangerously', resources: new Assets(),
   beforeParse(window) {
+    window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    window.HTMLDialogElement.prototype.close = function () { this.onclose(); };
     window.HTMLElement.prototype.scrollIntoView = () => {};
     window.WebSocket = class { send(data) { writes.push(data); } };
     window.XMLHttpRequest = class {
@@ -33,6 +35,13 @@ const dom = new JSDOM(read('public/index.html'), {
           const block = JSON.parse(text);
           block.mode_param[1] = '{';
           responseText = JSON.stringify(block);
+        }
+        if (failure === 'chain' && path === '/rewriter-0') {
+          const mode = Array.from({ length: 1000 }, (_, i) => 'lx' + i);
+          responseText = JSON.stringify({
+            id: 'rewriter-0', mode, mode_type: mode.map(() => 1),
+            mode_param: mode.map((_, i) => i === 999 ? {} : { addr_out: 'lx' + (i + 1) })
+          });
         }
         if (failure === 'large' && path === '/rewriter-0') {
           const mode = Array.from({ length: 1000 }, (_, i) => 'linput' + i);
@@ -134,6 +143,62 @@ async function run() {
     assert.equal(cards().length, 1);
     assert.match(cards()[0].textContent, match);
   }
+  filter.value = '';
+  const action = name => all('#diagrams button').find(el => el.textContent === name).click();
+  failure = '';
+  refresh.click();
+  await until(() => !refresh.disabled);
+  action('Схема');
+  find('[data-node="r:rewriter-0-9:id=4"]').click();
+  action('Настроить');
+  const channel = find('dialog [name="values_out[]"]');
+  channel.value = '';
+  assert.equal(channel.checkValidity(), false);
+  channel.value = 'ltest';
+  find('dialog [name="values[]"]').value = '';
+  channel.dispatchEvent(new window.Event('input', { bubbles: true }));
+  action('Проверить изменения');
+  assert.match(find('dialog output').textContent, /Укажите адрес/);
+  action('Отменить изменения');
+  action('Карточки');
+  failure = 'chain';
+  refresh.click();
+  await until(() => !refresh.disabled);
+  const focus = value => {
+    query.value = value;
+    query.dispatchEvent(new window.Event('input'));
+  };
+  const selected = () => find('.world [aria-pressed=true]').dataset.node;
+  action('Схема');
+  find('.wire-hit').dispatchEvent(new window.MouseEvent('click'));
+  assert.equal(find('.wire.chosen').dataset.from, 's:lx0');
+  action('К получателю');
+  assert.equal(selected(), 'r:rewriter-0-1:id=0');
+  action('Настроить');
+  assert.equal(find('dialog [name=addr_out]').value, 'lx1');
+  action('Закрыть');
+  assert.equal(find('dialog'), null);
+  focus('lx20');
+  assert.equal(selected(), 's:lx20');
+  for (const id of ['s:lx19', 'r:rewriter-0-1:id=19', 's:lx20', 'r:rewriter-0-1:id=20', 's:lx21'])
+    assert.ok(find('.linked[data-node="' + id + '"]'), id);
+  assert.equal(all('.world svg > path').length, 14);
+  action('Раскрыть · скрыто связей 1985');
+  assert.equal(all('.world svg > path').length, 54);
+  action('+');
+  const position = find('.world').style.transform;
+  action('Свойства');
+  assert.ok(find('.properties').textContent.includes('id=20'));
+  action('Назад');
+  action('Карточки');
+  action('Схема');
+  assert.equal(find('.world').style.transform, position);
+  assert.equal(selected(), 's:lx20');
+  assert.equal(query.value, 'lx20');
+  focus('lx998');
+  assert.ok(find('.linked[data-node="r:rewriter-0-1:id=999"]'));
+  focus('rewriter-0-1:id=999');
+  assert.equal(selected(), 'r:rewriter-0-1:id=999');
   failure = '/values';
   refresh.click();
   await until(() => find('#diagrams p').textContent.includes('503'));

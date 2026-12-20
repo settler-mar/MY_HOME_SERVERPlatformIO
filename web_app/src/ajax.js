@@ -8,7 +8,7 @@ const DEFAULT_TIMEOUT = 10000;
 const RETRIES_ON_NETWORK = 2;
 const RETRY_BACKOFF_MS = 400;
 
-export function getPost(url, data, callback, type, errCb) {
+export function getPost(url, data, callback, type, errCb, retries = RETRIES_ON_NETWORK) {
   const body = typeof data === 'string' ? data : arrayToQueryString(data);
   if (process.env.NODE_ENV === 'development') {
     // Legacy forms clear their loading state only in the response callback.
@@ -44,5 +44,5 @@ export function getPost(url, data, callback, type, errCb) {
     };
     x.send(body);
   };
-  attempt(RETRIES_ON_NETWORK);
+  attempt(retries);
 }

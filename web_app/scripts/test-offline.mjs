@@ -75,6 +75,14 @@ form.set('mode_param[]', '{}');
 const saved = await read(location.origin + '/rewriter-0', form.toString());
 assert.deepEqual(saved.mode, ['ldemo.relay']);
 assert.deepEqual((await read('/rewriter-0')).mode, ['ldemo.relay']);
+const stored = await read('/rewriter-0');
+for (const [scenario, count] of [['branches', 7], ['chain', 1000], ['empty', 0]]) {
+  device.setScenario(scenario);
+  location.hash = '#diagrams';
+  assert.equal((await read('/rewriter-0')).mode.length, count);
+  location.hash = '#rewriter-0';
+  assert.deepEqual(await read('/rewriter-0'), stored);
+}
 device.setScenario('low');
 await read('/status', '', 503);
 await read('/values', '', 503);
@@ -94,4 +102,13 @@ assert.deepEqual((await read('/rewriter-0')).mode, ['ldemo.relay']);
 device.reset();
 assert.equal(await relay(), 0);
 assert.deepEqual(await read('/rewriter-0'), rules);
+const ntc = await read('/rewriter-0-11?id=0');
+assert.equal(ntc.r_bals, 4300);
+await read('/rewriter-0-11', 'id=0&type=12&delay=0', 409);
+await read('/rewriter-0-11', 'id=0&type=11&delay=250&preset=0');
+const updated = await read('/rewriter-0');
+assert.equal(JSON.parse(updated.mode_param[0]).delay, 250);
+assert.ok(!('preset' in JSON.parse(updated.mode_param[0])));
+assert.deepEqual(updated.mode_param.slice(1), rules.mode_param.slice(1));
+device.reset();
 console.log('Offline HTTP, WebSocket, storage, recovery and reset passed');

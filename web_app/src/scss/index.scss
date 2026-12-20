@@ -2400,3 +2400,160 @@ td.json {
     .process::after { top: 100%; }
   }
 }
+
+#diagrams .catalog {
+  .views, .selection {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 8px 0;
+  }
+  .views button[aria-pressed=false], .network .tools button {
+    color: #124b87;
+    background: white;
+  }
+  .network {
+    padding: 8px;
+    background: #e7eff6;
+    border-radius: 6px;
+    .tools { gap: 5px; margin-bottom: 8px; }
+    button[hidden] { display: none; }
+    .selection { justify-content: space-between; }
+    .selection button { flex: none; }
+    .properties { max-height: 32vh; overflow: auto; padding: 8px; background: white; }
+    .properties > button { margin-top: 4px; }
+    &:fullscreen, &.expanded {
+      box-sizing: border-box;
+      width: 100%;
+      height: 100dvh;
+      border: 0;
+      margin: 0;
+      color: inherit;
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      display: flex;
+      flex-direction: column;
+      overflow: auto;
+      .viewport { flex: 1; min-height: 180px; }
+    }
+  }
+  .viewport {
+    position: relative;
+    overflow: hidden;
+    height: clamp(320px, 56vh, 700px);
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+    background: radial-gradient(#d6e1ec 1px, transparent 1px) 0 0 / 16px 16px #f8fbff;
+    &:active { cursor: grabbing; }
+  }
+  .world {
+    transform-origin: 0 0;
+    position: absolute;
+    inset: 0;
+    svg { position: absolute; pointer-events: none; max-width: none; }
+    svg > path { stroke: #94a8bc; stroke-width: 1.6; fill: none; }
+    svg > path.linked { stroke: #006ea6; stroke-width: 2.6; }
+    svg > path.feedback { stroke: #ae5306; stroke-dasharray: 6 4; }
+    button {
+      position: absolute;
+      display: block;
+      max-width: none;
+      padding: 0;
+      border: 0;
+      box-shadow: inset 0 0 0 1px #a4b7c9;
+      border-radius: 8px;
+      background: white;
+      color: #233d55;
+      overflow: hidden;
+      text-align: left;
+      &.linked { box-shadow: inset 0 0 0 2px #187eae; }
+      &[aria-pressed=true] { background: #d2f4ec; box-shadow: inset 0 0 0 3px #007864; }
+      strong, small, span {
+        display: block;
+        box-sizing: border-box;
+        padding: 0 10px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        line-height: 24px;
+      }
+      &.processor {
+        background-color: #e5effe;
+        &[aria-pressed=true] { background: #d2f4ec; }
+        strong, small, span { position: absolute; top: 6px; left: 0; width: 100%; }
+        small { top: 30px; }
+        span {
+          width: 50%;
+          font: 13px/28px monospace;
+          background: white;
+          border: 1px solid #d1deec;
+          &.inputs { border-left: 5px solid #3973a5; }
+          &.outputs { left: 50%; text-align: right; border-right: 5px solid #007864; }
+          &:hover { background: #d2f4ec; }
+        }
+      }
+    }
+  }
+}
+
+@media screen and (max-width: 768px) {
+  body:has(#diagrams.show) header { width: 100%; }
+  body:has(#diagrams.show) section:not(.show) .content { transform: translateY(-30px); }
+}
+
+@import 'wires';
+
+#diagrams .catalog .rule-settings {
+  width: 94vw;
+  max-width: 540px;
+  max-height: 88dvh;
+  box-sizing: border-box;
+  padding: 16px;
+  border: 1px solid #b8cbd9;
+  border-radius: 12px;
+  color: #183750;
+  background: white;
+  margin: auto;
+  &::backdrop { background: #0d233a85; }
+  .tools {
+    justify-content: space-between;
+    margin: 0;
+    strong { font-size: 18px; }
+  }
+  form { margin: 0; padding: 0; background: none; }
+  fieldset {
+    display: grid;
+    gap: 10px;
+    padding: 10px 0;
+    margin: 0;
+    min-width: 0;
+    max-height: 46dvh;
+    overflow: auto;
+    border: none;
+    border-block: 1px solid #d4e0ed;
+  }
+  label {
+    display: grid;
+    grid-template-columns: 40% 1fr;
+    gap: 8px;
+    align-items: center;
+    font: inherit;
+    margin: 0;
+  }
+  input, select { min-width: 0; width: 100%; max-width: none; }
+  output {
+    display: block;
+    white-space: pre-line;
+    max-height: 18dvh;
+    overflow: auto;
+    margin: 10px 0;
+  }
+  button:disabled { opacity: .5; cursor: default; }
+  .tools button[type=submit] { color: white; background: #096553; }
+  @media (max-width: 520px) {
+    label { grid-template-columns: 1fr; gap: 2px; }
+    input, select { font-size: 16px; }
+  }
+}
