@@ -55,6 +55,11 @@ void networkManager_init()
 #endif
 #endif
 
+#ifdef NETWORK_WIFI_AND_ETHERNET
+  // The dual-interface profile has one fixed policy: Ethernet first, WiFi fallback.
+  config.network_priority = NETWORK_PRIORITY_ETH;
+  to_debug(2, "Network Priority: ETH - waiting for Ethernet connection");
+#else
   // Check network priority and configure networks accordingly
   if (config.network_priority == NETWORK_PRIORITY_WIFI_ONLY)
   {
@@ -83,6 +88,7 @@ void networkManager_init()
     // Priority logic will be handled in loopDo()
     wifiMulti.set_mode(WIFI_STA);
   }
+#endif
 
 #ifdef ESP32
 #ifdef ETH_PHY_TYPE
@@ -107,7 +113,13 @@ bool networkManager_run()
 #ifdef ESP32
 #ifdef ETH_PHY_TYPE
   // Network priority logic
+#ifdef NETWORK_WIFI_AND_ETHERNET
+  const NetworkPriority priority = NETWORK_PRIORITY_ETH;
+#elif defined(NETWORK_WIFI_ONLY)
+  const NetworkPriority priority = NETWORK_PRIORITY_WIFI_ONLY;
+#else
   NetworkPriority priority = config.network_priority;
+#endif
   
   if (priority == NETWORK_PRIORITY_WIFI_ONLY)
   {
@@ -190,14 +202,15 @@ bool networkManager_run()
       // Ethernet is connected - update main network state
       config.net_main_state = NETWORK_MAIN_ETH;
       // Disable WiFi if enabled
-      if (WiFi.getMode() != WIFI_OFF && WiFi.status() == WL_CONNECTED)
+      if (WiFi.getMode() != WIFI_OFF)
       {
-        // WiFi was connected but Ethernet is now active - disconnect WiFi
+        // Ethernet is active again: stop the fallback radio even if WiFi was
+        // still connecting, so both interfaces never remain active together.
         to_debug(2, "Ethernet connected - disconnecting WiFi");
         WiFi.disconnect();
         WiFi.mode(WIFI_OFF);
-        wifiFallbackStarted = false;
       }
+      wifiFallbackStarted = false;
       ethernetWaitStart = 0; // Reset timer
       lastProblemLevel = 0;
       connected = true;

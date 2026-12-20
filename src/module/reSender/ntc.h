@@ -1,3 +1,7 @@
+#ifndef NTC_INVALID_TEMPERATURE
+#define NTC_INVALID_TEMPERATURE 19.0f
+#endif
+
 class RSNTCModel : public ReSenderMod
 {
 public:
@@ -14,6 +18,7 @@ public:
 
 private:
   byte connect = 0;
+  bool valid = false;
   float calc_r = 0;
   float calc_t = 0;
 
@@ -69,9 +74,27 @@ bool RSNTCModel::_isIntParam(String name)
 void RSNTCModel::_dataIn(String val_s)
 {
   float val_u = StringToFloat(val_s);
+  if (!isfinite(val_u) || val_u <= 0.15 || val_u >= vcc - 0.15)
+  {
+    valid = false;
+    calc_t = NTC_INVALID_TEMPERATURE;
+    ModelSetLocalStart(url + ".valid", 0);
+    ModelSetLocalStart(url, calc_t);
+    send(addr_out, String(calc_t));
+    return;
+  }
   if (connect == 1)
   {
     val_u = vcc - val_u;
+  }
+  if (val_u <= 0 || val_u >= vcc)
+  {
+    valid = false;
+    calc_t = NTC_INVALID_TEMPERATURE;
+    ModelSetLocalStart(url + ".valid", 0);
+    ModelSetLocalStart(url, calc_t);
+    send(addr_out, String(calc_t));
+    return;
   }
   calc_r = r_bals * (vcc / val_u - 1);
   ModelSetLocalStart(url + ".r", calc_r);
@@ -79,6 +102,20 @@ void RSNTCModel::_dataIn(String val_s)
   float logR2 = log(calc_r);
   calc_t = (1.0 / (a * 0.001 + b * 0.0001 * logR2 + c * 0.0000001 * logR2 * logR2 * logR2)); // Steinhart and Hart Equation. T  = 1 / {A + B[ln(R)] + C[ln(R)]^3}
   calc_t = calc_t - 273.15;
+  // The osmosis sensor is installed in the household water line. Values
+  // outside this range indicate a floating/miswired ADC input, not water
+  // temperature, and must not be published as a valid measurement.
+  if (!isfinite(calc_t) || calc_t < 0 || calc_t > 60)
+  {
+    valid = false;
+    calc_t = NTC_INVALID_TEMPERATURE;
+    ModelSetLocalStart(url + ".valid", 0);
+    ModelSetLocalStart(url, calc_t);
+    send(addr_out, String(calc_t));
+    return;
+  }
+  valid = true;
+  ModelSetLocalStart(url + ".valid", 1);
   send(addr_out, String(calc_t));
   ModelSetLocalStart(url, calc_t);
 }
@@ -132,6 +169,13 @@ void RSNTCModel::getVal(JsonDocument &root)
   data["title"] = name + " " + String(index);
   data["href"] = "/#" + url;
   JsonArray array2 = data.createNestedArray("data");
+  {
+    JsonObject data2 = array2.createNestedObject();
+    data2["type"] = "in.didgi";
+    data2["title"] = "valid";
+    data2["val"] = valid ? 255 : 0;
+    data2["code"] = url + ".valid";
+  }
   {
     JsonObject data2 = array2.createNestedObject();
     data2["type"] = "in.analog";

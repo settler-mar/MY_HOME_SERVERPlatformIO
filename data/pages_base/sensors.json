@@ -1,0 +1,20 @@
+{
+  "type": "group",
+  "title": "Internal sensors",
+  "url": "/sensors",
+  "info": ["Внутренние диагностические значения ESP32."],
+  "data": [
+    {
+      "type": "form",
+      "submit": false,
+      "data": [
+        {"type": "text", "title": "Температура чипа, °C", "name": "temperature", "readonly": true},
+        {"type": "text", "title": "eFuse MAC", "name": "efuse.mac", "readonly": true},
+        {"type": "text", "title": "Чип", "name": "efuse.chip", "readonly": true},
+        {"type": "text", "title": "Версия корпуса", "name": "efuse.pkg_version", "readonly": true},
+        {"type": "text", "title": "Калибровка ADC", "name": "efuse.adc_calibration", "readonly": true},
+        {"type": "text", "title": "Последний brownout", "name": "brownout.last_reset", "readonly": true}
+      ]
+    }
+  ]
+}

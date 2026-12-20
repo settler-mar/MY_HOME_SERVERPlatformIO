@@ -5,6 +5,16 @@
 
 #ifdef ESP32
 #include <WebServer.h>
+#include <esp_heap_caps.h>
+#ifdef TWO_CORE
+extern TaskHandle_t loop_core0_handle;
+extern TaskHandle_t loop_core1_handle;
+#endif
+#ifdef WEB_COREDUMP
+#include <esp_core_dump.h>
+#include <esp_partition.h>
+void supervisorFeedTask();
+#endif
 WebServer server(HTTP_PORT);
 #include "MyRequestMidleware.h"
 #else
@@ -122,6 +132,73 @@ void handleNotFound()
   server.send(404, "text/plain", message);
 }
 
+#ifdef ESP32
+static bool http_upload_rejected = false;
+
+bool httpLowMemory()
+{
+  static bool limited = false;
+  const uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA;
+  const size_t free_bytes = heap_caps_get_free_size(caps);
+  const size_t largest = heap_caps_get_largest_free_block(caps);
+  if (limited)
+    limited = free_bytes < 24000 || largest < 12000;
+  else
+    limited = free_bytes < 16000 || largest < 8000;
+  return limited;
+}
+
+void httpLowMemoryReply(const char* header, const char* body)
+{
+  auto client = server.client();
+  client.write(reinterpret_cast<const uint8_t*>(header), strlen(header));
+  client.write(reinterpret_cast<const uint8_t*>(body), strlen(body));
+  client.stop();
+}
+
+bool httpGuardRequest()
+{
+  if (!httpLowMemory())
+    return false;
+
+#ifdef ESP_auth_def
+  const bool authorized = is_authentified();
+#else
+  const bool authorized = true;
+#endif
+  if (authorized && server.method() == HTTP_GET && server.uri() == "/info")
+  {
+    const uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA;
+    char body[384];
+    snprintf(body, sizeof(body),
+             "{\"version\":\"%s\",\"config_name\":\"%s\",\"run_time\":%lu,"
+             "\"http_low_memory\":true,\"dma_heap_free\":%u,"
+             "\"dma_heap_min\":%u,\"dma_heap_largest\":%u}",
+             VERSION, CONFIG_FILE, millis(), (unsigned)heap_caps_get_free_size(caps),
+             (unsigned)heap_caps_get_minimum_free_size(caps),
+             (unsigned)heap_caps_get_largest_free_block(caps));
+    httpLowMemoryReply("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+                       "Cache-Control: no-store\r\nConnection: close\r\n\r\n", body);
+    return true;
+  }
+#ifdef wifi_ota
+  if (authorized && server.method() == HTTP_GET && server.uri() == "/wifi_ota" &&
+      heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) >= 4096 &&
+      heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) >= 2048)
+  {
+    wifi_ota_start();
+    httpLowMemoryReply("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n",
+                       "OTA start");
+    return true;
+  }
+#endif
+  httpLowMemoryReply("HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\n"
+                     "Retry-After: 15\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+                     "{\"error\":\"low_memory\"}");
+  return true;
+}
+#endif
+
 void handleFileUpload()
 {
 #ifdef ESP_auth_def
@@ -134,6 +211,11 @@ void handleFileUpload()
   HTTPUpload &upload = server.upload();
   if (upload.status == UPLOAD_FILE_START)
   {
+#ifdef ESP32
+    http_upload_rejected = httpLowMemory();
+    if (http_upload_rejected)
+      return;
+#endif
     String filename = upload.filename;
     if (!filename.startsWith("/"))
       filename = "/" + filename;
@@ -267,13 +349,30 @@ void handleFileList()
 
 void main_values()
 {
+#ifdef WEB_VALUES_STATIC_BUFFER
+  JsonDocument &root = webValuesBuffer;
+#else
+  DynamicJsonDocument root(WEB_VALUES_PAGE_CAPACITY);
+  if (root.capacity() == 0)
+  {
+    server.send(503, "text/plain", "Values temporarily unavailable");
+    return;
+  }
+#endif
   bool hasArg = server.args() > 0;
-  Serial.println("Generate values json");
-  Serial.println("hasArg: " + String(hasArg));
+#if defined(ESP32) && defined(HEAP_FAILURE_DIAGNOSTICS)
+  const uint32_t started_ms = millis();
+  const uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA;
+  const unsigned free_before = heap_caps_get_free_size(caps);
+  const unsigned min_before = heap_caps_get_minimum_free_size(caps);
+  const IPAddress peer = server.client().remoteIP();
+#endif
   server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   server.send(200, "text/json", "");
   server.sendContent("[");
   bool hasValue = false;
+  bool hasSystemValue = false;
+  String systemGroup = "{\"title\":\"System\",\"data\":[";
   // DynamicJsonDocument root(25240);
   // JsonArray root = doc.createArray();
   if (not hasArg or server.hasArg("lan"))
@@ -288,8 +387,10 @@ void main_values()
     String out_blk;
     serializeJson(data, out_blk);
     out += out_blk;*/
-    server.sendContent("{\"title\":\"ssid\",\"href\":\"\",\"code\":\"wifi\",\"type\":\"in.text\",\"val\":\"" + config.ssid + "\"}");
-    hasValue = true;
+#if !defined(ETHERNET_ONLY) && !defined(NETWORK_ETHERNET_ONLY)
+    systemGroup += "{\"code\":\"wifi\",\"type\":\"in.text\",\"val\":\"" + config.ssid + "\"}";
+    hasSystemValue = true;
+#endif
   }
   if (not hasArg or server.hasArg("lan"))
   {
@@ -303,10 +404,19 @@ void main_values()
     String out_blk;
     serializeJson(data, out_blk);
     out += out_blk;*/
-    if (hasValue)
-      server.sendContent(",");
-    server.sendContent("{\"title\":\"rssi\",\"href\":\"\",\"code\":\"rssi\",\"type\":\"in.text\",\"val\":\"" + config.rssi + "\"}");
-    hasValue = true;
+#if !defined(ETHERNET_ONLY) && !defined(NETWORK_ETHERNET_ONLY)
+    // Hide RSSI when the user picked ETH_ONLY at runtime — WiFi is off and the
+    // cached value is stale (typically -100), which misleads diagnostics.
+#ifdef ETH_PHY_TYPE
+    if (config.network_priority != NETWORK_PRIORITY_ETH_ONLY) {
+#endif
+    if (hasSystemValue) systemGroup += ",";
+    systemGroup += "{\"code\":\"rssi\",\"type\":\"in.text\",\"val\":\"" + config.rssi + "\"}";
+    hasSystemValue = true;
+#ifdef ETH_PHY_TYPE
+    }
+#endif
+#endif
   }
   if (not hasArg or server.hasArg("millis"))
   {
@@ -319,26 +429,46 @@ void main_values()
     // root.add(data);
     String out_blk;
     serializeJson(data, out_blk);*/
-    if (hasValue)
-      server.sendContent(",");
-    server.sendContent("{\"title\":\"run time\",\"href\":\"\",\"code\":\"millis\",\"type\":\"in.text\",\"val\":\"" + String(millis()) + "\"}");
-    hasValue = true;
+    if (hasSystemValue) systemGroup += ",";
+    systemGroup += "{\"code\":\"millis\",\"type\":\"in.text\",\"val\":\"" + String(millis()) + "\"}";
+    hasSystemValue = true;
   }
 #ifdef ESP32
 #ifdef ETH_PHY_TYPE
   if (not hasArg or server.hasArg("network_priority"))
   {
-    if (hasValue)
-      server.sendContent(",");
-    server.sendContent("{\"title\":\"Network Priority\",\"href\":\"\",\"code\":\"network_priority\",\"type\":\"in.text\",\"val\":\"" + networkPriorityToString(config.network_priority) + "\"}");
-    hasValue = true;
+    if (hasSystemValue) systemGroup += ",";
+    systemGroup += "{\"code\":\"network_priority\",\"type\":\"in.text\",\"val\":\"" + networkPriorityToString(config.network_priority) + "\"}";
+    hasSystemValue = true;
   }
 #endif
 #endif
 
-  sendValModelResponse(_firstModel, hasArg, hasValue);
-  server.sendContent("]");
-  server.sendContent("");
+  if (hasSystemValue) {
+    systemGroup += "]}";
+    server.sendContent(systemGroup);
+    hasValue = true;
+  }
+  if (sendValModelResponse(_firstModel, hasArg, hasValue, root)) {
+    server.sendContent("]");
+    server.sendContent("");
+  }
+#if defined(ESP32) && defined(HEAP_FAILURE_DIAGNOSTICS)
+  const unsigned free_after = heap_caps_get_free_size(caps);
+  const unsigned min_after = heap_caps_get_minimum_free_size(caps);
+  static uint32_t last_report_ms = 0;
+  if (!last_report_ms || millis() - last_report_ms >= 30000UL ||
+      (min_after < min_before && min_after < 8000)) {
+    last_report_ms = millis();
+    char report[155];
+    snprintf(report, sizeof(report),
+             "HTTP /values peer=%u.%u.%u.%u args=%u ms=%lu dma=%u->%u min=%u->%u",
+             peer[0], peer[1], peer[2], peer[3], (unsigned)hasArg,
+             (unsigned long)(last_report_ms - started_ms), free_before, free_after,
+             min_before, min_after);
+    Serial.println(report);
+  }
+#endif
 }
 
 #ifdef WEB_REBOOT
@@ -384,6 +514,19 @@ void main_info()
   out += "\"flash_date\":\"" + (String)__DATE__ + "\",\n";
   out += "\"flash_timestamp\":\"" + (String)__TIMESTAMP__ + "\",\n";
   out += "\"flash_heap\":\"" + getHeap + "\",\n";
+#ifdef ESP32
+  const uint32_t dma_caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA;
+  out += "\"dma_heap_total\":" + (String)heap_caps_get_total_size(dma_caps) + ",\n";
+  out += "\"dma_heap_free\":" + (String)heap_caps_get_free_size(dma_caps) + ",\n";
+  out += "\"dma_heap_min\":" + (String)heap_caps_get_minimum_free_size(dma_caps) + ",\n";
+  out += "\"dma_heap_largest\":" + (String)heap_caps_get_largest_free_block(dma_caps) + ",\n";
+#ifdef TWO_CORE
+  if (loop_core0_handle && loop_core1_handle) {
+    out += "\"loop_core0_stack_min\":" + (String)uxTaskGetStackHighWaterMark(loop_core0_handle) + ",\n";
+    out += "\"loop_core1_stack_min\":" + (String)uxTaskGetStackHighWaterMark(loop_core1_handle) + ",\n";
+  }
+#endif
+#endif
   out += "\"fs_name\":\"" + (String)FS_Name + "\",\n";
   out += "\"config_name\":\"" + (String)CONFIG_FILE + "\",\n";
   out += "\"run_time\":" + (String)millis() + "\n";
@@ -582,8 +725,82 @@ void replyOK()
   server.send(200, "text/html", "");
 }
 
+#ifdef WEB_COREDUMP
+const esp_partition_t *coredumpPartition()
+{
+  return esp_partition_find_first(ESP_PARTITION_TYPE_DATA,
+                                  ESP_PARTITION_SUBTYPE_DATA_COREDUMP, NULL);
+}
+
+void handleCoredumpInfo()
+{
+  DynamicJsonDocument reply(768);
+  size_t address = 0;
+  size_t size = 0;
+  esp_err_t image_result = esp_core_dump_image_get(&address, &size);
+  esp_err_t check_result = esp_core_dump_image_check();
+  reply["available"] = image_result == ESP_OK && check_result == ESP_OK;
+  reply["image_error"] = esp_err_to_name(image_result);
+  reply["check_error"] = esp_err_to_name(check_result);
+  reply["address"] = address;
+  reply["size"] = size;
+
+  char panic_reason[256] = {};
+  if (esp_core_dump_get_panic_reason(panic_reason, sizeof(panic_reason)) == ESP_OK)
+    reply["panic_reason"] = panic_reason;
+
+  esp_core_dump_summary_t summary = {};
+  if (esp_core_dump_get_summary(&summary) == ESP_OK)
+  {
+    reply["exception_task"] = summary.exc_task;
+    reply["exception_pc"] = summary.exc_pc;
+    reply["core_dump_version"] = summary.core_dump_version;
+  }
+
+  String out;
+  serializeJson(reply, out);
+  server.send(200, "application/json", out);
+}
+
+void handleCoredumpDownload()
+{
+  size_t address = 0;
+  size_t size = 0;
+  const esp_partition_t *partition = coredumpPartition();
+  if (!partition || esp_core_dump_image_get(&address, &size) != ESP_OK ||
+      esp_core_dump_image_check() != ESP_OK || address < partition->address ||
+      address - partition->address > partition->size ||
+      size > partition->size - (address - partition->address))
+  {
+    server.send(404, "text/plain", "No valid core dump");
+    return;
+  }
+
+  server.sendHeader("Content-Disposition", "attachment; filename=coredump.elf");
+  server.setContentLength(size);
+  server.send(200, "application/octet-stream", "");
+
+  uint8_t buffer[1024];
+  size_t offset = address - partition->address;
+  size_t remaining = size;
+  while (remaining)
+  {
+    size_t chunk = remaining > sizeof(buffer) ? sizeof(buffer) : remaining;
+    if (esp_partition_read(partition, offset, buffer, chunk) != ESP_OK)
+      return;
+    server.sendContent((const char *)buffer, chunk);
+    offset += chunk;
+    remaining -= chunk;
+    supervisorFeedTask();
+  }
+}
+#endif
+
 void HTTP_route()
 {
+#ifdef ESP32
+  if (httpGuardRequest()) return;
+#endif
   String uri = server.uri();
   int method = server.method();
 
@@ -608,6 +825,15 @@ void HTTP_route()
   {
     if (handleFileRead(server.uri()))
       return;
+    // Запрос /pages/<x>.json — отдаём шаблон из /pages_base/, если конкретная
+    // страница ещё не сгенерирована модулем (например, модуль отключён или
+    // FS-образ устарел). Избавляет интерфейс от 404 при переходе по меню.
+    if (uri.startsWith("/pages/") && uri.endsWith(".json"))
+    {
+      String fallback = "/pages_base/" + uri.substring(7);
+      if (handleFileRead(fallback))
+        return;
+    }
     if (uri.endsWith(".json") && jsonModel(_firstModel, uri))
       return;
     handleNotFound();
@@ -632,6 +858,12 @@ void HTTP_route()
     return main_values();
   if (uri == "/info")
     return main_info();
+#ifdef WEB_COREDUMP
+  if (uri == "/coredump/info" && method == HTTP_GET)
+    return handleCoredumpInfo();
+  if (uri == "/coredump" && method == HTTP_GET)
+    return handleCoredumpDownload();
+#endif
   /// if(uri == "/firmware_config")return firmware_config ();//данные для congih.h
   if (uri == "/networks")
     return listNetworks();
@@ -698,6 +930,9 @@ void HTTP_route()
 
 void indexPage()
 {
+#ifdef ESP32
+  if (httpGuardRequest()) return;
+#endif
   to_debug(2, "HTTP", "index");
   handleFileRead("/index.html");
 }
@@ -862,7 +1097,22 @@ void server_init()
   // second callback handles file uploads at that location
   server.on(
       "/edit", HTTP_POST, []()
-      { server.send(200, "text/plain", ""); },
+      {
+#ifdef ESP32
+        if (http_upload_rejected) {
+          http_upload_rejected = false;
+          httpLowMemoryReply("HTTP/1.1 503 Service Unavailable\r\nRetry-After: 15\r\n"
+                             "Connection: close\r\n\r\n", "low_memory");
+          return;
+        }
+        if (httpLowMemory()) {
+          httpLowMemoryReply("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n"
+                             "Connection: close\r\n\r\n", "");
+          return;
+        }
+#endif
+        server.send(200, "text/plain", "");
+      },
       handleFileUpload);
 #endif
 

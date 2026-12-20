@@ -5,6 +5,7 @@ void handle_wifi_scan();
 #ifdef wifi_ota
 boolean wifi_ota_run = false;
 void wifi_ota_init();
+void wifi_ota_start();
 #endif
 
 #ifdef wifi_update

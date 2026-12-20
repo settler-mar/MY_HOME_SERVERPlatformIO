@@ -23,6 +23,16 @@ private:
   bool eth_initialized = false;
   bool ipConfigured = false; // Track if static IP has been configured
 
+  void setStatusLed(bool on) {
+#ifdef ETH_STATUS_LED
+#ifdef ETH_STATUS_LED_INVERTED
+    digitalWrite(ETH_STATUS_LED, on ? LOW : HIGH);
+#else
+    digitalWrite(ETH_STATUS_LED, on ? HIGH : LOW);
+#endif
+#endif
+  }
+
 public:
   EthernetMY() {
     ethIsConnected = false;
@@ -39,30 +49,103 @@ public:
 #ifndef ETH_PHY_POWER
 #define ETH_PHY_POWER -1
 #endif
+#ifndef ETH_BEGIN_POWER
+#define ETH_BEGIN_POWER ETH_PHY_POWER
+#endif
+#ifndef ETH_BEGIN_CLK_MODE
+#define ETH_BEGIN_CLK_MODE ETH_CLK_MODE
+#endif
+
+#ifdef ETH_PHY_ENABLE_PIN
+    pinMode(ETH_PHY_ENABLE_PIN, OUTPUT);
+    digitalWrite(ETH_PHY_ENABLE_PIN, HIGH);
+    delay(500);
+#endif
 
     // Power pin handling - set power pin before ETH.begin() if needed
+#ifndef ETH_PHY_ENABLE_PIN
     if (ETH_PHY_POWER >= 0) {
       pinMode(ETH_PHY_POWER, OUTPUT);
+#ifdef ETH_PHY_PROBE
+      // Visible reset sequence so a multimeter can confirm the pin actually
+      // moves: LOW 2 s -> HIGH 2 s -> LOW 2 s -> HIGH. Expected: ~0 V / ~3.3 V.
+      to_debug(1, String("PHY probe: driving GPIO") + ETH_PHY_POWER + " LOW (2s)");
+      digitalWrite(ETH_PHY_POWER, LOW);  delay(2000);
+      to_debug(1, String("PHY probe: driving GPIO") + ETH_PHY_POWER + " HIGH (2s)");
+      digitalWrite(ETH_PHY_POWER, HIGH); delay(2000);
+      to_debug(1, String("PHY probe: driving GPIO") + ETH_PHY_POWER + " LOW (2s)");
+      digitalWrite(ETH_PHY_POWER, LOW);  delay(2000);
+      to_debug(1, String("PHY probe: driving GPIO") + ETH_PHY_POWER + " HIGH (hold)");
+#endif
       digitalWrite(ETH_PHY_POWER, HIGH);
-      delay(100);
+      // JL1101 on DT-R002 needs ~250 ms for its internal LDO/PLL to settle
+      // before MDIO becomes reliable; shorter delay produces a PHY that
+      // negotiates a link but refuses to transmit frames.
+      delay(500);
     }
+#endif
+
+#ifdef ETH_PHY_PROBE
+    // REF_CLK sniff on the RMII clock pin. With a live LAN8720 and
+    // ETH_CLOCK_GPIO0_IN this pin toggles at 50 MHz, so 1000 random digitalRead
+    // samples give roughly half ones and many transitions. 0 or 1000 ones with
+    // zero transitions means no clock — PHY or its 25 MHz crystal is dead,
+    // and no software change can recover MDIO.
+    {
+      const int clk_pin = 0;
+      pinMode(clk_pin, INPUT);
+      int ones = 0, transitions = 0, prev = digitalRead(clk_pin);
+      for (int i = 0; i < 1000; i++) {
+        int v = digitalRead(clk_pin);
+        if (v) ones++;
+        if (v != prev) transitions++;
+        prev = v;
+      }
+      to_debug(1, String("REF_CLK probe GPIO") + clk_pin +
+                   " ones=" + ones + "/1000 transitions=" + transitions +
+                   " (healthy ~400-600 ones, many transitions)");
+    }
+#endif
+
+#ifdef ETH_STATUS_LED
+    pinMode(ETH_STATUS_LED, OUTPUT);
+    setStatusLed(false);
+#endif
     
     // Initialize Ethernet
-    // ETH.begin(uint8_t phy_addr, int power, int mdc, int mdio, eth_phy_type_t type, eth_clock_mode_t clk_mode)
-    ETH.begin(
+    // Core 3: ETH.begin(type, phy_addr, mdc, mdio, power, clk_mode)
+    to_debug(1, String("ETH.begin PHY type=") + String((int)ETH_PHY_TYPE) +
+                 " addr=" + String(ETH_PHY_ADDR) +
+                 " mdc=" + String(ETH_PHY_MDC) +
+                 " mdio=" + String(ETH_PHY_MDIO) +
+                 " pwr=" + String(ETH_BEGIN_POWER) +
+                 " clk=" + String((int)ETH_BEGIN_CLK_MODE));
+    bool eth_ok = ETH.begin(
+      (eth_phy_type_t)ETH_PHY_TYPE,
       ETH_PHY_ADDR,
-      ETH_PHY_POWER,
       ETH_PHY_MDC,
       ETH_PHY_MDIO,
-      ETH_PHY_TYPE,
-      ETH_CLK_MODE
+      ETH_BEGIN_POWER,
+      ETH_BEGIN_CLK_MODE
     );
 
     eth_initialized = true;
+    to_debug(1, String("ETH.begin returned ") + (eth_ok ? "OK" : "FAIL"));
+    to_debug(1, String("ETH MAC=") + ETH.macAddress());
     to_debug(3, "Ethernet initialized");
-    
-    // Configure static IP if set (will be applied when link comes up)
-    // Note: ETH.config() should be called after link is up, so we'll do it in run()
+
+    // Apply static configuration immediately after ETH.begin(). Some LAN8720
+    // boards report link-up before the interface is ready to accept frames.
+    if (!config.eth_use_dhcp && config.eth_ip[0] != 0 &&
+        config.eth_gateway[0] != 0 && config.eth_subnet[0] != 0) {
+      IPAddress staticDNS = config.eth_dns[0] != 0 ? config.eth_dns : config.eth_gateway;
+      if (ETH.config(config.eth_ip, config.eth_gateway, config.eth_subnet, staticDNS)) {
+        ipConfigured = true;
+        to_debug(1, "Ethernet static IP configured", IpAddress2String(config.eth_ip));
+      } else {
+        to_debug(2, "Ethernet static IP configuration failed");
+      }
+    }
 #endif
 #endif
 #endif
@@ -103,6 +186,27 @@ public:
     // Check Ethernet link status
     bool linkUp = ETH.linkUp();
     IPAddress localIP = ETH.localIP();
+    setStatusLed(linkUp);
+
+    static bool hasLastStatus = false;
+    static bool prevLink = false;
+    static bool prevDhcp = false;
+    static IPAddress prevLocalIP(0, 0, 0, 0);
+    static IPAddress prevConfigIP(0, 0, 0, 0);
+    if (!hasLastStatus || linkUp != prevLink || localIP != prevLocalIP ||
+        config.eth_use_dhcp != prevDhcp || config.eth_ip != prevConfigIP) {
+      hasLastStatus = true;
+      prevLink = linkUp;
+      prevDhcp = config.eth_use_dhcp;
+      prevLocalIP = localIP;
+      prevConfigIP = config.eth_ip;
+      to_debug(1, String("ETH status link=") + (linkUp ? "UP" : "DOWN") +
+                   " ip=" + IpAddress2String(localIP) +
+                   " spd=" + String(ETH.linkSpeed()) +
+                   " fd=" + String(ETH.fullDuplex() ? 1 : 0) +
+                   " dhcp=" + String(config.eth_use_dhcp ? 1 : 0) +
+                   " cfgIP=" + IpAddress2String(config.eth_ip));
+    }
     
     if (linkUp) {
       // Link is up - configure static IP if needed (only once when link first comes up)
@@ -215,4 +319,3 @@ EthernetMY ethernetMulti;
 #endif // ESP32
 
 #endif // ETHERNET_MY
-

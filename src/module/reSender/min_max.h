@@ -26,14 +26,14 @@ void RSMinMaxModel::_setParams(String param)
   if (r.containsKey("in_min") && r.containsKey("in_max") && (r["in_min"].as<String>() != "") && (r["in_max"].as<String>() != ""))
   {
     mode += 1;
-    in_min = StringToWord(r["in_min"]);
-    in_max = StringToWord(r["in_max"]);
+    in_min = StringToFloat(r["in_min"].as<String>());
+    in_max = StringToFloat(r["in_max"].as<String>());
   }
   if (r.containsKey("out_min") && r.containsKey("out_max") && (r["out_min"].as<String>() != "") && (r["out_max"].as<String>() != ""))
   {
     mode += 2;
-    out_min = StringToWord(r["out_min"]);
-    out_max = StringToWord(r["out_max"]);
+    out_min = StringToFloat(r["out_min"].as<String>());
+    out_max = StringToFloat(r["out_max"].as<String>());
   }
 }
 
@@ -42,13 +42,13 @@ String RSMinMaxModel::_getParams()
   DynamicJsonDocument r(2048);
   if (mode & 1)
   {
-    varToDict(String(in_min), "in_min", r);
-    varToDict(String(in_max), "in_max", r);
+    varToDict(String(in_min, 6), "in_min", r);
+    varToDict(String(in_max, 6), "in_max", r);
   }
   if (mode & 2)
   {
-    varToDict(String(out_min), "out_min", r);
-    varToDict(String(out_max), "out_max", r);
+    varToDict(String(out_min, 6), "out_min", r);
+    varToDict(String(out_max, 6), "out_max", r);
   }
 
   String out;
@@ -61,7 +61,7 @@ void RSMinMaxModel::_dataIn(String val_s)
   if (pr_val == val_s)
     return;
   pr_val = val_s;
-  v_out = StringToWord(val_s);
+  v_out = StringToFloat(val_s);
   if (mode & 1)
   {
     if (v_out > in_max)

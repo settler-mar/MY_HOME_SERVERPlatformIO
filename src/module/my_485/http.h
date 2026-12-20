@@ -12,6 +12,7 @@ namespace {
 String my485DetailUrl(const String& base, uint8_t device_type) {
   switch (device_type) {
     case RS485_DEVICE_NT38D01:     return "#" + base + "_nt38d01:id=";
+    case RS485_DEVICE_RELAY:       return "#" + base + "_relay:id=";
     case RS485_DEVICE_NT18B07:     return "#" + base + "_device:id=";
     case RS485_DEVICE_CURTAIN:     return "#" + base + "_curtain:id=";
     default:                       return "#" + base + "_air_control:id=";
@@ -56,7 +57,17 @@ bool MY_485_Model::config_http_device() {
     const byte command = StringToInt(server.arg("command"));
 
 #ifdef MY_485_NT18B07
-    if (command == 8 && (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01)) {
+    if (command == 8 && dev->device_type == RS485_DEVICE_RELAY) {
+      const int new_address = server.hasArg("new_address") ? StringToInt(server.arg("new_address")) : 0;
+      if (new_address < 1 || new_address > 247 || new_address == addr ||
+          findDevice((uint8_t)new_address) != nullptr ||
+          nt18b07_request != NT18B07_REQUEST_NONE || mode != 0) {
+        root["err"] = "Address is invalid, busy, or already registered";
+      } else {
+        relayStartSetAddress(addr, (uint8_t)new_address);
+        root["msg"] = "Relay address change started; keep only this relay connected";
+      }
+    } else if (command == 8 && (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01)) {
       const int new_address = server.hasArg("new_address") ? StringToInt(server.arg("new_address")) : 0;
       if (new_address < 1 || new_address > 254 || new_address == addr ||
           findDevice((uint8_t)new_address) != nullptr ||
@@ -64,11 +75,31 @@ bool MY_485_Model::config_http_device() {
         root["err"] = "Address is invalid, busy, or already registered";
       } else {
         nt18b07_address_register_retry = false;
-        nt18b07StartSetAddress(addr, (uint8_t)new_address, /*address_register=*/0x00FD);
+        const uint16_t address_register = dev->device_type == RS485_DEVICE_NT18B07
+                                            ? NT18B07_ADDRESS_REGISTER
+                                            : NT38D01_ADDRESS_REGISTER;
+        nt18b07StartConfigureAddress(addr, (uint8_t)new_address, address_register);
         root["msg"] = "Address change started; keep only this device connected";
       }
     }
 #endif
+
+    if (command == 10 && dev->device_type == RS485_DEVICE_RELAY &&
+        server.hasArg("channel") && server.hasArg("state")) {
+#ifdef MY_485_NT18B07
+      const int channel = StringToInt(server.arg("channel"));
+      const int state = StringToInt(server.arg("state"));
+      if (channel < 1 || channel > dev->relay_channel_count || (state != 0 && state != 1) ||
+          nt18b07_request != NT18B07_REQUEST_NONE || mode != 0)
+        root["err"] = "Invalid relay channel, state, or RS-485 bus is busy";
+      else {
+        relayStartWrite(addr, (uint8_t)(channel - 1), state != 0);
+        root["msg"] = "Relay channel command sent";
+      }
+#else
+      root["err"] = "Relay support is disabled in firmware";
+#endif
+    }
 
     if (command == 2) {
       removeDevice(addr);
@@ -83,15 +114,15 @@ bool MY_485_Model::config_http_device() {
       String action = server.arg("action");
       action.toUpperCase();
       const int position = server.hasArg("set_position") ? StringToInt(server.arg("set_position")) : -1;
-      if (controlCurtain(addr, action, position))
-        root["msg"] = "Curtain command sent";
+      if (queueCurtainCommand(addr, action, position))
+        root["msg"] = "Curtain command accepted";
       else
-        root["err"] = "Invalid curtain command or RS-485 bus is busy";
+        root["err"] = "Invalid curtain command, unknown device, or command queue is full";
     }
 
     if (command == 5) {
       const int type_value = server.hasArg("device_type") ? StringToInt(server.arg("device_type")) : dev->device_type;
-      if (type_value < 0 || type_value > RS485_DEVICE_NT38D01) {
+      if (type_value < 0 || type_value > RS485_DEVICE_RELAY) {
         root["err"] = "Unsupported device type";
       } else {
         if (dev->device_type == RS485_DEVICE_CURTAIN && type_value != RS485_DEVICE_CURTAIN)
@@ -109,11 +140,28 @@ bool MY_485_Model::config_http_device() {
         }
         if (server.hasArg("name"))        dev->name = server.arg("name");
         if (server.hasArg("mqtt_prefix")) dev->mqtt_prefix = server.arg("mqtt_prefix");
+        if (dev->device_type == RS485_DEVICE_CURTAIN && server.hasArg("curtain_inverted"))
+          dev->curtain_inverted = StringToInt(server.arg("curtain_inverted")) != 0;
         if ((dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01) &&
             server.hasArg("baudrate")) {
           const uint32_t selected_baudrate = StringToInt(server.arg("baudrate"));
           if (selected_baudrate == 0 || selected_baudrate == 4800 || selected_baudrate == 9600)
             dev->temperature_baudrate = selected_baudrate;
+        } else if (dev->device_type == RS485_DEVICE_RELAY) {
+          if (server.hasArg("channel_count")) {
+            const int count = StringToInt(server.arg("channel_count"));
+            if (count == 1 || count == 2 || count == 4 || count == 8)
+              dev->relay_channel_count = (uint8_t)count;
+            else
+              root["err"] = "Relay channel count must be 1, 2, 4, or 8";
+          }
+          if (dev->relay_channel_count != 1 && dev->relay_channel_count != 2 &&
+              dev->relay_channel_count != 4 && dev->relay_channel_count != 8)
+            dev->relay_channel_count = 2;
+          if (dev->relay_poll_interval_ms == 0) dev->relay_poll_interval_ms = 1000;
+#ifdef MY_485_NT18B07
+          subscribeRelayCommands(dev);
+#endif
         }
         if (dev->device_type == RS485_DEVICE_CURTAIN) {
           subscribeCurtainCommands(dev);
@@ -180,15 +228,32 @@ bool MY_485_Model::config_http_device() {
   root["active"] = dev->active;
   root["online"] = dev->online;
   root["last_seen"] = (millis() - dev->last_seen) / 1000;
-  root["position"] = dev->position;
-  root["target_position"] = dev->target_position;
-  root["state"] = dev->state;
+  root["curtain_inverted"] = dev->curtain_inverted ? 1 : 0;
+  root["position"] = curtainPosition(dev, dev->position);
+  root["target_position"] = curtainPosition(dev, dev->target_position);
+  root["state"] = curtainState(dev);
   root["moving"] = dev->moving;
   root["error"] = dev->error;
   root["channel_count"] = dev->temperature_channel_count;
   root["baudrate"] = dev->temperature_baudrate;
   root["channel_mask"] = dev->temperature_enabled_mask;
   root["poll_interval"] = dev->temperature_poll_interval_ms / 1000UL;
+  root["relay_channel_count"] = dev->relay_channel_count;
+  root["channel_count"] = dev->relay_channel_count;
+  root["relay_input_mask"] = dev->relay_input_mask;
+  root["relay_output_mask"] = dev->relay_output_mask;
+  root["relay_poll_interval"] = dev->relay_poll_interval_ms / 1000UL;
+  for (uint8_t channel = 0; channel < dev->relay_channel_count; channel++) {
+    root["input" + String(channel + 1)] = (dev->relay_input_mask & (1U << channel)) ? "ON" : "OFF";
+    root["output" + String(channel + 1)] = (dev->relay_output_mask & (1U << channel)) ? "ON" : "OFF";
+  }
+  JsonArray relay_channels = root.createNestedArray("relay_channels");
+  for (uint8_t channel = 0; channel < dev->relay_channel_count; channel++) {
+    JsonObject relay_channel = relay_channels.createNestedObject();
+    relay_channel["channel"] = channel + 1;
+    relay_channel["input"] = (dev->relay_input_mask & (1U << channel)) ? 1 : 0;
+    relay_channel["output"] = (dev->relay_output_mask & (1U << channel)) ? 1 : 0;
+  }
 
   JsonArray temperature_channels = root.createNestedArray("temperature_channels");
   for (uint8_t channel = 0; channel < dev->temperature_channel_count; channel++) {
@@ -221,7 +286,8 @@ bool MY_485_Model::config_http_device() {
 
 bool MY_485_Model::config_http(String url_) {
   if (url_ == "/" + url + "_device"   || url_ == "/" + url + "_nt38d01" ||
-      url_ == "/" + url + "_curtain"  || url_ == "/" + url + "_air_control")
+      url_ == "/" + url + "_relay"   || url_ == "/" + url + "_curtain"  ||
+      url_ == "/" + url + "_air_control")
     return config_http_device();
   if (url_ != "/" + url) return false;
 
@@ -238,7 +304,7 @@ bool MY_485_Model::config_http(String url_) {
       else
         mode = (mode == 0) ? 1 : 0;
 
-      pending_address = 0;
+      clearPendingRequest();
       command_queue_head = command_queue_tail = command_queue_count = 0;
 #ifdef MY_485_NT18B07
       // Любой переход режима гасит зависший full-scan / in-flight запрос.
@@ -249,6 +315,7 @@ bool MY_485_Model::config_http(String url_) {
       nt18b07_pending_address = 0;
       nt18b07_baud_retry = false;
       nt18b07_baud_override = 0;
+      relay_scan_active = false;
       nt18b07_next_request = millis();
 #endif
       if (mode == 1) {
@@ -270,7 +337,7 @@ bool MY_485_Model::config_http(String url_) {
              server.hasArg("address") && server.hasArg("device_type")) {
       const int addr_value = StringToInt(server.arg("address"));
       const int type_value = StringToInt(server.arg("device_type"));
-      if (addr_value < 1 || addr_value > 254 || type_value < 0 || type_value > RS485_DEVICE_NT38D01) {
+      if (addr_value < 1 || addr_value > 254 || type_value < 0 || type_value > RS485_DEVICE_RELAY) {
         root["err"] = "Address must be 1-254 and device type must be supported";
       } else {
         const uint8_t addr = (uint8_t)addr_value;
@@ -296,10 +363,10 @@ bool MY_485_Model::config_http(String url_) {
       String action = server.arg("action");
       action.toUpperCase();
       const int position = server.hasArg("set_position") ? StringToInt(server.arg("set_position")) : -1;
-      if (controlCurtain(addr, action, position))
-        root["msg"] = "Curtain command sent";
+      if (queueCurtainCommand(addr, action, position))
+        root["msg"] = "Curtain command accepted";
       else
-        root["err"] = "Invalid curtain command or RS-485 bus is busy";
+        root["err"] = "Invalid curtain command, unknown device, or command queue is full";
     }
     else if (command == 6) {
       if (server.hasArg("uid") && assignDiscoveredDevice(server.arg("uid")))
@@ -319,6 +386,11 @@ bool MY_485_Model::config_http(String url_) {
       root["msg"] = nt18b07_factory_address_mode
                        ? "Factory address assignment mode enabled"
                        : "Factory address assignment mode disabled";
+    }
+    else if (command == 10) {
+      relayStartScan();
+      root["msg"] = "Relay scan started (addresses 1-254)";
+      root["refresh"] = true;
     }
 #endif
   }
@@ -404,6 +476,9 @@ bool MY_485_Model::config_http(String url_) {
         }
       }
       dev_obj["summary"] = summary;
+    } else if (d->device_type == RS485_DEVICE_RELAY) {
+      dev_obj["summary"] = "IN=" + String(d->relay_input_mask) +
+                             " OUT=" + String(d->relay_output_mask);
     } else {
       dev_obj["summary"] = "Air control";
     }
@@ -420,6 +495,10 @@ bool MY_485_Model::config_http(String url_) {
   }
   root["pending_bind_uid"]     = pending_bind_uid;
   root["pending_bind_address"] = pending_bind_address;
+  root["pending_address"] = pending_request.address;
+  root["pending_command"] = pending_request.command;
+  root["pending_sent_ms"] = pending_request.sent_at;
+  root["pending_attempts"] = pending_request.attempts;
 
   return my485SendJson(root);
 }

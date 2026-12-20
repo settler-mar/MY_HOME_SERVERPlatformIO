@@ -35,6 +35,20 @@
   },
   {
     "type": "select",
+    "title": "publish result",
+    "name": "publish_value",
+    "variant": {
+      "0": "no",
+      "1": "values + WebSocket"
+    }
+  },
+  {
+    "type": "input",
+    "title": "unit",
+    "name": "unit"
+  },
+  {
+    "type": "select",
     "title": "if mode",
     "name":"is_or",
     "variant":{

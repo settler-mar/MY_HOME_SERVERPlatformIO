@@ -111,6 +111,16 @@ function render_tbody(tbody, values, data, url) {
             }
           }
           break;
+        case 'status': {
+          const status = el.variant[row[el.name]] || el.variant.unknown;
+          const icon = document.createElement('span');
+          icon.textContent = status[0];
+          icon.setAttribute('aria-hidden', 'true');
+          td.appendChild(icon);
+          const remaining = row[el.remaining];
+          td.append(' ' + status[1] + (Number.isFinite(remaining) && remaining > 0 ? ' · ' + remaining + ' с' : ''));
+          break;
+        }
         case 'counter':
           td.className = 'counter';
           break;

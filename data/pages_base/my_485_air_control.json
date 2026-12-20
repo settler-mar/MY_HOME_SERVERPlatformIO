@@ -1,0 +1,24 @@
+{
+  "type": "group",
+  "title": "RS-485 air control",
+  "url": "/my_485_air_control",
+  "data": [
+    {"type": "form", "title": "Device status", "submit": false, "data": [
+      {"type": "href", "title": false, "name": "href", "description": "back"},
+      {"type": "hidden", "title": false, "name": "id"},
+      {"type": "text", "title": "Address", "name": "address", "readonly": true},
+      {"type": "text", "title": "Online", "name": "online", "readonly": true},
+      {"type": "text", "title": "Last response (seconds ago)", "name": "last_seen", "readonly": true}
+    ]},
+    {"type": "form", "title": "Device identity", "submit": false, "data": [
+      {"type": "hidden", "title": false, "name": "id"},
+      {"type": "input", "title": "Name", "name": "name"},
+      {"type": "input", "title": "MQTT prefix", "name": "mqtt_prefix"},
+      {"type": "submit", "title": false, "value": "Save identity", "vars": {"command": 5}}
+    ]},
+    {"type": "form", "submit": false, "data": [
+      {"type": "hidden", "title": false, "name": "id"},
+      {"type": "button", "title": false, "value": "Remove device", "vars": {"command": 2}}
+    ]}
+  ]
+}

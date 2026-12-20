@@ -6,9 +6,9 @@
  */
 
 #define FPM_DEBUG_LEVEL 0
-#include <FPM.h>
+#include <fpm.h>
 FPM finger(&Serial2);
-FPM_System_Params fpm_params;
+FPMSystemParams fpm_params;
 
 class FPM_Model : public BaseModule {
 public:
@@ -27,10 +27,10 @@ private:
   boolean save();
   String modes_name();
   bool get_free_id(int16_t* fid);
-  int16_t enroll_finger(int16_t fid);
+  FPMStatus enroll_finger(int16_t fid);
   void empty_database(void);
-  int deleteFingerprint(int fid);
-  String finger_err_str(int p);
+  FPMStatus deleteFingerprint(int fid);
+  String finger_err_str(FPMStatus p);
   void show_color(unsigned long color);
 
   String baseJson = "/pages_base/fpm.json";
@@ -49,7 +49,7 @@ private:
   uint64_t mode_timer = 0;
   byte mode_step = 0;
   boolean active = false;
-  byte last_error;
+  uint16_t last_error = 0;
 };
 
 FPM_Model::FPM_Model() {
@@ -125,8 +125,9 @@ void FPM_Model::init() {
     finger.readParams(&fpm_params);
     Serial.println("Found fingerprint sensor!");
     Serial.print("Capacity: "); Serial.println(fpm_params.capacity);
-    Serial.print("Packet length: "); Serial.println(FPM::packet_lengths[fpm_params.packet_len]);
-    finger.led_on();
+    Serial.print("Packet length: ");
+    Serial.println(FPM::packetLengths[static_cast<uint16_t>(fpm_params.packetLen)]);
+    finger.ledOn();
     active = true;
   }
   else {
@@ -144,22 +145,22 @@ void FPM_Model::init() {
 }
 
 void FPM_Model::mode_live() {
-  uint8_t p = finger.getImage();
-  if (p != FPM_OK) {
-    // finger.led_control(1, 100, 1, 3);
+  FPMStatus p = finger.getImage();
+  if (p != FPMStatus::OK) {
+    // finger.ledConfigure(1, 100, 1, 3);
     // return -1;
     return;
   }
 
   p = finger.image2Tz();
-  if (p != FPM_OK) {
-    // finger.led_control(2, 100, 1, 3);
+  if (p != FPMStatus::OK) {
+    // finger.ledConfigure(2, 100, 1, 3);
     // return -1;
     return;
   }
 
   p = finger.searchDatabase(&fid, &score);
-  if (p != FPM_OK) {
+  if (p != FPMStatus::OK) {
     // finger.led_control(2, 100, 1, 3);
     show_color(color_err);
     err_cnt++;
@@ -187,44 +188,44 @@ void FPM_Model::mode_live() {
   // return score;
 }
 
-String FPM_Model::finger_err_str(int p) {
-  last_error = p;
+String FPM_Model::finger_err_str(FPMStatus p) {
+  last_error = static_cast<uint16_t>(p);
   switch (p) {
-  case FPM_OK:
+  case FPMStatus::OK:
     return "OK";
-  case FPM_PACKETRECIEVEERR:
+  case FPMStatus::PACKETRECIEVEERR:
     return "Communication error!";
-  case FPM_TIMEOUT:
+  case FPMStatus::TIMEOUT:
     return "Timeout!";
-  case FPM_READ_ERROR:
+  case FPMStatus::READ_ERROR:
     return "Got wrong PID or length!";
-  case FPM_DBCLEARFAIL:
+  case FPMStatus::DBCLEARFAIL:
     return "Could not clear database!";
-  case FPM_BADLOCATION:
+  case FPMStatus::BADLOCATION:
     return "Could not delete in that location";
-  case FPM_FLASHERR:
+  case FPMStatus::FLASHERR:
     return "Error writing to flash";
-  case FPM_IMAGEFAIL:
+  case FPMStatus::FPM_IMAGEFAIL:
     return "Imaging error";
-  case FPM_IMAGEMESS:
+  case FPMStatus::IMAGEMESS:
     return "Image too messy";
-  case FPM_FEATUREFAIL:
+  case FPMStatus::FEATUREFAIL:
     return "Could not find fingerprint features";
-  case FPM_INVALIDIMAGE:
+  case FPMStatus::INVALIDIMAGE:
     return "Could not find fingerprint features";
-  case FPM_ENROLLMISMATCH:
+  case FPMStatus::ENROLLMISMATCH:
     return "Fingerprints did not match";
   default:
-    return "Unknown error: 0x" + String(p, HEX);
+    return "Unknown error: 0x" + String(static_cast<uint16_t>(p), HEX);
   }
 }
 
 bool FPM_Model::get_free_id(int16_t* fid) {
-  int16_t p = -1;
   for (int page = 0; page < (fpm_params.capacity / FPM_TEMPLATES_PER_PAGE) + 1; page++) {
-    p = finger.getFreeIndex(page, fid);
-    if (p == FPM_OK) {
-      if (*fid != FPM_NOFREEINDEX) {
+    FPMStatus p = finger.getFreeIndex(page, fid);
+    if (p == FPMStatus::OK) {
+      // FPM v2 reports "no free index" via the id field (-1) rather than a status code.
+      if (*fid >= 0) {
         Serial.print("Free slot at ID ");
         Serial.println(*fid);
         return true;
@@ -248,8 +249,8 @@ void FPM_Model::next_step() {
 }
 
 void FPM_Model::empty_database(void) {
-  int16_t p = finger.emptyDatabase();
-  if (p == FPM_OK) {
+  FPMStatus p = finger.emptyDatabase();
+  if (p == FPMStatus::OK) {
     Serial.println("Database empty!");
   }
   else {
@@ -257,19 +258,16 @@ void FPM_Model::empty_database(void) {
   }
 }
 
-int FPM_Model::deleteFingerprint(int fid) {
-  int p = -1;
+FPMStatus FPM_Model::deleteFingerprint(int fid) {
+  FPMStatus p = finger.deleteTemplate(fid);
 
-  p = finger.deleteModel(fid);
-
-  if (p == FPM_OK) {
+  if (p == FPMStatus::OK) {
     Serial.println("Deleted!");
-    return p;
   }
   else {
     Serial.println(finger_err_str(p));
-    return p;
   }
+  return p;
 }
 
 void FPM_Model::show_color(unsigned long color) {
@@ -278,17 +276,17 @@ void FPM_Model::show_color(unsigned long color) {
   byte speed = color >> 16 & 0xFF;
   byte color_ = color >> 8 & 0xFF;
   byte time = color & 0xFF;
-  finger.led_control(code, speed, color_, time); // code(1-6),speed(1-255),color(1-R/2-B/3_P),time(1-255)
+  finger.ledConfigure(code, speed, color_, time); // code(1-6),speed(1-255),color(1-R/2-B/3_P),time(1-255)
 }
 
-int16_t FPM_Model::enroll_finger(int16_t fid) {
-  int16_t p;
+FPMStatus FPM_Model::enroll_finger(int16_t fid) {
+  FPMStatus p;
 
   if (mode_step == 0) {
     p = finger.getImage();
-    if (p == FPM_OK) {
+    if (p == FPMStatus::OK) {
       Serial.println("Image taken");
-    }elif(p == FPM_NOFINGER) {
+    }elif(p == FPMStatus::NOFINGER) {
         // Serial.println(".");
       return p;
     }
@@ -297,43 +295,39 @@ int16_t FPM_Model::enroll_finger(int16_t fid) {
       return p;
     }
     yield();
-    if (p == FPM_OK) {
-      next_step();
-      p = finger.image2Tz(1);
-      if (p == FPM_OK) {
-        Serial.println("Image converted");
-      }
-      else {
-        Serial.println(finger_err_str(p));
-        return p;
-      }
-      Serial.println("Remove finger");
-      show_color(color_info);
-      // finger.led_control(1, 10, 3, 1); // code(1-6),speed(1-255),color(1-R/2-B/3_P),time(1-255)
+    next_step();
+    p = finger.image2Tz(1);
+    if (p == FPMStatus::OK) {
+      Serial.println("Image converted");
     }
     else {
-      return 0;
+      Serial.println(finger_err_str(p));
+      return p;
     }
+    Serial.println("Remove finger");
+    show_color(color_info);
+    // finger.ledConfigure(1, 10, 3, 1); // code(1-6),speed(1-255),color(1-R/2-B/3_P),time(1-255)
   }
   // OK success!
 
   if (mode_step == 1) {
-    if (mode_timer - 8 * 1000 > millis() and finger.getImage()) {
+    // Advance when the user has lifted their finger (NOFINGER) before the 8 s window closes.
+    if (mode_timer - 8 * 1000 > millis() and finger.getImage() == FPMStatus::NOFINGER) {
       next_step();
       Serial.println("Place same finger again");
-      // finger.led_control(1, 30, 3, 1); // code(1-6),speed(1-255),color(1-R/2-B/3_P),time(1-255)
+      // finger.ledConfigure(1, 30, 3, 1); // code(1-6),speed(1-255),color(1-R/2-B/3_P),time(1-255)
     }
     else {
-      return 0;
+      return FPMStatus::OK;
     }
   }
 
   if (mode_step == 2) {
     p = finger.getImage();
-    if (p == FPM_OK) {
+    if (p == FPMStatus::OK) {
       Serial.println("Image taken");
       show_color(color_info);
-    }elif(p == FPM_NOFINGER) {
+    }elif(p == FPMStatus::NOFINGER) {
         //Serial.print(".");
       return p;
     }
@@ -348,7 +342,7 @@ int16_t FPM_Model::enroll_finger(int16_t fid) {
 
   // OK success!
   p = finger.image2Tz(2);
-  if (p == FPM_OK) {
+  if (p == FPMStatus::OK) {
     Serial.println("Image converted");
   }
   else {
@@ -358,29 +352,29 @@ int16_t FPM_Model::enroll_finger(int16_t fid) {
   }
 
 // OK converted!
-  p = finger.createModel();
-  if (p == FPM_OK) {
+  p = finger.generateTemplate();
+  if (p == FPMStatus::OK) {
     Serial.println("Prints matched!");
     show_color(color_err);
-    // finger.led_control(1, 50, 2, 3); // code(1-6),speed(1-255),color(1-R/2-B/3_P),time(1-255)
+    // finger.ledConfigure(1, 50, 2, 3); // code(1-6),speed(1-255),color(1-R/2-B/3_P),time(1-255)
     delay(2000);
     // wakeUp = false;
   }
   else {
     Serial.println(finger_err_str(p));
-    if (p == FPM_ENROLLMISMATCH) {
+    if (p == FPMStatus::ENROLLMISMATCH) {
       show_color(color_err);
-      // finger.led_control(1, 50, 1, 3); // code(1-6),speed(1-255),color(1-R/2-B/3_P),time(1-255)
+      // finger.ledConfigure(1, 50, 1, 3); // code(1-6),speed(1-255),color(1-R/2-B/3_P),time(1-255)
       delay(2000);
     }
     return p;
   }
 
   Serial.print("ID "); Serial.println(fid);
-  p = finger.storeModel(fid);
-  if (p == FPM_OK) {
+  p = finger.storeTemplate(fid);
+  if (p == FPMStatus::OK) {
     start_create();
-    return 0;
+    return FPMStatus::OK;
   }
   else {
     Serial.println(finger_err_str(p));
@@ -427,8 +421,8 @@ bool FPM_Model::config_http(String url_) {
     byte command = StringToInt(server.arg("command"));
     if (command == 0) {
       fid = StringToInt(server.arg("finger"));
-      int p = deleteFingerprint(fid);
-      if (p == FPM_OK) {
+      FPMStatus p = deleteFingerprint(fid);
+      if (p == FPMStatus::OK) {
         root["msg"] = "Finger remove";
       }
       else {
@@ -439,11 +433,11 @@ bool FPM_Model::config_http(String url_) {
     last_error = 0;
     if (command == 1) {
       start_create();
-      root["msg"] = mode ? "Press finger" : finger_err_str(last_error);
+      root["msg"] = mode ? "Press finger" : finger_err_str(static_cast<FPMStatus>(last_error));
     }
     if (command == 2) {
       empty_database();
-      root["msg"] = last_error?finger_err_str(last_error): "Finger datebase empty";
+      root["msg"] = last_error ? finger_err_str(static_cast<FPMStatus>(last_error)) : "Finger datebase empty";
     }
     if (command == 3) {
       mode = 0;
@@ -460,27 +454,27 @@ bool FPM_Model::config_http(String url_) {
       uint64_t code = StringToInt(server.arg("color_ok_code")) & 0xFF;
       if (code > 6) code = 0;
       uint64_t speed = StringToInt(server.arg("color_ok")) & 0xFF;
-      uint64 color_ = StringToInt(server.arg("color_ok_color")) & 0xFF;
+      uint64_t color_ = StringToInt(server.arg("color_ok_color")) & 0xFF;
       if (color_ > 3) color_ = 1;
-      uint64 time = StringToInt(server.arg("color_ok_time")) & 0xFF;
+      uint64_t time = StringToInt(server.arg("color_ok_time")) & 0xFF;
       color_ok = time + (color_ << 8) + (speed << 16) + (code << 24);
     }
     {
-      uint64 code = StringToInt(server.arg("color_err_code")) & 0xFF;
+      uint64_t code = StringToInt(server.arg("color_err_code")) & 0xFF;
       if (code > 6) code = 0;
-      uint64 speed = StringToInt(server.arg("color_err")) & 0xFF;
-      uint64 color_ = StringToInt(server.arg("color_err_color")) & 0xFF;
+      uint64_t speed = StringToInt(server.arg("color_err")) & 0xFF;
+      uint64_t color_ = StringToInt(server.arg("color_err_color")) & 0xFF;
       if (color_ > 3) color_ = 1;
-      uint64 time = StringToInt(server.arg("color_err_time")) & 0xFF;
+      uint64_t time = StringToInt(server.arg("color_err_time")) & 0xFF;
       color_err = time + (color_ << 8) + (speed << 16) + (code << 24);
     }
     {
-      uint64 code = StringToInt(server.arg("color_info_code")) & 0xFF;
+      uint64_t code = StringToInt(server.arg("color_info_code")) & 0xFF;
       if (code > 6) code = 0;
-      uint64 speed = StringToInt(server.arg("color_info")) & 0xFF;
-      uint64 color_ = StringToInt(server.arg("color_info_color")) & 0xFF;
+      uint64_t speed = StringToInt(server.arg("color_info")) & 0xFF;
+      uint64_t color_ = StringToInt(server.arg("color_info_color")) & 0xFF;
       if (color_ > 3) color_ = 1;
-      uint64 time = StringToInt(server.arg("color_info_time")) & 0xFF;
+      uint64_t time = StringToInt(server.arg("color_info_time")) & 0xFF;
       color_info = time + (color_ << 8) + (speed << 16) + (code << 24);
     }
     if (!save()) {
@@ -565,7 +559,7 @@ void FPM_Model::val(JsonDocument& root) {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".packet_len";
     data["type"] = "out.text";
-    data["val"] = FPM::packet_lengths[fpm_params.packet_len];
+    data["val"] = FPM::packetLengths[static_cast<uint16_t>(fpm_params.packetLen)];
   }
   {
     JsonObject data = array2.createNestedObject();

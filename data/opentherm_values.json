@@ -1,0 +1,232 @@
+[
+  {
+    "title": "Состояние котла",
+    "data": [
+      {
+        "type": "in.text",
+        "code": "opentherm.connected",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.command_fresh",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.ch_active",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.dhw_active",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.flame",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.fault",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.status",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.errors",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.ack_id",
+        "val": "—"
+      }
+    ]
+  },
+  {
+    "title": "Показания котла",
+    "data": [
+      {
+        "type": "in.text",
+        "code": "opentherm.supply",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.return",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.dhw_temperature",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.outside",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.pressure",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.modulation",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.dhw_flow",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.storage",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.exhaust",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.heat_exchanger",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.fan_speed",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.flame_current",
+        "val": "—"
+      }
+    ]
+  },
+  {
+    "title": "Диагностика",
+    "data": [
+      {
+        "type": "in.text",
+        "code": "opentherm.fault_flags",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.oem_fault",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.capacity_kw",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.min_modulation",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.slave_config",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.fault_flags_code",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.remote_parameter_flags",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.capacity_min_modulation",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.dhw_bounds",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.supply_bounds",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.dhw_setpoint",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.max_supply_setpoint",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.diagnostic_code",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.burner_starts",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.ch_pump_starts",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.dhw_pump_starts",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.dhw_burner_starts",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.burner_hours",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.ch_pump_hours",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.dhw_pump_hours",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.dhw_burner_hours",
+        "val": "—"
+      },
+      {
+        "type": "in.text",
+        "code": "opentherm.slave_version",
+        "val": "—"
+      }
+    ]
+  }
+]

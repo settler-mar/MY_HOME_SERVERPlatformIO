@@ -1,6 +1,67 @@
 #ifndef CONF_CPP
 #define CONF_CPP
 
+#ifndef MY_JSON_FILE_HELPERS
+#define MY_JSON_FILE_HELPERS
+inline bool loadJsonFile(const String& path, JsonDocument& json)
+{
+  const String candidates[2] = {path, path + ".bak"};
+  for (uint8_t i = 0; i < 2; i++)
+  {
+    if (!FileFS.exists(candidates[i]))
+      continue;
+    File file = FileFS.open(candidates[i], "r");
+    if (!file)
+      continue;
+    json.clear();
+    DeserializationError error = deserializeJson(json, file);
+    file.close();
+    if (!error && !json.isNull())
+      return true;
+  }
+  return false;
+}
+
+inline bool saveJsonFileAtomic(const String& path, JsonDocument& json)
+{
+  const String temp = path + ".tmp";
+  const String backup = path + ".bak";
+  File file = FileFS.open(temp, "w");
+  if (!file)
+    return false;
+  const size_t written = serializeJson(json, file);
+  // Never replace a valid configuration with an empty document.  This can
+  // happen when ArduinoJson cannot allocate a large temporary document.
+  if (written <= 2 || json.overflowed())
+  {
+    file.close();
+    FileFS.remove(temp);
+    return false;
+  }
+  file.flush();
+  file.close();
+
+  const bool hadPrimary = FileFS.exists(path);
+  if (hadPrimary)
+  {
+    FileFS.remove(backup);
+    if (!FileFS.rename(path, backup))
+    {
+      FileFS.remove(temp);
+      return false;
+    }
+  }
+  if (!FileFS.rename(temp, path))
+  {
+    if (hadPrimary)
+      FileFS.rename(backup, path);
+    FileFS.remove(temp);
+    return false;
+  }
+  return true;
+}
+#endif
+
 // Network priority conversion functions
 NetworkPriority stringToNetworkPriority(const String& s) {
   if (s == "ALL") return NETWORK_PRIORITY_ALL;
@@ -21,6 +82,31 @@ String networkPriorityToString(NetworkPriority p) {
     default: return "ALL";
   }
 }
+
+#ifdef ESP32
+#ifdef ETH_PHY_TYPE
+#ifdef ETH_DEFAULT_IP_FROM_MAC
+IPAddress ethernetDefaultIp() {
+#ifdef ETH_PRIMARY_DEVICE_MAC
+  // Some ESP32 Ethernet configurations expose the Ethernet MAC (Wi-Fi MAC + 3)
+  // through the efuse helper. Accept both forms for stable board identity.
+  const uint64_t efuseMac = ESP.getEfuseMac();
+  if (efuseMac == ETH_PRIMARY_DEVICE_MAC ||
+      efuseMac == (ETH_PRIMARY_DEVICE_MAC + 3ULL)
+#ifdef ETH_PRIMARY_DEVICE_CHIP_ID
+      || getChipId() == String(ETH_PRIMARY_DEVICE_CHIP_ID)
+#endif
+      ) {
+    return IPAddress(ETH_PRIMARY_DEVICE_IP);
+  }
+#endif
+  const uint8_t host = ETH_DEFAULT_IP_FROM_MAC +
+                       (uint8_t)(ESP.getEfuseMac() % (255 - ETH_DEFAULT_IP_FROM_MAC));
+  return IPAddress(192, 168, 1, host);
+}
+#endif
+#endif
+#endif
 
 void defaultConfig()
 {
@@ -53,7 +139,13 @@ void defaultConfig()
   config.eth_timeout_no_cable = 5;   // Wait 5 seconds for cable connection (link down)
   config.eth_timeout_no_ip = 10;     // Wait 10 seconds for IP when cable connected (link up but no IP)
   // Ethernet IP configuration - use defaults from hkl_ea8.h if defined, otherwise DHCP
-#ifdef ETH_DEFAULT_IP
+#ifdef ETH_DEFAULT_IP_FROM_MAC
+  config.eth_ip = ethernetDefaultIp();
+  config.eth_gateway = IPAddress(ETH_DEFAULT_GATEWAY);
+  config.eth_subnet = IPAddress(ETH_DEFAULT_SUBNET);
+  config.eth_dns = IPAddress(ETH_DEFAULT_DNS);
+  config.eth_use_dhcp = false;
+#elif defined(ETH_DEFAULT_IP)
   // Use static IP from hkl_ea8.h if defined (macros are comma-separated numbers)
   config.eth_ip = IPAddress(ETH_DEFAULT_IP);
   config.eth_gateway = IPAddress(ETH_DEFAULT_GATEWAY);
@@ -206,8 +298,12 @@ void loadConfigMain()
   config.update_file = clearString(configJSON["update_file"]);
   String network_priority_str;
   loadStr(network_priority_str, "network_priority", configJSON);
-#ifdef ETHERNET_ONLY
+#ifdef NETWORK_ETHERNET_ONLY
   config.network_priority = NETWORK_PRIORITY_ETH_ONLY;
+#elif defined(NETWORK_WIFI_AND_ETHERNET)
+  config.network_priority = NETWORK_PRIORITY_ETH;
+#elif defined(NETWORK_WIFI_ONLY)
+  config.network_priority = NETWORK_PRIORITY_WIFI_ONLY;
 #else
   if (network_priority_str == "") {
     // Set default based on Ethernet support
@@ -270,7 +366,13 @@ void loadConfigMain()
   
   // If IP settings are empty/zero, use defaults from hkl_ea8.h
   if (config.eth_ip[0] == 0 && config.eth_gateway[0] == 0 && config.eth_subnet[0] == 0) {
-#ifdef ETH_DEFAULT_IP
+#ifdef ETH_DEFAULT_IP_FROM_MAC
+    config.eth_ip = ethernetDefaultIp();
+    config.eth_gateway = IPAddress(ETH_DEFAULT_GATEWAY);
+    config.eth_subnet = IPAddress(ETH_DEFAULT_SUBNET);
+    config.eth_dns = IPAddress(ETH_DEFAULT_DNS);
+    config.eth_use_dhcp = false;
+#elif defined(ETH_DEFAULT_IP)
     config.eth_ip = IPAddress(ETH_DEFAULT_IP);
     config.eth_gateway = IPAddress(ETH_DEFAULT_GATEWAY);
     config.eth_subnet = IPAddress(ETH_DEFAULT_SUBNET);
@@ -286,6 +388,38 @@ void loadConfigMain()
   } else {
     // Determine if using DHCP (if IP is 0.0.0.0, use DHCP)
     config.eth_use_dhcp = (config.eth_ip[0] == 0);
+#ifdef ETH_DEFAULT_IP_FROM_MAC
+    // Migrate the old shared default once; explicit non-default IPs stay untouched.
+    const String legacyDefaultIp = String("192.168.1.") + String(ETH_DEFAULT_IP_FROM_MAC);
+    const bool wasSharedDefault = eth_ip_str == legacyDefaultIp ||
+                                   eth_ip_str == "192.168.1.201" ||
+                                   eth_ip_str == "192.168.1.227";
+    if (wasSharedDefault) {
+      IPAddress autoIp = ethernetDefaultIp();
+      if (autoIp != config.eth_ip) {
+        config.eth_ip = autoIp;
+        config.eth_use_dhcp = false;
+        saveConfig();
+        to_debug(2, "Migrated shared Ethernet IP", IpAddress2String(config.eth_ip));
+      }
+    }
+#ifdef ETH_PRIMARY_DEVICE_MAC
+    // Repair the known master after it retained the slave address.
+    const uint64_t efuseMac = ESP.getEfuseMac();
+    if ((efuseMac == ETH_PRIMARY_DEVICE_MAC ||
+         efuseMac == (ETH_PRIMARY_DEVICE_MAC + 3ULL)
+#ifdef ETH_PRIMARY_DEVICE_CHIP_ID
+         || getChipId() == String(ETH_PRIMARY_DEVICE_CHIP_ID)
+#endif
+         ) &&
+        config.eth_ip != ethernetDefaultIp()) {
+      config.eth_ip = ethernetDefaultIp();
+      config.eth_use_dhcp = false;
+      saveConfig();
+      to_debug(2, "Migrated master Ethernet IP", IpAddress2String(config.eth_ip));
+    }
+#endif
+#endif
   }
 #endif
 #endif
@@ -487,7 +621,11 @@ void main_config()
   bool ethernetSettingsChanged = false;
   NetworkPriority oldPriority = config.network_priority;
   
-#ifndef ETHERNET_ONLY
+#if defined(NETWORK_WIFI_AND_ETHERNET)
+  config.network_priority = NETWORK_PRIORITY_ETH;
+#elif defined(NETWORK_WIFI_ONLY)
+  config.network_priority = NETWORK_PRIORITY_WIFI_ONLY;
+#elif !defined(NETWORK_ETHERNET_ONLY)
   if (server.hasArg("network_priority"))
   {
     String priority_str = clearString(server.arg("network_priority"));

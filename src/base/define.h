@@ -131,35 +131,20 @@
 #ifndef tryLoad
 #define tryLoad(name, file, json, size)                         \
   DynamicJsonDocument json(size);                               \
-  if (!FileFS.exists(file)) {                                   \
+  if (!loadJsonFile(file, json)) {                              \
     to_debug(3, name, file);                                    \
-    to_debug(3, name, "config file does not exist");            \
+    to_debug(3, name, "config file missing or invalid");        \
     return false;                                               \
   }                                                             \
-  File configFile = FileFS.open(file, "r");                     \
-  if (!configFile) {                                            \
-    to_debug(3, name, file);                                    \
-    to_debug(3, name, "Failed to open config file for reding"); \
-    return false;                                               \
-  }                                                             \
-  deserializeJson(json, configFile);                            \
-  if (json.isNull()) {                                          \
-    to_debug(3, name, file);                                    \
-    to_debug(3, name, "parseObject() failed");                  \
-    return false;                                               \
-  }                                                             \
-  configFile.close();
+  File configFile;
 #endif
 
 #ifndef trySave
 #define trySave(name, file, json)                              \
-  File configFileSave = FileFS.open(file, "w");                \
-  if (!configFileSave) {                                       \
-    to_debug(3, name, "Failed to open JSON file for writing"); \
-    return false;                                              \
-  }                                                            \
-  serializeJson(json, configFileSave);                         \
-  configFileSave.close();
+  if (!saveJsonFileAtomic(file, json)) {                        \
+    to_debug(3, name, "Failed to save JSON file atomically");  \
+    return false;                                               \
+  }
 #endif
 
 #ifndef sensor_test
@@ -194,7 +179,7 @@
   }
 #endif
 
-#if defined(ESP32) && defined(ETHERNET_ONLY)
+#if defined(ESP32) && (defined(ETHERNET_ONLY) || defined(NETWORK_ETHERNET_ONLY))
 #define GetMacAddress() getEthernetMacAddress()
 #else
 #define GetMacAddress() WiFi.macAddress()

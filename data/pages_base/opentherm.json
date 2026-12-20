@@ -1,0 +1,50 @@
+{
+  "type": "group",
+  "title": "OpenTherm",
+  "url": "/opentherm",
+  "data": [
+    {
+      "type": "form",
+      "submit": false,
+      "data": [
+        {"type": "text", "title": "Связь с котлом", "name": "connected"},
+        {"type": "text", "title": "GPIO приёма", "name": "rx_pin"},
+        {"type": "text", "title": "GPIO передачи", "name": "tx_pin"},
+        {"type": "text", "title": "Состояние отопления", "name": "heating_state"},
+        {"type": "text", "title": "Пламя", "name": "flame_state"},
+        {"type": "text", "title": "Авария котла", "name": "fault_state"},
+        {"type": "text", "title": "Температура воды ГВС", "name": "dhw_temperature"},
+        {"type": "text", "title": "Температура дымовых газов", "name": "exhaust_temperature"}
+      ]
+    },
+    {
+      "type": "form",
+      "data": [
+        {"type": "select", "title": "Горячая вода", "name": "dhw_enable", "readback": "dhw_state", "variant": {"0": "Выкл.", "1": "Вкл."}},
+        {"type": "input", "title": "Температура ГВС, 30–60 °C", "name": "dhw_set", "readback": "dhw_set_readback", "number": {"min": 30, "max": 60, "step": "any"}, "placeholder": "Пусто — не передавать"},
+        {"type": "input", "title": "Предел модуляции, 0–100 %", "name": "max_modulation", "readback": "modulation_readback", "number": {"min": 0, "max": 100, "step": "any"}, "placeholder": "Пусто — не передавать"}
+      ]
+    },
+    {
+      "type": "form",
+      "submit": false,
+      "data": [
+        {"type": "input", "title": "Уставка подачи, °C", "name": "supply_set", "readback": "supply_readback", "number": {"min": 20, "max": 80, "step": "any"}},
+        {"type": "button", "title": "Запросить отопление на 120 с", "vars": {"heating_action": "on"}},
+        {"type": "button", "title": "Снять запрос отопления", "vars": {"heating_action": "off"}}
+      ]
+    },
+    {
+      "type": "form",
+      "submit": false,
+      "data": [
+        {"type": "text", "title": "Проверка параметров котла", "name": "scan_progress"},
+        {"type": "button", "title": "Запустить проверку", "vars": {"scan_action": "start"}},
+        {"type": "button", "title": "Обновить результат", "vars": {"scan_action": "refresh"}},
+        {"type": "text", "title": "Подтверждённые ID", "name": "scan_ids"},
+        {"type": "text", "title": "Ответы котла", "name": "scan_results"},
+        {"type": "text", "title": "Свежие показания", "name": "telemetry"}
+      ]
+    }
+  ]
+}

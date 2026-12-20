@@ -14,7 +14,7 @@ public:
 
 private:
   float tds = 0;
-  float temperture = 20;
+  float temperture = 19.0f;
   String temp_addr = "";
 };
 
@@ -47,9 +47,11 @@ void RSTDSModel::_dataIn(String val_s)
 {
   float val_u = StringToFloat(val_s);
 
+  // Compensate the probe voltage before applying the standard TDS curve.
+  // Use the configured safe temperature for an invalid sensor channel.
+  float safe_temperature = (isfinite(temperture) && temperture >= 0 && temperture <= 60) ? temperture : 19.0f;
+  val_u /= 1.0 + 0.02 * (safe_temperature - 25.0);
   tds = 66.71 * pow(val_u, 3) - 127.93 * pow(val_u, 2) + 428.7 * val_u;
-  float t_coef = 1.0 + 0.02 * (temperture - 25.0);
-  tds = tds * t_coef;
   send(addr_out, String(tds));
 }
 

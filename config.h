@@ -1,3 +1,44 @@
+#if defined(ETHERNET_ONLY) && !defined(NETWORK_ETHERNET_ONLY)
+#define NETWORK_ETHERNET_ONLY
+#endif
+
+#if (defined(NETWORK_WIFI_ONLY) + defined(NETWORK_ETHERNET_ONLY) + defined(NETWORK_WIFI_AND_ETHERNET)) > 1
+#error "Select only one network transport profile"
+#endif
+
+#if !defined(NETWORK_WIFI_ONLY) && !defined(NETWORK_ETHERNET_ONLY) && !defined(NETWORK_WIFI_AND_ETHERNET)
+#define NETWORK_WIFI_ONLY
+#endif
+
+#if defined(NETWORK_ETHERNET_ONLY) && !defined(ETHERNET_ONLY)
+// Compatibility alias for existing platform guards.
+#define ETHERNET_ONLY
+#endif
+
+#if (defined(NETWORK_ETHERNET_ONLY) || defined(NETWORK_WIFI_AND_ETHERNET)) && !defined(ETH_PHY_TYPE)
+#error "Ethernet network profile requires ETH_PHY_TYPE"
+#endif
+
+#ifndef NETWORK_PRIORITY_DEFAULT
+#ifdef NETWORK_ETHERNET_ONLY
+#define NETWORK_PRIORITY_DEFAULT NETWORK_PRIORITY_ETH_ONLY
+#elif defined(NETWORK_WIFI_AND_ETHERNET)
+// The only supported dual-interface policy: Ethernet primary, WiFi fallback.
+#define NETWORK_PRIORITY_DEFAULT NETWORK_PRIORITY_ETH
+#elif defined(NETWORK_WIFI_ONLY)
+#define NETWORK_PRIORITY_DEFAULT NETWORK_PRIORITY_WIFI_ONLY
+#endif
+#endif
+
+#ifndef SYSTEM_SUPERVISOR_DISABLED
+#ifndef SYSTEM_SUPERVISOR
+#define SYSTEM_SUPERVISOR
+#endif
+#endif
+#ifndef SYSTEM_SUPERVISOR_TIMEOUT_MS
+#define SYSTEM_SUPERVISOR_TIMEOUT_MS 45000UL
+#endif
+
 #define VCC 3.3
 #ifndef wifi_ota
 #define wifi_ota // Нет файла
@@ -23,12 +64,48 @@
 #ifndef MQTT_RECONNECT_MAX_INTERVAL_MS
 #define MQTT_RECONNECT_MAX_INTERVAL_MS 60000UL
 #endif
+
+// MY_HOME_LINK defaults. Device configs may override these before including config.h.
+// MQTT-only channels allow Peer ID = 0 mappings:
+//   receive: MQTT topic (m...) -> local MY_HOME address (l...)
+//   transmit: local MY_HOME address (l...) -> MQTT topic (m...)
+// Set MY_HOME_LINK_MQTT_ONLY_CHANNELS to 0 in a device config to reject such
+// standalone MQTT bridges and keep MY_HOME_LINK limited to paired boards.
+#ifndef MY_HOME_LINK_MAX_PEERS
+#define MY_HOME_LINK_MAX_PEERS 12
+#endif
+#ifndef MY_HOME_LINK_MAX_CHANNELS
+#define MY_HOME_LINK_MAX_CHANNELS 24
+#endif
+#ifndef MY_HOME_LINK_MAX_DISCOVERED
+#define MY_HOME_LINK_MAX_DISCOVERED 4
+#endif
+#ifndef MY_HOME_LINK_PACKET_SIZE
+#define MY_HOME_LINK_PACKET_SIZE 64
+#endif
+#ifndef MY_HOME_LINK_MQTT_ONLY_CHANNELS
+#define MY_HOME_LINK_MQTT_ONLY_CHANNELS 1
+#endif
+#if defined(DISABLE_MQTT)
+// A direct-only build must not retain MQTT-only channels from an older
+// LittleFS configuration. Peer-to-peer UDP channels remain available.
+#undef MY_HOME_LINK_MQTT_ONLY_CHANNELS
+#define MY_HOME_LINK_MQTT_ONLY_CHANNELS 0
+#endif
+
+// Floor-heating boiler feedback interlock. Device configs may override the
+// default; the saved web setting can still change it at runtime.
+#ifndef FLOOR_HEATING_BOILER_FEEDBACK_DEFAULT
+#define FLOOR_HEATING_BOILER_FEEDBACK_DEFAULT 0
+#endif
 // #define WIFI_STATUS_LED 16
-// #define WIFI_POWER 45 /* мощность wifi 1 to 82. При большом значении могут быть проблемы с конектом. Если не задать то будет автоматически выставлятся от уровня сигнала*/
-// #define WEB_REBOOTDIDGI_PINS
-// DISABLE_WEB_DEBUG keeps Serial diagnostics but stops duplicating them to the browser WebSocket.
-#ifndef DISABLE_WEB_DEBUG
+// Enable only in a build configuration that explicitly needs browser diagnostics.
+#if defined(ENABLE_WEB_DEBUG) && !defined(DISABLE_WEB_DEBUG)
 #define WEB_DEBUG
+#endif
+// Enable read-only web access to the ESP32 core dump partition.
+#ifdef ENABLE_WEB_COREDUMP
+#define WEB_COREDUMP
 #endif
 // #define Multicast
 // #define NetBios
@@ -50,7 +127,7 @@
 // #define ETH_PHY_ADDR 0
 // Ethernet MDC pin
 // #define ETH_PHY_MDC 23
-// Ethernet MDIO pin  
+// Ethernet MDIO pin
 // #define ETH_PHY_MDIO 18
 // Ethernet Power pin (-1 if not used)
 // #define ETH_PHY_POWER -1
@@ -162,6 +239,15 @@
 // Аналоговые входы
 // #define ANALOG_PINS  { A5, A6, A7}
 // #define ANALOG_NAME {"T","TDS in","TDS out"}/**/
+
+// Внутренние датчики и диагностика ESP32.
+// Выберите один или несколько источников данных:
+// #define INTERNAL_SENSORS
+// #define INTERNAL_SENSORS_TEMPERATURE
+// #define INTERNAL_SENSORS_HALL       // только классический ESP32
+// #define INTERNAL_SENSORS_EFUSE      // eFuse MAC, ревизия, package и ADC calibration
+// #define INTERNAL_SENSORS_BROWNOUT   // признак последнего сброса по просадке питания
+// #define INTERNAL_SENSORS_INTERVAL 10
 // https://wiki.iarduino.ru/page/TDS-EC-i2c/
 // https://www.thinksrs.com/downloads/programs/Therm%20Calc/NTCCalibrator/NTCcalculator.htm
 // https://www.electronicwings.com/arduino/thermistor-interfacing-with-arduino-uno
@@ -341,7 +427,8 @@
 // #define WS_INDICATOR_NAME "ws-indicator"
 
 /** управление роликовыми ролетами
- * параметры: pin_moto_dir, pin_moto_on, pin_move_counter, Interrupt_method_counter, end_min_stop, Interrupt_method_end,name
+ * параметры: pin_moto_dir, pin_moto_on, pin_move_counter, Interrupt_method_counter, end_min_stop,
+ * Interrupt_method_end,name
  *
  * метод прерывания
  * false – чтение в ускоренном цикле контроллера(без прерывания с вклююченым анитидребезгом)

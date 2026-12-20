@@ -6,7 +6,7 @@ extern bool ethIsConnected;
 
 // Universal client: use Ethernet if connected, otherwise WiFi
 // Note: In ESP32, WiFiClient can work with both WiFi and Ethernet
-Client& getNetworkClient() {
+WiFiClient& getNetworkClient() {
   static WiFiClient networkClient;
   return networkClient;
 }

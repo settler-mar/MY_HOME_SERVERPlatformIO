@@ -104,6 +104,7 @@ bool AnalogModel::load() {
   if (interval < MIN_INTERVAL)
     interval = 3;
   active = true;
+  return true;
 }
 
 bool AnalogModel::save() {

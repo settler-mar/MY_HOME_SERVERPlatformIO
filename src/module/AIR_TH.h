@@ -213,6 +213,8 @@ boolean AIR_THModel::sensor() {
     Wire.endTransmission();
     delay(15);
     Wire.requestFrom(AIR_TH_ADDR, 4);
+    uint16_t temperatureRaw = 0;
+    uint16_t humidityRaw = 0;
     temperatureRaw = temperatureRaw << 8 | Wire.read();
     temperatureRaw = temperatureRaw << 8 | Wire.read();
     humidityRaw = humidityRaw << 8 | Wire.read();

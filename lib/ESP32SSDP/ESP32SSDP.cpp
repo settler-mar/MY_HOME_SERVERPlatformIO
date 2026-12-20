@@ -157,17 +157,12 @@ IPAddress SSDPClass::localIP()
 #ifdef ETHERNET_ONLY
     return ETH.localIP();
 #else
-    tcpip_adapter_ip_info_t ip;
-    if (WiFi.getMode() == WIFI_STA) {
-        if (tcpip_adapter_get_ip_info(TCPIP_ADAPTER_IF_STA, &ip)) {
-            return IPAddress();
-        }
-    } else if (WiFi.getMode() == WIFI_OFF) {
-        if (tcpip_adapter_get_ip_info(TCPIP_ADAPTER_IF_ETH, &ip)) {
-            return IPAddress();
-        }
+    // Core 3 (IDF 5) dropped tcpip_adapter_* — ask the Arduino globals directly.
+    IPAddress ip = WiFi.localIP();
+    if ((uint32_t)ip != 0) {
+        return ip;
     }
-    return IPAddress(ip.ip.addr);
+    return ETH.localIP();
 #endif
 }
 
@@ -594,7 +589,9 @@ void SSDPClass::_update()
         DEBUG_SSDP.println("Do not sent");
 #endif
     } else {
-        _server->flush();
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+        _server->clear();
+#endif
     }
 }
 

@@ -1,0 +1,148 @@
+MY HOME — HA /values + WebSocket contract
+==========================================
+
+Purpose
+-------
+
+The HTTP /values response and the initial WebSocket snapshot expose the same
+dynamic state. Subsequent changes are sent as:
+
+    <local-code>#<value>
+
+Every value item may include:
+
+    code   public value code without the transport prefix
+    local  local bus address (the code with the `l` prefix)
+    mqtt   MQTT state topic, when MQTT is configured for the field
+
+Static configuration is not part of the HA state contract. Configuration and
+hardware details remain available through the module information endpoint.
+
+Common device state: status.*
+-----------------------------
+
+    online
+    uptime
+    last_reset
+    config_ok
+    status
+    error
+    error_code
+    error_level
+    network
+    ethernet_link       ESP32 Ethernet builds only
+    mqtt
+    heap
+    chip_temperature    ESP32 only
+    brownout_reset      ESP32 only
+    efuse_mac            ESP32 only
+
+Floor state: floor_heating.*
+-----------------------------
+
+    online
+    uptime
+    last_reset
+    config_ok
+    status
+    error
+    error_code
+    error_level
+
+    active_zones
+    fault_zones
+    open_valves
+    heat_load
+    boiler_enable
+    boiler_temperature
+    summer_mode
+
+    demand_percent
+    turbo
+    quality
+    max_floor_t
+    max_air_err
+    boiler_feedback_status
+    boiler_feedback_seen
+    boiler_feedback_age_s
+    pump_state
+    pump_cmd
+    pump_left_s
+
+Zone state: floor_heating.zN.*
+-------------------------------
+
+    zone_index
+    floor_temperature
+    air_temperature
+    setpoint_c
+    floor_target
+    enabled
+    control_mode
+    state                 HEATING, IDLE, DISABLED, FAULT, WAIT_OPEN,
+                          WAIT_CLOSE
+    valve_cmd
+    valve_state          opening, open, closing, closed, unavailable, fault
+    valve_motion_remaining_s
+                         seconds, 0 at end of travel, null when unknown
+    sensor_quality
+    error
+    error_code
+    manual_left_s
+
+    block
+    q_air
+    q_floor
+    air
+    floor
+    fallback_s
+    valve_feedback
+    air_raw.N
+    floor_raw.N
+
+Boiler master state: boiler_ctrl.*
+----------------------------------
+
+    online
+    uptime
+    last_reset
+    config_ok
+    status
+    error
+    error_code
+    error_level
+
+    heating_enable
+    target_temperature
+    supply
+    heat_load
+    relative_load
+    mode
+    command_status
+    command_error
+    last_ack_age_s
+
+    enable              compatibility alias
+    relative            compatibility alias
+    turbo               compatibility alias
+    summer_mode         writable out.digital control
+
+Compatibility and removed structure
+------------------------------------
+
+    status.reset_reason -> status.last_reset
+    floor_heating.zN    -> flat floor_heating.zN.<field> values
+    floor_heating.zN.air_raw[]   -> floor_heating.zN.air_raw.N
+    floor_heating.zN.floor_raw[] -> floor_heating.zN.floor_raw.N
+
+The following static fields are intentionally not part of /values:
+
+    status.chip_model
+    status.chip_revision
+    status.chip_cores
+
+They remain available from the module information endpoint (/status). The
+following fields are intentionally kept in /values because they are runtime
+state or required for HA control/diagnostics: efuse_mac, network, mqtt, heap,
+chip_temperature, brownout_reset, local, mqtt metadata, and boiler
+summer_mode.

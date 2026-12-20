@@ -1,0 +1,90 @@
+{
+  "type": "group",
+  "title": "Modbus relay board",
+  "url": "/my_485_relay",
+  "data": [
+    {
+      "type": "form",
+      "title": "Board status",
+      "submit": false,
+      "data": [
+        {"type": "href", "title": false, "name": "href", "description": "back"},
+        {"type": "hidden", "name": "id"},
+        {"type": "text", "title": "RS-485 address", "name": "address", "readonly": true},
+        {"type": "text", "title": "Device type", "name": "device_type_text", "readonly": true},
+        {"type": "text", "title": "Online", "name": "online", "readonly": true},
+        {"type": "text", "title": "Last response (seconds ago)", "name": "last_seen", "readonly": true}
+      ]
+    },
+    {
+      "type": "form",
+      "title": "Board identity",
+      "submit": false,
+      "data": [
+        {"type": "hidden", "name": "id"},
+        {"type": "input", "title": "Name", "name": "name"},
+        {"type": "input", "title": "MQTT prefix", "name": "mqtt_prefix"},
+        {"type": "select", "title": "Channel count", "name": "channel_count", "variant": {"1": "1", "2": "2", "4": "4", "8": "8"}},
+        {"type": "submit", "title": false, "value": "Save identity", "vars": {"command": 5}}
+      ]
+    },
+    {
+      "type": "form",
+      "title": "Relay outputs",
+      "submit": false,
+      "data": [
+        {"type": "text", "title": "Channel 1 input", "name": "input1", "readonly": true},
+        {"type": "text", "title": "Channel 1 output", "name": "output1", "readonly": true},
+        {"type": "button", "title": false, "value": "Channel 1 ON", "vars": {"command": 10, "channel": 1, "state": 1}},
+        {"type": "button", "title": false, "value": "Channel 1 OFF", "vars": {"command": 10, "channel": 1, "state": 0}},
+        {"type": "text", "title": "Channel 2 input", "name": "input2", "readonly": true},
+        {"type": "text", "title": "Channel 2 output", "name": "output2", "readonly": true},
+        {"type": "button", "title": false, "value": "Channel 2 ON", "vars": {"command": 10, "channel": 2, "state": 1}},
+        {"type": "button", "title": false, "value": "Channel 2 OFF", "vars": {"command": 10, "channel": 2, "state": 0}},
+        {"type": "text", "title": "Channel 3 input", "name": "input3", "readonly": true},
+        {"type": "text", "title": "Channel 3 output", "name": "output3", "readonly": true},
+        {"type": "button", "title": false, "value": "Channel 3 ON", "vars": {"command": 10, "channel": 3, "state": 1}},
+        {"type": "button", "title": false, "value": "Channel 3 OFF", "vars": {"command": 10, "channel": 3, "state": 0}},
+        {"type": "text", "title": "Channel 4 input", "name": "input4", "readonly": true},
+        {"type": "text", "title": "Channel 4 output", "name": "output4", "readonly": true},
+        {"type": "button", "title": false, "value": "Channel 4 ON", "vars": {"command": 10, "channel": 4, "state": 1}},
+        {"type": "button", "title": false, "value": "Channel 4 OFF", "vars": {"command": 10, "channel": 4, "state": 0}},
+        {"type": "text", "title": "Channel 5 input", "name": "input5", "readonly": true},
+        {"type": "text", "title": "Channel 5 output", "name": "output5", "readonly": true},
+        {"type": "button", "title": false, "value": "Channel 5 ON", "vars": {"command": 10, "channel": 5, "state": 1}},
+        {"type": "button", "title": false, "value": "Channel 5 OFF", "vars": {"command": 10, "channel": 5, "state": 0}},
+        {"type": "text", "title": "Channel 6 input", "name": "input6", "readonly": true},
+        {"type": "text", "title": "Channel 6 output", "name": "output6", "readonly": true},
+        {"type": "button", "title": false, "value": "Channel 6 ON", "vars": {"command": 10, "channel": 6, "state": 1}},
+        {"type": "button", "title": false, "value": "Channel 6 OFF", "vars": {"command": 10, "channel": 6, "state": 0}},
+        {"type": "text", "title": "Channel 7 input", "name": "input7", "readonly": true},
+        {"type": "text", "title": "Channel 7 output", "name": "output7", "readonly": true},
+        {"type": "button", "title": false, "value": "Channel 7 ON", "vars": {"command": 10, "channel": 7, "state": 1}},
+        {"type": "button", "title": false, "value": "Channel 7 OFF", "vars": {"command": 10, "channel": 7, "state": 0}},
+        {"type": "text", "title": "Channel 8 input", "name": "input8", "readonly": true},
+        {"type": "text", "title": "Channel 8 output", "name": "output8", "readonly": true},
+        {"type": "button", "title": false, "value": "Channel 8 ON", "vars": {"command": 10, "channel": 8, "state": 1}},
+        {"type": "button", "title": false, "value": "Channel 8 OFF", "vars": {"command": 10, "channel": 8, "state": 0}}
+      ]
+    },
+    {
+      "type": "form",
+      "title": "Change RS-485 address",
+      "submit": false,
+      "data": [
+        {"type": "hidden", "name": "id"},
+        {"type": "input", "title": "New address (1-247)", "name": "new_address"},
+        {"type": "submit", "title": false, "value": "Change address", "vars": {"command": 8}}
+      ]
+    },
+    {
+      "type": "form",
+      "title": "Remove board",
+      "submit": false,
+      "data": [
+        {"type": "hidden", "name": "id"},
+        {"type": "button", "title": false, "value": "Remove device", "vars": {"command": 2}}
+      ]
+    }
+  ]
+}

@@ -1,39 +1,51 @@
 {
   "type": "group",
-  "title": "MY_HOME Link",
+  "title": "Связь между узлами MY_HOME",
   "url": "/my_home_link",
+  "info": ["Связь работает напрямую между платами; сервер и MQTT не нужны для основной работы.", "Каналы универсальные: любой внутренний адрес MY_HOME можно передать на другой узел или связать с MQTT/HA topic.", "Датчики, исполнительные устройства, отопление и сервисные параметры настраиваются одинаково через таблицу каналов; специальных профилей под конкретное устройство здесь нет."],
+  "types": {
+    "channel": [
+      {"type": "parent", "title": "Peer ID"},
+      {"type": "input", "title": "Канал (1-255)", "name": "channel_id"},
+      {"type": "select", "title": "Направление", "name": "direction", "variant": {"0": "Приём", "1": "Передача", "2": "Двунаправленный"}},
+      {"type": "select", "title": "Тип", "name": "value_type", "variant": {"0": "Целое", "1": "Темп/дробное", "2": "Вкл/выкл"}},
+      {"type": "input", "title": "Адрес MY_HOME (l…)", "name": "address"},
+      {"type": "input", "title": "MQTT state topic (m…)", "name": "bridge_address"},
+      {"type": "input", "title": "MQTT command topic (m…, для двунаправленного)", "name": "command_address"}
+    ]
+  },
   "data": [
     {
       "type": "form",
       "submit": false,
       "data": [
-        {"type": "text", "title": "Status", "name": "status_message", "readonly": true},
-        {"type": "text", "title": "Node ID", "name": "node_id", "readonly": true},
-        {"type": "text", "title": "Hardware UID", "name": "node_uid", "readonly": true},
-        {"type": "text", "title": "Local IP", "name": "local_ip", "readonly": true},
-        {"type": "text", "title": "Pairing remaining", "name": "pairing_remaining", "readonly": true},
-        {"type": "button", "title": false, "value": "Find devices (90 seconds)", "vars": {"command": 1}},
-        {"type": "button", "title": false, "value": "Stop pairing", "vars": {"command": 0}}
+        {"type": "text", "title": "Состояние", "name": "status_message", "readonly": true},
+        {"type": "text", "title": "ID узла", "name": "node_id", "readonly": true},
+        {"type": "text", "title": "UID оборудования", "name": "node_uid", "readonly": true},
+        {"type": "text", "title": "Локальный IP", "name": "local_ip", "readonly": true},
+        {"type": "text", "title": "До завершения поиска, с", "name": "pairing_remaining", "readonly": true},
+        {"type": "button", "title": false, "value": "Найти устройства (90 секунд)", "vars": {"command": 1}},
+        {"type": "button", "title": false, "value": "Остановить поиск", "vars": {"command": 0}}
       ]
     },
     {
       "type": "form",
       "submit": false,
       "data": [
-        {"type": "input", "title": "Node name", "name": "node_name"},
-        {"type": "select", "title": "Node role", "name": "node_role", "variant": {"0": "Generic", "1": "Floor controller", "2": "Boiler owner", "3": "Room sensor"}},
-        {"type": "text", "title": "UDP port", "name": "udp_port", "readonly": true},
-        {"type": "input", "title": "UDP state interval, s", "name": "state_interval"},
-        {"type": "input", "title": "MQTT backup interval, s", "name": "mqtt_interval"},
-        {"type": "input", "title": "UDP failover timeout, s", "name": "udp_failover_timeout"},
-        {"type": "input", "title": "Offline timeout, s", "name": "offline_timeout"},
-        {"type": "select", "title": "MQTT backup", "name": "mqtt_backup", "variant": {"0": "Disabled", "1": "Enabled"}},
-        {"type": "submit", "value": "Save settings", "vars": {"save_settings": 1}}
+        {"type": "input", "title": "Название узла", "name": "node_name"},
+        {"type": "select", "title": "Роль узла", "name": "node_role", "variant": {"0": "Обычный", "1": "Контроллер этажа", "2": "Арбитр отопления", "3": "Комнатный датчик"}},
+        {"type": "text", "title": "UDP-порт", "name": "udp_port", "readonly": true},
+        {"type": "input", "title": "Интервал состояния UDP, с", "name": "state_interval"},
+        {"type": "input", "title": "Интервал резерва MQTT, с", "name": "mqtt_interval"},
+        {"type": "input", "title": "Переход на резерв через, с", "name": "udp_failover_timeout"},
+        {"type": "input", "title": "Узел считать отключённым через, с", "name": "offline_timeout"},
+        {"type": "select", "title": "MQTT backup (if available)", "name": "mqtt_backup", "variant": {"0": "Disabled", "1": "Enabled"}},
+        {"type": "submit", "title": false, "value": "Сохранить настройки", "vars": {"save_settings": 1}}
       ]
     },
     {
       "type": "table",
-      "title": "Discovered devices",
+      "title": "Найденные устройства",
       "name": "discovered",
       "data": [
         {"type": "text", "title": "Node ID", "name": "node_id"},
@@ -46,7 +58,7 @@
     },
     {
       "type": "table",
-      "title": "Paired devices",
+      "title": "Связанные устройства",
       "name": "peers",
       "data": [
         {"type": "text", "title": "Node ID", "name": "node_id"},
@@ -54,8 +66,10 @@
         {"type": "text", "title": "Role", "name": "role"},
         {"type": "text", "title": "IP", "name": "ip"},
         {"type": "text", "title": "Online", "name": "online"},
+        {"type": "text", "title": "Degraded", "name": "degraded"},
         {"type": "text", "title": "Transport", "name": "transport"},
         {"type": "text", "title": "Compatible", "name": "compatible"},
+        {"type": "text", "title": "Authenticated", "name": "authenticated"},
         {"type": "text", "title": "Last seen, s", "name": "last_seen"},
         {"type": "text", "title": "Failovers", "name": "failovers"},
         {"type": "button", "title": "Action", "value": "Remove", "vars": {"command": 3}}
@@ -63,28 +77,30 @@
     },
     {
       "type": "form",
+      "title": "Каналы данных",
+      "info": ["Peer ID — ID связанного узла из таблицы выше. Канал 1-255. Для связи между платами используйте Peer ID устройства и локальный адрес l… .", "В direct-only профиле peer-каналы работают напрямую по UDP и не требуют MQTT или сервера.", "MQTT bridge-каналы доступны только в сборках, где MQTT включён."],
       "submit": false,
       "data": [
-        {"type": "input", "title": "Peer node ID", "name": "peer_id"},
-        {"type": "input", "title": "Channel ID (1-255)", "name": "channel_id"},
-        {"type": "select", "title": "Direction", "name": "direction", "variant": {"0": "Receive", "1": "Transmit"}},
-        {"type": "select", "title": "Value type", "name": "value_type", "variant": {"0": "Integer", "1": "Decimal x100", "2": "Boolean", "3": "Text"}},
-        {"type": "input", "title": "Local address", "name": "address", "placeholder": "lmodule.value"},
-        {"type": "button", "title": false, "value": "Add or update channel", "vars": {"command": 4}}
+        {"type": "multiinput", "title": "Канал", "name": "channel", "minLine": 1, "maxLine": 24, "subtype": "channel"},
+        {"type": "submit", "title": false, "value": "Сохранить каналы", "vars": {"command": 7}}
       ]
     },
     {
       "type": "table",
-      "title": "Data channels",
+      "title": "Назначения каналов (справка)",
       "name": "channels",
       "data": [
-        {"type": "text", "title": "Peer node ID", "name": "peer_id"},
-        {"type": "text", "title": "Channel ID", "name": "channel_id"},
-        {"type": "hidden", "name": "direction"},
-        {"type": "text", "title": "Direction", "name": "direction_text"},
-        {"type": "text", "title": "Value type", "name": "value_type"},
-        {"type": "text", "title": "Local address", "name": "address"},
-        {"type": "button", "title": "Action", "value": "Remove", "vars": {"command": 5}}
+        {"type": "text", "title": "Peer", "name": "peer_text"},
+        {"type": "text", "title": "Channel", "name": "channel_id"},
+        {"type": "text", "title": "Направление", "name": "direction_text"},
+        {"type": "text", "title": "Режим", "name": "mode_text"},
+        {"type": "text", "title": "Назначение", "name": "purpose"},
+        {"type": "text", "title": "Источник", "name": "source_text"},
+        {"type": "text", "title": "Адрес", "name": "address"},
+        {"type": "text", "title": "MQTT state topic", "name": "bridge_address"},
+        {"type": "text", "title": "MQTT command topic", "name": "command_address"},
+        {"type": "text", "title": "Значение", "name": "current_value"},
+        {"type": "text", "title": "Качество", "name": "quality"}
       ]
     }
   ]

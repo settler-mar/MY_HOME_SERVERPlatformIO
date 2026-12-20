@@ -35,6 +35,7 @@ License (MIT license):
 #include <WiFiClient.h>
 #else
 #include <WiFi.h>
+#include <ETH.h>
 #endif
 #include <WiFiUdp.h>
 

@@ -43,22 +43,54 @@ void MY_485_Model::dataIn(String addr, String val) {
   val.trim();
 
   for (RS485Device* dev = devices; dev; dev = dev->next) {
+    if (dev->device_type == RS485_DEVICE_RELAY) {
+#ifdef MY_485_NT18B07
+      const String local_base = "l" + url + ".dev" + String(dev->address);
+      const String reset_base = url + ".dev" + String(dev->address);
+      for (uint8_t channel = 0; channel < dev->relay_channel_count; channel++) {
+        const String suffix = ".output" + String(channel + 1);
+        if (addr == local_base + suffix) {
+          int state;
+          if (parseUInt(val, 0, 1, state) && nt18b07_request == NT18B07_REQUEST_NONE && mode == 0)
+            relayStartWrite(dev->address, channel, state != 0);
+          ModelSetLocalStart(reset_base + suffix,
+                             (dev->relay_output_mask & (1U << channel)) ? "255" : "0");
+          return;
+        }
+      }
+      if (dev->mqtt_prefix.length() > 0) {
+        const String topic_base = "m" + dev->mqtt_prefix;
+        for (uint8_t channel = 0; channel < dev->relay_channel_count; channel++) {
+          if (addr != topic_base + "/output/" + String(channel + 1)) continue;
+          int state;
+          if (parseUInt(val, 0, 1, state) && nt18b07_request == NT18B07_REQUEST_NONE && mode == 0)
+            relayStartWrite(dev->address, channel, state != 0);
+          return;
+        }
+      }
+#endif
+      continue;
+    }
     if (dev->device_type != RS485_DEVICE_CURTAIN) continue;
 
     // Локальные адреса кнопок стартового экрана (виджет пишет сюда с префиксом "l").
-    // После срабатывания возвращаем виджет в 0, чтобы следующий клик снова триггерил.
+    // Через секунду возвращаем виджет в 0 по WebSocket, чтобы нажатие было видно.
     const String local_base = "l" + url + ".dev" + String(dev->address);
     const String reset_base = url + ".dev" + String(dev->address);
 
-    auto trigger = [&](const String& suffix, const char* action) -> bool {
+    auto trigger = [&](const String& suffix, const char* action, uint8_t button) -> bool {
       if (addr != local_base + suffix) return false;
-      if (val == "1") queueCurtainCommand(dev->address, action);
-      ModelSetLocalStart(reset_base + suffix, "0");
+      if (val == "1") {
+        queueCurtainCommand(dev->address, action);
+        dev->curtain_button_since[button] = millis();
+        if (dev->curtain_button_since[button] == 0)
+          dev->curtain_button_since[button] = 1;
+      }
       return true;
     };
-    if (trigger(".open",  "OPEN"))  return;
-    if (trigger(".close", "CLOSE")) return;
-    if (trigger(".stop",  "STOP"))  return;
+    if (trigger(".open",  "OPEN",  0)) return;
+    if (trigger(".close", "CLOSE", 1)) return;
+    if (trigger(".stop",  "STOP",  2)) return;
 
     // Поле ввода позиции на стартовом экране (0..100 → SET_POS).
     if (addr == local_base + ".position") {
@@ -66,7 +98,8 @@ void MY_485_Model::dataIn(String addr, String val) {
       if (parseUInt(val, 0, 100, target))
         queueCurtainCommand(dev->address, "SET_POS", target);
       else
-        ModelSetLocalStart(reset_base + ".position", String(dev->position));
+        ModelSetLocalStart(reset_base + ".position",
+                           String(curtainPosition(dev, dev->position)));
       return;
     }
 
@@ -110,7 +143,7 @@ void MY_485_Model::processCommand(String cmd) {
   }
 
   if (cmd.startsWith("OK:")) {
-    if (device_addr > 0 && pending_address == device_addr) pending_address = 0;
+    if (device_addr > 0 && pending_request.address == device_addr) clearPendingRequest();
     String data = cmd.substring(3);
     data.trim();
 
@@ -125,7 +158,7 @@ void MY_485_Model::processCommand(String cmd) {
       discovered_count = 0;
       pending_bind_uid = "";
       pending_bind_address = 0;
-      pending_address = 0;
+      clearPendingRequest();
       command_queue_head = command_queue_tail = command_queue_count = 0;
       status_message = "Auto-bind: device announced itself";
       save();
@@ -140,7 +173,7 @@ void MY_485_Model::processCommand(String cmd) {
   if (cmd.startsWith("ERR:")) {
     to_debug(2, "MY_485 error", cmd);
     if (device_addr > 0) {
-      if (pending_address == device_addr) pending_address = 0;
+      if (pending_request.address == device_addr) clearPendingRequest();
       updateDeviceLastSeen(device_addr);
       RS485Device* dev = findDevice(device_addr);
       if (dev) {
@@ -242,8 +275,20 @@ void MY_485_Model::pollNextDevice() {
 
   // Таймаут предыдущего запроса.
   if (pending_address != 0) {
-    if (now - pending_since <= (unsigned long)response_timeout) return;
-    RS485Device* timed_out = findDevice(pending_address);
+    const unsigned long timeout = pending_request.command == "STOP"
+                                      ? max((unsigned long)response_timeout, 2500UL)
+                                      : (unsigned long)response_timeout;
+    if (now - pending_request.sent_at <= timeout) return;
+
+    const RS485PendingRequest timed_out_request = pending_request;
+    if (timed_out_request.control && timed_out_request.attempts < 2) {
+      to_debug(2, "MY_485 retry", String(timed_out_request.address) + ":" + timed_out_request.command);
+      sendCommand(timed_out_request.address, timed_out_request.command,
+                  timed_out_request.attempts + 1, true);
+      return;
+    }
+
+    RS485Device* timed_out = findDevice(timed_out_request.address);
     if (timed_out) {
       if (timed_out->missed_responses < 255) timed_out->missed_responses++;
       if (timed_out->missed_responses >= 3 && timed_out->online) {
@@ -251,11 +296,23 @@ void MY_485_Model::pollNextDevice() {
         publishCurtainAvailability(timed_out);
       }
     }
-    pending_address = 0;
+    clearPendingRequest();
+    // Короткое окно позволяет дочитать ответ, пришедший сразу после финального
+    // тайм-аута, до отправки следующего запроса на тот же адрес.
+    command_guard_until = now + 150UL;
+    command_guard_active = true;
   }
 
-  processQueuedCommand();
-  if (pending_address != 0) return;
+  if (command_guard_active) {
+    if ((int32_t)(now - command_guard_until) < 0) return;
+    command_guard_active = false;
+  }
+
+  // STOP всегда опережает обычную команду и следующий фоновый опрос.
+  if (hasQueuedStop()) {
+    if (processQueuedCommand()) commands_since_poll++;
+    return;
+  }
 
   // Выбираем самое просроченное устройство (кроме NT18B07/NT38D01 — у них свой loop).
   RS485Device* selected = nullptr;
@@ -274,9 +331,19 @@ void MY_485_Model::pollNextDevice() {
       selected_overdue = elapsed - interval;
     }
   }
+
+  // После трёх обычных управляющих команд даём пройти одному просроченному
+  // опросу. При отсутствии просроченного устройства очередь не задерживаем.
+  if (command_queue_count > 0 && (commands_since_poll < 3 || !selected)) {
+    if (processQueuedCommand()) {
+      commands_since_poll++;
+      return;
+    }
+  }
   if (!selected) return;
 
   selected->last_poll = now;
+  commands_since_poll = 0;
   sendCommand(selected->address,
               selected->device_type == RS485_DEVICE_CURTAIN ? "GET_STATE" : "GET_DIAG");
 }

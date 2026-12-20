@@ -118,6 +118,10 @@
 
 #elif defined(ARDUINO_ARCH_ESP32)
 #include <driver/rtc_io.h>
+// IDF 5 (Core 3) no longer pulls the GPIO peripheral struct in transitively.
+#if __has_include(<soc/gpio_struct.h>)
+#include <soc/gpio_struct.h>
+#endif
 #define PIN_TO_BASEREG(pin)             (0)
 #define PIN_TO_BITMASK(pin)             (pin)
 #define IO_REG_TYPE uint32_t

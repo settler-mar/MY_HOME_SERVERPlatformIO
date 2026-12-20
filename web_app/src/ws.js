@@ -8,6 +8,7 @@ class WS {
     this.error = 0
     this.values = {}
     this.subscribers = {}
+    this.pending = {}
   }
 
   static getInstance() {
@@ -36,25 +37,48 @@ class WS {
 
     this.ws.onopen = function () {
       console.log('WebSocket Connect');
-      clearInterval(this.timer);
+      ws.error = 0;
+      clearTimeout(ws.timer);
+      clearInterval(ws.timer);
+      ws.timer = null;
+      const pending = Object.entries(ws.pending);
+      ws.pending = {};
+      for (const [addr, val] of pending) {
+        try {
+          if (ws.ws && ws.ws.readyState === WebSocket.OPEN)
+            ws.ws.send(addr + '#' + val);
+        } catch (error) {
+          ws.pending[addr] = val;
+        }
+      }
     };
 
     this.ws.onerror = function (error) {
       console.log('WebSocket Error ', error);
-      this.error++
-      if (this.error > 600) this.error = 600
-      clearInterval(this.timer);
-      if (this.ws) this.ws.close();
+      ws.error++
+      if (ws.error > 600) ws.error = 600
+      clearTimeout(ws.timer);
+      clearInterval(ws.timer);
+      ws.timer = null;
+      if (ws.ws) ws.ws.close();
       //this.timer=setInterval(ws_start,1000+ws.error*100);
     };
 
     this.ws.onclose = function () {
       console.log('WebSocket connection closed');
-      this.error++
-      if (this.ws) this.ws.close();
-      if (this.error > 600) this.error = 600
-      clearInterval(this.timer);
-      //this.timer=setInterval(ws_start,1000+ws.error*100);
+      ws.error++
+      if (ws.ws) ws.ws.close();
+      if (ws.error > 600) ws.error = 600
+      clearTimeout(ws.timer);
+      clearInterval(ws.timer);
+      ws.timer = null;
+      if (!ws.timer) {
+        const delay = Math.min(5000, 500 + ws.error * 250);
+        ws.timer = setTimeout(function () {
+          ws.timer = null;
+          ws.start();
+        }, delay);
+      }
     };
 
     this.ws.onmessage = function (e) {
@@ -227,9 +251,19 @@ class WS {
   }
 
   send(addr, val) {
-    if (!ws.ws) return;
     let str = addr + "#" + val;
-    ws.ws.send(str);
+    if (!ws.ws || ws.ws.readyState !== WebSocket.OPEN) {
+      // Keep the latest requested state for each output while reconnecting.
+      ws.pending[addr] = String(val);
+      return false;
+    }
+    try {
+      ws.ws.send(str);
+      return true;
+    } catch (error) {
+      ws.pending[addr] = String(val);
+      return false;
+    }
   }
 }
 

@@ -1,0 +1,33 @@
+{
+  "type": "group",
+  "title": "status",
+  "url": "/status",
+  "info": ["Сводное состояние платы и сети. Значения обновляются автоматически."],
+  "data": [
+    {
+      "type": "form",
+      "submit": false,
+      "data": [
+        {"type": "text", "title": "Сеть", "name": "network", "readonly": true},
+        {"type": "text", "title": "Ethernet link", "name": "ethernet_link", "readonly": true},
+        {"type": "text", "title": "MQTT", "name": "mqtt", "readonly": true},
+        {"type": "text", "title": "Аптайм", "name": "uptime", "readonly": true},
+        {"type": "text", "title": "Свободная память", "name": "heap", "readonly": true},
+        {"type": "text", "title": "Причина последнего reset", "name": "reset_reason", "readonly": true}
+      ]
+    },
+    {
+      "type": "form",
+      "title": "Внутренние датчики ESP",
+      "submit": false,
+      "data": [
+        {"type": "text", "title": "Температура чипа, °C", "name": "chip_temperature", "readonly": true},
+        {"type": "text", "title": "Модель чипа", "name": "chip_model", "readonly": true},
+        {"type": "text", "title": "Ревизия чипа", "name": "chip_revision", "readonly": true},
+        {"type": "text", "title": "Ядра чипа", "name": "chip_cores", "readonly": true},
+        {"type": "text", "title": "eFuse MAC", "name": "efuse_mac", "readonly": true},
+        {"type": "text", "title": "Последний brownout", "name": "brownout_reset", "readonly": true}
+      ]
+    }
+  ]
+}

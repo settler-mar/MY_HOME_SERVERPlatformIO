@@ -376,8 +376,9 @@ TACModel::TACModel()
     {
       params_settings[i][j] = 1;
       data[i][j] = 0;
-      data_send_data[i][j] = 0;
-      data_send_local_data[i][j] = 0;
+      // sentinel: force first publish even when sensor reads 0
+      data_send_data[i][j] = INT32_MIN;
+      data_send_local_data[i][j] = INT32_MIN;
     }
   }
 
@@ -410,6 +411,10 @@ TACModel::TACModel()
   rs485SharedBus.begin(TAC11xx_SERIAL, TAC11xx_BAUDRATE, TAC11xx_RX_PIN, TAC11xx_TX_PIN);
 #else
   TAC11xx_SERIAL.begin(TAC11xx_BAUDRATE, SERIAL_8N1, TAC11xx_RX_PIN, TAC11xx_TX_PIN);
+#endif
+#ifdef TAC11xx_DE_PIN
+  pinMode(TAC11xx_DE_PIN, OUTPUT);
+  digitalWrite(TAC11xx_DE_PIN, LOW);
 #endif
   if (!TAC11xx_SERIAL)
   {
@@ -757,7 +762,14 @@ void TACModel::send_request(byte addr, byte func, byte *data, byte length)
   uint16_t crc = calculateCRC(request, length + 2);
   request[length + 2] = crc & 0xFF;
   request[length + 3] = crc >> 8;
+#ifdef TAC11xx_DE_PIN
+  digitalWrite(TAC11xx_DE_PIN, HIGH);
+#endif
   TAC11xx_SERIAL.write(request, length + 4);
+#ifdef TAC11xx_DE_PIN
+  TAC11xx_SERIAL.flush();
+  digitalWrite(TAC11xx_DE_PIN, LOW);
+#endif
 }
 
 bool TACModel::write_relay(byte addr_index, bool state)
@@ -884,9 +896,9 @@ void TACModel::process_value(byte addr_index, byte param_index, TAC11xx_data_par
     data_send_data[addr_index][param_index] = data[addr_index][param_index];
     String value = param_index == TAC11xx_RELAY_PARAM ? String(data[addr_index][param_index]) :
                                                        String(data[addr_index][param_index] * param->koef, 3);
-    pub_value(out_addr + "." + String(addr_index) + "." + String(param_index), value);
+    pub_value_retained(out_addr + "." + String(addr_index) + "." + String(param_index), value);
     if (param_index == TAC11xx_RELAY_PARAM)
-      pub_value(out_addr + "/" + String(addr_list[addr_index]) + "/relay/state", value);
+      pub_value_retained(out_addr + "/" + String(addr_list[addr_index]) + "/relay/state", value);
   }
 }
 
@@ -1241,7 +1253,7 @@ void TACModel::set_online(byte addr_index, bool online)
   else
   {
     ModelSetLocalStart(url + ".online." + String(addr_index), is_online[addr_index] ? 255 : 0);
-    pub_value(out_addr + ".online." + String(addr_index), is_online[addr_index] ? 255 : 0);
+    pub_value_retained(out_addr + ".online." + String(addr_index), is_online[addr_index] ? 255 : 0);
     is_online_send[addr_index] = 150;
   }
 }
@@ -1484,7 +1496,7 @@ void TACModel::loopFast()
           {
             data_send_data[i][j] = data[i][j];
             String value = j == TAC11xx_RELAY_PARAM ? String(data[i][j]) : String(data[i][j] * param->koef, 3);
-            pub_value(out_addr + "." + String(i) + "." + String(j), value);
+            pub_value_retained(out_addr + "." + String(i) + "." + String(j), value);
           }
         }
       }
@@ -1521,7 +1533,7 @@ String TACModel::getLocalValue(String addr)
 }
 String TACModel::valStr()
 {
-  String out = "{\"title\":\"" + name + "\",\"url\":\"/#" + url + "\",\"tpl\":\"table\",\"data\":[";
+  String out = "{\"title\":\"" + name + "\",\"href\":\"/#" + url + "\",\"tpl\":\"table\",\"data\":[";
   // JsonObject d = root.createNestedObject();
   // d["title"] = name;
   // d["href"] = "/#" + url;

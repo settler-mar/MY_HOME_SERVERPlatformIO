@@ -67,7 +67,6 @@ private:
   void disableEntity(String key);
   void enableEntity(String key);
 
-  String baseJson = "/pages_base/ha_discovery.json";
   bool enabled = true;
   String discovery_prefix = "homeassistant";
   bool mqtt_was_connected = false;
@@ -91,14 +90,19 @@ HA_Discovery_Model::HA_Discovery_Model()
 
 boolean HA_Discovery_Model::configJson()
 {
-  tryLoad("HA Discovery page", baseJson, JSON, 2048);
+  // Шаблон страницы сам по себе тривиален — не зависим от /pages_base/ha_discovery.json,
+  // чтобы меню не ломалось, если FS-образ ещё не обновлён.
+  DynamicJsonDocument JSON(512);
+  JSON["type"] = "ha_discovery";
   JSON["title"] = name;
   JSON["url"] = "/" + url;
+  JSON["sub-menu"] = "/nav_config.json";
 
-  configFile = FileFS.open("/pages/" + url + ".json", "w");
+  File configFile = FileFS.open("/pages/" + url + ".json", "w");
   if (!configFile)
     return false;
   serializeJson(JSON, configFile);
+  configFile.close();
   return true;
 }
 

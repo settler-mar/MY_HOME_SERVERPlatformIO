@@ -86,22 +86,29 @@ void mqtt_init()
 
   to_debug(3);
 
-  const char *n;
-  if (config.name != "")
-  {
-    n = StringToChar(config.name);
-    to_debug(3, "MQTT cient name: ", config.name);
-  }
-  else
-  {
-    String n1 = String(config.my_ip);
-    n = StringToChar(n1);
-    to_debug(3, "MQTT cient name: ", n1);
-  }
+  // MQTT brokers disconnect an existing session when another device uses the
+  // same client ID. Keep the configured name for topics/display, but make the
+  // broker identity unique per ESP32 chip.
+  String mqtt_client_id = config.name != "" ? config.name : String(config.my_ip);
+#ifdef ESP32
+  mqtt_client_id += "_";
+  mqtt_client_id += getChipId();
+#endif
+  const char *n = StringToChar(mqtt_client_id);
+  to_debug(3, "MQTT cient name: ", mqtt_client_id);
 
   const char *mqtt_server = StringToChar(config.mqtt_server);
   to_debug(3, "MQTT init to server: ", mqtt_server);
   mqtt.begin(mqtt_server, espClient);
+#if defined(ESP32)
+  // A broker outage must not block the main loop until the task watchdog
+  // resets the controller. Keep the TCP connect attempt bounded.
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  espClient.setConnectionTimeout(1000);
+#else
+  espClient.setTimeout(1000);
+#endif
+#endif
   mqtt.onMessage(messageReceived);
 
   if (config.mqtt_user != "")

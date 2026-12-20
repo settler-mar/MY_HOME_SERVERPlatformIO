@@ -1,56 +1,72 @@
 {
   "type": "group",
-  "title": "MY_485 Device",
+  "title": "RS-485 temperature module",
   "url": "/my_485_device",
   "data": [
     {
       "type": "form",
+      "title": "Module status",
       "submit": false,
       "data": [
         {"type": "href", "title": false, "name": "href", "description": "back"},
-        {"type": "hidden", "name": "id"},
-        {"type": "text", "title": "Address", "name": "address", "readonly": true},
-        {"type": "text", "title": "Type", "name": "device_type_text", "readonly": true},
-        {"type": "text", "title": "UID", "name": "uid", "readonly": true},
-        {"type": "text", "title": "Firmware", "name": "firmware", "readonly": true},
+        {"type": "hidden", "title": false, "name": "id"},
+        {"type": "text", "title": "RS-485 address", "name": "address", "readonly": true},
+        {"type": "text", "title": "Device type", "name": "device_type_text", "readonly": true},
+        {"type": "select", "title": "Protocol speed", "name": "baudrate", "variant": {"0": "Auto", "4800": "4800 baud", "9600": "9600 baud"}},
         {"type": "text", "title": "Online", "name": "online", "readonly": true},
-        {"type": "text", "title": "Last Seen", "name": "last_seen", "readonly": true}
+        {"type": "text", "title": "Last response (seconds ago)", "name": "last_seen", "readonly": true}
       ]
     },
     {
       "type": "form",
+      "title": "Module identity",
       "submit": false,
       "data": [
-        {"type": "hidden", "name": "id"},
-        {"type": "select", "title": "Device Type", "name": "device_type", "variant": {"0": "Air Control", "1": "Curtain"}},
+        {"type": "hidden", "title": false, "name": "id"},
         {"type": "input", "title": "Name", "name": "name"},
-        {"type": "input", "title": "MQTT Prefix", "name": "mqtt_prefix"},
-        {"type": "submit", "title": false, "value": "Save Device", "vars": {"command": 5}}
+        {"type": "input", "title": "MQTT prefix", "name": "mqtt_prefix"},
+        {"type": "submit", "title": false, "value": "Save identity", "vars": {"command": 5}}
       ]
     },
     {
       "type": "form",
+      "title": "Change RS-485 address",
       "submit": false,
       "data": [
-        {"type": "hidden", "name": "id"},
-        {"type": "text", "title": "Position", "name": "position", "readonly": true},
-        {"type": "text", "title": "Target Position", "name": "target_position", "readonly": true},
-        {"type": "text", "title": "State", "name": "state", "readonly": true},
-        {"type": "text", "title": "Moving", "name": "moving", "readonly": true},
-        {"type": "text", "title": "Error", "name": "error", "readonly": true},
-        {"type": "button", "title": false, "value": "Open", "vars": {"command": 4, "action": "OPEN"}},
-        {"type": "button", "title": false, "value": "Close", "vars": {"command": 4, "action": "CLOSE"}},
-        {"type": "button", "title": false, "value": "Stop", "vars": {"command": 4, "action": "STOP"}},
-        {"type": "input", "title": "Set Position", "name": "set_position", "placeholder": "0-100"},
-        {"type": "button", "title": false, "value": "Move", "vars": {"command": 4, "action": "SET_POS"}}
+        {"type": "hidden", "title": false, "name": "id"},
+        {"type": "input", "title": "New address (1-254)", "name": "new_address", "hint": "Disconnect the other device with the same address first"},
+        {"type": "submit", "title": false, "value": "Change address", "vars": {"command": 8}}
       ]
     },
     {
       "type": "form",
+      "title": "Channels and polling",
       "submit": false,
       "data": [
-        {"type": "hidden", "name": "id"},
-        {"type": "button", "title": false, "value": "Remove Device", "vars": {"command": 2}}
+        {"type": "hidden", "title": false, "name": "id"},
+        {"type": "temperature_channels", "title": "Channels and polling"},
+        {"type": "submit", "title": false, "value": "Save temperature settings", "vars": {"save_temperature": 1}}
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Temperatures",
+      "name": "temperature_channels",
+      "data": [
+        {"type": "text", "title": "Channel", "name": "channel"},
+        {"type": "text", "title": "Read", "name": "enabled"},
+        {"type": "text", "title": "Raw, °C", "name": "raw"},
+        {"type": "text", "title": "Correction, °C", "name": "correction"},
+        {"type": "text", "title": "Result, °C", "name": "value"}
+      ]
+    },
+    {
+      "type": "form",
+      "title": "Remove module",
+      "submit": false,
+      "data": [
+        {"type": "hidden", "title": false, "name": "id"},
+        {"type": "button", "title": false, "value": "Remove device", "vars": {"command": 2}}
       ]
     }
   ]

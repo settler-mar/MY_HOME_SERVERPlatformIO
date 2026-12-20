@@ -176,7 +176,6 @@ private:
   byte period_turn_on = 30;
   void test_changer();
 
-  byte wait_load_pw_state = 0;
 };
 
 JBD_BMSModel::JBD_BMSModel()
@@ -318,7 +317,7 @@ boolean JBD_BMSModel::load()
   loadStr(changer_addr, "changer_addr", root);
   loadInt(changer_start, "changer_start", root);
   loadStr(pwr_addr, "pwr_addr", root);
-  wait_load_pw_state = 10;
+  if (pwr_addr.length()) subscribe_value(pwr_addr);
   return true;
 }
 
@@ -333,7 +332,7 @@ bool JBD_BMSModel::save()
   root["pwr_addr"] = pwr_addr;
 
   trySave("JBD_BMS save config", "/config/" + url + ".json", root);
-  wait_load_pw_state = 10;
+  if (pwr_addr.length()) subscribe_value(pwr_addr);
   return true;
 }
 
@@ -597,22 +596,7 @@ void JBD_BMSModel::loop()
     changer_timer = JBM_CHANGER_TIMER;
   }
 
-  if (wait_load_pw_state)
-  {
-    wait_load_pw_state--;
-    if (wait_load_pw_state == 0)
-    {
-      if (pwr_addr.length() > 3)
-      {
-        String v = getLocalVal(pwr_addr);
-        Serial.println(v);
-        if (v.length() > 0)
-        {
-          power_state = v.toInt();
-        }
-      }
-    }
-  }
+
 }
 
 void JBD_BMSModel::test_changer()
@@ -678,6 +662,7 @@ bool JBD_BMSModel::config_http(String url_)
     out_addr = server.arg("out_addr");
     changer_addr = server.arg("changer_addr");
     changer_start = server.arg("changer_start").toInt();
+    if (pwr_addr != server.arg("pwr_addr")) power_state = 0;
     pwr_addr = server.arg("pwr_addr");
     save();
   }

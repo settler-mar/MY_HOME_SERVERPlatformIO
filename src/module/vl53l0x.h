@@ -63,6 +63,7 @@ boolean VL53L0X_Model::load() {
 
   loadStr(addr_val, "addr", root);
   loadInt(interval, "interval", root);
+  return true;
 }
 
 bool VL53L0X_Model::save() {
@@ -107,7 +108,7 @@ boolean VL53L0X_Model::sensor() {
   uint64_t l = sensor_.readRangeContinuousMillimeters();
   if (l != value) {
     value = l;
-    pub_value(addr_val, value);
+    pub_value(addr_val, (unsigned int)value);
     ModelSetLocalStart(url, value);
   }if (sensor_.timeoutOccurred()) {
     to_debug(3, "VL53L0X", "TIMEOUT");

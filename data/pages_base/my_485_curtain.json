@@ -1,0 +1,37 @@
+{
+  "type": "group",
+  "title": "RS-485 curtain",
+  "url": "/my_485_curtain",
+  "data": [
+    {"type": "form", "title": "Device status", "submit": false, "data": [
+      {"type": "href", "title": false, "name": "href", "description": "back"},
+      {"type": "hidden", "title": false, "name": "id"},
+      {"type": "text", "title": "Address", "name": "address", "readonly": true},
+      {"type": "text", "title": "Online", "name": "online", "readonly": true},
+      {"type": "text", "title": "Last response (seconds ago)", "name": "last_seen", "readonly": true}
+    ]},
+    {"type": "form", "title": "Device identity", "submit": false, "data": [
+      {"type": "hidden", "title": false, "name": "id"},
+      {"type": "input", "title": "Name", "name": "name"},
+      {"type": "input", "title": "MQTT prefix", "name": "mqtt_prefix"},
+      {"type": "select", "title": "Direction", "name": "curtain_inverted", "variant": {"0": "Normal", "1": "Inverted"}},
+      {"type": "submit", "title": false, "value": "Save identity", "vars": {"command": 5}}
+    ]},
+    {"type": "form", "title": "Curtain control", "submit": false, "data": [
+      {"type": "hidden", "title": false, "name": "id"},
+      {"type": "text", "title": "Position", "name": "position", "readonly": true},
+      {"type": "text", "title": "Target position", "name": "target_position", "readonly": true},
+      {"type": "text", "title": "State", "name": "state", "readonly": true},
+      {"type": "text", "title": "Error", "name": "error", "readonly": true},
+      {"type": "button", "title": false, "value": "Open", "vars": {"command": 4, "action": "OPEN"}},
+      {"type": "button", "title": false, "value": "Close", "vars": {"command": 4, "action": "CLOSE"}},
+      {"type": "button", "title": false, "value": "Stop", "vars": {"command": 4, "action": "STOP"}},
+      {"type": "input", "title": "Set position", "name": "set_position", "placeholder": "0-100"},
+      {"type": "button", "title": false, "value": "Move", "vars": {"command": 4, "action": "SET_POS"}}
+    ]},
+    {"type": "form", "submit": false, "data": [
+      {"type": "hidden", "title": false, "name": "id"},
+      {"type": "button", "title": false, "value": "Remove device", "vars": {"command": 2}}
+    ]}
+  ]
+}

@@ -4,6 +4,7 @@
 
 #include <ArduinoJson.h> //https://github.com/bblanchon/ArduinoJson
 #include <SPI.h>
+#include <utility>
 
 #include <WebSocketsServer.h>
 
@@ -17,7 +18,136 @@
 #include "base/convert.h"
 #include "base/config.h"
 #include "base/helpers.h"
-#include "base/local_tasks.h"
+#if defined(ESP32) && defined(TWO_CORE)
+#include <lwip/sockets.h>
+#include <esp_heap_caps.h>
+
+class DeviceWebSocketsServer : public WebSocketsServer {
+public:
+  using WebSocketsServer::WebSocketsServer;
+
+  bool broadcastReady() {
+    const uint32_t now = millis();
+    if (broadcastBackoff && now - broadcastRetryMs < 100UL)
+      return false;
+    broadcastBackoff = false;
+    const uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA;
+    const size_t free_bytes = heap_caps_get_free_size(caps);
+    const size_t largest = heap_caps_get_largest_free_block(caps);
+    broadcastLowHeap = broadcastLowHeap ? free_bytes < 24000 || largest < 12000
+                                       : free_bytes < 16000 || largest < 8000;
+    if (broadcastLowHeap) {
+      broadcastBackoff = true;
+      broadcastRetryMs = now;
+    }
+    return !broadcastLowHeap;
+  }
+
+  bool sendBroadcast(char *frame, size_t length) {
+    sendingBroadcast = true;
+    const bool sent = broadcastTXT(frame, length, true);
+    sendingBroadcast = false;
+    if (!sent) {
+      broadcastBackoff = true;
+      broadcastRetryMs = millis();
+    }
+    return sent;
+  }
+
+  void beginInitialSnapshot() {
+    batchingSnapshot = true;
+  }
+
+  bool endInitialSnapshot(bool complete) {
+    batchingSnapshot = false;
+    const bool sent = complete && flushSnapshot();
+    snapshotSize = 0;
+    snapshotClient = nullptr;
+    return sent;
+  }
+
+protected:
+  size_t write(WSclient_t *client, uint8_t *out, size_t size) override {
+    if (!client || !client->tcp || !out || size == 0)
+      return 0;
+    if (!batchingSnapshot)
+      return writeToSocket(client, out, size);
+
+    if (!snapshotClient)
+      client->tcp->setNoDelay(true);
+
+    // Consecutive WebSocket frames can share a single TCP write.
+    if (snapshotSize + size > sizeof(snapshotBuffer) && !flushSnapshot())
+      return 0;
+    if (size > sizeof(snapshotBuffer))
+      return writeToSocket(client, out, size);
+    snapshotClient = client;
+    memcpy(snapshotBuffer + snapshotSize, out, size);
+    snapshotSize += size;
+    return size;
+  }
+
+private:
+  bool batchingSnapshot = false;
+  bool sendingBroadcast = false;
+  bool broadcastBackoff = false;
+  bool broadcastLowHeap = false;
+  uint32_t broadcastRetryMs = 0;
+  WSclient_t *snapshotClient = nullptr;
+  uint8_t snapshotBuffer[1024];
+  size_t snapshotSize = 0;
+
+  bool flushSnapshot() {
+    if (snapshotSize == 0)
+      return true;
+    const size_t size = snapshotSize;
+    snapshotSize = 0;
+    return writeToSocket(snapshotClient, snapshotBuffer, size) == size;
+  }
+
+  size_t writeToSocket(WSclient_t *client, const uint8_t *out, size_t size) {
+    const int fd = client->tcp->fd();
+    if (fd < 0)
+      return 0;
+
+    // Bound retries while lwIP drains its send buffer.
+    constexpr uint32_t writeTimeoutMs = 500;
+    const uint32_t started = millis();
+    size_t written = 0;
+    int socketError = 0;
+    do {
+      const ssize_t sent = lwip_send(fd, out + written, size - written, MSG_DONTWAIT);
+      if (sent > 0) {
+        written += static_cast<size_t>(sent);
+        if (written == size)
+          return written;
+      } else {
+        socketError = sent < 0 ? errno : 0;
+        const bool retryable = socketError == EAGAIN || socketError == EWOULDBLOCK ||
+                               socketError == ENOBUFS || socketError == ENOMEM;
+        if (!retryable)
+          break;
+        // The caller supplied one complete frame. If no bytes reached TCP,
+        // it can retry the frame in the next iteration without breaking it.
+        if (sendingBroadcast && written == 0)
+          return 0;
+      }
+      delay(1);
+    } while (static_cast<uint32_t>(millis() - started) < writeTimeoutMs);
+
+    // A partial frame cannot be retried by the server.
+    Serial.printf("WebSocket write failed: errno=%d sent=%u/%u\n",
+                  socketError, static_cast<unsigned>(written), static_cast<unsigned>(size));
+    lwip_shutdown(fd, SHUT_RDWR);
+    return 0;
+  }
+};
+#else
+using DeviceWebSocketsServer = WebSocketsServer;
+#endif
+extern DeviceWebSocketsServer webSocket;
+void queueSocketBroadcast(const String &message);
+void webSocketEvent(uint8_t, WStype_t, uint8_t*, size_t);
 #include "base/debuger.h"
 
 uint16_t last_sec, last_sec2, t_sec;
@@ -31,6 +161,15 @@ uint16_t last_sec, last_sec2, t_sec;
 #ifdef ETHERNET_ONLY
 bool ssdp_started = false;
 uint32_t ssdp_last_attempt = 0;
+#endif
+#endif
+
+// Arduino-ESP32 Core 2.x pulls ETH.h from ESP32SSDP and ETH.h defines
+// ETH_PHY_TYPE by default. Do not let that library default turn a WiFi-only
+// device into an Ethernet profile in the configuration and network manager.
+#if defined(ESP32) && !defined(ETHERNET_ONLY) && !defined(NETWORK_WIFI_AND_ETHERNET)
+#ifdef ETH_PHY_TYPE
+#undef ETH_PHY_TYPE
 #endif
 #endif
 
@@ -79,6 +218,7 @@ SoftwareSerial SoftwareSerial0 SoftwareSerialPortPins0;
 #include "base/config_f.h"
 
 #include "base/base_module.h"
+#include "base/local_tasks.h"
 #include "base/entity_registry.h"
 #if defined(HA_DISCOVERY) && defined(MQTT_CLIENT)
 #include "module/ha_discovery.h"
@@ -127,6 +267,10 @@ SoftwareSerial SoftwareSerial0 SoftwareSerialPortPins0;
 
 #ifdef ANALOG_PINS
 #include "module/analog.h"
+#endif
+
+#if defined(ESP32) && defined(INTERNAL_SENSORS)
+#include "module/internal_sensors.h"
 #endif
 
 #ifdef COUNTER_PINS
@@ -293,6 +437,22 @@ SoftwareSerial SoftwareSerial0 SoftwareSerialPortPins0;
 #include "module/my_home_link.h"
 #endif
 
+#ifdef SYSTEM_STATUS
+#include "module/system_status.h"
+#endif
+
+#ifdef FLOOR_HEATING
+#include "module/floor_heating.h"
+#endif
+
+#ifdef OPENTHERM
+#include "module/opentherm.h"
+#endif
+
+#ifdef BOILER_CTRL
+#include "module/boiler_ctrl.h"
+#endif
+
 #ifdef MQTT_CLIENT
 void loopMQTT();
 #endif
@@ -302,12 +462,120 @@ byte longInterval;
 void loopProcessing();
 void loopMain();
 
+#if defined(ESP32) && defined(TWO_CORE)
+TaskHandle_t loop_core0_handle = NULL;
+TaskHandle_t loop_core1_handle = NULL;
+#endif
+
+#if defined(ESP32) && defined(SYSTEM_SUPERVISOR)
+#include <esp_system.h>
+#include <esp_task_wdt.h>
+#ifndef SYSTEM_SUPERVISOR_TIMEOUT_MS
+#define SYSTEM_SUPERVISOR_TIMEOUT_MS 60000UL
+#endif
+#ifndef SYSTEM_SUPERVISOR_BOOT_GRACE_MS
+#define SYSTEM_SUPERVISOR_BOOT_GRACE_MS 120000UL
+#endif
+volatile uint32_t supervisor_loop_processing_seen = 0;
+volatile uint32_t supervisor_loop_main_seen = 0;
+
+void supervisorMarkProcessing()
+{
+  supervisor_loop_processing_seen = millis();
+}
+
+void supervisorMarkMain()
+{
+  supervisor_loop_main_seen = millis();
+}
+
+void supervisorInit()
+{
+  uint32_t now = millis();
+  supervisor_loop_processing_seen = now;
+  supervisor_loop_main_seen = now;
+  esp_err_t task_status = esp_task_wdt_status(NULL);
+#if ESP_IDF_VERSION_MAJOR >= 5
+  esp_task_wdt_config_t wdt_config = {
+      .timeout_ms = SYSTEM_SUPERVISOR_TIMEOUT_MS,
+      .idle_core_mask = 0,
+      .trigger_panic = true,
+  };
+  if (task_status == ESP_ERR_INVALID_STATE) {
+    task_status = esp_task_wdt_init(&wdt_config);
+  } else {
+    // Keep the idle tasks selected by Arduino's SDK configuration.
+#if CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0
+    wdt_config.idle_core_mask |= 1U << 0;
+#endif
+#if CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1
+    wdt_config.idle_core_mask |= 1U << 1;
+#endif
+    task_status = esp_task_wdt_reconfigure(&wdt_config);
+  }
+#else
+  if (task_status == ESP_ERR_INVALID_STATE)
+    task_status = esp_task_wdt_init(SYSTEM_SUPERVISOR_TIMEOUT_MS / 1000, true);
+#endif
+  if (esp_task_wdt_status(NULL) == ESP_ERR_NOT_FOUND) {
+    const esp_err_t register_status = esp_task_wdt_add(NULL);
+    if (register_status != ESP_OK)
+      to_debug(1, "SYSTEM_SUPERVISOR task registration failed", String((int)register_status));
+  }
+  if (task_status != ESP_OK && task_status != ESP_ERR_NOT_FOUND)
+    to_debug(1, "SYSTEM_SUPERVISOR init failed", String((int)task_status));
+  to_debug(2, "ESP reset reason", String((int)esp_reset_reason()));
+}
+
+void supervisorRegisterTask(TaskHandle_t handle)
+{
+  if (handle) esp_task_wdt_add(handle);
+}
+
+void supervisorFeedTask()
+{
+  esp_task_wdt_reset();
+}
+
+void supervisorCheck()
+{
+#ifdef wifi_ota
+  if (ota_update_in_progress) {
+    supervisorMarkProcessing();
+    supervisorMarkMain();
+    return;
+  }
+#endif
+  if (!start_s || millis() < SYSTEM_SUPERVISOR_BOOT_GRACE_MS) {
+    supervisorMarkProcessing();
+    supervisorMarkMain();
+    return;
+  }
+  uint32_t now = millis();
+  if ((uint32_t)(now - supervisor_loop_processing_seen) > SYSTEM_SUPERVISOR_TIMEOUT_MS ||
+      (uint32_t)(now - supervisor_loop_main_seen) > SYSTEM_SUPERVISOR_TIMEOUT_MS) {
+    to_debug(1, "SYSTEM_SUPERVISOR restart");
+    delay(100);
+    ESP.restart();
+  }
+}
+#else
+void supervisorMarkProcessing() {}
+void supervisorMarkMain() {}
+void supervisorInit() {}
+void supervisorRegisterTask(void *) {}
+void supervisorFeedTask() {}
+void supervisorCheck() {}
+#endif
+
 #ifdef TWO_CORE
 void loopCore0(void *parameter)
 {
   for (;;)
   {
     loopProcessing();
+    supervisorMarkProcessing();
+    supervisorFeedTask();
     delay(10);
   }
 }
@@ -316,6 +584,8 @@ void loopCore1(void *parameter)
   for (;;)
   {
     loopMain();
+    supervisorMarkMain();
+    supervisorFeedTask();
     delay(10);
   }
 }
@@ -348,6 +618,10 @@ void initModel()
 
 #ifdef ANALOG_PINS
   AnalogModel_init();
+#endif
+
+#if defined(ESP32) && defined(INTERNAL_SENSORS)
+  InternalSensorsModel_init();
 #endif
 
 #ifdef COUNTER_PINS
@@ -515,6 +789,22 @@ void initModel()
 #ifdef MY_HOME_LINK
   MY_HOME_LINK_Model_init();
 #endif
+
+#ifdef FLOOR_HEATING
+  FLOOR_HEATING_Model_init();
+#endif
+
+#ifdef OPENTHERM
+  OpenThermModel_init();
+#endif
+
+#ifdef BOILER_CTRL
+  BOILER_CTRL_Model_init();
+#endif
+
+#ifdef SYSTEM_STATUS
+  SYSTEM_STATUS_Model_init();
+#endif
 }
 /*
 void printFiles() {
@@ -526,9 +816,86 @@ void printFiles() {
   }
 }*/
 
+#if defined(ESP32) && defined(HEAP_FAILURE_DIAGNOSTICS)
+struct HeapFailureRecord {
+  uint32_t count;
+  uint32_t largestRequest;
+  uint32_t capabilities;
+};
+
+constexpr uint32_t heapFailureMagic = 0x48454150;
+RTC_NOINIT_ATTR uint32_t heapFailureMarker;
+RTC_NOINIT_ATTR volatile HeapFailureRecord heapFailures[2];
+
+void recordHeapFailure(size_t size, uint32_t caps, const char *) {
+  volatile HeapFailureRecord &record = heapFailures[xPortGetCoreID()];
+  if (size > record.largestRequest) {
+    record.largestRequest = size;
+    record.capabilities = caps;
+  }
+  record.count = record.count + 1;
+}
+
+void reportHeapFailurePhase(const char* phase) {
+  static uint32_t previous = 0;
+  const uint32_t count = heapFailures[0].count;
+  if (count == previous)
+    return;
+  const uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA;
+  char report[150];
+  snprintf(report, sizeof(report),
+           "Heap failure ms=%lu phase=%s count=+%lu max_request=%lu dma=%u min=%u",
+           (unsigned long)millis(), phase, (unsigned long)(count - previous),
+           (unsigned long)heapFailures[0].largestRequest,
+           (unsigned)heap_caps_get_free_size(caps),
+           (unsigned)heap_caps_get_minimum_free_size(caps));
+  previous = count;
+  Serial.println(report);
+}
+
+void reportHeapDiagnostics() {
+  static uint32_t last_report_ms = 0;
+  const uint32_t now_ms = millis();
+  if (now_ms - last_report_ms < 30000UL)
+    return;
+  last_report_ms = now_ms;
+  const uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA;
+  char report[145];
+  snprintf(report, sizeof(report), "Heap ms=%lu dma=%u min=%u largest=%u failures=%lu/%lu",
+           (unsigned long)now_ms, (unsigned)heap_caps_get_free_size(caps),
+           (unsigned)heap_caps_get_minimum_free_size(caps),
+           (unsigned)heap_caps_get_largest_free_block(caps),
+           (unsigned long)heapFailures[0].count, (unsigned long)heapFailures[1].count);
+  Serial.println(report);
+}
+
+void initHeapFailureDiagnostics() {
+  // Initialize the UART VFS lock before the Ethernet driver needs to log.
+  fputs("Heap diagnostics ready\n", stderr);
+  fflush(stderr);
+  for (unsigned core = 0; core < 2; ++core) {
+    volatile HeapFailureRecord &record = heapFailures[core];
+    if (heapFailureMarker == heapFailureMagic && record.count) {
+      Serial.printf("Heap failures before reset: core=%u count=%lu largest=%lu caps=0x%lx\n",
+                    core, static_cast<unsigned long>(record.count),
+                    static_cast<unsigned long>(record.largestRequest),
+                    static_cast<unsigned long>(record.capabilities));
+    }
+    record.count = 0;
+    record.largestRequest = 0;
+    record.capabilities = 0;
+  }
+  heapFailureMarker = heapFailureMagic;
+  heap_caps_register_failed_alloc_callback(recordHeapFailure);
+}
+#endif
+
 void setup()
 {
   Serial.begin(UART_SPEAD);
+#if defined(ESP32) && defined(HEAP_FAILURE_DIAGNOSTICS)
+  initHeapFailureDiagnostics();
+#endif
 #ifndef ETHERNET_ONLY
   WiFi.mode(WIFI_OFF);
 #endif
@@ -625,25 +992,35 @@ void setup()
   OTA_init();
 #endif
 
+  supervisorInit();
+
 #ifdef TWO_CORE
+#ifndef LOOP_CORE0_STACK_BYTES
+#define LOOP_CORE0_STACK_BYTES 40000
+#endif
+#ifndef LOOP_CORE1_STACK_BYTES
+#define LOOP_CORE1_STACK_BYTES 40000
+#endif
   to_debug(3, "multi core init start");
   xTaskCreatePinnedToCore(
       loopCore0,   // Имя функции для задачи
       "loopCore0", // Имя задачи (строка)
-      40000,       // Размер стека под задачу в word(1 word = 2bytes)
+      LOOP_CORE0_STACK_BYTES, // Размер стека задачи в байтах (ESP32)
       NULL,        // Входящий параметр задачи (может быть NULL)
       1,           // Приоритет задачи (0 самый маленький)
-      NULL,        // Описатель задачи (может быть NULL)
+      &loop_core0_handle, // Описатель задачи
       0);          // Идентификатор ядра, на котором будет выполняться задача (0 или 1)
 
   xTaskCreatePinnedToCore(
       loopCore1,   // Имя функции для задачи
       "loopCore1", // Имя задачи (строка)
-      40000,       // Размер стека под задачу в word(1 word = 2bytes)
+      LOOP_CORE1_STACK_BYTES, // Размер стека задачи в байтах (ESP32)
       NULL,        // Входящий параметр задачи (может быть NULL)
       0,           // Приоритет задачи (0 самый маленький)
-      NULL,        // Описатель задачи (может быть NULL)
+      &loop_core1_handle, // Описатель задачи
       1);          // Идентификатор ядра, на котором будет выполняться задача (0 или 1)
+  supervisorRegisterTask(loop_core0_handle);
+  supervisorRegisterTask(loop_core1_handle);
 #else
 
 #endif
@@ -683,7 +1060,12 @@ void setup()
 
 #ifdef SSDP_MODE
   server.on("/description.xml", HTTP_GET, [&]()
-            { SSDP.schema(server.client()); });
+            {
+#ifdef ESP32
+              if (httpGuardRequest()) return;
+#endif
+              SSDP.schema(server.client());
+            });
 
   SSDP.setSchemaURL("description.xml");
   SSDP.setHTTPPort(80);
@@ -714,7 +1096,7 @@ void loopDo()
   if (longInterval > 100)
   {
 #ifdef ETHERNET_ONLY
-    config.rssi = -100;
+    // Wi-Fi is not present in ETH_ONLY mode. Do not publish a fake RSSI.
 #else
     if (wifiIsConnected)
     {
@@ -725,7 +1107,9 @@ void loopDo()
       config.rssi = -100;
     }
 #endif
+#if !defined(ETHERNET_ONLY) && !defined(NETWORK_ETHERNET_ONLY)
     pub_value("lrssi", config.rssi);
+#endif
     longInterval = 0;
   }
 
@@ -797,9 +1181,23 @@ void loopProcessing()
   }
 
   loopModelFast(_firstModel);
-
+#if defined(ESP32) && defined(HEAP_FAILURE_DIAGNOSTICS)
+  reportHeapFailurePhase("modules");
+#endif
   server.handleClient();
+#if defined(ESP32) && defined(HEAP_FAILURE_DIAGNOSTICS)
+  reportHeapFailurePhase("http");
+#endif
   webSocket.loop();
+#if defined(ESP32) && defined(HEAP_FAILURE_DIAGNOSTICS)
+  reportHeapFailurePhase("ws_loop");
+#endif
+  loopSocketUptime();
+  loopSocketBroadcast();
+#if defined(ESP32) && defined(HEAP_FAILURE_DIAGNOSTICS)
+  reportHeapFailurePhase("ws_send");
+  reportHeapDiagnostics();
+#endif
 }
 
 void loopMain()
@@ -870,12 +1268,17 @@ void loop()
   
 #ifdef TWO_CORE
   // vTaskDelete(NULL); // отключает loop
+  supervisorCheck();
+  supervisorFeedTask();
   delay(100);
 #else
   if (start_s)
   {
     loopProcessing();
+    supervisorMarkProcessing();
   }
   loopMain();
+  supervisorMarkMain();
+  supervisorFeedTask();
 #endif
 }

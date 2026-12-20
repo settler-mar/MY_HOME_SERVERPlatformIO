@@ -22,6 +22,12 @@ const form_element_map = {
   },
   "input": (root, el, values) => {
     let input = document.createElement('input');
+    if (el.number) {
+      input.type = 'number';
+      for (const key of ['min', 'max', 'step']) {
+        if (el.number[key] !== undefined) input[key] = el.number[key];
+      }
+    }
     input.name = el.name;
     let val = values[el.name] || '';
     if (el._index !== undefined) val = val[el._index] || '';
@@ -206,6 +212,52 @@ const form_element_map = {
     }
     return input;
   },
+  "temperature_channels": (root, el, values) => {
+    const parsed_count = parseInt(values.channel_count, 10);
+    const channel_count = Number.isFinite(parsed_count) ? Math.max(1, Math.min(parsed_count, 8)) : 7;
+    const mask_input = document.createElement('input');
+    mask_input.type = 'hidden';
+    mask_input.name = 'channel_mask';
+    mask_input.value = parseInt(values.channel_mask, 10) || 0;
+    root.appendChild(mask_input);
+
+    const bits = document.createElement('div');
+    bits.className = 'bits_checkbox';
+    root.appendChild(bits);
+    for (let channel = 0; channel < channel_count; channel++) {
+      const label = document.createElement('label');
+      label.className = 'radio';
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = (parseInt(mask_input.value, 10) & (1 << channel)) !== 0;
+      const caption = document.createElement('span');
+      caption.innerHTML = 'CH' + (channel + 1);
+      label.appendChild(checkbox);
+      label.appendChild(caption);
+      bits.appendChild(label);
+      checkbox.addEventListener('change', () => {
+        let mask = 0;
+        bits.querySelectorAll('input[type=checkbox]').forEach((item, index) => {
+          if (item.checked) mask |= 1 << index;
+        });
+        mask_input.value = mask;
+      });
+    }
+
+    const interval = document.createElement('input');
+    interval.name = 'poll_interval';
+    interval.value = values.poll_interval || '';
+    interval.placeholder = '1-3600 seconds';
+    root.appendChild(interval);
+
+    for (let channel = 0; channel < channel_count; channel++) {
+      const correction = document.createElement('input');
+      correction.name = 'correction_' + (channel + 1);
+      correction.value = values['correction_' + (channel + 1)] || '0.0';
+      correction.placeholder = '-50.0 … 50.0';
+      root.appendChild(correction);
+    }
+  },
   "multiinput": multiinput,
   "command_form": render_command_form,
 }
@@ -324,7 +376,13 @@ function render_el(root, el_data, values, types) {
 
   const el_render = form_element_map[el_data.type]
   if (el_render) {
-    return el_render(root, el_data, values, types)
+    const control = el_render(root, el_data, values, types);
+    if (el_data.readback) {
+      const readback = document.createElement('small');
+      readback.textContent = values[el_data.readback] ?? '—';
+      root.appendChild(readback);
+    }
+    return control;
   }
 
   el_data.subtype = el_data.subtype || el_data.type;

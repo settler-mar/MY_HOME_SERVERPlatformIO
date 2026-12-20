@@ -34,6 +34,9 @@ private:
   bool save();
   void init(JsonArray& root);
   bool config_http_root();
+#ifdef RESENDER_DEFAULT_EXTRA_RULE
+  bool addDefaultRule(JsonArray configs);
+#endif
   ReSenderMod* model = nullptr;
 
 };
@@ -79,15 +82,52 @@ void ReSender::loop() {
   ReSenderLoop(model);
 }
 
+#ifdef RESENDER_DEFAULT_EXTRA_RULE
+bool ReSender::addDefaultRule(JsonArray configs) {
+  if (url != "rewriter-0" || configs.isNull())
+    return false;
+
+  DynamicJsonDocument rule(512);
+  if (deserializeJson(rule, RESENDER_DEFAULT_EXTRA_RULE))
+    return false;
+  const int type = rule["type"];
+  const String source = rule["addr"].as<String>();
+  const String output = rule["param"]["addr_out"].as<String>();
+  const String unit = rule["param"]["unit"].as<String>();
+  DynamicJsonDocument saved(2048);
+  for (JsonObject entry : configs) {
+    JsonVariantConst param = entry["param"];
+    if (param.is<const char*>()) {
+      if (deserializeJson(saved, param.as<const char*>()))
+        continue;
+      param = saved.as<JsonVariantConst>();
+    }
+    if (param["addr_out"].as<String>() == output ||
+        (entry["type"].as<int>() == type && entry["addr"].as<String>() == source &&
+         param["unit"].as<String>() == unit))
+      return false;
+  }
+  const size_t count = configs.size();
+  if (configs.add(rule.as<JsonVariantConst>()))
+    return true;
+  if (configs.size() > count)
+    configs.remove(count);
+  return false;
+}
+#endif
+
 void ReSender::load() {
   DynamicJsonDocument root(10000);
+  const String path = "/config/" + url + ".json";
 
-  File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile) {
+  if (!loadJsonFile(path, root)) {
 #ifdef RESENDER_DEFAULT_CONFIG
-    if (url == "rewriter-0") {
+    if (url == "rewriter-0" && !FileFS.exists(path) && !FileFS.exists(path + ".bak")) {
       deserializeJson(root, RESENDER_DEFAULT_CONFIG);
       JsonArray defaults = root.as<JsonArray>();
+#ifdef RESENDER_DEFAULT_EXTRA_RULE
+      addDefaultRule(defaults);
+#endif
       if (!defaults.isNull())
         init(defaults);
       return;
@@ -97,12 +137,11 @@ void ReSender::load() {
     return;
   }
 
-  String line = configFile.readStringUntil('\n');
-  deserializeJson(root, line);
-  if (root.isNull()) {
-    to_debug(3, "parseObject() failed");
-    return;
-  }JsonArray r = root.is<JsonArray>() ? root.as<JsonArray>() : root["configs"].as<JsonArray>();
+  JsonArray r = root.is<JsonArray>() ? root.as<JsonArray>() : root["configs"].as<JsonArray>();
+#ifdef RESENDER_DEFAULT_EXTRA_RULE
+  if (addDefaultRule(r) && !saveJsonFileAtomic(path, root))
+    to_debug(3, "Failed to save new ReSender rule", url);
+#endif
   init(r);
 }
 
@@ -386,8 +425,10 @@ void ReSender::haDiscovery(bool remove) {
     String legacy_code = "recalc_" + String(i);
     String code = outputs[i].code && outputs[i].code[0] ? outputs[i].code : legacy_code;
     if (remove) { entityWithdraw(code); continue; }
+#ifdef HA_DISCOVERY
     if (code != legacy_code)
       haDiscoveryRemove("sensor", legacy_code);
+#endif
     Entity e;
     e.code         = code;
     e.component    = "sensor";

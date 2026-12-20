@@ -33,6 +33,29 @@ const grid_el = {
     }
     parent.appendChild(input);
   },
+  "out.number"(parent, el) {
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = el.min;
+    input.max = el.max;
+    input.step = 'any';
+    input.value = el.val ?? '';
+    input.setAttribute('aria-label', el.title || el.code);
+    input.onchange = () => {
+      if (input.reportValidity() && (input.value !== "" || el.optional))
+        ws.send(el.code, input.value || "-");
+    };
+    parent.appendChild(input);
+    ws.subscribe(el.code, val => {
+      if (document.activeElement !== input) input.value = val;
+    });
+    if (el.readback_code) {
+      const status = document.createElement('small');
+      status.textContent = el.readback ?? '—';
+      parent.appendChild(status);
+      ws.subscribe(el.readback_code, val => { status.textContent = val; });
+    }
+  },
   "out.int"(parent, el) {
     let input = document.createElement('input');
     input.type = 'number';
@@ -59,6 +82,14 @@ const grid_el = {
         parent.innerText = val;
       })
     }
+  },
+  // Keep compatibility with both the historical typo (*.didgi) and the
+  // canonical digital type emitted by newer firmware.
+  "in.digital"(parent, el) {
+    grid_el["in.didgi"](parent, el);
+  },
+  "out.digital"(parent, el) {
+    grid_el["out.didgi"](parent, el);
   },
   "out.list"(parent, el) {
     let select = document.createElement('select');
@@ -99,6 +130,10 @@ const grid_el = {
 }
 
 export function render_grid(pageName, data, values, url) {
+  // Older firmware versions may return module groups as nested arrays. The
+  // dashboard renders one flat list of groups regardless of firmware mix.
+  values = values.flat ? values.flat(Infinity) : values.reduce((out, item) =>
+    out.concat(Array.isArray(item) ? item : [item]), []);
   let wrapper = document.createElement('div');
   wrapper.className = 'grid_wrap';
 

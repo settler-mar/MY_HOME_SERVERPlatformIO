@@ -1,4 +1,112 @@
-# AI guide
+# Codex efficiency policy
+
+## Язык проекта
+
+Применяй принципы ASD-STE100 Issue 9 на языке пользователя. Эти правила действуют для ответов, заданий агентам, отчётов, документации и нового текста в коде.
+
+- Начинай с результата. Для агента сначала укажи его имя.
+- Пиши короткими предложениями в активном залоге. Выражай одну мысль в предложении.
+- Используй один термин для одного понятия. Исключай лишние слова.
+- Отделяй факты от предположений, рекомендаций и ограничений. Указывай значения и единицы измерения.
+- Нумеруй действия. Давай одно действие на шаг. Укажи условие и ожидаемый результат, если они нужны для проверки.
+- В коде используй ясные имена, простые условия и короткие комментарии. Сохраняй язык соседнего кода и совместимость интерфейсов.
+- Перед отправкой проверь точность, полноту и статус каждой проверки.
+
+## Инструкции по задачам
+
+Выбери нужные инструкции до начала работы. Читай только файлы для текущей задачи. Пути указаны от корня проекта. Открывай файл напрямую, если среда не показывает скил в списке.
+
+| Когда применять | Файл |
+| --- | --- |
+| Реализация или ревью кода прошивки | [Стиль владельца и архитектура](docs/ai/STYLE.md) |
+| Датчик, управление, таймер или модуль | [my-home-firmware](docs/ai/skills/my-home-firmware/SKILL.md) |
+| Настройки, формы, HTTP, адреса или MQTT | [my-home-contract](docs/ai/skills/my-home-contract/SKILL.md) |
+| Тест, сборка или приёмка изменений | [my-home-validation](docs/ai/skills/my-home-validation/SKILL.md) |
+| Запрос на работу команды или независимое ревью агентом | [my-home-team](docs/ai/skills/my-home-team/SKILL.md) |
+
+Если задача затрагивает несколько областей, совмести соответствующие инструкции. Для простой локальной правки работай самостоятельно.
+
+## Primary objective
+Deliver correct, tested, maintainable code while minimizing redundant context, tool calls, retries, and agent delegation.
+
+## Planning
+- For small tasks, work directly without a separate planning phase.
+- For complex tasks, identify relevant files, dependencies and acceptance criteria first.
+- Do not explore unrelated modules.
+- Reuse existing documentation and previous investigation results.
+
+## Multi-agent delegation
+- Before delegation, assign a unique English name that describes the task and role. Example: `ADC Window Timing Tester`.
+- Start each agent prompt with `Your assigned name is: <Readable Name>`. Require `Agent: <Readable Name>` as the first line of its first response and reports.
+- Keep this name in follow-up prompts, report filenames and the final summary. Use the template in `my-home-team`.
+- Do not spawn subagents for simple or tightly coupled tasks.
+- Delegate only independent, bounded workstreams.
+- Prefer no more than 2 concurrent subagents unless additional parallelism is clearly justified.
+- Each subagent must have explicit scope, expected output and file ownership.
+- Avoid duplicating repository exploration across agents.
+- Never let multiple agents modify the same file concurrently.
+- Subagents should return concise findings, file references, changes and test results.
+- When separate implementation and review agents are requested, use `firmware_writer` and `firmware_style_reviewer` from `.codex/agents/`. Give the writer ownership of the feature files and keep the reviewer read-only. The reviewer checks the diff against the surrounding code style and the requested behavior. The writer addresses concrete findings before the final validation.
+
+## Context management
+- Prefer targeted file reads and searches.
+- Exclude generated files, dependencies, caches and large logs.
+- Do not repeatedly read unchanged files.
+- Keep reusable architecture notes concise.
+- When context becomes large, write a short progress summary before moving to a new session.
+
+## Implementation
+- Prefer minimal, focused changes.
+- Avoid unrelated refactoring.
+- Batch independent file inspections where appropriate.
+- Do not regenerate files unless needed.
+- Reuse existing project utilities and patterns.
+
+## Validation
+- Run targeted tests after each relevant change.
+- Avoid running the entire test suite after every small modification.
+- Prefer one final integration test run.
+- On repeated failures, identify the root cause before retrying.
+- Do not retry the same failing approach more than twice without revising the strategy.
+
+## Reporting
+- Report changed files, meaningful decisions, tests and outstanding problems.
+- Keep summaries concise.
+- Do not repeat large logs or source files in the final response.
+
+## Completion
+- Check acceptance criteria.
+- Leave the repository in a consistent state.
+- Record any unresolved issues explicitly.
+
+## Firmware versioning for AI agents
+
+- Before building or flashing firmware after source changes, classify the
+  accumulated changes and bump the version automatically with
+  `python3 tools/version.py <level>`:
+  - `major` for a large architectural change, a breaking protocol/configuration
+    change, or a major batch of changes;
+  - `minor` for a new feature or a new functional block;
+  - `patch` for bug fixes, reliability fixes, and small release corrections.
+- Do not change the version for a rebuild or reflash when no source/configuration
+  changes were made.
+- Use `MAJOR.MINOR.PATCH-N` for experimental firmware built while a release is
+  being tested on hardware. Start with `python3 tools/version.py test`, then
+  increment `N` for each subsequent source/configuration change and test flash.
+  Do not consume additional patch versions for iterations of the same release.
+- After the hardware test succeeds, run `python3 tools/version.py release` to
+  remove the `-N` suffix. A rebuild or reflash without source/configuration
+  changes keeps the same experimental number.
+- Treat `VERSION` as the canonical version source. After bumping, verify that
+  `src/base/config.h` contains the same `MAJOR.MINOR.PATCH[-N]` value.
+- Browser debug traffic is disabled by default at compile time. Enable it only
+  explicitly in a board build configuration with `ENABLE_WEB_DEBUG`; keep
+  `DISABLE_WEB_DEBUG` available as the higher-priority override.
+- Include the resulting version in the build/deployment report and verify it
+  through `/info` or serial output after flashing.
+- If several related fixes are made in one work session, bump the appropriate
+  component once for the complete release batch, not once per edited file.
+
 
 ## Goal and context
 
@@ -21,6 +129,7 @@
 
 - Preserve unrelated and uncommitted changes. Never rewrite a whole file for a local change.
 - Follow the surrounding file's style exactly; legacy formatting is inconsistent, so do not reformat adjacent code or run a repository-wide formatter.
+- Write firmware as the project owner does in the target module. Match nearby naming, indentation, branching, config loading and value publication. Keep each change local and readable with simple conditions and existing module state. Add helpers, types or layers only when they eliminate real duplication or make the behavior easier to follow.
 - Reuse existing helpers and patterns (`to_debug`, `pub_value*`, `subscribe_value`, `load*`, `varToDict`, `sensor_test`) instead of adding parallel abstractions.
 - Keep ESP8266/ESP32 code portable. Guard platform-specific includes and APIs with the existing `ESP8266`/`ESP32` preprocessor style.
 - Avoid blocking delays, large stack objects, repeated heap allocation in loops, and unbounded `String` growth.
@@ -38,10 +147,10 @@
 
 ## Validation
 
-- Prefer the local development web UI at `http://127.0.0.1:8765/` for builds and uploads. Select the exact PlatformIO environment and use **Build**; use direct `pio run -e <environment>` only when the web UI is unavailable. For the current default environment use `hkl_ea8`.
-- When the user explicitly requests deployment, try OTA through the web UI first: open **Devices**, scan or probe the known device, verify that its reported config matches the selected environment, then run **OTA upload** for firmware and **OTA upload FS** for LittleFS. Treat these as separate operations and report the result of each. Do not fall back to serial upload or a different target without explicit direction.
+- For builds use direct PlatformIO commands such as `pio run -e <environment>`; for the current default environment use `hkl_ea8`.
+- Do not upload firmware, erase flash, modify live devices, or run `build_data.sh` unless explicitly requested. If deployment is requested, confirm the exact environment and upload target first.
 - For web source changes run `npm run build` in `web_app/` and check only intended generated files.
-- Do not upload firmware, erase flash, modify live devices, or run `build_data.sh` unless explicitly requested; that script replaces `data/`.
+- `build_data.sh` replaces `data/`.
 - If PlatformIO or hardware is unavailable, perform focused static checks and state exactly what was not verified.
 
 ## Response discipline

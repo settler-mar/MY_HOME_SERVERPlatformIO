@@ -1,0 +1,110 @@
+# Карточки, добавленные в view "Разное" (path /lovelace/razone).
+# Применено живьём через lovelace/config/save WS-call; этот файл — reproducible-копия.
+#
+# Daily-cycle utility_meter helpers создаются через config_entries/flow
+# (handler: utility_meter, cycle: daily):
+#   source                                                   | helper entity
+#   -------------------------------------------------------- | ----------------------------------------------------
+#   sensor.osmosis_ro_water_in_total                         | sensor.osmosis_ro_osmos_vkhod_sutki
+#   sensor.osmosis_ro_water_drain_total                      | sensor.osmosis_ro_osmos_drenazh_sutki
+#   sensor.house_water_input_house_water_input_total         | sensor.house_water_input_vvod_vody_sutki
+#   sensor.hygienic_shower_hygienic_shower_total             | sensor.hygienic_shower_gigienicheskii_dush_sutki
+#
+# statistics-graph отображает дневной прирост `total_increasing` сенсора
+# из long-term statistics HA (накапливается с момента публикации discovery).
+
+- type: entities
+  title: Гейгер
+  entities:
+    - { entity: sensor.geiger_geiger_radiation, name: Радиация }
+    - { entity: sensor.geiger_geiger_raw_cpm,   name: CPM (raw) }
+    - { entity: sensor.geiger_geiger_total,     name: Пульсов всего }
+
+- type: history-graph
+  title: Радиационный фон
+  hours_to_show: 24
+  entities:
+    - sensor.geiger_geiger_radiation
+
+- type: entities
+  title: Вода
+  entities:
+    - type: section
+      label: Расход (мгновенно)
+    - { entity: sensor.house_water_input_house_water_input_average, name: Ввод }
+    - { entity: sensor.hygienic_shower_hygienic_shower_average,     name: Гигиенический душ }
+    - type: section
+      label: Расход за сутки (сброс в 00:00)
+    - { entity: sensor.house_water_input_vvod_vody_sutki,           name: Ввод сегодня }
+    - { entity: sensor.hygienic_shower_gigienicheskii_dush_sutki,   name: Гигиенический душ сегодня }
+    - type: section
+      label: Всего
+    - { entity: sensor.house_water_input_house_water_input_total,   name: Ввод всего }
+    - { entity: sensor.hygienic_shower_hygienic_shower_total,       name: Гигиенический душ всего }
+
+- type: statistics-graph
+  title: Вода — суточный расход
+  chart_type: bar
+  period: day
+  days_to_show: 30
+  stat_types: [change]
+  entities:
+    - { entity: sensor.house_water_input_house_water_input_total, name: 'Ввод, L' }
+    - { entity: sensor.hygienic_shower_hygienic_shower_total,     name: 'Гиг. душ, L' }
+
+# Семантика счётчиков:
+#   sensor.osmosis_ro_water_in_total    — ЧИСТАЯ вода (в бак)
+#   sensor.osmosis_ro_water_drain_total — дренаж (сброс)
+#   потребление_сутки = чистая_сутки + дренаж_сутки
+#   КПД_сутки = чистая_сутки / потребление_сутки × 100  (template-sensor)
+
+- type: entities
+  title: Осмос
+  entities:
+    - type: section
+      label: TDS
+    - { entity: sensor.osmosis_ro_tds_input,  name: TDS вход }
+    - { entity: sensor.osmosis_ro_tds_output, name: TDS выход }
+    - type: section
+      label: Температура
+    - { entity: sensor.osmosis_ro_water_temperature, name: Температура воды }
+    - type: section
+      label: Расход (мгновенно)
+    - { entity: sensor.osmosis_ro_water_in_flow,    name: Чистая }
+    - { entity: sensor.osmosis_ro_water_drain_flow, name: Дренаж }
+    - type: section
+      label: За сутки (сброс в 00:00)
+    - { entity: sensor.osmosis_ro_osmos_vkhod_sutki,   name: Чистая вода }
+    - { entity: sensor.osmosis_ro_osmos_drenazh_sutki, name: Дренаж }
+    - { entity: sensor.osmos_potreblenie_sutki,        name: Потребление всего }
+    - { entity: sensor.osmos_kpd_sutki,                name: КПД (чистая / потребление) }
+    - type: section
+      label: Всего
+    - { entity: sensor.osmosis_ro_water_in_total,    name: Чистая всего }
+    - { entity: sensor.osmosis_ro_water_drain_total, name: Дренаж всего }
+
+- type: statistics-graph
+  title: Осмос — суточный расход
+  chart_type: bar
+  period: day
+  days_to_show: 30
+  stat_types: [change]
+  entities:
+    - { entity: sensor.osmosis_ro_water_in_total,    name: 'Чистая, L' }
+    - { entity: sensor.osmosis_ro_water_drain_total, name: 'Дренаж, L' }
+
+- type: statistics-graph
+  title: Осмос — КПД по дням
+  chart_type: line
+  period: day
+  days_to_show: 30
+  stat_types: [mean, min, max]
+  entities:
+    - { entity: sensor.osmos_kpd_sutki, name: 'КПД, %' }
+
+- type: history-graph
+  title: Осмос — TDS
+  hours_to_show: 48
+  entities:
+    - sensor.osmosis_ro_tds_input
+    - sensor.osmosis_ro_tds_output

@@ -716,6 +716,11 @@ void SCREEN::setFont(int size) {
 void SCREEN::drowWIFI(int x, int y) {
   if (!wifiIsConnected)
     return;
+#ifdef ETH_PHY_TYPE
+  // ETH_ONLY: WiFi radio is disabled, cached RSSI is stale — do not draw it.
+  if (config.network_priority == NETWORK_PRIORITY_ETH_ONLY)
+    return;
+#endif
   u8g2.setDrawColor(1);
   String v = getAddrArhive("lrssi");
   int value = StringToInt(v);

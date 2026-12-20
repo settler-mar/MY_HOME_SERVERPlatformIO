@@ -1,3 +1,7 @@
+#if defined(NETWORK_ETHERNET_ONLY) && !defined(ETHERNET_ONLY)
+#define ETHERNET_ONLY
+#endif
+
 #ifdef ESP32
 #define ANALOG_RESOLUTION 12
 #define ANALOG_MAX 4095
@@ -12,12 +16,13 @@
 #include <HTTPClient.h>
 #ifdef ETHERNET_ONLY
 #include <ETH.h>
+#include <esp_mac.h>  // IDF 5 (Core 3) moved esp_read_mac / ESP_MAC_ETH here.
 
 String getEthernetMacAddress()
 {
   uint8_t mac[6];
   char value[18];
-  esp_read_mac(mac, ESP_MAC_ETH);
+  esp_read_mac(mac, ESP_MAC_WIFI_STA);
   snprintf(value, sizeof(value), "%02X:%02X:%02X:%02X:%02X:%02X",
            mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
   return String(value);

@@ -100,6 +100,7 @@ boolean WATCH_DOG_Model::load() {
     loadStr(task_addr[i], "addr", taskEl);
     loadInt(task_params[i], "param", taskEl);
   }
+  return true;
 }
 
 bool WATCH_DOG_Model::save() {
@@ -166,7 +167,7 @@ boolean WATCH_DOG_Model::sensor() {
   bool result_enable = true;
   bool result_on = true;
   for (byte j = 0; j < task_cnt; j++) {
-    byte new_st;
+    byte new_st = 0;
     if (task_method[j] == 0) {
       new_st = wifiIsConnected ? 1 : 0;
     } elif(task_method[j] == 1) {
@@ -176,7 +177,9 @@ boolean WATCH_DOG_Model::sensor() {
     } elif(task_method[j] == 3) {
       new_st = task_timer_wd[j] > millis();
     } elif(task_method[j] == 4) {
+#ifdef MQTT_CLIENT
       new_st = mqtt_connect;
+#endif
     }
 
     if (task_todo[j] == 0) { // обычное отслеживание
@@ -228,6 +231,7 @@ boolean WATCH_DOG_Model::sensor() {
       add_log(getAddrArhive("lclock.datetime"), "reset", st);
     }
   }
+  return true;
 }
 
 bool WATCH_DOG_Model::config_http(String url_) {

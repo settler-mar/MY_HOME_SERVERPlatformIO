@@ -40,6 +40,7 @@ public:
   bool isArrParam(String name);
   bool isIntParam(String name);
   bool isFloatParam(String name);
+  void appendVal(JsonDocument &root);
 
   void send(String addr, String value);
   virtual void getVal(JsonDocument &root){};
@@ -63,6 +64,9 @@ protected:
   int delay = 0;
   String val = "";
   String name = "";
+  byte publish_value = 0;
+  String publish_unit = "";
+  String published_value = "";
 };
 
 #include "invert.h"
@@ -157,6 +161,8 @@ void ReSenderMod::setParams(String params)
   loadInt(delay, "delay", r);
   loadStr(val, "val", r);
   loadInt(is_or, "is_or", r);
+  loadInt(publish_value, "publish_value", r);
+  loadStr(publish_unit, "unit", r);
 
   if_cnt = 0;
   if (r.containsKey("if_v1") && r.containsKey("if_v2") && r.containsKey("if_mode"))
@@ -186,6 +192,10 @@ String ReSenderMod::getParams()
     varToDict(delay, "delay", params);
   if (val != "")
     varToDict(val, "val", params);
+  if (publish_value)
+    varToDict(publish_value, "publish_value", params);
+  if (publish_unit != "")
+    varToDict(publish_unit, "unit", params);
 
   if (if_cnt > 0)
   {
@@ -219,9 +229,30 @@ bool ReSenderMod::isIntParam(String name)
 {
   if (name == "delay")
     return true;
+  if (name == "publish_value")
+    return true;
   return _isIntParam(name);
 };
 bool ReSenderMod::isFloatParam(String name) { return _isFloatParam(name); };
+
+void ReSenderMod::appendVal(JsonDocument &root)
+{
+  if (!publish_value)
+  {
+    getVal(root);
+    return;
+  }
+
+  JsonObject data = root.createNestedObject();
+  data["title"] = name + " " + String(index);
+  data["href"] = "/#" + url;
+  data["type"] = "in.analog";
+  data["val"] = published_value;
+  data["code"] = url;
+  data["mqtt"] = addr_out;
+  if (publish_unit != "")
+    data["unit"] = publish_unit;
+}
 
 void ReSenderMod::dataIn(String _addr, String val_s)
 {
@@ -269,6 +300,12 @@ void ReSenderMod::dataIn(String _addr, String val_s)
 
 void ReSenderMod::send(String addr, String value)
 {
+  if (publish_value)
+  {
+    published_value = value;
+    ModelSetLocalStart(url, value);
+  }
+
   if (delay <= 0)
   {
     pub_value_t(addr, value);
@@ -299,6 +336,6 @@ void ReSenderVal(ReSenderMod *r, JsonDocument &root)
 {
   if (not r)
     return;
-  r->getVal(root);
+  r->appendVal(root);
   ReSenderVal(r->next(), root);
 }

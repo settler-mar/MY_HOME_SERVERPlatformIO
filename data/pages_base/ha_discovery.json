@@ -1,5 +1,6 @@
 {
   "type": "ha_discovery",
   "title": "Home Assistant Discovery",
-  "url": "/ha_discovery"
+  "url": "/ha_discovery",
+  "sub-menu": "/nav_config.json"
 }

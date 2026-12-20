@@ -8,10 +8,12 @@ export function didgi_ctrl(parent, el) {
   // input.name = 'undefined';
   input.type = 'checkbox';
   // input.value = el.value;
-  input.checked = el.val != '0' ? true : false;
+  input.checked = el.val != null && el.val != '0';
+  input.indeterminate = el.val == null;
   input.disabled = el.type == 'in.didgi' ? true : false;
   ws.subscribe(el.code, function (val) {
-    input.checked = val != '0' ? true : false;
+    input.checked = val != '—' && val != '0';
+    input.indeterminate = val === '—';
   });
   if (el.type.indexOf('out') == 0) {
     input.onchange = function () {

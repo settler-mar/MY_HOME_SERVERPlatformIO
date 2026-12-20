@@ -1,6 +1,7 @@
 #define CONFIG_FILE "rs485_gateway_eth01"
 
 // Wireless-Tag WT32-ETH01 / LAN8720 RMII
+#define NETWORK_ETHERNET_ONLY
 #define ETH_PHY_TYPE ETH_PHY_LAN8720
 #define ETH_PHY_ADDR 1
 #define ETH_PHY_MDC 23

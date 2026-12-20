@@ -1,5 +1,12 @@
 #include <ArduinoOTA.h>
 
+void supervisorMarkProcessing();
+void supervisorMarkMain();
+void supervisorFeedTask();
+
+volatile bool ota_update_in_progress = false;
+volatile uint32_t ota_update_last_progress = 0;
+
 void OTA_init() {
   // строчка для номера порта по умолчанию
   // можно вписать «8266»:
@@ -15,15 +22,35 @@ void OTA_init() {
 
   //  "Начало OTA-апдейта"
   ArduinoOTA.onStart([]()
-    { Serial.println("Start"); });
+    {
+      ota_update_in_progress = true;
+      ota_update_last_progress = millis();
+      supervisorMarkProcessing();
+      supervisorMarkMain();
+      supervisorFeedTask();
+      Serial.println("Start");
+    });
 
 //  "Завершение OTA-апдейта"
   ArduinoOTA.onEnd([]()
-    { Serial.println("\nEnd"); });
+    {
+      supervisorMarkProcessing();
+      supervisorMarkMain();
+      supervisorFeedTask();
+      ota_update_in_progress = false;
+      Serial.println("\nEnd");
+    });
   ArduinoOTA.onProgress([](unsigned int progress, unsigned int total)
-    { Serial.printf("Progress: %u%%\r", (progress / (total / 100))); });
+    {
+      ota_update_last_progress = millis();
+      supervisorMarkProcessing();
+      supervisorMarkMain();
+      supervisorFeedTask();
+      Serial.printf("Progress: %u%%\r", total ? (progress * 100 / total) : 0);
+    });
   ArduinoOTA.onError([](ota_error_t error)
     {
+      ota_update_in_progress = false;
       Serial.printf("Error[%u]: ", error);
       if (error == OTA_AUTH_ERROR)
         Serial.println("Auth Failed");
@@ -55,8 +82,12 @@ void OTA_loop() {
   ArduinoOTA.handle();
 }
 
-void wifi_ota_init() {
+void wifi_ota_start() {
   wifi_ota_run = true;
   ArduinoOTA.begin();
+}
+
+void wifi_ota_init() {
+  wifi_ota_start();
   server.send(200, "text/html", "OTA start");
 }

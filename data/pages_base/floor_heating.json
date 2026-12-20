@@ -1,0 +1,72 @@
+{
+  "type": "group",
+  "title": "Контроллер отопления",
+  "url": "/floor_heating",
+  "info": ["Каждая зона управляет одним клапаном по температуре воздуха, пола/радиатора или по обоим типам датчиков.", "Сначала сохраните общие параметры, затем добавьте зоны и откройте Настроить."],
+  "data": [
+    {"type": "form", "title": "Состояние", "submit": false, "data": [
+      {"type": "text", "title": "Конфигурация исправна", "name": "config_ok"},
+      {"type": "text", "title": "Ожидается сохранение (10 с)", "name": "save_pending"},
+      {"type": "text", "title": "Ошибка записи настроек", "name": "save_error"},
+      {"type": "text", "title": "Количество зон", "name": "zone_count"},
+      {"type": "text", "title": "Управление отоплением", "name": "heating_control"},
+      {"type": "text", "title": "Статус поддержания", "name": "maintenance_status"},
+      {"type": "text", "title": "Насос", "name": "pump_state"},
+      {"type": "text", "title": "Команда насосу", "name": "pump_cmd"},
+      {"type": "text", "title": "Осталось выбега/задержки, с", "name": "pump_left_s"},
+      {"type": "submit", "title": false, "value": "Reset boiler feedback", "vars": {"reset_boiler_feedback": 1}}
+    ]},
+    {"type": "form", "title": "Общие настройки этажа", "submit": false, "data": [
+      {"type": "input", "title": "Название этажа", "name": "floor_name", "placeholder": "Первый этаж"},
+      {"type": "input", "title": "Адрес насоса этажа (необязательно)", "name": "pump_addr", "placeholder": "lfloor_heating.pump"},
+      {"type": "select", "title": "Boiler feedback check", "name": "boiler_feedback_enabled", "variant": {"0": "Disabled", "1": "Enabled"}},
+      {"type": "input", "title": "Feedback котла (необязательно)", "name": "boiler_feedback_addr", "placeholder": "eboiler_ctrl.enable"},
+      {"type": "input", "title": "Таймаут feedback котла, с", "name": "boiler_feedback_stale_s"},
+      {"type": "select", "title": "Сезонный режим", "name": "summer_mode", "variant": {"0": "Зима — отопление включено", "1": "Лето — отопление выключено"}},
+      {"type": "select", "title": "Управление отоплением", "name": "heating_control", "variant": {"manual": "Индивидуально", "maintenance": "Поддержание", "with_master": "С мастером", "with_master+maintenance": "С мастером и поддержанием"}},
+      {"type": "input", "title": "Адрес результата мастера", "name": "master_result_addr", "placeholder": "lboiler_ctrl.result"},
+      {"type": "input", "title": "Задержка включения поддержания, с", "name": "maintenance_delay_s"},
+      {"type": "input", "title": "MQTT-префикс HA (необязательно)", "name": "ha_mqtt_prefix", "placeholder": "mmy_home/floor1/"},
+      {"type": "input", "title": "Минимальная температура подачи, °C", "name": "supply_min_c"},
+      {"type": "input", "title": "Максимальная температура подачи, °C", "name": "supply_max_c"},
+      {"type": "input", "title": "Максимум подачи в турбо, °C", "name": "supply_max_turbo_c"},
+      {"type": "input", "title": "Скорость повышения подачи, °C/мин", "name": "supply_max_rate_c_per_min"},
+      {"type": "input", "title": "Выбег насоса, с", "name": "pump_postrun_s"},
+      {"type": "input", "title": "Задержка запуска насоса, с", "name": "pump_startup_delay_s"},
+      {"type": "input", "title": "Период прокрутки насоса, с (0 — выкл.)", "name": "pump_exercise_period_s"},
+      {"type": "input", "title": "Длительность прокрутки, с", "name": "pump_exercise_duration_s"},
+      {"type": "input", "title": "Минимальная работа насоса, с", "name": "pump_min_run_s"},
+      {"type": "input", "title": "Минимальная пауза насоса, с", "name": "pump_min_idle_s"},
+      {"type": "submit", "title": false, "value": "Сохранить общие настройки", "vars": {"save_general": 1}}
+    ]},
+    {"type": "table", "title": "Зоны", "name": "zones", "data": [
+      {"type": "text", "title": "№", "name": "zone"},
+      {"type": "text", "title": "Название", "name": "name"},
+      {"type": "text", "title": "Датчики", "name": "mode"},
+      {"type": "text", "title": "Воздух", "name": "air"},
+      {"type": "text", "title": "Пол/радиатор", "name": "floor"},
+      {"type": "status", "title": "Клапан", "name": "valve_state", "remaining": "valve_motion_remaining_s", "variant": {
+        "closed": ["●", "Закрыт"],
+        "opening": ["↑", "Открывается"],
+        "open": ["○", "Открыт"],
+        "closing": ["↓", "Закрывается"],
+        "maintenance_opening": ["↗", "Открывается для поддержания"],
+        "maintenance_open": ["◉", "Открыт для поддержания"],
+        "fault": ["⚠", "Неисправность"],
+        "unavailable": ["?", "Нет данных"],
+        "unknown": ["?", "Нет данных"]
+      }},
+      {"type": "href", "title": "Настройка", "name": "href", "description": "href_name"},
+      {"type": "button", "title": "Удаление", "value": "Удалить", "vars": {"delete_zone": 1}}
+    ]},
+    {"type": "form", "title": "Добавление зоны", "submit": false, "data": [
+      {"type": "submit", "title": false, "value": "Добавить новую зону", "vars": {"add_zone": 1}}
+    ]},
+    {"type": "form", "title": "Сервисное управление клапаном", "submit": false, "data": [
+      {"type": "input", "title": "Номер зоны, начиная с 0", "name": "zone"},
+      {"type": "select", "title": "Команда", "name": "cmd", "variant": {"auto": "Автоматически", "open": "Открыть", "close": "Закрыть", "reset_fault": "Сбросить аварию", "exercise": "Прокрутить"}},
+      {"type": "input", "title": "Длительность, с", "name": "dur"},
+      {"type": "submit", "title": false, "value": "Выполнить"}
+    ]}
+  ]
+}

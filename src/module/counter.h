@@ -15,6 +15,7 @@
  *   COUNTER_INPUT_MODE           — flag (optional)
  *   COUNTER_INTERVAL             — ms (optional)
  *   COUNTER_MODE                 — flag (optional)
+ *   COUNTER_MIN_PULSE_INTERVAL_US — per-counter ISR dead time (optional)
  *   COUNTER_NAME                 — flag (optional)
  *   COUNTER_RATE_DIVISION        — flag (optional)
  *   COUNTER_RATE_RAW_UNIT        — flag (optional)
@@ -47,6 +48,7 @@ private:
   void inc_count();
 
   byte is_loading = 2;
+  bool value_loaded = false;
 
   int interval = 3;
   float division = 1;
@@ -73,8 +75,12 @@ private:
   unsigned int max_delta = 1000;
   unsigned int min_delta_to_save = 1000;
   unsigned int min_time_to_save = 10;
+  unsigned long min_pulse_interval_us = 0;
 
   volatile unsigned long _count = 0;
+  volatile unsigned long _rejected_pulses = 0;
+  volatile unsigned long _last_pulse_us = 0;
+  volatile bool _has_last_pulse = false;
   unsigned long _count_last = 0;
 
   unsigned long last_time = 0;
@@ -82,6 +88,7 @@ private:
 
   unsigned long last_send = 0;
   unsigned long last_rate_time = 0;
+
 };
 
 CounterModule::CounterModule(uint8_t pin, String name_, int mode, byte configIndex)
@@ -109,6 +116,10 @@ CounterModule::CounterModule(uint8_t pin, String name_, int mode, byte configInd
 #ifdef COUNTER_AVERAGE_SAMPLES
   const byte defaultAverageSamples[] = COUNTER_AVERAGE_SAMPLES;
   average_samples = defaultAverageSamples[configIndex];
+#endif
+#ifdef COUNTER_MIN_PULSE_INTERVAL_US
+  const unsigned long defaultMinPulseInterval[] = COUNTER_MIN_PULSE_INTERVAL_US;
+  min_pulse_interval_us = defaultMinPulseInterval[configIndex];
 #endif
 #ifdef COUNTER_ADDR_COUNTER
   const String defaultCounterAddr[] = COUNTER_ADDR_COUNTER;
@@ -233,6 +244,12 @@ bool CounterModule::configJson()
   }
   {
     JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "text";
+    data["title"] = "Rejected short pulses";
+    data["name"] = "rejected_pulses";
+  }
+  {
+    JsonObject data = JSON["data"].createNestedObject();
     data["type"] = "input";
     data["title"] = "Minimum pulses per sample";
     data["name"] = "min_delta";
@@ -278,22 +295,84 @@ bool CounterModule::configJson()
   return true;
 }
 
+// Read one line from path and parse as float. Returns true only when the
+// file exists, opens, is non-empty, and parses to a finite non-negative value.
+// Empty files (truncated by a power loss mid-save) are rejected so the caller
+// can fall back to the backup copy instead of accepting a stale 0.
+static bool counter_read_value_file(const String &path, float &out)
+{
+  if (!FileFS.exists(path))
+    return false;
+  File f = FileFS.open(path, "r");
+  if (!f)
+    return false;
+  String saved = f.readStringUntil('\n');
+  f.close();
+  saved.trim();
+  if (saved.length() == 0)
+    return false;
+  float value = saved.toFloat();
+  if (!isfinite(value) || value < 0)
+    return false;
+  out = value;
+  return true;
+}
+
 void CounterModule::init()
 {
-  File configFile = FileFS.open("/values/" + url + ".txt", "r");
-  if (!configFile)
+  String valuePath = "/values/" + url + ".txt";
+  String backupPath = "/values/" + url + ".bak";
+
+  float value = 0;
+  if (counter_read_value_file(valuePath, value))
   {
-    to_debug(3, name, "Failed to open value file for reding");
+    reacalc = value;
+    value_loaded = true;
+    return;
   }
-  else
+
+  if (counter_read_value_file(backupPath, value))
   {
-    reacalc = configFile.readStringUntil('\n').toFloat();
-    configFile.close();
+    reacalc = value;
+    value_loaded = true;
+    to_debug(3, name, "Primary total unreadable, restored from backup");
+    return;
   }
+
+  // Only accept a fresh "0" when neither file exists at all — a brand-new
+  // counter. If either file is present but unreadable, keep value_loaded
+  // false so the module retries instead of publishing a spurious reset.
+  if (!FileFS.exists(valuePath) && !FileFS.exists(backupPath))
+  {
+    File fresh = FileFS.open(valuePath, "w");
+    if (fresh)
+    {
+      fresh.println(0);
+      fresh.close();
+      reacalc = 0;
+      value_loaded = true;
+      return;
+    }
+    to_debug(3, name, "Failed to create initial value file; retrying");
+    return;
+  }
+
+  to_debug(3, name, "Saved total unreadable; retrying");
 }
 
 void CounterModule::inc_count()
 {
+  if (min_pulse_interval_us > 0)
+  {
+    unsigned long now_us = micros();
+    if (_has_last_pulse && (unsigned long)(now_us - _last_pulse_us) < min_pulse_interval_us)
+    {
+      _rejected_pulses++;
+      return;
+    }
+    _last_pulse_us = now_us;
+    _has_last_pulse = true;
+  }
   _count++;
 }
 
@@ -356,6 +435,12 @@ void CounterModule::loop()
     is_loading--;
     if (is_loading == 0)
     {
+      if (!value_loaded)
+      {
+        init();
+        is_loading = 1;
+        return;
+      }
       pub_value(addr_reacalc, String(reacalc));
       pub_value(addr_counter, String(_count));
 
@@ -367,6 +452,12 @@ void CounterModule::loop()
 
 bool CounterModule::sensor()
 {
+  if (!value_loaded)
+  {
+    init();
+    return false;
+  }
+
   if (last_send > millis())
     return false;
 
@@ -383,15 +474,45 @@ bool CounterModule::sensor()
     last_time = 0;
     last_save_counter = _count;
 
-    File configFile = FileFS.open("/values/" + url + ".txt", "w");
-    if (!configFile)
+    // Atomic save: write to .tmp → verify → rotate current to .bak → rename
+    // .tmp over current. Prevents the previous failure mode where a power
+    // loss between truncate ("w" mode) and the actual write left the primary
+    // file empty, which HA then interpreted as a counter reset on the next
+    // boot, inflating `total_increasing` statistics by the subsequent climb.
+    String valuePath = "/values/" + url + ".txt";
+    String backupPath = "/values/" + url + ".bak";
+    String tempPath = "/values/" + url + ".tmp";
+
+    File tempFile = FileFS.open(tempPath, "w");
+    if (!tempFile)
     {
-      to_debug(3, name, "Failed to open value file for write");
+      to_debug(3, name, "Failed to open value tmp for write");
     }
     else
     {
-      configFile.println(reacalc);
-      configFile.close();
+      tempFile.println(reacalc);
+      tempFile.close();
+
+      // Verify the write before promoting it to primary.
+      float check = 0;
+      if (!counter_read_value_file(tempPath, check))
+      {
+        to_debug(3, name, "Value tmp verify failed; discarding");
+        FileFS.remove(tempPath);
+      }
+      else
+      {
+        if (FileFS.exists(valuePath))
+        {
+          FileFS.remove(backupPath);
+          FileFS.rename(valuePath, backupPath);
+        }
+        if (!FileFS.rename(tempPath, valuePath))
+        {
+          to_debug(3, name, "Value rename failed; discarding tmp");
+          FileFS.remove(tempPath);
+        }
+      }
     }
   }
 
@@ -488,6 +609,7 @@ bool CounterModule::config_http(String url_)
   root["rate_raw"] = rate_raw;
   root["rate_average"] = rate_average;
   root["rate"] = rate;
+  root["rejected_pulses"] = _rejected_pulses;
 
   if (server.hasArg("interval"))
   {

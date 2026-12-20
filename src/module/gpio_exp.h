@@ -3,7 +3,12 @@
  * gpio_exp module.  I2C GPIO expanders (PCF8574 / MCP23017 / PCA9555).
  *
  * Parameters:
- *   GPIO_EXP                     — enables this module (required)
+ *   GPIO_EXP                     — {addr, type, name[, role, invert, mode]} entries
+ *   DIDGI_URL                    — local address for direct GPIO group (optional)
+ *   DIDGI_CONFIG_ADDR            — persistent-config suffix for direct GPIO group (optional)
+ *   DIDGI_DEFAULT_ROLE           — direct GPIO role mask: 1=input, 0=output (optional)
+ *   DIDGI_DEFAULT_INVERT         — direct GPIO inversion mask (optional)
+ *   DIDGI_DEFAULT_MODE           — direct GPIO pulse-mode mask (optional)
  *
  * Dependencies: DIDGI_NAME, DIDGI_PINS, UN_
  *
@@ -20,6 +25,9 @@ struct GPIO_EXP_STRUCT
   uint8_t addr;
   byte type;
   String name;
+  uint32_t default_role = 0x10000UL;
+  word default_invert = 0;
+  word default_mode = 0;
 };
 
 class GPIO_EXP_Model : public BaseModule
@@ -61,7 +69,11 @@ private:
   word role = 255;
   word invert = 0;
   word mode = 0;
-  word timer[16];
+  word timer[16] = {};
+
+  uint32_t default_role = 0x10000UL;
+  word default_invert = 0;
+  word default_mode = 0;
 
   word last_satate = 0;
   String mqtt;
@@ -127,6 +139,14 @@ void GPIO_EXP_Model::init()
     subscribe_value(mqtt + "/#");
   }
   update_role();
+#ifdef DIDGI_PINS
+  if (type == TYPE_DIDGI)
+  {
+    // Direct outputs must never retain an ON level across a watchdog reboot.
+    last_satate = 0;
+    write(last_satate ^ invert);
+  }
+#endif
   update_status();
 }
 
@@ -202,8 +222,11 @@ GPIO_EXP_Model::GPIO_EXP_Model(GPIO_EXP_STRUCT data)
   name = data.name;
   type = data.type;
 
-  Wire.begin();
   pin_cnt = 16;
+
+  default_role = data.default_role;
+  default_invert = data.default_invert;
+  default_mode = data.default_mode;
 
   if (type == TYPE_PCF8574)
   {
@@ -224,11 +247,29 @@ GPIO_EXP_Model::GPIO_EXP_Model(GPIO_EXP_STRUCT data)
 #ifdef DIDGI_PINS
 GPIO_EXP_Model::GPIO_EXP_Model()
 {
+#ifdef DIDGI_URL
+  url = DIDGI_URL;
+#else
   url = "gpio";
+#endif
 
   mqtt = "/didgital/" + url;
 
+#ifdef DIDGI_CONFIG_ADDR
+  addr = DIDGI_CONFIG_ADDR;
+#else
   addr = 0;
+#endif
+
+#ifdef DIDGI_DEFAULT_ROLE
+  default_role = DIDGI_DEFAULT_ROLE;
+#endif
+#ifdef DIDGI_DEFAULT_INVERT
+  default_invert = DIDGI_DEFAULT_INVERT;
+#endif
+#ifdef DIDGI_DEFAULT_MODE
+  default_mode = DIDGI_DEFAULT_MODE;
+#endif
 
 #ifdef DIDGI_NAME
   name = DIDGI_NAME;
@@ -251,13 +292,22 @@ GPIO_EXP_Model::GPIO_EXP_Model()
 
 void GPIO_EXP_Model::startupInit()
 {
-  role = 0;
-  word val = 1;
-  for (int j = 0; j < pin_cnt / 2; j++)
+  if (default_role <= 0xFFFFUL)
   {
-    role += val;
-    val = val * 2;
+    role = (word)default_role;
   }
+  else
+  {
+    role = 0;
+    word val = 1;
+    for (int j = 0; j < pin_cnt / 2; j++)
+    {
+      role += val;
+      val = val * 2;
+    }
+  }
+  invert = default_invert;
+  mode = default_mode;
 
   configJson();
   load();
@@ -776,7 +826,7 @@ uint16_t GPIO_EXP_Model::readGPIO()
     }
     else
     {
-      Wire.requestFrom(addr, (uint8_t)2);
+      Wire.requestFrom(addr, (uint8_t)1);
       d = Wire.read();
       // Serial.println(d);
     }

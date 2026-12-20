@@ -1,0 +1,67 @@
+{
+  "type": "group",
+  "title": "Настройка зоны отопления",
+  "url": "/floor_heating",
+  "info": ["Можно использовать только воздух, только пол/радиатор или оба типа датчиков.", "Пустые адреса датчиков не используются. Защита пола всегда смотрит максимальную температуру среди датчиков."],
+  "data": [
+    {"type": "form", "title": "Зона", "submit": false, "data": [
+      {"type": "hidden", "name": "zone_index"},
+      {"type": "text", "title": "Номер зоны", "name": "zone_number"},
+      {"type": "input", "title": "Название", "name": "zone_name"},
+      {"type": "select", "title": "Работа зоны", "name": "zone_enabled", "variant": {"0": "Выключена", "1": "Включена"}},
+      {"type": "input", "title": "Уставка воздуха/радиатора, °C", "name": "setpoint_c"},
+      {"type": "input", "title": "Коэффициент нагрузки контура (100 м = 1)", "name": "load_coefficient"},
+      {"type": "input", "title": "Недогрев для максимальной подачи, °C", "name": "supply_error_span_c"},
+      {"type": "input", "title": "Гистерезис включения, °C", "name": "hyst_on_c"},
+      {"type": "input", "title": "Гистерезис выключения, °C", "name": "hyst_off_c"},
+      {"type": "submit", "title": false, "value": "Сохранить основные параметры", "vars": {"save_zone": 1}}
+    ]},
+    {"type": "form", "title": "Датчики воздуха", "submit": false, "data": [
+      {"type": "input", "title": "Датчик воздуха 1", "name": "air_addr_1", "placeholder": "lAIR_TH.temp"},
+      {"type": "input", "title": "Датчик воздуха 2", "name": "air_addr_2"},
+      {"type": "input", "title": "Датчик воздуха 3", "name": "air_addr_3"},
+      {"type": "select", "title": "Объединение датчиков воздуха", "name": "air_aggregate", "variant": {"0": "Среднее", "1": "Максимум"}},
+      {"type": "input", "title": "Данные устаревают через, с", "name": "air_stale_s"},
+      {"type": "input", "title": "Ограниченный режим через, с", "name": "air_degraded_s"},
+      {"type": "input", "title": "Датчик потерян через, с", "name": "air_offline_s"},
+      {"type": "submit", "title": false, "value": "Сохранить датчики воздуха", "vars": {"save_zone": 1}}
+    ]},
+    {"type": "form", "title": "Датчики пола или радиатора", "submit": false, "data": [
+      {"type": "input", "title": "Датчик пола/радиатора 1", "name": "floor_addr_1", "placeholder": "lmy_485.dev2.temperature1"},
+      {"type": "input", "title": "Датчик пола/радиатора 2", "name": "floor_addr_2"},
+      {"type": "input", "title": "Датчик пола/радиатора 3", "name": "floor_addr_3"},
+      {"type": "select", "title": "Рабочее объединение", "name": "floor_aggregate", "variant": {"0": "Среднее", "1": "Максимум", "2": "Баланс: холоднейший датчик"}},
+      {"type": "input", "title": "Рабочий максимум пола, °C", "name": "floor_max_c"},
+      {"type": "input", "title": "Аварийный максимум пола, °C", "name": "floor_emergency_c"},
+      {"type": "input", "title": "Данные устаревают через, с", "name": "floor_stale_s"},
+      {"type": "input", "title": "Ограниченный режим через, с", "name": "floor_degraded_s"},
+      {"type": "input", "title": "Датчик потерян через, с", "name": "floor_offline_s"},
+      {"type": "submit", "title": false, "value": "Сохранить датчики пола", "vars": {"save_zone": 1}}
+    ]},
+    {"type": "form", "title": "Клапан и турбо", "submit": false, "data": [
+      {"type": "input", "title": "Адрес клапана", "name": "valve_addr", "placeholder": "lgpio-24.state"},
+      {"type": "select", "title": "Тип клапана", "name": "valve_type", "variant": {"0": "Нормально закрытый", "1": "Нормально открытый"}},
+      {"type": "input", "title": "Минимально открыт, с", "name": "valve_min_open_s"},
+      {"type": "input", "title": "Минимально закрыт, с", "name": "valve_min_close_s"},
+      {"type": "input", "title": "Время открытия привода, с", "name": "valve_actuator_open_s"},
+      {"type": "select", "title": "Разрешить турбо", "name": "turbo_allowed", "variant": {"0": "Нет", "1": "Да"}},
+      {"type": "input", "title": "Прокрутка раз в, дней (0 — выкл.)", "name": "exercise_interval_days"},
+      {"type": "input", "title": "Длительность прокрутки, с", "name": "exercise_duration_s"},
+      {"type": "submit", "title": false, "value": "Сохранить клапан и турбо", "vars": {"save_zone": 1}}
+    ]},
+    {"type": "form", "title": "Действия при потере датчиков", "submit": false, "data": [
+      {"type": "select", "title": "Потерян воздух", "name": "fallback_air_lost", "variant": {"0": "Закрыть", "1": "Сохранить последнее", "2": "Ограниченный нагрев", "3": "Циклический нагрев", "4": "Антизамерзание"}},
+      {"type": "select", "title": "Потерян пол/радиатор", "name": "fallback_floor_lost", "variant": {"0": "Закрыть", "1": "Сохранить последнее", "2": "Ограниченный нагрев", "3": "Циклический нагрев", "4": "Антизамерзание"}},
+      {"type": "select", "title": "Потеряны оба типа", "name": "fallback_both_lost", "variant": {"0": "Закрыть", "1": "Сохранить последнее", "2": "Ограниченный нагрев", "3": "Циклический нагрев", "4": "Антизамерзание"}},
+      {"type": "input", "title": "Максимальная длительность fallback, с", "name": "fallback_max_s"},
+      {"type": "input", "title": "Резервная зона воздуха (-1 — нет)", "name": "backup_air_zone"},
+      {"type": "input", "title": "Резервная зона пола (-1 — нет)", "name": "backup_floor_zone"},
+      {"type": "input", "title": "Поправка резервной уставки, °C", "name": "backup_setpoint_offset_c"},
+      {"type": "input", "title": "Запас до предела пола, °C", "name": "backup_floor_margin_c"},
+      {"type": "submit", "title": false, "value": "Сохранить зону", "vars": {"save_zone": 1}}
+    ]},
+    {"type": "form", "title": false, "submit": false, "data": [
+      {"type": "href", "title": false, "name": "back_href", "description": "back_name"}
+    ]}
+  ]
+}

@@ -53,7 +53,7 @@ function serialize_input_wrap(form, out, is_array = false) {
       }
     }
   }
-  let els = form.querySelectorAll('select,[type=text],[type=hidden],input[type=""],input:not([type]),[type=password],[type=radio]:checked,[type=checkbox]:checked')
+  let els = form.querySelectorAll('select,[type=text],[type=number],[type=hidden],input[type=""],input:not([type]),[type=password],[type=radio]:checked,[type=checkbox]:checked')
   for (let i = 0; i < els.length; i++) {
     if (els[i].name && typeof (els[i].value) != "undefined") {
       if (is_array) {

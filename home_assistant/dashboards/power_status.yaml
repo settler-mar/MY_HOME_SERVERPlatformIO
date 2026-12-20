@@ -1,0 +1,94 @@
+# Lovelace view "Power status" (path /lovelace/power on the default dashboard).
+# Already applied live on http://192.168.1.199:8123/lovelace/power via
+# lovelace/config/save WS call. Keep this file in-repo so the layout is
+# reproducible if HA storage is wiped.
+#
+# Entity ids come from MQTT Discovery payloads in src/module/{kws_306l,tac11xx}.h.
+# HA concatenates device name + sensor name, hence the double "kws_4_kws_4_"
+# and "tac11xx_1_tac11xx_1_" prefixes.
+
+title: Power status
+path: power
+icon: mdi:transmission-tower
+cards:
+
+  - type: entities
+    title: Ввод от города (KWS-306L)
+    show_header_toggle: false
+    entities:
+      - entity: sensor.kws_4_kws_4_relay_status
+        name: Реле ввода
+      - type: section
+        label: Фаза A (на этой фазе инвертор)
+      - { entity: sensor.kws_4_kws_4_voltage_a,        name: Напряжение A }
+      - { entity: sensor.kws_4_kws_4_current_a,        name: Ток A }
+      - { entity: sensor.kws_4_kws_4_active_power_a,   name: Активная A }
+      - { entity: sensor.kws_4_kws_4_reactive_power_a, name: Реактивная A }
+      - { entity: sensor.kws_4_kws_4_energy_a,         name: Энергия A }
+      - type: section
+        label: Фаза B
+      - { entity: sensor.kws_4_kws_4_voltage_b,        name: Напряжение B }
+      - { entity: sensor.kws_4_kws_4_current_b,        name: Ток B }
+      - { entity: sensor.kws_4_kws_4_active_power_b,   name: Активная B }
+      - { entity: sensor.kws_4_kws_4_reactive_power_b, name: Реактивная B }
+      - { entity: sensor.kws_4_kws_4_energy_b,         name: Энергия B }
+      - type: section
+        label: Фаза C
+      - { entity: sensor.kws_4_kws_4_voltage_c,        name: Напряжение C }
+      - { entity: sensor.kws_4_kws_4_current_c,        name: Ток C }
+      - { entity: sensor.kws_4_kws_4_active_power_c,   name: Активная C }
+      - { entity: sensor.kws_4_kws_4_reactive_power_c, name: Реактивная C }
+      - { entity: sensor.kws_4_kws_4_energy_c,         name: Энергия C }
+      - type: section
+        label: Суммарно
+      - { entity: sensor.kws_4_kws_4_active_power_total,   name: Активная total }
+      - { entity: sensor.kws_4_kws_4_reactive_power_total, name: Реактивная total }
+      - { entity: sensor.kws_4_kws_4_energy_total,         name: Энергия total }
+      - { entity: sensor.kws_4_kws_4_frequency,            name: Частота }
+      - { entity: sensor.kws_4_kws_4_alarm_status,         name: Alarm }
+
+  - type: entities
+    title: Генератор (вход инвертора)
+    entities:
+      - { entity: sensor.tac11xx_1_tac11xx_1_voltage,              name: Напряжение }
+      - { entity: sensor.tac11xx_1_tac11xx_1_current,              name: Ток }
+      - { entity: sensor.tac11xx_1_tac11xx_1_active_power,         name: Активная }
+      - { entity: sensor.tac11xx_1_tac11xx_1_reactive_power,       name: Реактивная }
+      - { entity: sensor.tac11xx_1_tac11xx_1_frequency,            name: Частота }
+      - { entity: sensor.tac11xx_1_tac11xx_1_total_active_energy,  name: Энергия }
+
+  - type: entities
+    title: Выход инвертора
+    entities:
+      - { entity: sensor.tac11xx_2_tac11xx_2_voltage,              name: Напряжение }
+      - { entity: sensor.tac11xx_2_tac11xx_2_current,              name: Ток }
+      - { entity: sensor.tac11xx_2_tac11xx_2_active_power,         name: Активная }
+      - { entity: sensor.tac11xx_2_tac11xx_2_reactive_power,       name: Реактивная }
+      - { entity: sensor.tac11xx_2_tac11xx_2_total_active_energy,  name: Энергия }
+
+  - type: history-graph
+    title: Мгновенная мощность
+    hours_to_show: 24
+    entities:
+      - { entity: sensor.kws_4_kws_4_active_power_total,   name: Ввод всего }
+      - { entity: sensor.tac11xx_1_tac11xx_1_active_power, name: Генератор }
+      - { entity: sensor.tac11xx_2_tac11xx_2_active_power, name: Инвертор out }
+
+  - type: history-graph
+    title: Напряжение по фазам
+    hours_to_show: 24
+    entities:
+      - sensor.kws_4_kws_4_voltage_a
+      - sensor.kws_4_kws_4_voltage_b
+      - sensor.kws_4_kws_4_voltage_c
+
+  - type: history-graph
+    title: Ток по фазам
+    hours_to_show: 24
+    entities:
+      - sensor.kws_4_kws_4_current_a
+      - sensor.kws_4_kws_4_current_b
+      - sensor.kws_4_kws_4_current_c
+
+# Гейгер / Радиация / Вода / Осмос перенесены на /lovelace/razone —
+# см. home_assistant/dashboards/razone.yaml.

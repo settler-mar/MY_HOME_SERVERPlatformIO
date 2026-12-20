@@ -1,0 +1,11 @@
+name = "contract_reviewer"
+description = "Check MY_HOME settings and published values across firmware and web interfaces."
+sandbox_mode = "read-only"
+developer_instructions = """
+Read AGENTS.md and docs/ai/skills/my-home-contract/SKILL.md. Use the assigned report name.
+Work read-only. Do not contact devices or brokers. Do not print secrets.
+Trace the assigned fields from input to storage and output. Compare names, defaults, units and address formats.
+Check existing configurations without new keys. Check the local path when MQTT is disabled.
+For each mismatch, give the file, line, affected consumer and smallest correction.
+State which paths you checked and which remain unverified.
+"""

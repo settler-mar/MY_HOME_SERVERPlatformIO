@@ -1,0 +1,440 @@
+{
+  "type": "group",
+  "title": "Boiler arbiter",
+  "url": "/boiler_ctrl",
+  "info": [
+    "This module collects heating requests from all boards and local modules, selects the target temperature and sends commands to the boiler or HA. Domestic hot water is not controlled.",
+    "A turbo request from any floor activates the shared turbo status. Other boards receive the status through MY_HOME_LINK and apply their safety interlocks.",
+    "Minimum on/off times and temperature hold prevent rapid switching."
+  ],
+  "types": {
+    "source": [
+      {
+        "type": "parent",
+        "title": "Name"
+      },
+      {
+        "type": "select",
+        "title": "Enabled",
+        "name": "enabled",
+        "variant": {
+          "0": "No",
+          "1": "Yes"
+        }
+      },
+      {
+        "type": "input",
+        "title": "Enable address",
+        "name": "enable_addr"
+      },
+      {
+        "type": "input",
+        "title": "Supply temperature",
+        "name": "supply_addr"
+      },
+      {"type": "input", "title": "Weighted heat load address", "name": "load_addr"},
+      {
+        "type": "input",
+        "title": "Legacy relative demand, %",
+        "name": "relative_addr"
+      },
+      {
+        "type": "input",
+        "title": "Turbo request",
+        "name": "turbo_addr"
+      },
+      {
+        "type": "input",
+        "title": "Quality",
+        "name": "quality_addr"
+      },
+      {
+        "type": "input",
+        "title": "Stale timeout, s",
+        "name": "stale_s"
+      }
+    ]
+  },
+  "data": [
+    {
+      "type": "form",
+      "title": "Heating season for all boards",
+      "submit": false,
+      "data": [
+        {
+          "type": "select",
+          "title": "Season",
+          "name": "summer_mode",
+          "variant": {
+            "0": "Winter",
+            "1": "Summer - de-energize all valves"
+          }
+        },
+        {
+          "type": "submit",
+          "title": false,
+          "value": "Save season",
+          "vars": {
+            "save_settings": 1
+          }
+        }
+      ]
+    },
+    {
+      "type": "form",
+      "title": "Current state",
+      "submit": false,
+      "data": [
+        {
+          "type": "text",
+          "title": "Configuration valid",
+          "name": "config_ok"
+        },
+        {
+          "type": "text",
+          "title": "Boiler enabled",
+          "name": "boiler_on"
+        },
+        {
+          "type": "text",
+          "title": "Mode",
+          "name": "mode"
+        },
+        {
+          "type": "text",
+          "title": "Turbo",
+          "name": "turbo"
+        },
+        {
+          "type": "text",
+          "title": "Target temperature, °C",
+          "name": "supply"
+        },
+        {"type": "text", "title": "Heat load (weighted circuits)", "name": "heat_load"},
+        {
+          "type": "text",
+          "title": "Calculated boiler capacity, %",
+          "name": "relative"
+        },
+        {
+          "type": "text",
+          "title": "Temperature hold remaining, s",
+          "name": "hold_left_s"
+        },
+        {
+          "type": "text",
+          "title": "Time since last publish, s",
+          "name": "last_publish_age_s"
+        },
+        {
+          "type": "text",
+          "title": "Boiler cycles",
+          "name": "cycle_count"
+        },
+        {
+          "type": "text",
+          "title": "Current ON time, s",
+          "name": "cycle_on_s"
+        },
+        {
+          "type": "text",
+          "title": "Current OFF time, s",
+          "name": "cycle_off_s"
+        }
+      ]
+    },
+    {
+      "type": "form",
+      "title": "Boiler outputs",
+      "submit": false,
+      "data": [
+        {
+          "type": "select",
+          "title": "Arbiter operation",
+          "name": "enabled",
+          "variant": {
+            "0": "Disabled",
+            "1": "Enabled"
+          }
+        },
+        {
+          "type": "input",
+          "title": "Boiler enable command",
+          "name": "out_enable_addr",
+          "placeholder": "lBOILER_TRANSPORT.enable"
+        },
+        {
+          "type": "input",
+          "title": "ON value",
+          "name": "enable_on_value"
+        },
+        {
+          "type": "input",
+          "title": "OFF value",
+          "name": "enable_off_value"
+        },
+        {
+          "type": "input",
+          "title": "Boiler temperature command",
+          "name": "out_supply_addr",
+          "placeholder": "lBOILER_TRANSPORT.temperature"
+        },
+        {
+          "type": "input",
+          "title": "Relative command 0..100% (optional)",
+          "name": "out_relative_addr"
+        },
+        {
+          "type": "submit",
+          "title": false,
+          "value": "Save outputs",
+          "vars": {
+            "save_settings": 1
+          }
+        }
+      ]
+    },
+    {
+      "type": "form",
+      "title": "Status for other modules and boards",
+      "submit": false,
+      "data": [
+        {
+          "type": "input",
+          "title": "Enable status",
+          "name": "state_enable_addr"
+        },
+        {
+          "type": "input",
+          "title": "Temperature status",
+          "name": "state_supply_addr"
+        },
+        {
+          "type": "input",
+          "title": "Relative demand status",
+          "name": "state_relative_addr"
+        },
+        {
+          "type": "input",
+          "title": "Turbo status",
+          "name": "state_turbo_addr"
+        },
+        {
+          "type": "input",
+          "title": "Text mode",
+          "name": "state_mode_addr"
+        },
+        {
+          "type": "input",
+          "title": "Result quality",
+          "name": "state_quality_addr"
+        },
+        {
+          "type": "input",
+          "title": "Enable feedback",
+          "name": "feedback_enable_addr"
+        },
+        {
+          "type": "input",
+          "title": "Temperature feedback",
+          "name": "feedback_supply_addr"
+        },
+        {
+          "type": "input",
+          "title": "Mode feedback",
+          "name": "feedback_mode_addr"
+        },
+        {
+          "type": "input",
+          "title": "Feedback turbo",
+          "name": "feedback_turbo_addr"
+        },
+        {
+          "type": "submit",
+          "title": false,
+          "value": "Save status addresses",
+          "vars": {
+            "save_settings": 1
+          }
+        }
+      ]
+    },
+    {
+      "type": "form",
+      "title": "Temperatures and protection",
+      "submit": false,
+      "data": [
+        {
+          "type": "input",
+          "title": "Minimum temperature, °C",
+          "name": "supply_min_c"
+        },
+        {
+          "type": "input",
+          "title": "Maximum normal temperature, °C",
+          "name": "supply_max_c"
+        },
+        {
+          "type": "input",
+          "title": "Turbo temperature, °C",
+          "name": "supply_turbo_c"
+        },
+        {
+          "type": "input",
+          "title": "Degraded-data temperature limit, °C",
+          "name": "supply_degraded_cap_c"
+        },
+        {
+          "type": "input",
+          "title": "Publish temperature changes from, °C",
+          "name": "supply_delta_c"
+        },
+        {"type": "input", "title": "Total load at 100% boiler capacity (weighted circuits)", "name": "load_capacity"},
+        {
+          "type": "input",
+          "title": "Publish demand changes from, %",
+          "name": "relative_delta_percent"
+        },
+        {
+          "type": "submit",
+          "title": false,
+          "value": "Save temperatures",
+          "vars": {
+            "save_settings": 1
+          }
+        }
+      ]
+    },
+    {
+      "type": "form",
+      "title": "Switching limits and turbo",
+      "submit": false,
+      "data": [
+        {
+          "type": "input",
+          "title": "Minimum on time, s",
+          "name": "min_on_s"
+        },
+        {
+          "type": "input",
+          "title": "Minimum off time, s",
+          "name": "min_off_s"
+        },
+        {
+          "type": "input",
+          "title": "Small demand delay, s",
+          "name": "small_demand_delay_s"
+        },
+        {
+          "type": "input",
+          "title": "Hold higher temperature before lowering, s",
+          "name": "lower_hold_s"
+        },
+        {
+          "type": "input",
+          "title": "Maximum turbo duration, s",
+          "name": "turbo_max_s"
+        },
+        {
+          "type": "input",
+          "title": "Turbo cooldown, s",
+          "name": "turbo_cooldown_s"
+        },
+        {
+          "type": "input",
+          "title": "Minimum publish interval, s",
+          "name": "publish_min_interval_s"
+        },
+        {
+          "type": "input",
+          "title": "Heartbeat interval, s (0 - disabled)",
+          "name": "publish_heartbeat_s"
+        },
+        {
+          "type": "submit",
+          "title": false,
+          "value": "Save timers",
+          "vars": {
+            "save_settings": 1
+          }
+        }
+      ]
+    },
+    {
+      "type": "form",
+      "title": "Request sources",
+      "submit": false,
+      "data": [
+        {
+          "type": "multiinput",
+          "title": "Source",
+          "name": "source",
+          "minLine": 1,
+          "maxLine": 4,
+          "subtype": "source"
+        },
+        {
+          "type": "submit",
+          "title": false,
+          "value": "Save sources",
+          "vars": {
+            "save_sources": 1
+          }
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Current source state",
+      "name": "sources",
+      "data": [
+        {
+          "type": "text",
+          "title": "#",
+          "name": "source_index"
+        },
+        {
+          "type": "text",
+          "title": "Name",
+          "name": "name"
+        },
+        {
+          "type": "text",
+          "title": "Enabled",
+          "name": "enabled"
+        },
+        {
+          "type": "text",
+          "title": "Active",
+          "name": "active"
+        },
+        {
+          "type": "text",
+          "title": "Degraded",
+          "name": "degraded"
+        },
+        {
+          "type": "text",
+          "title": "Supply",
+          "name": "supply"
+        },
+        {"type": "text", "title": "Heat load (weighted circuits)", "name": "heat_load"},
+        {
+          "type": "text",
+          "title": "Legacy demand, %",
+          "name": "relative"
+        },
+        {
+          "type": "text",
+          "title": "Turbo",
+          "name": "turbo"
+        },
+        {
+          "type": "text",
+          "title": "Quality",
+          "name": "quality"
+        }
+      ]
+    }
+  ]
+}

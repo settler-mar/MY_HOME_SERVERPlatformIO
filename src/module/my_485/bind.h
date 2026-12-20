@@ -101,7 +101,7 @@ void MY_485_Model::handleBindResponse(const String& response, uint8_t response_a
       // Выходим из Waiting сразу — иначе очередь команд (калибровка) не
       // обрабатывается: pollNextDevice в mode==1 не вызывается.
       mode = 0;
-      pending_address = 0;
+      clearPendingRequest();
       command_queue_head = command_queue_tail = command_queue_count = 0;
       save();
       publishCurtainDiscovery(dev);

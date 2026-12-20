@@ -357,8 +357,8 @@ private:
   void setWiFiPower(int signalStrength)
   {
     int32_t powerLevel = map(signalStrength, -35, -100, 82, 15);
-    powerLevel = max(powerLevel, 15);
-    powerLevel = min(powerLevel, 82);
+    powerLevel = max(powerLevel, (int32_t)15);
+    powerLevel = min(powerLevel, (int32_t)82);
     set_wifi_power(powerLevel);
     to_debug(2, "WiFi power level set to:", powerLevel);
   }
@@ -383,7 +383,10 @@ private:
     to_debug(2, "DNS:", IpAddress2String(WiFi.dnsIP()));
     to_debug(2, "Netmask:", IpAddress2String(WiFi.subnetMask()));
     to_debug(2, "Hostname:", WiFi.getHostname());
+    // ESP32 Core 3 removed WiFi.getAutoConnect(); ESP8266 still has it.
+#ifdef ARDUINO_ARCH_ESP8266
     to_debug(2, "AutoConnect:", WiFi.getAutoConnect() ? "true" : "false");
+#endif
     to_debug(2, "AutoReconnect:", WiFi.getAutoReconnect() ? "true" : "false");
     to_debug(2, "Channel:", WiFi.channel());
 

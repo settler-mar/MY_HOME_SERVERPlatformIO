@@ -19,6 +19,7 @@ class SPA {
     this.wrapper = false;
     this.nav = false;
     this.nav_url_last = false;
+    this.page_request = 0;
     this.custom_function = {};
     this.fn = {};
     this.base_url = '/';
@@ -88,6 +89,7 @@ class SPA {
   }
 
   show(pageName, param) {
+    const request = ++this.page_request;
     ws.unsubscribe()
     this.all_section = document.querySelectorAll('section');
     this.all_section.forEach(function (el) {
@@ -143,6 +145,7 @@ class SPA {
     }
 
     getPost('pages/' + pageName + '.json', '', function (data) {
+      if (request !== this.page_request) return;
       data = JSON.parse(data)
       if (data.title) {
         var this_page_title = this_page.querySelectorAll('h2 .text')[0]
@@ -163,6 +166,7 @@ class SPA {
 
       if (data['sub-menu']) {
         getPost(data['sub-menu'], '', function (json) {
+          if (request !== this.page_request) return;
           json = JSON.parse(json)
           render_sub.bind(this)(this_page, json)
         }.bind(this), 'GET')
@@ -179,6 +183,7 @@ class SPA {
         let url = data.url;
         if (param && param != undefined) url += '?' + param;
         getPost(url, '', function (json) {
+          if (request !== this.page_request) return;
           addContent(this_content, render_blk.bind(this)(pageName, data, JSON.parse(json), url))
         }.bind(this),
           'GET')
