@@ -1165,6 +1165,12 @@ void loopProcessing()
 {
   if (!start_s)
     return;
+#ifdef SYSTEM_STATUS
+  SystemLoopTimer timer(processing_us);
+#ifdef SYSTEM_CPU_STATS
+  sampleSystemCpu();
+#endif
+#endif
 
   t_sec = millis() / (1000 / T_PERIOD);
   local_pub_reset();
@@ -1202,6 +1208,9 @@ void loopProcessing()
 
 void loopMain()
 {
+#ifdef SYSTEM_STATUS
+  SystemLoopTimer timer(main_us);
+#endif
   if (start_s and last_sec2 != t_sec)
   {
     last_sec2 = t_sec;

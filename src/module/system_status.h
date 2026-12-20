@@ -2,9 +2,10 @@
 #define SYSTEM_STATUS_H
 
 #include <ArduinoJson.h>
+#include "system_metrics.h"
+#ifdef ESP32
 #include <esp_system.h>
 #include <esp_chip_info.h>
-#ifdef ESP32
 #include <esp_efuse.h>
 #endif
 
@@ -57,17 +58,47 @@ public:
 #endif
     reply["uptime"] = String(millis() / 1000UL) + " s";
     reply["heap"] = String(ESP.getFreeHeap());
-    reply["reset_reason"] = String((int)esp_reset_reason());
+    addDuration(reply, "loop_processing_us", processing_us);
+    addDuration(reply, "loop_main_us", main_us);
 #ifdef ESP32
+    reply["reset_reason"] = String((int)esp_reset_reason());
     reply["chip_temperature"] = String(chip_temperature, 1);
     reply["chip_model"] = chip_model;
     reply["chip_revision"] = chip_revision;
     reply["chip_cores"] = chip_cores;
     reply["efuse_mac"] = efuse_mac;
     reply["brownout_reset"] = esp_reset_reason() == ESP_RST_BROWNOUT ? "yes" : "no";
+    const uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+    reply["internal_heap_total"] = heap_caps_get_total_size(caps);
+    reply["internal_heap_free"] = heap_caps_get_free_size(caps);
+    reply["internal_heap_min"] = heap_caps_get_minimum_free_size(caps);
+    reply["internal_heap_largest"] = heap_caps_get_largest_free_block(caps);
+    if (ESP.getPsramSize()) {
+      reply["psram_total"] = ESP.getPsramSize();
+      reply["psram_free"] = ESP.getFreePsram();
+      reply["psram_min"] = ESP.getMinFreePsram();
+      reply["psram_largest"] = ESP.getMaxAllocPsram();
+    }
+    JsonArray cpu = reply.createNestedArray("cpu_percent");
+    for (int core = 0; core < portNUM_PROCESSORS; core++) {
+#ifdef SYSTEM_CPU_STATS
+      if (system_cpu[core].percent >= 0) {
+        cpu.add(system_cpu[core].percent);
+        continue;
+      }
+#endif
+      cpu.add(nullptr);
+    }
+#else
+    reply["reset_reason"] = ESP.getResetReason();
 #endif
     String out;
-    serializeJson(reply, out);
+    const size_t length = measureJson(reply);
+    if (!reply.capacity() || reply.overflowed() || !out.reserve(length + 1) ||
+        serializeJson(reply, out) != length) {
+      server.send(503, "application/json", "{\"error\":\"low_memory\"}");
+      return true;
+    }
     server.send(200, "application/json", out);
     return true;
   }
@@ -91,7 +122,11 @@ public:
 #endif
     add(values, "uptime", "Uptime", String(millis() / 1000UL));
     add(values, "heap", "Free heap", String(ESP.getFreeHeap()));
+#ifdef ESP32
     add(values, "last_reset", "Last reset", String((int)esp_reset_reason()));
+#else
+    add(values, "last_reset", "Last reset", ESP.getResetReason());
+#endif
     add(values, "online", "Online", networkManager_connected ? "1" : "0");
     add(values, "config_ok", "Config ok", "1");
     add(values, "status", "Status", networkManager_connected ? "online" : "offline");
@@ -106,6 +141,12 @@ public:
   }
 
 private:
+  void addDuration(JsonDocument &reply, const char *key, const uint32_t &duration) {
+    const uint32_t value = __atomic_load_n(&duration, __ATOMIC_RELAXED);
+    if (value != UINT32_MAX)
+      reply[key] = value;
+  }
+
   void add(JsonArray &values, const String &code, const String &title,
            const String &value) {
     JsonObject item = values.createNestedObject();
