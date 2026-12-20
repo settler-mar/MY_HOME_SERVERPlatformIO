@@ -13,10 +13,27 @@ module.exports = {
     clean: true,
   },
   devServer: {
-    bonjour: true,
-    // contentBase: path.join(__dirname, 'public'),
+    host: '127.0.0.1',
+    headers: {
+      'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'self'; base-uri 'none'",
+    },
     static: {
       directory: path.join(__dirname, 'public'),
+      serveIndex: false,
+    },
+    setupMiddlewares(middlewares) {
+      // Only the model may supply network settings. Never serve the original files.
+      middlewares.unshift((req, res, next) => {
+        let pathname;
+        try {
+          pathname = path.posix.resolve('/', decodeURIComponent(req.path));
+        } catch {
+          return res.sendStatus(400);
+        }
+        if (pathname === '/config' || pathname === '/wifi.json') return res.sendStatus(404);
+        next();
+      });
+      return middlewares;
     },
     compress: true,
     port: 8080,

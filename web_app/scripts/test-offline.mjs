@@ -1,0 +1,97 @@
+// Run with Node 18+ from web_app. No server or device is required.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { setTimeout as wait } from 'node:timers/promises';
+import config from '../webpack.config.js';
+
+const server = config.devServer;
+assert.equal(server.host, '127.0.0.1');
+const guard = server.setupMiddlewares([])[0];
+for (const [path, expected] of Object.entries({
+  '/config': 404, '//config': 404, '/%63onfig': 404, '/wifi.json': 404,
+  '/a/..%2Fwifi.json': 404, '/%fg': 400, '/pages/config.json': 200, '/values': 200
+})) {
+  let status;
+  guard({ path }, { sendStatus: code => status = code }, () => status = 200);
+  assert.equal(status, expected, path);
+}
+
+const source = readFileSync(new URL('../src/dev/device.js', import.meta.url));
+const device = await import('data:text/javascript;base64,' + source.toString('base64'));
+globalThis.location = new URL('http://127.0.0.1:8080/');
+globalThis.WebSocket = { CONNECTING: 0, OPEN: 1, CLOSED: 3 };
+const storage = new Map();
+globalThis.sessionStorage = {
+  getItem: key => storage.get(key) ?? null,
+  setItem: (key, value) => storage.set(key, value),
+  removeItem: key => storage.delete(key)
+};
+const requests = [];
+globalThis.fetch = async (url, options) => {
+  requests.push(url);
+  const target = new URL(url);
+  assert.equal(target.origin, location.origin);
+  assert.equal(options.redirect, 'error');
+  assert.ok(['/values', '/rewriter-0'].includes(target.pathname));
+  return new Response(readFileSync(new URL('../public' + target.pathname, import.meta.url)));
+};
+
+async function read(url, body = '', expected = 200) {
+  let status, response;
+  await device.request(url, body, text => {
+    status = 200;
+    response = JSON.parse(text);
+  }, code => { status = code; });
+  assert.equal(status, expected, url);
+  return response;
+}
+
+for (const url of ['//external.invalid/values', 'https://external.invalid/', 'http://127.0.0.1:81/']) {
+  await read(url, '', 403);
+}
+assert.equal(requests.length, 0);
+assert.equal((await read('/status')).cpu_percent[0], 0);
+const relay = async () => Number((await read('/values')).find(item => item.code === 'demo.relay').val);
+assert.equal(await relay(), 0);
+const socket = device.openSocket();
+await wait(5);
+assert.ok(device.connected());
+const echo = [];
+socket.onmessage = event => echo.push(event.data);
+socket.send('demo.relay#1');
+await wait(5);
+assert.deepEqual(echo, ['demo.relay#1']);
+assert.equal(await relay(), 1);
+
+const rules = await read('rewriter-0');
+const form = new URLSearchParams({ id: rules.id });
+for (const key of ['mode', 'mode_type', 'mode_param']) {
+  for (const value of rules[key]) form.append(key + '[]', value);
+}
+assert.deepEqual(await read('/rewriter-0', 'mode[]=ignored'), rules);
+form.set('mode[]', 'ldemo.relay');
+form.set('mode_type[]', '1');
+form.set('mode_param[]', '{}');
+const saved = await read(location.origin + '/rewriter-0', form.toString());
+assert.deepEqual(saved.mode, ['ldemo.relay']);
+assert.deepEqual((await read('/rewriter-0')).mode, ['ldemo.relay']);
+device.setScenario('low');
+await read('/status', '', 503);
+await read('/values', '', 503);
+await read('/rewriter-0', 'id=rewriter-0', 503);
+assert.equal((await read('/info')).http_low_memory, true);
+device.setScenario('offline');
+assert.ok(!device.connected());
+assert.throws(() => socket.send('demo.relay#0'));
+await read('/values', '', 0);
+await read('/rewriter-0', form.toString(), 0);
+device.setScenario('normal');
+device.openSocket();
+await wait(5);
+assert.ok(device.connected());
+assert.equal(await relay(), 1);
+assert.deepEqual((await read('/rewriter-0')).mode, ['ldemo.relay']);
+device.reset();
+assert.equal(await relay(), 0);
+assert.deepEqual(await read('/rewriter-0'), rules);
+console.log('Offline HTTP, WebSocket, storage, recovery and reset passed');

@@ -10,6 +10,14 @@ const RETRY_BACKOFF_MS = 400;
 
 export function getPost(url, data, callback, type, errCb) {
   const body = typeof data === 'string' ? data : arrayToQueryString(data);
+  if (process.env.NODE_ENV === 'development') {
+    // Legacy forms clear their loading state only in the response callback.
+    const onError = errCb || (body ? status => {
+      const reason = status ? 'HTTP ' + status : 'нет связи';
+      callback(JSON.stringify({ msg: 'Изменения не сохранены — ' + reason }));
+    } : undefined);
+    return require('./dev/device').request(url, body, callback, onError);
+  }
   let normalized = url;
   if (normalized[0] === '/') normalized = normalized.substring(1);
   if (normalized.indexOf('http') !== 0) normalized = '/' + normalized;

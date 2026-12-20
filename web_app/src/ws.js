@@ -32,7 +32,9 @@ class WS {
       if (this.ws.terminate) ws.terminate()
       console.log('kill ws')
     }
-    this.ws = new WebSocket('ws://' + location.hostname + ':81');
+    this.ws = process.env.NODE_ENV === 'development'
+      ? require('./dev/device').openSocket()
+      : new WebSocket('ws://' + location.hostname + ':81');
     //this.timer=setInterval(ws_start,2000);
 
     this.ws.onopen = function () {
