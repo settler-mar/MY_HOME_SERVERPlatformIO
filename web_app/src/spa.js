@@ -75,7 +75,8 @@ class SPA {
         return html
       }
 
-      document.querySelectorAll(this.nav)[0].innerHTML = generate_menu_level(data)
+      document.querySelectorAll(this.nav)[0].innerHTML = generate_menu_level(data) +
+        '<li><a href="#signals">Сигналы</a></li>'
       return;
     }
 
@@ -142,6 +143,21 @@ class SPA {
         parent.appendChild(content)
         return;
       }
+    }
+
+    if (pageName === 'signals') {
+      this_page.querySelector('h2 .text').textContent = 'Сигналы';
+      this_page.classList.add('show');
+      this_content.textContent = 'Загрузка…';
+      const current = () => request === this.page_request;
+      import(/* webpackChunkName: "signals" */ './randers/signals.js')
+        .then(module => {
+          if (current()) return module.renderSignals(this_content, current);
+        })
+        .catch(() => {
+          if (current()) this_content.textContent = 'Не удалось открыть каталог сигналов.';
+        });
+      return;
     }
 
     getPost('pages/' + pageName + '.json', '', function (data) {

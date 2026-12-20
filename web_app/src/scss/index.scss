@@ -2293,3 +2293,52 @@ td.json {
     }
   }
 }
+
+#signals.show .content, #signals.show h2 { transition: none; }
+
+#signals .catalog {
+  font: 14px/1.45 sans-serif;
+  color: #263e53;
+  overflow-wrap: anywhere;
+
+  .tools, article {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 12px;
+  }
+  input, select, button {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 7px 10px;
+    width: auto;
+    height: auto;
+    font: inherit;
+    border: 1px solid #abbac7;
+    border-radius: 4px;
+    background: white;
+    color: inherit;
+  }
+  input { flex: 1 1 230px; min-width: 0; }
+  button { cursor: pointer; background: #0c4788; color: white; }
+  p { margin: 10px 0; }
+  article {
+    padding: 12px;
+    background: white;
+    margin: 6px 0;
+    border-left: 3px solid #4574a8;
+  }
+  b { color: #124b87; font: bold 15px monospace; }
+  small, article > div { width: 100%; }
+  small { color: #526477; font-size: 13px; }
+  em { color: #994000; }
+  article button {
+    display: inline;
+    max-width: 100%;
+    padding: 4px 10px 4px 0;
+    color: #075698;
+    text-decoration: underline;
+    background: none;
+    border: 0;
+  }
+}
