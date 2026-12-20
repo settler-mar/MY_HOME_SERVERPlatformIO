@@ -76,7 +76,8 @@ class SPA {
       }
 
       document.querySelectorAll(this.nav)[0].innerHTML = generate_menu_level(data) +
-        '<li><a href="#signals">Сигналы</a></li>'
+        '<li><a href="#signals">Сигналы</a></li>' +
+        '<li><a href="#diagrams">Схемы ReSender</a></li>'
       return;
     }
 
@@ -145,17 +146,18 @@ class SPA {
       }
     }
 
-    if (pageName === 'signals') {
-      this_page.querySelector('h2 .text').textContent = 'Сигналы';
+    if (pageName === 'signals' || pageName === 'diagrams') {
+      const diagrams = pageName === 'diagrams';
+      this_page.querySelector('h2 .text').textContent = diagrams ? 'Схемы ReSender' : 'Сигналы';
       this_page.classList.add('show');
       this_content.textContent = 'Загрузка…';
       const current = () => request === this.page_request;
       import(/* webpackChunkName: "signals" */ './randers/signals.js')
         .then(module => {
-          if (current()) return module.renderSignals(this_content, current);
+          if (current()) return module.renderSignals(this_content, current, diagrams);
         })
         .catch(() => {
-          if (current()) this_content.textContent = 'Не удалось открыть каталог сигналов.';
+          if (current()) this_content.textContent = 'Не удалось загрузить страницу.';
         });
       return;
     }

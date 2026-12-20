@@ -34,6 +34,14 @@ const dom = new JSDOM(read('public/index.html'), {
           block.mode_param[1] = '{';
           responseText = JSON.stringify(block);
         }
+        if (failure === 'large' && path === '/rewriter-0') {
+          const mode = Array.from({ length: 1000 }, (_, i) => 'linput' + i);
+          mode[0] = 'l<img src=x>';
+          responseText = JSON.stringify({
+            id: 'rewriter-0', mode, mode_type: mode.map((_, i) => i === 1 ? 999 : 1),
+            mode_param: mode.map((value, i) => ({ addr_out: i === 2 ? value : 'lshared' }))
+          });
+        }
         window.setTimeout(() => {
           Object.assign(this, { readyState: 4, status, responseText });
           this.onreadystatechange();
@@ -92,9 +100,47 @@ async function run() {
   find('#menu a[href="#signals"]').click();
   await until(() => find('#signals article'));
   assert.equal(all('#signals .catalog').length, 1);
+  find('#menu a[href="#diagrams"]').click();
+  const cards = () => all('#diagrams article');
+  await until(() => cards().length === 5);
+  assert.match(cards()[0].textContent, /lanalog-34/);
+  assert.match(cards()[4].textContent, /lcounter_out_clean/);
+  all('#diagrams article button').find(el => el.textContent.startsWith('lrewriter-0-11:id=0') &&
+    el.firstChild.textContent === 'lrewriter-0-11:id=0').click();
+  assert.equal(cards().length, 4);
+  const refresh = find('#diagrams .tools button');
+  refresh.click();
+  await until(() => !refresh.disabled);
+  assert.equal(cards().length, 4);
+  const query = find('#diagrams input');
+  query.value = '';
+  query.dispatchEvent(new window.Event('input'));
+  failure = 'broken rule';
+  refresh.click();
+  await until(() => cards().length === 4);
+  assert.match(cards()[1].textContent, /id=2/);
+  failure = 'large';
+  refresh.click();
+  await until(() => cards().length === 20);
+  assert.equal(find('#diagrams img'), null);
+  find('#diagrams .results .tools button').click();
+  assert.match(cards()[0].textContent, /id=20/);
+  find('#diagrams .results .tools button').click();
+  assert.match(cards()[0].textContent, /id=0/);
+  const filter = find('#diagrams select');
+  for (const [value, match] of [['unknown', /Неизвестный блок/], ['feedback', /Обратная связь/]]) {
+    filter.value = value;
+    filter.dispatchEvent(new window.Event('change'));
+    assert.equal(cards().length, 1);
+    assert.match(cards()[0].textContent, match);
+  }
+  failure = '/values';
+  refresh.click();
+  await until(() => find('#diagrams p').textContent.includes('503'));
+  assert.equal(cards().length, 0);
   assert.deepEqual(writes, []);
   assert.ok(requests.every(path => ['/nav.json', '/base_types', '/status', '/values', '/rewriter-0',
     '/pages/ha_discovery.json', '/nav_config.json', '/ha_discovery'].includes(path)));
-  console.log('Catalog and HA Discovery passed:', requests.length, 'GET, no writes');
+  console.log('Catalog, diagrams and HA Discovery passed:', requests.length, 'GET, no writes');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => window.close());

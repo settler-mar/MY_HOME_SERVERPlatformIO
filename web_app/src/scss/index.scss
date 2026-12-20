@@ -2294,9 +2294,10 @@ td.json {
   }
 }
 
+#diagrams.show .content, #diagrams.show h2,
 #signals.show .content, #signals.show h2 { transition: none; }
 
-#signals .catalog {
+#diagrams .catalog, #signals .catalog {
   font: 14px/1.45 sans-serif;
   color: #263e53;
   overflow-wrap: anywhere;
@@ -2340,5 +2341,62 @@ td.json {
     text-decoration: underline;
     background: none;
     border: 0;
+  }
+}
+
+#diagrams .catalog article.diagram {
+  display: block;
+  border-radius: 5px;
+  margin: 14px 0;
+
+  .diagram-title {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 5px 14px;
+    color: #124b87;
+    font-weight: bold;
+    font-size: 16px;
+  }
+  .diagram-title small { width: auto; font: 13px monospace; }
+  .flow {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr 1fr;
+    gap: 30px;
+    margin-top: 10px;
+    align-items: center;
+  }
+  .ports, .process {
+    padding: 10px;
+    min-width: 0;
+    border-radius: 5px;
+    background: #edf4fc;
+  }
+  .ports:last-child { background: #e5f5ef; }
+  strong, button, small { display: block; }
+  button { font: 14px monospace; text-align: left; white-space: normal; }
+  .process {
+    position: relative;
+    background: #f4f5f8;
+    font-variant-numeric: tabular-nums;
+    div + strong { margin-top: 8px; }
+    &::before, &::after {
+      content: '→';
+      position: absolute;
+      top: calc(50% - 16px);
+      color: #4574a8;
+      font: 24px/32px sans-serif;
+      text-align: center;
+      width: 30px;
+    }
+    &::before { left: -30px; }
+    &::after { right: -30px; }
+  }
+  footer { margin-top: 10px; color: #994000; }
+  @media (max-width: 760px) {
+    .flow { grid-template-columns: 100%; }
+    .process::before, .process::after { content: '↓'; left: calc(50% - 15px); }
+    .process::before { top: -31px; }
+    .process::after { top: 100%; }
   }
 }

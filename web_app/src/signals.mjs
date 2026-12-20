@@ -24,7 +24,8 @@ function markCycles(nodes) {
   }
 }
 
-function deviceSignals(profile) {
+export function buildCatalog(profile) {
+  const routes = [];
   const nodes = new Map();
   function signal(address) {
     if (typeof address !== 'string' || !address.trim() || /^[lmne]$/.test(address.trim())) return;
@@ -95,6 +96,17 @@ function deviceSignals(profile) {
       if (type === 12) inputs.push([params.temp_addr, 'temp_addr (данные)']);
       if (type === 10) inputs.push([params.input2, 'input2 (данные)']);
 
+      const route = { id, type, params, address, inputs: new Set(), outputs: new Set(), edges: [] };
+      routes.push(route);
+      function connect(sources, destination, field = '') {
+        if (signal(destination)) route.outputs.add(destination);
+        for (const [from, name, internal] of sources) {
+          link(from, destination, id + ' · ' + name + field);
+          if (!internal && nodes.has(from)) route.inputs.add(from);
+          if (nodes.has(from) && nodes.has(destination)) route.edges.push([from, destination]);
+        }
+      }
+
       function localOutput(suffix, sources = inputs) {
         const node = signal(local + suffix);
         node.unknown = false;
@@ -102,12 +114,11 @@ function deviceSignals(profile) {
         node.instance = id;
         if (suffix.startsWith('.ch_')) node.channel = suffix.slice(4);
         if (!suffix && params.unit) node.unit = params.unit;
-        for (const [from, name] of sources) link(from, node.address, id + ' · ' + name);
+        connect(sources, node.address);
       }
 
       function output(destination, field, sources = inputs) {
-        for (const [from, name] of sources)
-          link(from, destination, id + ' · ' + name + ' → ' + field);
+        connect(sources, destination, ' → ' + field);
       }
 
       // ReSenderMod::send can also publish each result under the rule's own address.
@@ -118,19 +129,19 @@ function deviceSignals(profile) {
         if (Number(params.mehod)) {
           localOutput('.val');
           output(params.addr_out, 'addr_out');
-          published.push([local + '.val', 'publish_value']);
+          published.push([local + '.val', 'publish_value', true]);
         }
         let channel = 0;
         list('values').forEach((value, j) => {
           const out = list('values_out')[j];
           if (!out) return;
-          const sources = [[local + '.st', 'статус']];
+          const sources = [[local + '.st', 'статус', true]];
           const method = Number(list('values_method')[j]);
           if (method === 1 || method === 2) sources.push([value, 'values[' + j + '] (данные)']);
           const suffix = '.ch_' + channel++;
           localOutput(suffix, sources);
           output(out, 'values_out[' + j + ']', sources);
-          published.push([local + suffix, 'publish_value']);
+          published.push([local + suffix, 'publish_value', true]);
         });
         if (publish) localOutput('', published);
       } else if (type === 10) {
@@ -155,9 +166,9 @@ function deviceSignals(profile) {
     });
   }
   markCycles(nodes);
-  return [...nodes.values()];
+  return { nodes: [...nodes.values()], routes };
 }
 
 export function buildSignals(profiles) {
-  return profiles.flatMap(deviceSignals);
+  return profiles.flatMap(profile => buildCatalog(profile).nodes);
 }

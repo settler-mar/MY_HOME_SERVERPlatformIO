@@ -1,5 +1,6 @@
 import { getPost } from '../ajax.js'
-import { buildSignals } from '../signals.mjs'
+import { buildCatalog } from '../signals.mjs'
+import { renderDiagrams } from './diagrams.js'
 
 function read(path) {
   return new Promise((resolve, reject) => {
@@ -18,7 +19,7 @@ function ruleIds(items, ids) {
   }
 }
 
-export async function renderSignals(parent, current) {
+export async function renderSignals(parent, current, diagrams = false) {
   parent.innerHTML = `
     <div class="catalog">
       <div class="tools">
@@ -41,6 +42,16 @@ export async function renderSignals(parent, current) {
   const refresh = parent.querySelector('button');
   const status = parent.querySelector('p');
   const results = parent.querySelector('.results');
+  if (diagrams) {
+    search.setAttribute('aria-label', 'Поиск правила');
+    search.placeholder = 'Правило или адрес';
+    filter.setAttribute('aria-label', 'Фильтр правил');
+    filter.innerHTML = `
+      <option value="">Все правила</option>
+      <option value="feedback">С обратной связью</option>
+      <option value="unknown">Неизвестные блоки</option>`;
+    parent.querySelector('small').textContent = 'Только просмотр. Выберите адрес для поиска связанных правил. Обратная связь показывает возможный цикл по конфигурации.';
+  }
   let nodes = [];
   let summary;
 
@@ -107,6 +118,10 @@ export async function renderSignals(parent, current) {
 
   async function load() {
     refresh.disabled = true;
+    if (diagrams) {
+      search.oninput = () => { delete search.dataset.address; };
+      filter.onchange = null;
+    }
     summary = '';
     results.replaceChildren();
     status.textContent = 'Чтение сигналов…';
@@ -151,11 +166,14 @@ export async function renderSignals(parent, current) {
         } catch (error) { warnings.push(error.message); }
       }
       if (!current()) return;
-      nodes = buildSignals([{ id: location.host, values, receivedAt, rules, mqtt }]);
+      const catalog = buildCatalog({ id: location.host, values, receivedAt, rules, mqtt });
+      nodes = catalog.nodes;
       const state = { disabled: 'отключён', offline: 'нет связи', connected: 'подключён' };
       summary = [location.host, 'Браузер получил значения в ' + new Date(receivedAt).toLocaleTimeString(),
         'MQTT ' + (state[mqtt] || 'без статуса'), 'Блоков ReSender ' + rules.length, ...warnings].join(' · ');
-      display();
+      if (diagrams) {
+        renderDiagrams(results, catalog, search, filter, status, summary);
+      } else display();
     } catch (error) {
       if (current()) status.textContent = 'Ошибка чтения. ' + error.message;
     } finally {
@@ -163,7 +181,7 @@ export async function renderSignals(parent, current) {
     }
   }
 
-  search.oninput = filter.onchange = () => display();
+  if (!diagrams) search.oninput = filter.onchange = () => display();
   refresh.onclick = load;
   await load();
 }
