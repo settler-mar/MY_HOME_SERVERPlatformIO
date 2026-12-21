@@ -1,5 +1,6 @@
 import { layout } from '../layout.mjs'
 import { openSettings } from './settings.js'
+import { observation } from './observation.js'
 
 function add(parent, tag, text = '', className = '') {
   const element = document.createElement(tag);
@@ -16,7 +17,7 @@ function button(parent, label, click) {
   return element;
 }
 
-export function renderCanvas(parent, rules, signals, routes, matches, query, view, renderDiagram) {
+export function renderCanvas(parent, rules, signals, routes, matches, query, view, renderDiagram, chart) {
   const ports = rule => [...rule.inputs, ...rule.outputs];
   const adjacent = new Map();
   const writers = new Map();
@@ -37,6 +38,12 @@ export function renderCanvas(parent, rules, signals, routes, matches, query, vie
   const target = query && !exactRule && (addresses.find(a => a === query) ||
     addresses.find(a => a.toLowerCase() === query) ||
     addresses.find(a => a.toLowerCase().includes(query) || signals.get(a)?.title.toLowerCase().includes(query)));
+  const valid = id => byId.has(id) || (id?.startsWith('s:') && adjacent.has(id.slice(2)));
+  if (!valid(view.selected)) {
+    view.selected = view.wire = null;
+    view.origin = null;
+  }
+  if (!valid(view.origin)) view.origin = null;
   view.selected ??= target ? 's:' + target : !query && first.inputs.length ? 's:' + first.inputs[0] : 'r:' + (exactRule || first).id;
   view.origin ??= view.selected;
   view.limit ??= rules.length > 30 ? 7 : rules.length;
@@ -48,33 +55,54 @@ export function renderCanvas(parent, rules, signals, routes, matches, query, vie
   button(tools, '+', () => zoom(1.25)).ariaLabel = 'Увеличить';
   button(tools, 'Вписать', fit);
   button(tools, 'К выбору', () => chosen ? showWire(chosen) : center(Math.max(view.scale, 0.9)));
+  if (view.edit) button(tools, 'Добавить блок', () => view.edit('add'));
+  const full = panel.closest('.automation-editor') || panel;
   const screen = button(tools, 'На весь экран', () => {
-    if (document.fullscreenElement === panel) document.exitFullscreen();
-    else if (panel.classList.contains('expanded')) toggle();
-    else if (panel.requestFullscreen) panel.requestFullscreen().catch(() => toggle());
+    if (document.fullscreenElement === full) document.exitFullscreen();
+    else if (full.classList.contains('expanded')) toggle();
+    else if (full.requestFullscreen) full.requestFullscreen().catch(() => toggle());
     else toggle();
   });
   function toggle() {
-    if (panel.classList.toggle('expanded')) {
-      if (panel.showPopover) {
-        panel.setAttribute('popover', 'manual');
-        panel.showPopover();
+    if (full.classList.toggle('expanded')) {
+      if (full.showPopover) {
+        full.setAttribute('popover', 'manual');
+        full.showPopover();
       }
-    } else panel.removeAttribute('popover');
+    } else full.removeAttribute('popover');
     resize();
   }
   function resize() {
-    screen.textContent = document.fullscreenElement === panel || panel.classList.contains('expanded') ?
+    screen.textContent = document.fullscreenElement === full || full.classList.contains('expanded') ?
       'Свернуть' : 'На весь экран';
     fit();
   }
-  panel.onfullscreenchange = resize;
+  full.onfullscreenchange = resize;
   const more = button(tools, '', () => {
     view.limit = Math.min(rules.length, view.limit + 20);
     draw();
   });
+  const size = 7;
+  const pages = add(tools, 'select');
+  pages.setAttribute('aria-label', 'Страница схемы');
+  pages.hidden = rules.length <= size;
+  if (!pages.hidden) {
+    pages.add(new Option('Связанные блоки', ''));
+    for (let i = 0; i < rules.length; i += size)
+      pages.add(new Option('Лист ' + (i / size + 1) + ' · ' + (i + 1) + '–' + Math.min(i + size, rules.length), i));
+  }
+  if (pages.hidden || view.page >= rules.length) delete view.page;
+  pages.value = view.page ?? '';
+  pages.onchange = () => {
+    view.page = pages.value === '' ? undefined : Number(pages.value);
+    view.origin = view.selected = 'r:' + rules[view.page ?? 0].id;
+    view.wire = null;
+    view.scale = null;
+    draw();
+  };
   const frame = add(panel, 'div', '', 'viewport');
   const world = add(frame, 'div', '', 'world');
+  const monitor = view.editor || observation(panel, frame, signals, routes, add, button, () => center(Math.max(view.scale, 0.9)));
   const caption = add(panel, 'div', '', 'selection');
   frame.before(caption);
   const label = add(caption, 'strong');
@@ -87,6 +115,11 @@ export function renderCanvas(parent, rules, signals, routes, matches, query, vie
   };
   const source = button(caption, 'К источнику', () => select(chosen.from, true));
   const receiver = button(caption, 'К получателю', () => select(chosen.to, true));
+  const plot = button(caption, 'График', async () => {
+    if (document.fullscreenElement === full) await document.exitFullscreen();
+    if (full.classList.contains('expanded')) toggle();
+    if (plot.isConnected) chart.open(signals.get(view.selected.slice(2)), plot);
+  });
   const details = add(panel, 'div', '', 'properties');
   const properties = button(caption, 'Свойства', () => {
     if (!details.hidden) return close();
@@ -112,6 +145,14 @@ export function renderCanvas(parent, rules, signals, routes, matches, query, vie
     const rule = byId.get(view.selected);
     if (rule && !rule.unknown) openSettings(panel, routes.find(route => route.id === rule.id), view, signals);
   });
+  const edit = button(caption, 'Изменить', () => view.edit('inspect'));
+  edit.title = 'Изменить параметры в черновике схемы';
+  settings.title = 'Открыть обычные настройки правила';
+  const remove = button(caption, 'Удалить блок', () => {
+    if (view.editor) view.editor.remove(view.selected, view.wire);
+    else view.edit('remove');
+  });
+  remove.className = 'remove';
   function close() {
     details.replaceChildren();
     details.hidden = true;
@@ -121,10 +162,16 @@ export function renderCanvas(parent, rules, signals, routes, matches, query, vie
   let graph, chosen, overlay;
   function transform() {
     world.style.transform = 'translate(' + view.x + 'px,' + view.y + 'px) scale(' + view.scale + ')';
+    for (const marker of view.markers || []) {
+      const factor = Math.min(3, Math.max(1, 0.8 / view.scale));
+      marker.setAttribute('viewBox', marker.id.includes('selected') ? '0 0 16 16' : '0 0 13 12');
+      for (const attr of ['markerWidth', 'markerHeight'])
+        marker.setAttribute(attr, (marker.id.includes('selected') ? 16 : 13) * factor);
+    }
     scale.textContent = Math.round(view.scale * 100) + ' %';
   }
   function center(value) {
-    const node = graph.nodes.find(item => item.id === view.selected);
+    const node = graph.nodes.find(item => item.id === view.selected) || graph.nodes[0];
     view.scale = value;
     view.x = frame.clientWidth / 2 - (node.x + node.w / 2) * value;
     view.y = frame.clientHeight / 2 - (node.y + node.h / 2) * value;
@@ -160,18 +207,74 @@ export function renderCanvas(parent, rules, signals, routes, matches, query, vie
   let drag;
   frame.onpointerdown = event => {
     if (!event.isPrimary || event.button) return;
-    drag = { x: event.clientX, y: event.clientY, left: view.x, top: view.y };
+    const output = (view.editor || view.edit) && event.target.closest('.outputs,.signal');
+    const address = output && (output.dataset.port ?? output.dataset.node.slice(2));
+    if (address && /^[lm].+/.test(address)) {
+      drag = { address, x: event.clientX, y: event.clientY };
+      return;
+    }
+    const block = view.editor && event.target.closest('.processor');
+    drag = { block, x: event.clientX, y: event.clientY, left: view.x, top: view.y };
   };
   frame.onpointermove = event => {
     if (!drag || !event.isPrimary || !event.buttons) return;
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
     if (Math.abs(dx) + Math.abs(dy) < 5) return;
     frame.setPointerCapture(event.pointerId);
+    if (drag.address) {
+      if (!drag.line) {
+        drag.line = add(frame, 'div', '', 'drag-wire');
+        const rect = frame.getBoundingClientRect();
+        drag.line.style.left = drag.x - rect.left + 'px';
+        drag.line.style.top = drag.y - rect.top + 'px';
+        frame.classList.add('connecting');
+      }
+      drag.line.style.width = Math.hypot(dx, dy) + 'px';
+      drag.line.style.transform = 'rotate(' + Math.atan2(dy, dx) + 'rad)';
+      drag.pin?.classList.remove('drop-target');
+      drag.pin = dropTarget(event);
+      drag.pin?.classList.add('drop-target');
+      return;
+    }
+    if (drag.block) {
+      drag.block.style.transform = 'translate(' + dx / view.scale + 'px,' + dy / view.scale + 'px)';
+      drag.block.style.opacity = '0.75';
+      drag.block.style.zIndex = 1;
+      return;
+    }
     view.x = drag.left + dx;
     view.y = drag.top + dy;
     transform();
   };
-  frame.onpointerup = frame.onpointercancel = () => { drag = null; };
+  function dropTarget(event) {
+    const pin = document.elementFromPoint(event.clientX, event.clientY)?.closest('.inputs');
+    if (pin && world.contains(pin) && !byId.get(pin.closest('button').dataset.node)?.unknown) return pin;
+  }
+  frame.onpointerup = frame.onpointercancel = frame.onlostpointercapture = event => {
+    const current = drag;
+    drag = null;
+    if (current?.line) {
+      current.line.remove();
+      current.pin?.classList.remove('drop-target');
+      frame.classList.remove('connecting');
+      const pin = event.type === 'pointerup' && dropTarget(event);
+      if (pin) {
+        const target = { id: pin.closest('button').dataset.node, port: pin.dataset.port, field: pin.dataset.field };
+        if (target.port === current.address) return select(target.id);
+        if (view.editor) view.editor.connect(target, current.address);
+        else view.edit('connect', target, current.address);
+      }
+      return;
+    }
+    if (!current?.block || !current.block.style.transform) return;
+    current.block.style.transform = current.block.style.opacity = current.block.style.zIndex = '';
+    if (event.type !== 'pointerup') return;
+    const node = graph.nodes.find(n => n.element === current.block);
+    const y = node.y + node.h / 2 + (event.clientY - current.y) / view.scale;
+    const rows = graph.nodes.filter(n => n.rule && n !== node);
+    const next = rows.find(n => n.y + n.h / 2 > y);
+    view.editor.move(node.rule.id, next?.rule.id, (event.clientX - current.x) / view.scale);
+  };
 
   // Follow each channel independently. Two ports of one rule need not be connected.
   function highlight() {
@@ -234,12 +337,20 @@ export function renderCanvas(parent, rules, signals, routes, matches, query, vie
     chosen = edge;
     view.wire = edge && { from: edge.from, to: edge.to };
     if (!graph.nodes.some(node => node.id === id)) {
+      if (!valid(id)) return select(graph.nodes[0].id);
+      view.page = undefined;
+      pages.value = '';
       view.origin = id;
       return draw();
     }
     const rule = byId.get(id);
     const address = id.slice(2);
-    settings.hidden = !rule || rule.unknown;
+    settings.hidden = !!view.editor || !rule || rule.unknown;
+    edit.hidden = !view.edit || !rule || rule.unknown;
+    remove.hidden = !(view.editor || view.edit) || !rule || rule.unknown;
+    remove.textContent = edge ? 'Удалить связь' : 'Удалить блок';
+    monitor.select(rule, address, edge);
+    plot.hidden = !!rule || !chart?.plottable(signals.get(address));
     source.hidden = receiver.hidden = !edge;
     label.textContent = edge ? wireName(edge) : rule ? rule.title + ' · ' + rule.id :
       [address, signalInfo(address)].filter(Boolean).join(' · ');
@@ -275,7 +386,8 @@ export function renderCanvas(parent, rules, signals, routes, matches, query, vie
     function include(rule) {
       if (nearby.size < view.limit) nearby.add(rule);
     }
-    if (view.limit === rules.length) rules.forEach(include);
+    if (view.page != null) rules.slice(view.page, view.page + size).forEach(rule => nearby.add(rule));
+    else if (view.limit === rules.length) rules.forEach(include);
     else {
       if (selected) include(selected);
       else adjacent.get(view.origin.slice(2)).forEach(include);
@@ -285,9 +397,9 @@ export function renderCanvas(parent, rules, signals, routes, matches, query, vie
       }
       rules.forEach(include);
     }
-    graph = layout([...nearby]);
+    graph = layout(view.editor ? rules.filter(rule => nearby.has(rule)) : [...nearby], view.positions);
     const hidden = total - graph.edges.length;
-    more.hidden = nearby.size === rules.length;
+    more.hidden = view.page != null || nearby.size === rules.length;
     more.textContent = 'Раскрыть · скрыто связей ' + hidden;
     world.replaceChildren();
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -298,6 +410,8 @@ export function renderCanvas(parent, rules, signals, routes, matches, query, vie
     world.appendChild(svg);
     const hits = document.createElementNS(svg.namespaceURI, 'g');
     hits.setAttribute('aria-hidden', 'true');
+    view.markers = svg.querySelectorAll('marker');
+    if (view.editor) for (const marker of view.markers) marker.id += '-edit';
     svg.appendChild(hits);
     graph.edges.forEach((edge, index) => {
       const path = document.createElementNS(svg.namespaceURI, 'path');
@@ -310,7 +424,7 @@ export function renderCanvas(parent, rules, signals, routes, matches, query, vie
       path.dataset.to = edge.to;
       path.setAttribute('role', 'button');
       path.setAttribute('aria-label', wireName(edge));
-      path.setAttribute('marker-end', 'url(#wire-tip)');
+      path.setAttribute('marker-end', view.editor ? 'url(#wire-tip-edit)' : 'url(#wire-tip)');
       if (edge.back) path.classList.add('feedback');
       svg.appendChild(path);
       edge.path = path;
@@ -331,7 +445,7 @@ export function renderCanvas(parent, rules, signals, routes, matches, query, vie
     const layer = document.createElementNS(svg.namespaceURI, 'g');
     overlay = document.createElementNS(svg.namespaceURI, 'path');
     overlay.classList.add('wire-overlay');
-    overlay.setAttribute('marker-end', 'url(#wire-selected)');
+    overlay.setAttribute('marker-end', view.editor ? 'url(#wire-selected-edit)' : 'url(#wire-selected)');
     layer.appendChild(overlay);
     svg.appendChild(layer);
     for (const node of graph.nodes) {
@@ -345,13 +459,22 @@ export function renderCanvas(parent, rules, signals, routes, matches, query, vie
         add(block, 'strong', (rule.feedback.length ? '↶ ' : '') + rule.title);
         add(block, 'small', rule.id);
         for (const side of ['inputs', 'outputs']) {
-          rule[side].forEach((port, i) => {
-            const pin = add(block, 'span', port, side);
+          const free = side === 'inputs' ? rule.emptyInputs || [] : [];
+          const pins = rule[side].concat(free.map(() => ''));
+          if (view.editor && !rule.unknown && !pins.length) pins.push('');
+          pins.forEach((port, i) => {
+            const field = free[i - rule[side].length];
+            const title = { mode: '+ Вход', input2: '+ Вход 2', temp_addr: '+ Температура' }[field];
+            const pin = add(block, 'span', port || title || (side === 'inputs' ? '+ Вход' : '+ Выход'), side);
+            if (field) pin.dataset.field = field;
             pin.style.top = 66 + 28 * i + 'px';
-            pin.title = port;
+            pin.title = side === 'outputs' && /^[lm].+/.test(port) && (view.edit || view.editor) ?
+              port + ' · Перетащите на вход' : port;
+            pin.dataset.port = port;
             pin.onclick = event => {
               event.stopPropagation();
-              select('s:' + port, true);
+              if (view.editor) view.editor.port(rule.id, side, port, field);
+              else select('s:' + port, true);
             };
           });
         }
@@ -371,6 +494,11 @@ export function renderCanvas(parent, rules, signals, routes, matches, query, vie
       transform();
     }
     else center(Math.min(1, (frame.clientWidth || 800) / 320));
+  }
+  if (view.editor) view.focusNode = id => select(id, true);
+  if (view.positions && !view.editor) {
+    const order = new Map(rules.map((rule, i) => [rule.id, view.positions[rule.id]?.row ?? i]));
+    rules = rules.slice().sort((a, b) => order.get(a.id) - order.get(b.id));
   }
   draw(true);
 }

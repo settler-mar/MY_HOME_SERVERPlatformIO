@@ -6,7 +6,7 @@ public:
     name = "average";
   }
   void _dataIn(String val_s);
-  void _setParams(String param);
+  void _loadParams(const String &, JsonDocument &r) override;
   String _getParams();
   bool _isIntParam(String name);
 
@@ -24,10 +24,8 @@ bool RSAverageModel::_isIntParam(String name)
   return name == "depth";
 }
 
-void RSAverageModel::_setParams(String param)
+void RSAverageModel::_loadParams(const String &, JsonDocument &r)
 {
-  DynamicJsonDocument r(256);
-  deserializeJson(r, param);
   loadInt(depth, "depth", r);
   if (depth < 1)
     depth = 1;

@@ -4,7 +4,7 @@ public:
     name = "formula";
   }
   void _dataIn(String val_s);
-  void _setParams(String param);
+  void _loadParams(const String &, JsonDocument &r) override;
   String _getParams();
 
   bool _isIntParam(String name);
@@ -36,9 +36,7 @@ bool RSFormulaModel::_isFloatParam(String name) {
   return false;
 }
 
-void RSFormulaModel::_setParams(String param) {
-  DynamicJsonDocument r(2048);
-  deserializeJson(r, param);
+void RSFormulaModel::_loadParams(const String &, JsonDocument &r) {
   loadInt(mode, "mode", r);
   loadFloat(a, "var_a", r);
   loadFloat(b, "var_b", r);

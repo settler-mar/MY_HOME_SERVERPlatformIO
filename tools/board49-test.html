@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' ws://192.168.1.49:81; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<title>ReSender · Стенд 49</title>
+<style>
+body{max-width:55rem;margin:auto;padding:1rem;font:16px/1.5 system-ui;color:#18304a}
+button{padding:.65rem 1rem;background:#00605c;color:white;border:none;border-radius:.4rem;margin:.15rem;cursor:pointer}
+button:disabled{background:#546776;cursor:wait}
+pre{background:#edf4f9;padding:1rem;white-space:pre-wrap;overflow-wrap:anywhere}
+output{display:block;margin:1rem 0;font-weight:bold}
+</style>
+<h1>ReSender · Стенд 49</h1>
+<p>Только изолированная плата. Прогон начинает с пустой группы, записывает временные правила и возвращает контрольную группу. Не редактируйте правила параллельно. Оставьте вкладку открытой.</p>
+<button id="probe">Связь</button><button id="suite">Прогон</button><button id="arm">Запустить таймеры</button>
+<button id="check">Проверить после перезапуска</button><button id="clear">Очистить тестовую группу</button>
+<output>Ожидание</output><pre id="log"></pre>
+<script src="board49-cases.js"></script>
+<script>
+'use strict';
+const prefix = 'q49v6', base = 'l' + prefix, group = '/rewriter-0', file = '/config/rewriter-0.json';
+const out = document.querySelector('output'), log = document.getElementById('log');
+const pause = ms => new Promise(resolve => setTimeout(resolve,ms));
+const baseline = [['rt',15,{operation:3,interval_ms:120000,low:0,high:1,addr_out:base+'rp'}],
+                  ['rt',15,{operation:1,interval_ms:120000,low:0,high:1,addr_out:base+'rn'}]];
+function assert(ok,reason) { if (!ok) throw Error(reason); }
+function report(text) { log.textContent = (log.textContent + text + '\n').slice(-16000); }
+function equal(a,b) { return JSON.stringify(a) === JSON.stringify(b); }
+async function request(path,body) {
+  const opts = {cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)};
+  if (body) Object.assign(opts,{method:'POST',body});
+  const reply = await fetch(path,opts);
+  assert(reply.ok,path+' HTTP '+reply.status);
+  const text = await reply.text();
+  assert(text.length <= 65536,'Ответ слишком большой');
+  let parsed;
+  try { parsed=JSON.parse(text); } catch { throw Error(path+' не JSON'); }
+  if(path===file) assert(text===JSON.stringify(parsed),'Формат файла изменён');
+  return parsed;
+}
+async function identity(minBlock=12000) {
+  assert(location.origin === 'http://192.168.1.49' && window.top === window.self,'Адрес');
+  const d = await request('/info');
+  assert(d.config_name === 'kc868_a2_curtain_master' && String(d.chip_id)==='9914036' &&
+         d.version==='3.9.5-1' && d.fs_name==='LittleFS' && d.dma_heap_free>24000 &&
+         d.dma_heap_largest>minBlock && Number.isSafeInteger(d.run_time),'Проверьте плату или память');
+  return d.run_time;
+}
+async function stats() {
+  const s = await request('/status',new URLSearchParams());
+  assert(s.mqtt==='disabled' && s.storage?.[9]?.length===7,'MQTT или статистика');
+  report('F01 '+s.storage[9].join(' / '));
+  return s.storage[9];
+}
+function suffix(s) { return typeof s==='string' && /^[a-z0-9]{1,5}$/.test(s); }
+function encode(rules) {
+  return rules.map(([input,type,p])=>{
+    assert(suffix(input) && p.addr_out.startsWith(base) && suffix(p.addr_out.slice(base.length)),'Адрес');
+    const keys=type===15 ? ['operation','interval_ms','low','high','addr_out'] : ['operation','input2','addr_out'];
+    assert([15,16].includes(type) && equal(Object.keys(p).sort(),keys.sort()),'Поля');
+    if(type===16) assert(p.input2.startsWith(base) && suffix(p.input2.slice(base.length)),'Вход B');
+    return {addr:base+input,type,param:JSON.stringify(p)};
+  });
+}
+async function verify(rules,absent=false) {
+  const list = await request('/list?dir=/config');
+  assert(Array.isArray(list) && list.length>0,'Список файлов');
+  const found=list.filter(f=>f.name.includes('rewriter-0'));
+  assert(absent ? !found.length : found.length===1 && found[0].name==='rewriter-0.json','Файлы группы');
+  const actual = await request(group);
+  const raw=encode(rules);
+  assert(actual.id==='rewriter-0' && equal(actual.mode,raw.map(r=>r.addr)) &&
+    equal(actual.mode_type,raw.map(r=>r.type)) && actual.mode_param.length===raw.length,'Группа изменилась');
+  raw.forEach((r,i)=>{
+    const p=JSON.parse(actual.mode_param[i]),expected=rules[i][2];
+    assert(Object.keys(p).length===Object.keys(expected).length &&
+      Object.keys(expected).every(k=>expected[k]===p[k]),'Изменены параметры '+i);
+  });
+  if(!absent) assert(equal(await request(file),raw),'Файл изменён');
+}
+async function write(before,after,absent=false) {
+  await identity();
+  await verify(before,absent);
+  const body=new URLSearchParams({id:'rewriter-0'});
+  for(const r of encode(after)) {
+    body.append('mode[]',r.addr);
+    body.append('mode_type[]',r.type);
+    body.append('mode_param[]',r.param);
+  }
+  const result = await request(group,body);
+  assert(!result.err && equal(result.configs,encode(after)),'Ответ записи');
+  await verify(after);
+}
+async function connected(action,deadline) {
+  const uptime=await identity(30000);
+  const ws=new WebSocket('ws://192.168.1.49:81/');
+  let timer,limit,frames=0;
+  try {
+    await new Promise((resolve,reject)=>{
+      limit=setTimeout(()=>reject(Error('Тайм-аут WS')),8000);
+      ws.onopen=()=>report('WS открыт · '+uptime+' мс');
+      ws.onerror=()=>reject(Error('Ошибка WS'));
+      ws.onclose=e=>reject(Error('Потеря WS '+e.code+' · кадров '+frames));
+      ws.onmessage=e=>{
+        frames++;
+        if(typeof e.data==='string' && /(^|[\r\n])millis#/.test(e.data) && !timer)
+          timer=setTimeout(resolve,650);
+      };
+    });
+    assert(ws.readyState===WebSocket.OPEN && (!deadline || Date.now()<deadline),'Нет связи до срока TON');
+    report('WS готов · кадров '+frames);
+    return await action(ws);
+  } finally {
+    clearTimeout(timer);clearTimeout(limit);ws.close();
+  }
+}
+async function probe() {
+  return connected(async ws=>{
+    await pause(1800);
+    assert(ws.readyState===WebSocket.OPEN,'Обрыв WS');
+    return 'Связь подтверждена';
+  });
+}
+async function exercise(test,ws) {
+  const sent=[],echo=[],received={},events=[];
+  let timer,limit,index=0;
+  const start=performance.now();
+  const elapsed=()=>Math.round(performance.now()-start);
+  try {
+    await new Promise((resolve,reject)=>{
+      limit=setTimeout(()=>reject(Error('Тайм-аут WS')),30000+test.settle);
+      function next() {
+        if(index===test.steps.length){timer=setTimeout(resolve,test.settle);return;}
+        const [ms,key,value]=test.steps[index++];
+        timer=setTimeout(()=>{
+          if(ws.readyState!==WebSocket.OPEN || !suffix(key) || !Number.isFinite(value))
+            return reject(Error('Ошибка ввода'));
+          const m=key+'#'+value;
+          sent.push(m);
+          events.push(elapsed()+'>'+m);
+          if(test.clock && sent.length===1)test.clock.start=Date.now();
+          ws.send(prefix+m);
+          next();
+        },ms);
+      }
+      assert(ws.readyState===WebSocket.OPEN,'Потеря WS');
+      ws.onerror=ws.onclose=e=>reject(Error('Потеря WS '+(e?.code||'')));
+      next();
+      ws.onmessage=e=>{
+        if(typeof e.data!=='string'||!e.data.startsWith(prefix))return;
+        if(events.length>=128 || e.data.length>60)return reject(Error('Лимит WS'));
+        const m=e.data.slice(prefix.length),[key,val]=m.split('#');
+        events.push(elapsed()+'<'+m);
+        if(test.clock && m==="rt#1" && !echo.length)test.clock.echo=Date.now();
+        if(test.steps.some(s=>s[1]===key)) echo.push(m);
+        else if(suffix(key)) (received[key]??=[]).push(Number(val));
+        else reject(Error('Неизвестный кадр'));
+      };
+    });
+  } finally {
+    clearTimeout(timer);clearTimeout(limit);
+    report(events.join(' '));
+  }
+  const ok=equal(sent,echo) && Object.keys(received).every(k=>Object.hasOwn(test.outputs,k)) &&
+    Object.entries(test.outputs).every(([k,expected])=>equal(received[k]||[],expected));
+  report((ok?'OK ':'СБОЙ ')+test.name+' · эхо '+echo.length+'/'+sent.length);
+  return ok;
+}
+async function suite() {
+  const uptime=await identity();
+  await stats();
+  assert(!JSON.stringify(await request('/values')).includes(prefix),'Префикс занят');
+  for(const c of cases49)encode(c.rules);
+  await verify([],true);
+  return connected(async ws=>{
+    await write([],baseline,true);
+    const copy=await request(file);
+    let previous=baseline,passed=0;
+    for(const c of cases49) {
+      out.textContent=c.name;
+      await write(previous,c.rules);
+      previous=c.rules;
+      if(await exercise(c,ws))passed++;
+    }
+    await write(previous,baseline);
+    assert(equal(await request(file),copy),'Не совпадает копия');
+    report('Контрольная группа восстановлена. Файл и рабочие правила совпали.');
+    await stats();
+    assert(await identity()>uptime,'Перезапуск во время прогона');
+    return 'Группы '+passed+' из '+cases49.length;
+  });
+}
+async function timer(after) {
+  const uptime=await identity();
+  await stats();
+  await verify(baseline);
+  const stamp=JSON.parse(sessionStorage.getItem('board49-arm')||'null');
+  report('Время работы '+uptime+' мс');
+  return connected(async ws=>{
+    if(after) {
+      const age=Date.now()-stamp?.start;
+      assert(age>uptime && uptime<stamp.uptime && age<120000,'Проверьте время перезапуска');
+      out.textContent='Наблюдение до истечения прежнего TON';
+      const settle=stamp.echo+123000-Date.now();
+      assert(settle>0 && settle<=153000,'Время эха');
+      assert(await exercise({name:'Нет отложенного выхода за '+settle+' мс',steps:[],
+        settle,outputs:{}},ws),'Старый таймер сработал');
+      assert(await identity()>uptime,'Повторный перезапуск');
+      await verify(baseline);
+    } else assert(!stamp,'Таймер уже запущен');
+    if(after)out.textContent="Проверка нового импульса и TON · 120 с";
+    const clock={uptime};
+    const ok=await exercise({name:'Длинный импульс и TON',steps:[[0,'rt',1],[400,'rt',1]],
+      clock,settle:after?123000:800,outputs:after?{rp:[255,0],rn:[255]}:{rp:[255],rn:[]}},ws);
+    assert(ok,'Проверьте выходы');
+    if(!after)sessionStorage.setItem('board49-arm',JSON.stringify(clock));
+    return after?'После старта группа и повторный запуск подтверждены':'Таймеры запущены на 120 с';
+  },after?stamp?.start+120000:0);
+}
+async function clearTest() {
+  await identity();
+  await stats();
+  const raw=await request(file);
+  const rules=[baseline,...cases49.map(c=>c.rules)].find(r=>equal(encode(r),raw));
+  assert(rules,'Группа не принадлежит стенду');
+  await write(rules,[]);
+  sessionStorage.removeItem('board49-arm');
+  await stats();
+  return 'Группа пуста. Проверьте файл [] перед удалением.';
+}
+for(const [id,action] of Object.entries({probe,suite,arm:()=>timer(false),check:()=>timer(true),clear:clearTest})){
+  document.getElementById(id).onclick=async()=>{
+    const buttons=document.querySelectorAll('button');
+    if([...buttons].some(b=>b.disabled))return;
+    buttons.forEach(b=>b.disabled=true);
+    out.textContent='Проверка';
+    try {out.textContent=await action();}
+    catch(e){out.textContent='Стоп. '+e.message.slice(0,120);}
+    finally {buttons.forEach(b=>b.disabled=false);}
+  };
+}
+</script>
+</html>

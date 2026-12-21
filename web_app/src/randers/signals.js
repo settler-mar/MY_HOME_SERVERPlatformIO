@@ -1,13 +1,17 @@
+import { matchesSignal } from './signal-search.js'
 import { getPost } from '../ajax.js'
 import { buildCatalog } from '../signals.mjs'
 import { renderDiagrams } from './diagrams.js'
+
+import { signalChart } from './signal-chart.js'
+import { plottable } from '../signal-history.mjs'
 
 function read(path) {
   return new Promise((resolve, reject) => {
     getPost(path, '', text => {
       try { resolve(JSON.parse(text)); }
       catch { reject(new Error(path + ' · ошибка JSON')); }
-    }, 'GET', status => reject(new Error(path + ' · ' + (status ? 'HTTP ' + status : 'нет связи'))));
+    }, path === '/status' ? 'POST' : 'GET', status => reject(new Error(path + ' · ' + (status ? 'HTTP ' + status : 'нет связи'))));
   });
 }
 
@@ -19,11 +23,11 @@ function ruleIds(items, ids) {
   }
 }
 
-export async function renderSignals(parent, current, diagrams = false) {
+export function renderSignals(parent, current, diagrams = false) {
   parent.innerHTML = `
     <div class="catalog">
       <div class="tools">
-        <input type="search" aria-label="Поиск сигнала" placeholder="Адрес или название">
+        <input type="search" aria-label="Поиск сигнала" placeholder="Адрес, устройство, тип или название">
         <select aria-label="Фильтр сигналов">
           <option value="">Все сигналы</option>
           <option value="source">Источники</option>
@@ -44,16 +48,17 @@ export async function renderSignals(parent, current, diagrams = false) {
   const results = parent.querySelector('.results');
   if (diagrams) {
     search.setAttribute('aria-label', 'Поиск правила');
-    search.placeholder = 'Правило или адрес';
+    search.placeholder = 'Правило, устройство, тип или адрес';
     filter.setAttribute('aria-label', 'Фильтр правил');
     filter.innerHTML = `
       <option value="">Все правила</option>
       <option value="feedback">С обратной связью</option>
       <option value="unknown">Неизвестные блоки</option>`;
-    parent.querySelector('small').textContent = 'Выберите блок или стрелку. Пунктир показывает возможную обратную связь. Схема показывает настройки, а не выполнение правил.';
+    parent.querySelector('small').textContent = 'Чтобы создать правило, выберите «Схема», затем «Добавить блок». Перетащите сигнал или выход на вход блока. Для удаления выберите блок или стрелку. Пунктир означает возможную обратную связь.';
   }
   let nodes = [];
   let summary;
+  const chart = signalChart(results, () => nodes.filter(plottable));
 
   function add(container, tag, text) {
     const element = document.createElement(tag);
@@ -85,13 +90,14 @@ export async function renderSignals(parent, current, diagrams = false) {
     const query = search.value.trim().toLowerCase();
     const matches = nodes.filter(node => exact ? node.address === exact :
       (!filter.value || node[filter.value]) &&
-      (node.address.toLowerCase().includes(query) || node.title.toLowerCase().includes(query)));
+      matchesSignal(node, query));
     status.textContent = summary + ' · Найдено ' + matches.length + ' из ' + nodes.length;
     results.replaceChildren();
     if (!matches.length) add(results, 'div', 'Нет совпадений');
     for (const node of matches) {
       const card = add(results, 'article', '');
       add(card, 'b', node.address);
+      if (plottable(node)) add(card, 'button', 'График').onclick = event => chart.open(node, event.currentTarget);
       if (node.title) add(card, 'span', node.title);
       if (node.value != null) add(card, 'strong', String(node.value) + ' ' + node.unit);
       const meta = [
@@ -117,6 +123,7 @@ export async function renderSignals(parent, current, diagrams = false) {
   }
 
   async function load(savedView) {
+    chart.close();
     refresh.disabled = true;
     if (diagrams) {
       parent.querySelector('.views')?.remove();
@@ -127,7 +134,7 @@ export async function renderSignals(parent, current, diagrams = false) {
     results.replaceChildren();
     status.textContent = 'Чтение сигналов…';
     const warnings = [];
-    const rules = [];
+    const rules = [], originals = [];
     const ids = new Set();
     try {
       const values = await read('/values');
@@ -150,6 +157,7 @@ export async function renderSignals(parent, current, diagrams = false) {
           const block = await read('/' + id);
           if (block?.id !== id || !Array.isArray(block.mode))
             throw new Error(id + ' · неполные данные');
+          if (diagrams) originals.push(JSON.parse(JSON.stringify(block)));
           block.mode.forEach((address, i) => {
             try {
               const raw = block.mode_param?.[i];
@@ -173,7 +181,8 @@ export async function renderSignals(parent, current, diagrams = false) {
       summary = [location.host, 'Браузер получил значения в ' + new Date(receivedAt).toLocaleTimeString(),
         'MQTT ' + (state[mqtt] || 'без статуса'), 'Блоков ReSender ' + rules.length, ...warnings].join(' · ');
       if (diagrams) {
-        renderDiagrams(results, catalog, search, filter, status, summary, load, savedView);
+        renderDiagrams(results, catalog, search, filter, status, summary, load, savedView, chart,
+          !warnings.length && { id: location.host, values, mqtt, rules: originals });
       } else display();
     } catch (error) {
       if (current()) status.textContent = 'Ошибка чтения. ' + error.message;
@@ -184,5 +193,10 @@ export async function renderSignals(parent, current, diagrams = false) {
 
   if (!diagrams) search.oninput = filter.onchange = () => display();
   refresh.onclick = () => load();
-  await load();
+  load();
+  return () => {
+    const editor = parent.querySelector('.automation-editor');
+    if (editor && !editor.leave()) return false;
+    chart.close();
+  };
 }

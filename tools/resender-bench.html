@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' ws://192.168.1.49:81; base-uri 'none'; form-action 'none'">
+<title>ReSender · Проверка платы 49</title>
+<style>
+body { max-width:45rem; margin:auto; padding:1rem; font:1rem/1.5 system-ui; color:#14283d }
+button { padding:.7rem 1.3rem; background:#005a60; color:white; font:inherit; border:0; border-radius:.4rem }
+button:disabled { background:#546776 }
+pre { background:#eef4fa; padding:1rem; white-space:pre-wrap; overflow-wrap:anywhere }
+</style>
+<h1>ReSender · Плата 49</h1>
+<p>Гистерезис → AND. Импульс 800 мс. Запустите один раз после создания группы. Оставьте вкладку открытой.</p>
+<button id="start">Проверить</button>
+<p role="status" id="result">Ожидание запуска</p>
+<p>Ожидаемые выходы: h#255 y#255 h#0 y#0 z#255 z#0</p>
+<pre id="log" aria-label="Журнал обмена"></pre>
+<script>
+'use strict';
+const start = document.getElementById('start');
+const result = document.getElementById('result');
+const log = document.getElementById('log');
+const prefix = 'qa49e72b';
+const inputs = ['t#21','t#22','t#23','b#1','b#2','t#20','t#19','p#0','p#1'];
+const expected = ['h#255','y#255','h#0','y#0','z#255','z#0'];
+const rules = [
+  {operation:0, low:19, high:22, interval_ms:1000, addr_out:'lqa49e72bh'},
+  {operation:0, input2:'lqa49e72bb', addr_out:'lqa49e72by'},
+  {operation:3, interval_ms:800, low:0, high:1, addr_out:'lqa49e72bz'}
+];
+async function read(path) {
+  const reply = await fetch(path, {cache:'no-store', redirect:'error', signal:AbortSignal.timeout(5000)});
+  if (!reply.ok) throw Error(path + ' HTTP ' + reply.status);
+  const text = await reply.text();
+  if (text.length > 16384) throw Error('Превышен размер ответа');
+  return JSON.parse(text);
+}
+async function checkBoard() {
+  if (location.hostname !== '192.168.1.49' || location.origin !== 'http://192.168.1.49')
+    throw Error('Неверный адрес');
+  const info = await read('/info');
+  if (String(info.chip_id) !== '9914036' || info.config_name !== 'kc868_a2_curtain_master' ||
+      info.version !== '3.9.5-1') throw Error('Плата или версия не совпадает');
+  const group = await read('/rewriter-0');
+  if (group.id !== 'rewriter-0' || JSON.stringify(group.mode) !== '["lqa49e72bt","lqa49e72bh","lqa49e72bp"]' ||
+      JSON.stringify(group.mode_type) !== '[15,16,15]' || !Array.isArray(group.mode_param) ||
+      group.mode_param.length !== 3) throw Error('Группа не совпадает');
+  rules.forEach((rule, index) => {
+    const raw = group.mode_param[index];
+    const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (!data || Object.keys(data).length !== Object.keys(rule).length ||
+        Object.keys(rule).some(key => data[key] !== rule[key])) throw Error('Проверьте правило ' + (index + 1));
+  });
+}
+start.onclick = async () => {
+  if (start.disabled) return;
+  start.disabled = true;
+  result.textContent = 'Сверка платы и группы';
+  let ws, timer, limit, sent = 0, frames = 0;
+  const outputs = [];
+  const times = [];
+  try {
+    await checkBoard();
+    ws = new WebSocket('ws://' + location.hostname + ':81/');
+    await new Promise((resolve, reject) => {
+      limit = setTimeout(() => reject(Error('Истекло время проверки')), 18000);
+      const now = () => Math.round(performance.now());
+      const begin = now();
+      function record(label, message) {
+        const ms = now() - begin;
+        log.textContent += ms + ' мс  ' + label + '  ' + message + '\n';
+        return ms;
+      }
+      function send() {
+        if (ws.readyState !== WebSocket.OPEN) return reject(Error('Нет связи'));
+        const message = prefix + inputs[sent++];
+        ws.send(message);
+        record('Передача', message);
+        timer = sent < inputs.length ? setTimeout(send, 350) : setTimeout(resolve, 1500);
+      }
+      ws.onopen = () => {
+        result.textContent = 'Проверка локальных сигналов';
+        send();
+      };
+      ws.onmessage = event => {
+        if (typeof event.data !== 'string' || !event.data.startsWith(prefix)) return;
+        if (++frames > 40 || event.data.length > 80) return reject(Error('Превышен лимит журнала'));
+        const ms = record('Приём', event.data);
+        const message = event.data.slice(prefix.length);
+        if (/^[tbp]#/.test(message)) return;
+        outputs.push(message);
+        times.push(ms);
+      };
+      ws.onerror = ws.onclose = () => reject(Error('Соединение прервано'));
+    });
+    const on = outputs.indexOf('z#255'), off = outputs.indexOf('z#0');
+    const duration = on >= 0 && off > on ? (times[off] - times[on]) + ' мс' : 'нет данных';
+    const ok = outputs.join(' ') === expected.join(' ') && outputs.length === expected.length;
+    result.textContent = (ok ? 'Порядок выходов совпал' : 'Ошибка выходов') + '. Импульс по приёму: ' + duration;
+  } catch (error) {
+    result.textContent = 'Остановлено. ' + error.message.slice(0, 120);
+  } finally {
+    clearTimeout(timer);
+    clearTimeout(limit);
+    if (ws) ws.close();
+    start.disabled = sent !== 0;
+  }
+};
+</script>
+</html>

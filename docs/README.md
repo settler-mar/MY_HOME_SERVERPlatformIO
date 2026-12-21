@@ -2,6 +2,8 @@
 
 Справочник сгенерирован из исходного кода. Интерактивный редактор: [`index.html`](index.html). Для обновления выполните `python3 dev_tool/gen_docs.py`.
 
+Параметры доступа и сетевые адреса установки исключены. Выбирайте готовую конфигурацию в [списке профилей](../README.md). Редактор показывает макросы заголовка без раскрытия вложенных включений.
+
 ## Модули
 
 ### `src/module/AIR_TH.h`
@@ -31,6 +33,20 @@
 | `ANALOG_MAX` | `4095` |  |
 | `ANALOG_RESOLUTION` | `10` |  |
 | `ANALOG_MAX` | `1023` |  |
+
+### `src/module/boiler_ctrl.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `BOILER_CTRL_MAX_SOURCES` | `4` |  |
+| `FBM_CONFIG_VERSION` | `2` |  |
+| `FBM_CONFIG_PATH` | `"/config/boiler_ctrl.json"` |  |
+| `FBM_CONFIG_TMP` | `"/config/boiler_ctrl.tmp"` |  |
+| `FBM_CONFIG_BAK` | `"/config/boiler_ctrl.bak"` |  |
+| `FBM_STATE_PATH` | `"/config/boiler_ctrl_state.json"` |  |
+| `FBM_STATE_BAK` | `"/config/boiler_ctrl_state.bak"` |  |
+| `FBM_JSON_BUF` | `6144` |  |
+| `FBM_VALUE_PREFIX` | `"boiler_ctrl"` | Keep the module URL/config path stable, but expose a compact value namespace. |
 
 ### `src/module/buttons.h`
 
@@ -63,6 +79,32 @@
 | `ENS160_TEMP_IN_REG` | `uint8_t(0x13)` | /< This 2-byte register allows the host system to write ambient temperature data to ENS160 for compensation. |
 | `ENS160_RH_IN_REG` | `uint8_t(0x15)` | /< This 2-byte register allows the host system to write relative humidity data to ENS160 for compensation. |
 
+### `src/module/floor_heating.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `FLOOR_HEATING_MAX_ZONES` | `12` |  |
+| `FLOOR_HEATING_MAX_REMOTE_NODES` | `12` |  |
+| `FLOOR_HEATING_FLOORS_PER_ZONE` | `3` |  |
+| `FLOOR_HEATING_AIRS_PER_ZONE` | `3` |  |
+| `FLOOR_HEATING_CONFIG_VERSION` | `1` |  |
+| `FLOOR_HEATING_CONFIG_PATH` | `"/config/floor_heating.json"` |  |
+| `FLOOR_HEATING_CONFIG_TMP` | `"/config/floor_heating.tmp"` |  |
+| `FLOOR_HEATING_CONFIG_BAK` | `"/config/floor_heating.bak"` |  |
+| `FLOOR_HEATING_STATE_PATH` | `"/config/floor_heating_state.json"` |  |
+| `FLOOR_HEATING_STATE_BAK` | `"/config/floor_heating_state.bak"` |  |
+| `FLOOR_HEATING_JSON_BUF` | `24576` |  |
+| `FLOOR_HEATING_HTTP_BUF` | `16384` |  |
+| `FH_Q_GOOD_STREAK` | `3` | consecutive valid samples required to recover |
+| `FH_BAD_READ_TOLERANCE` | `3` | bad samples ignored before quality recovery resets |
+| `FH_RATE_MAX_C_PER_S` | `0.5f` | sensors cannot jump faster than this |
+| `FH_FLOOR_TARGET_MIN_C` | `20.0f` |  |
+| `FH_FLOOR_TARGET_STEP_C` | `0.10f` |  |
+| `FH_FLOOR_BALANCE_LIMIT_C` | `1.0f` |  |
+| `FH_FLOOR_AIR_GAIN` | `1.5f` |  |
+| `FH_FLOOR_BALANCE_GAIN` | `0.25f` |  |
+| `FH_MANUAL_MAX_S` | `3600` | hard cap for any service override |
+
 ### `src/module/fpm_control.h`
 
 | Параметр | Значение | Описание |
@@ -84,6 +126,12 @@
 |---|---|---|
 | `HA_DISCOVERY_MODULE_H` | `` |  |
 | `HA_DISCOVERY_MAX_ENTITIES` | `32` |  |
+
+### `src/module/internal_sensors.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `INTERNAL_SENSORS_INTERVAL` | `10` |  |
 
 ### `src/module/JBD_BMS_.h`
 
@@ -207,8 +255,22 @@
 | `KWS306L_unit_over_temperature` | `"C"` |  |
 | `KWS306L_unit_over_electricity` | `"kWh"` |  |
 | `KWS306L_PARAM_CNT` | `(sizeof(KWS306L_data_params) / sizeof(KWS306L_data_params[0]))` |  |
-| `KWS306L_IDX_ALARM_STATUS` | `29U` | Must stay in sync with "Alarm Status" / "Relay Status" rows in KWS306L_data_params[] |
+| `KWS306L_IDX_ACTIVE_POWER_TOTAL` | `6U` | Must stay in sync with "Alarm Status" / "Relay Status" rows in KWS306L_data_params[] |
+| `KWS306L_IDX_FREQUENCY` | `22U` |  |
+| `KWS306L_IDX_ENERGY_TOTAL` | `23U` |  |
+| `KWS306L_IDX_TEMPERATURE` | `27U` |  |
+| `KWS306L_IDX_RUNTIME` | `28U` |  |
+| `KWS306L_IDX_ALARM_STATUS` | `29U` |  |
 | `KWS306L_IDX_RELAY_STATUS` | `30U` |  |
+| `KWS306L_PARAM_MODE_REALTIME` | `1` |  |
+| `KWS306L_PARAM_MODE_LOCAL` | `2` |  |
+| `KWS306L_PARAM_MODE_COMMAND` | `3` |  |
+| `KWS306L_PARAM_MODE_20_CYCLES` | `4` |  |
+| `KWS306L_PARAM_MODE_60_CYCLES` | `5` |  |
+| `KWS306L_SLOW_PARAM_CYCLES` | `1UL` |  |
+| `KWS306L_AUX_PARAM_CYCLES` | `1UL` |  |
+| `KWS306L_IDLE_ENERGY_PERIOD_MS` | `60000UL` |  |
+| `KWS306L_IDLE_POWER_RAW` | `0` |  |
 
 ### `src/module/logs.h`
 
@@ -227,6 +289,76 @@
 | Параметр | Значение | Описание |
 |---|---|---|
 | `MY_485_H` | `` |  |
+| `MY_485_NT18B07_SCAN_LAST_ADDR` | `16` |  |
+| `MY_485_NT18B07_POLL_INTERVAL_MS` | `5000UL` |  |
+| `MY_485_NT18B07_PROBE_INTERVAL_MS` | `30000UL` |  |
+| `MY_485_NT18B07_RESPONSE_TIMEOUT_MS` | `250UL` |  |
+| `MY_485_SENSOR_MQTT_HEARTBEAT_MS` | `300000UL` |  |
+| `MY_485_NT18B07_CHANNEL_COUNT` | `7` |  |
+| `MY_485_NT38D01_PROFILE` | `0` |  |
+| `MY_485_NT38D01_AUTO_BAUD_UPGRADE` | `1` |  |
+| `MY_485_KWS303L_ADDR` | `0` |  |
+| `MY_485_KWS303L_NAME` | `"KWS-303L"` |  |
+
+### `src/module/my_485/bind.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `MY_485_BIND_H` | `` |  |
+
+### `src/module/my_485/curtain.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `MY_485_CURTAIN_H` | `` |  |
+
+### `src/module/my_485/ha_discovery.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `MY_485_HA_DISCOVERY_H` | `` |  |
+
+### `src/module/my_485/http.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `MY_485_HTTP_H` | `` |  |
+
+### `src/module/my_485/nt18b07.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `MY_485_NT18B07_H` | `` |  |
+
+### `src/module/my_485/protocol.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `MY_485_PROTOCOL_H` | `` |  |
+
+### `src/module/my_485/relay.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `MY_485_RELAY_H` | `` |  |
+
+### `src/module/my_home_link.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `MY_HOME_LINK_H` | `` |  |
+| `MY_HOME_LINK_MAX_PEERS` | `12` |  |
+| `MY_HOME_LINK_MAX_CHANNELS` | `24` |  |
+| `MY_HOME_LINK_MAX_DISCOVERED` | `4` |  |
+| `MY_HOME_LINK_PACKET_SIZE` | `64` |  |
+| `MY_HOME_LINK_MQTT_ONLY_CHANNELS` | `1` |  |
+| `MY_HOME_LINK_PORT` | `19777` |  |
+
+### `src/module/opentherm.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `MY_HOME_OPENTHERM_H` | `` |  |
 
 ### `src/module/pca9685_.h`
 
@@ -249,6 +381,25 @@
 | `ReSenderModName` | `\` |  |
 | `ReSenderModConfig` | `\` |  |
 | `CaseReSenderModule` | `\` |  |
+
+### `src/module/reSender/ntc.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `NTC_INVALID_TEMPERATURE` | `19.0f` |  |
+
+### `src/module/system_metrics.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `SYSTEM_METRICS_H` | `` |  |
+| `SYSTEM_CPU_STATS` | `` |  |
+
+### `src/module/system_status.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `SYSTEM_STATUS_H` | `` |  |
 
 ### `src/module/tac11xx.h`
 
@@ -317,7 +468,23 @@
 | `TAC11xx_unit_total_export_reactive_energy` | `"kVARh"` |  |
 | `TAC11xx_unit_total_reactive_energy` | `"kVARh"` |  |
 | `TAC11xx_PARAM_CNT` | `(sizeof(TAC11xx_data_params) / sizeof(TAC11xx_data_params[0]))` |  |
+| `TAC11xx_CURRENT_PARAM` | `1` |  |
+| `TAC11xx_ACTIVE_POWER_PARAM` | `2` |  |
+| `TAC11xx_TOTAL_ACTIVE_ENERGY_PARAM` | `14` |  |
 | `TAC11xx_RELAY_PARAM` | `18` |  |
+| `TAC11xx_POWER_FACTOR_PARAM` | `19` |  |
+| `TAC11xx_TEMPERATURE_PARAM` | `20` |  |
+| `TAC11xx_RUNTIME_PARAM` | `21` |  |
+| `TAC11xx_ALARM_STATUS_PARAM` | `22` |  |
+| `TAC11xx_PARAM_MODE_REALTIME` | `1` |  |
+| `TAC11xx_PARAM_MODE_LOCAL` | `2` |  |
+| `TAC11xx_PARAM_MODE_COMMAND` | `3` |  |
+| `TAC11xx_PARAM_MODE_20_CYCLES` | `4` |  |
+| `TAC11xx_PARAM_MODE_60_CYCLES` | `5` |  |
+| `TAC11xx_SLOW_PARAM_CYCLES` | `1UL` |  |
+| `TAC11xx_AUX_PARAM_CYCLES` | `1UL` |  |
+| `TAC11xx_SMART_IDLE_ENERGY_PERIOD_MS` | `60000UL` |  |
+| `TAC11xx_SMART_IDLE_POWER_RAW` | `0` |  |
 
 ### `src/module/ws2812.h`
 
@@ -340,22 +507,35 @@
 
 | Параметр | Значение | Описание |
 |---|---|---|
+| `NETWORK_ETHERNET_ONLY` | `` |  |
+| `NETWORK_WIFI_ONLY` | `` |  |
+| `ETHERNET_ONLY` | `` | Compatibility alias for existing platform guards. |
+| `NETWORK_PRIORITY_DEFAULT` | `NETWORK_PRIORITY_ETH_ONLY` |  |
+| `NETWORK_PRIORITY_DEFAULT` | `NETWORK_PRIORITY_ETH` | The only supported dual-interface policy: Ethernet primary, WiFi fallback. |
+| `NETWORK_PRIORITY_DEFAULT` | `NETWORK_PRIORITY_WIFI_ONLY` |  |
+| `SYSTEM_SUPERVISOR` | `` |  |
+| `SYSTEM_SUPERVISOR_TIMEOUT_MS` | `45000UL` |  |
 | `VCC` | `3.3` |  |
 | `wifi_ota` | `` | Нет файла |
 | `wifi_update` | `` |  |
 | `WIFI_SCAN_TIMEOUT` | `10000` |  |
 | `WIFI_CONNECT_TIMEOUT` | `5500` |  |
-| `MQTT_SERVER_DEFAULT` | `""` |  |
 | `MQTT_RECONNECT_INTERVAL_MS` | `5000UL` |  |
 | `MQTT_RECONNECT_MAX_INTERVAL_MS` | `60000UL` |  |
+| `MY_HOME_LINK_MAX_PEERS` | `12` |  |
+| `MY_HOME_LINK_MAX_CHANNELS` | `24` |  |
+| `MY_HOME_LINK_MAX_DISCOVERED` | `4` |  |
+| `MY_HOME_LINK_PACKET_SIZE` | `64` |  |
+| `MY_HOME_LINK_MQTT_ONLY_CHANNELS` | `1` |  |
+| `MY_HOME_LINK_MQTT_ONLY_CHANNELS` | `0` |  |
+| `FLOOR_HEATING_BOILER_FEEDBACK_DEFAULT` | `0` |  |
 | `~~WIFI_STATUS_LED~~` | `16` |  *(по умолчанию выключен)* |
-| `~~WIFI_POWER~~` | `45 /* мощность wifi 1 to 82. При большом значении могут быть проблемы с конектом. Если не задать то будет автоматически выставлятся от уровня сигнала*/` | #define WIFI_STATUS_LED 16 *(по умолчанию выключен)* |
-| `~~WEB_REBOOTDIDGI_PINS~~` | `` | #define WIFI_STATUS_LED 16 #define WIFI_POWER 45 /* мощность wifi 1 to 82. При большом значении могут быть проблемы с конектом. Если не задать то будет автоматически выставлятся от уровня сигнала*/ *(по умолчанию выключен)* |
-| `WEB_DEBUG` | `` | #define WIFI_STATUS_LED 16 #define WIFI_POWER 45 /* мощность wifi 1 to 82. При большом значении могут быть проблемы с конектом. Если не задать то будет автоматически выставлятся от уровня сигнала*/ #define WEB_REBOOTDIDGI_PINS |
+| `WEB_DEBUG` | `` |  |
+| `WEB_COREDUMP` | `` |  |
 | `~~Multicast~~` | `` |  *(по умолчанию выключен)* |
 | `~~NetBios~~` | `` | #define Multicast *(по умолчанию выключен)* |
 | `~~NOT_DEVISE_ON_DEBUG~~` | `` | Не грузить перефирию при дебаг режиме *(по умолчанию выключен)* |
-| `SSDP_MODE` | `` | #define Multicast #define NetBios #define NOT_DEVISE_ON_DEBUG // Не грузить перефирию при дебаг режиме |
+| `SSDP_MODE` | `` |  |
 | `~~LLMNR~~` | `` |  *(по умолчанию выключен)* |
 | `HTTP_PORT` | `80` | #define LLMNR |
 | `~~TWO_CORE~~` | `` |  *(по умолчанию выключен)* |
@@ -370,8 +550,6 @@
 | `SoftwareSerial0` | `sserial0` |  |
 | `ARDUHAL_LOG_LEVEL` | `5` |  |
 | `CONFIG_ARDUHAL_LOG_COLORS` | `1` |  |
-| `wifi_ssid` | `"MHOME-AP"` |  |
-| `wifi_password` | `"12345678"` |  |
 | `FILE_EDIT` | `` | + |
 | `~~SDA~~` | `D2` |  *(по умолчанию выключен)* |
 | `~~SCL~~` | `D1` | #define SDA D2 *(по умолчанию выключен)* |
@@ -411,9 +589,15 @@
 | `~~TM1637_NAME~~` | `{"TM1637"}/**/` | 4-digit 7-Segment #define TM1637_PINS {{12,14}} *(по умолчанию выключен)* |
 | `~~ANALOG_PINS~~` | `{ A5, A6, A7}` | Аналоговые входы *(по умолчанию выключен)* |
 | `~~ANALOG_NAME~~` | `{"T","TDS in","TDS out"}/**/` | Аналоговые входы #define ANALOG_PINS  { A5, A6, A7} *(по умолчанию выключен)* |
-| `~~ANALOG_TO_TEMPERATURE_A~~` | `3.822592456` | Аналоговые входы #define ANALOG_PINS  { A5, A6, A7} #define ANALOG_NAME {"T","TDS in","TDS out"}/**/ https://wiki.iarduino.ru/page/TDS-EC-i2c/ https://www.thinksrs.com/downloads/programs/Therm%20Calc/NTCCalibrator/NTCcalculator.htm https://www.electronicwings.com/arduino/thermistor-interfacing-with-arduino-uno https://www.ametherm.com/blog/thermistor/arduino-and-thermistors https://www.circuitbasics.com/arduino-thermistor-temperature-sensor-tutorial/ *(по умолчанию выключен)* |
-| `~~ANALOG_TO_TEMPERATURE_B~~` | `-1.865400299` | Аналоговые входы #define ANALOG_PINS  { A5, A6, A7} #define ANALOG_NAME {"T","TDS in","TDS out"}/**/ https://wiki.iarduino.ru/page/TDS-EC-i2c/ https://www.thinksrs.com/downloads/programs/Therm%20Calc/NTCCalibrator/NTCcalculator.htm https://www.electronicwings.com/arduino/thermistor-interfacing-with-arduino-uno https://www.ametherm.com/blog/thermistor/arduino-and-thermistors https://www.circuitbasics.com/arduino-thermistor-temperature-sensor-tutorial/ #define ANALOG_TO_TEMPERATURE_A 3.822592456 *(по умолчанию выключен)* |
-| `~~ANALOG_TO_TEMPERATURE_C~~` | `-9.693597682` | Аналоговые входы #define ANALOG_PINS  { A5, A6, A7} #define ANALOG_NAME {"T","TDS in","TDS out"}/**/ https://wiki.iarduino.ru/page/TDS-EC-i2c/ https://www.thinksrs.com/downloads/programs/Therm%20Calc/NTCCalibrator/NTCcalculator.htm https://www.electronicwings.com/arduino/thermistor-interfacing-with-arduino-uno https://www.ametherm.com/blog/thermistor/arduino-and-thermistors https://www.circuitbasics.com/arduino-thermistor-temperature-sensor-tutorial/ #define ANALOG_TO_TEMPERATURE_A 3.822592456 #define ANALOG_TO_TEMPERATURE_B -1.865400299 *(по умолчанию выключен)* |
+| `~~INTERNAL_SENSORS~~` | `` | Внутренние датчики и диагностика ESP32. Выберите один или несколько источников данных: *(по умолчанию выключен)* |
+| `~~INTERNAL_SENSORS_TEMPERATURE~~` | `` | Внутренние датчики и диагностика ESP32. Выберите один или несколько источников данных: #define INTERNAL_SENSORS *(по умолчанию выключен)* |
+| `~~INTERNAL_SENSORS_HALL~~` | `` | только классический ESP32 *(по умолчанию выключен)* |
+| `~~INTERNAL_SENSORS_EFUSE~~` | `` | eFuse MAC, ревизия, package и ADC calibration *(по умолчанию выключен)* |
+| `~~INTERNAL_SENSORS_BROWNOUT~~` | `` | признак последнего сброса по просадке питания *(по умолчанию выключен)* |
+| `~~INTERNAL_SENSORS_INTERVAL~~` | `10` | Внутренние датчики и диагностика ESP32. Выберите один или несколько источников данных: #define INTERNAL_SENSORS #define INTERNAL_SENSORS_TEMPERATURE #define INTERNAL_SENSORS_HALL       // только классический ESP32 #define INTERNAL_SENSORS_EFUSE      // eFuse MAC, ревизия, package и ADC calibration #define INTERNAL_SENSORS_BROWNOUT   // признак последнего сброса по просадке питания *(по умолчанию выключен)* |
+| `~~ANALOG_TO_TEMPERATURE_A~~` | `3.822592456` | Внутренние датчики и диагностика ESP32. Выберите один или несколько источников данных: #define INTERNAL_SENSORS #define INTERNAL_SENSORS_TEMPERATURE #define INTERNAL_SENSORS_HALL       // только классический ESP32 #define INTERNAL_SENSORS_EFUSE      // eFuse MAC, ревизия, package и ADC calibration #define INTERNAL_SENSORS_BROWNOUT   // признак последнего сброса по просадке питания #define INTERNAL_SENSORS_INTERVAL 10 https://wiki.iarduino.ru/page/TDS-EC-i2c/ https://www.thinksrs.com/downloads/programs/Therm%20Calc/NTCCalibrator/NTCcalculator.htm https://www.electronicwings.com/arduino/thermistor-interfacing-with-arduino-uno https://www.ametherm.com/blog/thermistor/arduino-and-thermistors https://www.circuitbasics.com/arduino-thermistor-temperature-sensor-tutorial/ *(по умолчанию выключен)* |
+| `~~ANALOG_TO_TEMPERATURE_B~~` | `-1.865400299` | Внутренние датчики и диагностика ESP32. Выберите один или несколько источников данных: #define INTERNAL_SENSORS #define INTERNAL_SENSORS_TEMPERATURE #define INTERNAL_SENSORS_HALL       // только классический ESP32 #define INTERNAL_SENSORS_EFUSE      // eFuse MAC, ревизия, package и ADC calibration #define INTERNAL_SENSORS_BROWNOUT   // признак последнего сброса по просадке питания #define INTERNAL_SENSORS_INTERVAL 10 https://wiki.iarduino.ru/page/TDS-EC-i2c/ https://www.thinksrs.com/downloads/programs/Therm%20Calc/NTCCalibrator/NTCcalculator.htm https://www.electronicwings.com/arduino/thermistor-interfacing-with-arduino-uno https://www.ametherm.com/blog/thermistor/arduino-and-thermistors https://www.circuitbasics.com/arduino-thermistor-temperature-sensor-tutorial/ #define ANALOG_TO_TEMPERATURE_A 3.822592456 *(по умолчанию выключен)* |
+| `~~ANALOG_TO_TEMPERATURE_C~~` | `-9.693597682` | Внутренние датчики и диагностика ESP32. Выберите один или несколько источников данных: #define INTERNAL_SENSORS #define INTERNAL_SENSORS_TEMPERATURE #define INTERNAL_SENSORS_HALL       // только классический ESP32 #define INTERNAL_SENSORS_EFUSE      // eFuse MAC, ревизия, package и ADC calibration #define INTERNAL_SENSORS_BROWNOUT   // признак последнего сброса по просадке питания #define INTERNAL_SENSORS_INTERVAL 10 https://wiki.iarduino.ru/page/TDS-EC-i2c/ https://www.thinksrs.com/downloads/programs/Therm%20Calc/NTCCalibrator/NTCcalculator.htm https://www.electronicwings.com/arduino/thermistor-interfacing-with-arduino-uno https://www.ametherm.com/blog/thermistor/arduino-and-thermistors https://www.circuitbasics.com/arduino-thermistor-temperature-sensor-tutorial/ #define ANALOG_TO_TEMPERATURE_A 3.822592456 #define ANALOG_TO_TEMPERATURE_B -1.865400299 *(по умолчанию выключен)* |
 | `~~ANALOG_TO_TEMPERATURE_R~~` | `10000` | in om *(по умолчанию выключен)* |
 | `~~ANALOG_TO_TEMPERATURE_R_balast~~` | `470` | in om *(по умолчанию выключен)* |
 | `~~DIDGI_PINS~~` | `{0,14}` | Цифровые входы cant use GPIO 6,7,8,11 for esp8266 *(по умолчанию выключен)* |
@@ -499,10 +683,10 @@
 | `~~WS_INDICATOR_PINS~~` | `23` |  *(по умолчанию выключен)* |
 | `~~WS_INDICATOR_LESD~~` | `8` | #define WS_INDICATOR_PINS 23 *(по умолчанию выключен)* |
 | `~~WS_INDICATOR_NAME~~` | `"ws-indicator"` | #define WS_INDICATOR_PINS 23 #define WS_INDICATOR_LESD 8 *(по умолчанию выключен)* |
-| `~~ROLLER_BLINDS_COUNT~~` | `1` | FALLING – прерывание сработает, когда состояние вывода изменится с высокого уровня на низкий. RISING – прерывание сработает, когда состояние вывода изменится с низкого уровня на высокий CHANGE – прерывание будет срабатывать всякий раз, когда меняется состояние вывода false – чтение в ускоренном цикле контроллера(без прерывания с вклююченым анитидребезгом) метод прерывания параметры: pin_moto_dir, pin_moto_on, pin_move_counter, Interrupt_method_counter, end_min_stop, Interrupt_method_end,name * управление роликовыми ролетами *(по умолчанию выключен)* |
-| `~~ROLLER_BLINDS~~` | `{{7,9,0,false,10,false,"roller blinds 1"}}` | FALLING – прерывание сработает, когда состояние вывода изменится с высокого уровня на низкий. RISING – прерывание сработает, когда состояние вывода изменится с низкого уровня на высокий CHANGE – прерывание будет срабатывать всякий раз, когда меняется состояние вывода false – чтение в ускоренном цикле контроллера(без прерывания с вклююченым анитидребезгом) метод прерывания параметры: pin_moto_dir, pin_moto_on, pin_move_counter, Interrupt_method_counter, end_min_stop, Interrupt_method_end,name * управление роликовыми ролетами #define ROLLER_BLINDS_COUNT 1 *(по умолчанию выключен)* |
-| `~~ROLLER_BLINDS~~` | `{{6,8,14,false,11,false,"roller blinds 2"}}` | FALLING – прерывание сработает, когда состояние вывода изменится с высокого уровня на низкий. RISING – прерывание сработает, когда состояние вывода изменится с низкого уровня на высокий CHANGE – прерывание будет срабатывать всякий раз, когда меняется состояние вывода false – чтение в ускоренном цикле контроллера(без прерывания с вклююченым анитидребезгом) метод прерывания параметры: pin_moto_dir, pin_moto_on, pin_move_counter, Interrupt_method_counter, end_min_stop, Interrupt_method_end,name * управление роликовыми ролетами #define ROLLER_BLINDS_COUNT 1 #define ROLLER_BLINDS {{7,9,0,false,10,false,"roller blinds 1"}} *(по умолчанию выключен)* |
-| `~~ROLLER_BLINDS~~` | `{{6,8,14,false,11,false,"roller blinds 2"}}` | FALLING – прерывание сработает, когда состояние вывода изменится с высокого уровня на низкий. RISING – прерывание сработает, когда состояние вывода изменится с низкого уровня на высокий CHANGE – прерывание будет срабатывать всякий раз, когда меняется состояние вывода false – чтение в ускоренном цикле контроллера(без прерывания с вклююченым анитидребезгом) метод прерывания параметры: pin_moto_dir, pin_moto_on, pin_move_counter, Interrupt_method_counter, end_min_stop, Interrupt_method_end,name * управление роликовыми ролетами #define ROLLER_BLINDS_COUNT 1 #define ROLLER_BLINDS {{7,9,0,false,10,false,"roller blinds 1"}} #define ROLLER_BLINDS {{6,8,14,false,11,false,"roller blinds 2"}} *(по умолчанию выключен)* |
+| `~~ROLLER_BLINDS_COUNT~~` | `1` | FALLING – прерывание сработает, когда состояние вывода изменится с высокого уровня на низкий. RISING – прерывание сработает, когда состояние вывода изменится с низкого уровня на высокий CHANGE – прерывание будет срабатывать всякий раз, когда меняется состояние вывода false – чтение в ускоренном цикле контроллера(без прерывания с вклююченым анитидребезгом) метод прерывания Interrupt_method_end,name параметры: pin_moto_dir, pin_moto_on, pin_move_counter, Interrupt_method_counter, end_min_stop, * управление роликовыми ролетами *(по умолчанию выключен)* |
+| `~~ROLLER_BLINDS~~` | `{{7,9,0,false,10,false,"roller blinds 1"}}` | FALLING – прерывание сработает, когда состояние вывода изменится с высокого уровня на низкий. RISING – прерывание сработает, когда состояние вывода изменится с низкого уровня на высокий CHANGE – прерывание будет срабатывать всякий раз, когда меняется состояние вывода false – чтение в ускоренном цикле контроллера(без прерывания с вклююченым анитидребезгом) метод прерывания Interrupt_method_end,name параметры: pin_moto_dir, pin_moto_on, pin_move_counter, Interrupt_method_counter, end_min_stop, * управление роликовыми ролетами #define ROLLER_BLINDS_COUNT 1 *(по умолчанию выключен)* |
+| `~~ROLLER_BLINDS~~` | `{{6,8,14,false,11,false,"roller blinds 2"}}` | FALLING – прерывание сработает, когда состояние вывода изменится с высокого уровня на низкий. RISING – прерывание сработает, когда состояние вывода изменится с низкого уровня на высокий CHANGE – прерывание будет срабатывать всякий раз, когда меняется состояние вывода false – чтение в ускоренном цикле контроллера(без прерывания с вклююченым анитидребезгом) метод прерывания Interrupt_method_end,name параметры: pin_moto_dir, pin_moto_on, pin_move_counter, Interrupt_method_counter, end_min_stop, * управление роликовыми ролетами #define ROLLER_BLINDS_COUNT 1 #define ROLLER_BLINDS {{7,9,0,false,10,false,"roller blinds 1"}} *(по умолчанию выключен)* |
+| `~~ROLLER_BLINDS~~` | `{{6,8,14,false,11,false,"roller blinds 2"}}` | FALLING – прерывание сработает, когда состояние вывода изменится с высокого уровня на низкий. RISING – прерывание сработает, когда состояние вывода изменится с низкого уровня на высокий CHANGE – прерывание будет срабатывать всякий раз, когда меняется состояние вывода false – чтение в ускоренном цикле контроллера(без прерывания с вклююченым анитидребезгом) метод прерывания Interrupt_method_end,name параметры: pin_moto_dir, pin_moto_on, pin_move_counter, Interrupt_method_counter, end_min_stop, * управление роликовыми ролетами #define ROLLER_BLINDS_COUNT 1 #define ROLLER_BLINDS {{7,9,0,false,10,false,"roller blinds 1"}} #define ROLLER_BLINDS {{6,8,14,false,11,false,"roller blinds 2"}} *(по умолчанию выключен)* |
 | `~~MOTOR_STEP_TYPE~~` | `STEPPER2WIRE` |  *(по умолчанию выключен)* |
 | `~~MOTOR_STEP~~` | `{{GStepper<MOTOR_STEP_TYPE>(100,10,12,13),"Motor1"}}` | #define MOTOR_STEP_TYPE STEPPER2WIRE *(по умолчанию выключен)* |
 | `TIME_C` | `0` | 2 |
@@ -532,6 +716,24 @@
 
 ## Профили устройств
 
+### `src/configs/boards/hkl_ea8_io.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `HKL_EA8_IO_H` | `` |  |
+| `I2C_SDA_PIN` | `4` | HKL-EA8 hardware profile. Logical channel assignments remain runtime-configurable. |
+| `I2C_SCL_PIN` | `5` |  |
+| `MY_485_RX_PIN` | `14` |  |
+| `MY_485_TX_PIN` | `13` |  |
+| `GPIO_EXP` | `\` | PCF8574 outputs are active-low; inputs are reported active-low by the board. |
+| `DIDGI_PINS` | `{12}` | The active buzzer is controlled by a dedicated direct GPIO channel. |
+| `DIDGI_NAME` | `"HKL-EA8 buzzer"` |  |
+| `DIDGI_URL` | `"buzzer"` |  |
+| `DIDGI_CONFIG_ADDR` | `0xEA` |  |
+| `DIDGI_DEFAULT_ROLE` | `0x00` |  |
+| `DIDGI_DEFAULT_INVERT` | `0x00` |  |
+| `DIDGI_DEFAULT_MODE` | `0x00` |  |
+
 ### `src/configs/box_fingerprint.h`
 
 | Параметр | Значение | Описание |
@@ -543,33 +745,6 @@
 | `GPIO_EXP` | `{{0x27,TYPE_MCP23017,"MCP23017"}}` |  |
 | `FPM_CONTROL` | `"FPM"` |  |
 | `FPM_CONTROL_SERIAL` | `Serial2` |  |
-
-### `src/configs/changer.h`
-
-| Параметр | Значение | Описание |
-|---|---|---|
-| `CONFIG_FILE` | `"changer"` |  |
-| `WEB_REBOOT` | `` |  |
-| `UN_drebizg` | `4` |  |
-| `TIME_C` | `0` |  |
-| `CRONE_NAME` | `"CRONE"` | Планировщик |
-| `LOGS` | `"LOGS"` | модуль для логирования локальных переменных |
-| `MAX_LOGS_TASK` | `50` |  |
-| `~~GPIO_EXP~~` | `{{0x27,TYPE_MCP23017,"MCP23017"}}` |  *(по умолчанию выключен)* |
-| `~~INA3221_COUNT~~` | `1` | Датчик тока/напряжения INA3221 (0x40) *(по умолчанию выключен)* |
-| `~~INA3221_ADDR~~` | `{0}` | Датчик тока/напряжения INA3221 (0x40) #define INA3221_COUNT 1 *(по умолчанию выключен)* |
-| `~~INA3221_NAME~~` | `"INA3221"` | Датчик тока/напряжения INA3221 (0x40) #define INA3221_COUNT 1 #define INA3221_ADDR {0} *(по умолчанию выключен)* |
-| `JBD_BMS_NAME` | `"LiFePo4"` |  |
-| `JBD_BMS` | `Serial2` |  |
-| `TAC11xx_SERIAL` | `Serial2` | Счетчик электроэнергии TAC11xx/21xx |
-| `TAC11xx_MAX_CNT` | `3` |  |
-| `CRONE_NAME` | `"CRONE"` | Планировщик |
-| `SERVO_PINS` | `{13}` | servo |
-| `ADS1115_ADDR` | `{0}` | Модуль АЦП - не раотает |
-| `~~ADS1115_NAME~~` | `{"ADS1115*"}/**/` |  *(по умолчанию выключен)* |
-| `ADS1115_MODE` | `{1}` | #define ADS1115_NAME {"ADS1115*"}/**/ |
-| `DIDGI_PINS` | `{5, 18}` |  |
-| `RESENDER` | `{"Resender"}` | Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия + логика |
 
 ### `src/configs/didgi_big_clock.h`
 
@@ -604,78 +779,183 @@
 | `~~ONE_WIRE_NAME~~` | `{"ONE WIRE"}/**/` | #define ONE_WIRE_PORT { D4 } *(по умолчанию выключен)* |
 | `~~MODES_NAME~~` | `{"MODES"}` | постраничная настройка параметров *(по умолчанию выключен)* |
 
+### `src/configs/dingtian_dt_r002.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `CONFIG_FILE` | `"dingtian_dt_r002"` |  |
+| `NETWORK_ETHERNET_ONLY` | `` | Dingtian DT-R002: ESP32 + JL1101 Ethernet. |
+| `NETWORK_PRIORITY_DEFAULT` | `NETWORK_PRIORITY_ETH_ONLY` |  |
+| `ETH_PHY_TYPE` | `ETH_PHY_JL1101` |  |
+| `ETH_PHY_ADDR` | `1` | Dingtian DT-R002 JL1101 lives at PHY address 1 (Tasmota default) |
+| `ETH_PHY_MDC` | `23` |  |
+| `ETH_PHY_MDIO` | `18` |  |
+| `ETH_PHY_POWER` | `0` |  |
+| `ETH_CLK_MODE` | `ETH_CLOCK_GPIO17_OUT` |  |
+| `ETH_STATUS_LED` | `32` |  |
+| `ETH_STATUS_LED_INVERTED` | `` |  |
+| `MQTT_CLIENT` | `` |  |
+| `MQTT_BUFFER_SIZE` | `1024` |  |
+| `HA_DISCOVERY` | `` |  |
+| `DIDGI_NAME` | `"dt_r002_io"` | Relays 1/2 drive the two motor directions; inputs are the two local switches. |
+| `DIDGI_PINS` | `{16, 2, 36, 39}` |  |
+| `DIDGI_DEFAULT_ROLE` | `0b1100` |  |
+| `DIDGI_DEFAULT_MODE` | `0` |  |
+| `DIDGI_DEFAULT_INVERT` | `0` |  |
+| `TAC11xx_DISABLED_FOR_BRINGUP` | `` | KWS-303L on the onboard half-duplex RS-485 interface. NOTE: Serial2 is remapped onto GPIO1/3 which are also the USB-service UART0 pins. Enabling TAC11xx therefore kills the USB serial console; keep it off during bring-up and re-enable once Ethernet is confirmed working. |
+| `RS485_SHARED_BUS` | `` |  |
+| `TAC11xx_SERIAL` | `Serial2` |  |
+| `TAC11xx_MAX_CNT` | `1` |  |
+| `TAC11xx_BAUDRATE` | `9600` |  |
+| `TAC11xx_RX_PIN` | `3` |  |
+| `TAC11xx_TX_PIN` | `1` |  |
+| `TAC11xx_DE_PIN` | `33` |  |
+| `TAC11xx_DEFAULT_ADDRS` | `{1}` |  |
+| `TAC11xx_DEFAULT_TYPES` | `{TAC11XX_DEVICE_KWS303L}` |  |
+| `TAC11xx_DEFAULT_PARAM_MASKS` | `{278543UL}` |  |
+| `TAC11xx_DEFAULT_OUT_ADDR` | `"mmy_home/panel/power/kws303l"` |  |
+
 ### `src/configs/hkl_ea8.h`
 
 | Параметр | Значение | Описание |
 |---|---|---|
 | `CONFIG_FILE` | `"hkl_ea8"` |  |
+
+### `src/configs/hkl_ea8_base.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `HKL_EA8_BASE_H` | `` |  |
+| `NETWORK_ETHERNET_ONLY` | `` | Ethernet-only production profile. SSDP, WebSocket and the browser file manager stay enabled. |
+| `NETWORK_PRIORITY_DEFAULT` | `NETWORK_PRIORITY_ETH_ONLY` |  |
 | `ETH_PHY_TYPE` | `ETH_PHY_LAN8720` | Ethernet configuration - LAN8720 PHY |
 | `ETH_PHY_ADDR` | `0` |  |
 | `ETH_PHY_MDC` | `23` |  |
 | `ETH_PHY_MDIO` | `18` |  |
 | `ETH_PHY_POWER` | `-1` |  |
 | `ETH_CLK_MODE` | `ETH_CLOCK_GPIO17_OUT` |  |
-| `ETH_DEFAULT_IP` | `192, 168, 1, 222` | Default static IP (empty for DHCP) |
-| `ETH_DEFAULT_GATEWAY` | `192, 168, 1, 1` | Default gateway |
-| `ETH_DEFAULT_SUBNET` | `255, 255, 255, 0` | Default subnet mask |
-| `ETH_DEFAULT_DNS` | `192, 168, 1, 1` | Default DNS server |
-| `MY_485` | `"MY_485"` |  |
+| `MY_485` | `` |  |
 | `MY_485_SERIAL` | `Serial2` |  |
 | `MY_485_BAUDRATE` | `9600` |  |
+| `MY_485_NT18B07` | `` |  |
+| `MY_485_NT18B07_CHANNEL_COUNT` | `7` |  |
+| `MY_485_NT18B07_SCAN_LAST_ADDR` | `16` |  |
+| `MY_485_NT38D01_PROFILE` | `0` | NT38D01 profile: 0 = 4800 baud, 1 = 9600 baud. |
+| `MY_HOME_LINK` | `` | Direct MY_HOME node-to-node link. Runtime role, peers and channels are stored in LittleFS. |
+| `DISABLE_MQTT` | `` | MQTT and MQTT-based Home Assistant discovery are disabled for this profile. |
+| `SYSTEM_SUPERVISOR` | `` |  |
+| `SYSTEM_SUPERVISOR_TIMEOUT_MS` | `45000UL` |  |
+| `FLOOR_HEATING` | `` | Floor heating controller. Zones, valves, sensors and runtime links live in LittleFS. |
+| `FLOOR_HEATING_BOILER_FEEDBACK_DEFAULT` | `0` | Set to 1 in a device config when an independent boiler-ready feedback path is available. The runtime web setting can temporarily override this. |
+| `SYSTEM_STATUS` | `` |  |
+| `INTERNAL_SENSORS` | `` | Chip diagnostics shown in the main values page. |
+| `INTERNAL_SENSORS_TEMPERATURE` | `` |  |
+| `INTERNAL_SENSORS_EFUSE` | `` |  |
+| `INTERNAL_SENSORS_BROWNOUT` | `` |  |
+| `INTERNAL_SENSORS_INTERVAL` | `10` |  |
+
+### `src/configs/hkl_ea8_master.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `HKL_EA8_MASTER_H` | `` |  |
+| `CONFIG_FILE` | `"hkl_ea8_master"` |  |
+| `BOILER_CTRL` | `` |  |
+| `BOILER_CTRL_SMALL_DEMAND_LOAD` | `1.0f` |  |
+| `BOILER_CTRL_SMALL_DEMAND_DELAY_S` | `180` |  |
+| `OPENTHERM` | `` | Dedicated OpenTherm transport on the exposed HMI/1-Wire header. |
+| `OPENTHERM_IN_PIN` | `15` |  |
+| `OPENTHERM_OUT_PIN` | `16` |  |
+| `OPENTHERM_POLL_IDS` | `3, 5, 6, 15, 17, 25, 26, 33, 35, 48, 49, 56, 57, 115, 125` |  |
+
+### `src/configs/hkl_ea8_slave.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `HKL_EA8_SLAVE_H` | `` |  |
+| `CONFIG_FILE` | `"hkl_ea8_slave"` |  |
+| `LOOP_CORE0_STACK_BYTES` | `(18 * 1024)` |  |
+| `LOOP_CORE1_STACK_BYTES` | `(14 * 1024)` |  |
+| `HEAP_FAILURE_DIAGNOSTICS` | `` |  |
+| `WEB_VALUES_STATIC_BUFFER` | `` |  |
 
 ### `src/configs/industrial_panel_eth01.h`
 
 | Параметр | Значение | Описание |
 |---|---|---|
 | `CONFIG_FILE` | `"industrial_panel_eth01"` |  |
-| `ETH_PHY_TYPE` | `ETH_PHY_LAN8720` | Wireless-Tag WT32-ETH01 / LAN8720 RMII. Ethernet only, DHCP by default. |
+| `NETWORK_ETHERNET_ONLY` | `` | Wireless-Tag WT32-ETH01 / LAN8720 RMII. Ethernet only, DHCP by default. |
+| `ETH_PHY_TYPE` | `ETH_PHY_LAN8720` |  |
 | `ETH_PHY_ADDR` | `1` |  |
 | `ETH_PHY_MDC` | `23` |  |
 | `ETH_PHY_MDIO` | `18` |  |
 | `ETH_PHY_POWER` | `16` |  |
-| `ETH_CLK_MODE` | `ETH_CLOCK_GPIO0_IN` |  |
+| `ETH_PHY_ENABLE_PIN` | `16` |  |
+| `ETH_CLK_MODE` | `ETH_CLOCK_GPIO17_OUT` |  |
+| `ETH_BEGIN_POWER` | `-1` |  |
+| `ETH_BEGIN_CLK_MODE` | `ETH_CLOCK_GPIO17_OUT` |  |
 | `NETWORK_PRIORITY_DEFAULT` | `NETWORK_PRIORITY_ETH_ONLY` |  |
-| `DISABLE_WIFI_UPDATE` | `` |  |
-| `MQTT_CLIENT` | `` |  |
-| `MQTT_BUFFER_SIZE` | `1024` |  |
-| `HA_DISCOVERY` | `` |  |
-| `HA_DISCOVERY_MAX_ENTITIES` | `64` |  |
+| `~~ETH_PHY_PROBE~~` | `` | Diagnostic one-shot: toggles GPIO16 visibly and samples GPIO0 for RMII REF_CLK activity before ETH.begin(). Enable while chasing a dead PHY. 2026-11-13 probe on this board: GPIO0 ones=993/1000, 8 transitions -> no 50 MHz REF_CLK; LAN8720 or its 25 MHz crystal is dead, needs rework. *(по умолчанию выключен)* |
+| `WEB_VALUES_PAGE_CAPACITY` | `4096` |  |
 | `RS485_SHARED_BUS` | `` | Shared automatic-direction RS485 bus. |
 | `TAC11xx_SERIAL` | `Serial2` |  |
-| `TAC11xx_MAX_CNT` | `5` |  |
+| `TAC11xx_MAX_CNT` | `15` |  |
 | `TAC11xx_BAUDRATE` | `9600` |  |
-| `TAC11xx_RX_PIN` | `17` |  |
+| `TAC11xx_RX_PIN` | `5` |  |
 | `TAC11xx_TX_PIN` | `4` |  |
 | `TAC11xx_READ_PERIOD` | `100` |  |
-| `TAC11xx_DEFAULT_ADDRS` | `{001, 002, 003, 004, 005}` |  |
-| `TAC11xx_DEFAULT_TYPES` | `{TAC11XX_DEVICE_TAC, TAC11XX_DEVICE_TAC, TAC11XX_DEVICE_TAC, TAC11XX_DEVICE_KWS303L, TAC11XX_DEVICE_KWS303L}` |  |
-| `TAC11xx_DEFAULT_PARAM_MASKS` | `{39UL, 5UL, 5UL, 278535UL, 278535UL}` |  |
+| `TAC11xx_SMART_KWS_SCAN` | `` |  |
+| `TAC11xx_SMART_TAC_SCAN` | `` |  |
+| `TAC11xx_REQUIRE_TOTAL_ACTIVE_ENERGY` | `` |  |
+| `TAC11xx_SMART_IDLE_ENERGY_PERIOD_MS` | `60000UL` |  |
+| `TAC11xx_SMART_IDLE_POWER_RAW` | `0` |  |
+| `TAC11xx_SHARED_PARAM_MASK` | `((1UL << 0) \| (1UL << 5) \| (1UL << 20))` |  |
+| `TAC11xx_DEFAULT_SHARED_GROUPS` | `{1, 1, 1, 0}` |  |
+| `TAC11xx_SLOW_PARAM_MASK` | `((1UL << 0) \| (1UL << 5))` |  |
+| `TAC11xx_SLOW_PARAM_CYCLES` | `20UL` |  |
+| `TAC11xx_AUX_PARAM_MASK` | `((1UL << 20) \| (1UL << 21) \| (1UL << 22))` |  |
+| `TAC11xx_AUX_PARAM_CYCLES` | `60UL` |  |
+| `TAC11xx_DEFAULT_ADDRS` | `{001, 002, 003, 000}` |  |
+| `TAC11xx_DEFAULT_TYPES` | `{TAC11XX_DEVICE_TAC, TAC11XX_DEVICE_TAC, TAC11XX_DEVICE_TAC, TAC11XX_DEVICE_TAC}` |  |
+| `TAC11xx_DEFAULT_PARAM_MASKS` | `{16399UL, 16399UL, 16389UL, 16384UL}` | Bits: 0=V, 1=I, 2=P_active, 3=P_reactive, 14=Total_active_energy, 18=Relay. Addr 001 — generator output. Addr 002 — inverter output. Both TAC (no relay). Relay bit (18) is effective only when the address is configured as KWS-303L. |
 | `TAC11xx_DEFAULT_OUT_ADDR` | `"mmy_home/panel/power/meters"` |  |
 | `KWS306L_SERIAL` | `Serial2` |  |
 | `KWS306L_MAX_CNT` | `1` |  |
 | `KWS306L_BAUDRATE` | `9600` |  |
-| `KWS306L_RX_PIN` | `17` |  |
+| `KWS306L_RX_PIN` | `5` |  |
 | `KWS306L_TX_PIN` | `4` |  |
 | `KWS306L_READ_PERIOD` | `100` |  |
-| `KWS306L_DEFAULT_ADDRS` | `{99}` |  |
-| `KWS306L_DEFAULT_PARAM_MASKS` | `{896ULL}` |  |
+| `~~KWS306L_SMART_SCAN~~` | `` | disabled: skipped reads leave HA entities "unknown" when load is 0 *(по умолчанию выключен)* |
+| `KWS306L_REQUIRE_TOTAL_ACTIVE_ENERGY` | `` | #define KWS306L_SMART_SCAN  // disabled: skipped reads leave HA entities "unknown" when load is 0 |
+| `KWS306L_IDLE_ENERGY_PERIOD_MS` | `60000UL` |  |
+| `KWS306L_IDLE_POWER_RAW` | `0` |  |
+| `KWS306L_SLOW_PARAM_MASK` | `((1ULL << 0) \| (1ULL << 1) \| (1ULL << 2) \| (1ULL << 22))` |  |
+| `KWS306L_SLOW_PARAM_CYCLES` | `20UL` |  |
+| `KWS306L_AUX_PARAM_MASK` | `((1ULL << 27) \| (1ULL << 28) \| (1ULL << 29))` |  |
+| `KWS306L_AUX_PARAM_CYCLES` | `60UL` |  |
+| `KWS306L_DEFAULT_ADDRS` | `{004}` |  |
+| `KWS306L_DEFAULT_PARAM_MASKS` | `{1199587327ULL}` | Bits per KWS306L_data_params[] — per-phase + totals + relay: 0..2  V A/B/C          3..5  I A/B/C 6 P_act_total          7..9  P_act A/B/C 10 P_react_total       11..13 P_react A/B/C 23 E_total             24..26 E A/B/C 30 Relay_status |
 | `KWS306L_DEFAULT_OUT_ADDR` | `"mmy_home/panel/power/kws306l"` |  |
-| `I2C_SDA_PIN` | `33` | ADS1115 and pressure conversion through the existing ReSender formula module. |
+| `I2C_SDA_PIN` | `33` | ADS1115 and pressure conversion through ReSender. |
 | `I2C_SCL_PIN` | `32` |  |
 | `ADS1115_ADDR` | `{0x48}` |  |
 | `ADS1115_NAME` | `{"Pressure 4-20 mA"}` |  |
 | `ADS1115_MODE` | `{1}` |  |
+| `ADS1115_SPIKE_CHANNEL` | `2` |  |
+| `ADS1115_SPIKE_THRESHOLD_MV` | `250` |  |
 | `RESENDER` | `{"Panel recalc"}` |  |
-| `RESENDER_DEFAULT_CONFIG` | `R"json([{"type":6,"addr":"lads1115-48.0","param":{"addr_out":"lpanel.pressure_before","mode":0,"var_a":0,"var_b":0,"var_c":2.5775,"var_d":-1.70115}},{"type":6,"addr":"lads1115-48.1","param":{"addr_out":"lpanel.pressure_after","mode":0,"var_a":0,"var_b":0,"var_c":2.5775,"var_d":-1.70115}},{"type":1,"addr":"lpanel.pressure_before","param":{"addr_out":"mmy_home/panel/pressure/before_filter"}},{"type":1,"addr":"lpanel.pressure_after","param":{"addr_out":"mmy_home/panel/pressure/after_filter"}},{"type":10,"addr":"lpanel.pressure_after","param":{"addr_out":"mmy_home/panel/pressure/delta","input2":"lpanel.pressure_before","mode":0,"mode_v1":1,"mode_v2":0}},{"type":14,"addr":"lpanel.geiger.rate_sample","param":{"addr_out":"mmy_home/panel/geiger/radiation","depth":10,"trim_lo":2,"trim_hi":2}}])json"` |  |
+| `RESENDER_DEFAULT_CONFIG` | `R"json([{"type":3,"addr":"lads1115-48.3","param":{"addr_out":"lpanel.pressure","in_min":0.5,"in_max":4.5,"out_min":0,"out_max":12.2366,"publish_value":1,"unit":"atm"}},{"type":14,"addr":"lpanel.geiger.rate_sample","param":{"addr_out":"lpanel.geiger.radiation","depth":12,"trim_lo":4,"trim_hi":4,"publish_value":1,"unit":"µSv/h"}}])json"` |  |
+| `RESENDER_DEFAULT_EXTRA_RULE` | `R"json({"type":3,"addr":"lads1115-48.2","param":{"addr_out":"lpanel.pressure_ch2","in_min":0.5,"in_max":4.5,"out_min":0,"out_max":6.8046,"publish_value":1,"unit":"atm"}})json"` | AIN2: 100 psi = 6.8046 atm; входные напряжения калибруются в Panel recalc. |
 | `RESENDER_OUTPUTS` | `{ \` | Transport-neutral: {state_topic, name, unit, device_class}. Picked up by the EntityRegistry; HA Discovery (and any future bridge) publishes it. |
 | `COUNTER_PINS` | `{35, 36, 39}` | Pulse inputs from the current schematic: two water meters and Geiger counter. GPIO35/36/39 are input-only; the board provides external input conditioning. |
 | `COUNTER_MODE` | `{FALLING, FALLING, FALLING}` |  |
 | `COUNTER_INPUT_MODE` | `{INPUT, INPUT, INPUT}` |  |
+| `COUNTER_MIN_PULSE_INTERVAL_US` | `{0UL, 0UL, 500UL}` |  |
 | `COUNTER_NAME` | `{"House water input", "Hygienic shower", "Geiger"}` |  |
-| `COUNTER_INTERVAL` | `{10, 10, 10}` |  |
-| `COUNTER_DIVISION` | `{1.0f, 1.0f, 1.0f}` |  |
-| `COUNTER_RATE_DIVISION` | `{1.0f, 1.0f, 175.0f}` |  |
-| `COUNTER_AVERAGE_SAMPLES` | `{1, 1, 1}` | Geiger: emit per-sample rate (no counter-side averaging). A ReSender trim_mean filter picks it up at lpanel.geiger.rate_sample, keeps a window of 10 samples, drops the 2 lowest and 2 highest outliers, and publishes the averaged middle (6 samples ≈ 60 s) to MQTT. |
+| `COUNTER_INTERVAL` | `{10, 10, 5}` |  |
+| `COUNTER_DIVISION` | `{205.83333f, 1.0f, 1.0f}` | House water input: 1235 pulses = 6 L, therefore 205.83333 pulses/L. |
+| `COUNTER_RATE_DIVISION` | `{205.83333f, 1.0f, 175.0f}` |  |
+| `COUNTER_AVERAGE_SAMPLES` | `{1, 1, 1}` | Geiger: emit per-sample rate (no counter-side averaging). A ReSender trim_mean filter picks it up at lpanel.geiger.rate_sample, keeps a window of 12 samples, drops the 4 lowest and 4 highest outliers, and publishes the averaged middle (4 samples over a 60 s window) to MQTT. |
 | `COUNTER_ADDR_COUNTER` | `{"mmy_home/panel/water/in_pulses", "mmy_home/panel/water/hygienic_shower_pulses", "mmy_home/panel/geiger/pulses"}` |  |
 | `COUNTER_ADDR_RECALC` | `{"mmy_home/panel/water/in_total", "mmy_home/panel/water/hygienic_shower_total", "mmy_home/panel/geiger/total_pulses"}` |  |
 | `COUNTER_ADDR_RATE` | `{"mmy_home/panel/water/in_flow", "mmy_home/panel/water/hygienic_shower_flow", "lpanel.geiger.rate_sample"}` | Geiger goes to a local address so the trim_mean ReSender can filter it before it hits MQTT. See RESENDER_DEFAULT_CONFIG above. |
@@ -685,91 +965,63 @@
 | `COUNTER_RATE_RAW_UNIT` | `{"pulses/min", "pulses/min", "CPM"}` |  |
 | `COUNTER_HA_DEVICE_CLASS` | `{"water", "water", ""}` |  |
 
-### `src/configs/kotel.h`
+### `src/configs/kc868_a2_curtain_master.h`
 
 | Параметр | Значение | Описание |
 |---|---|---|
-| `CONFIG_FILE` | `"kotel"` |  |
-| `PID_NAME` | `{"Kotel PID"}` |  |
-| `ONE_WIRE_PORT` | `{ 0 }` |  |
-| `GPIO_EXP` | `{{0x23, TYPE_MCP23017, "MCP23017"}}` |  |
-
-### `src/configs/loft.h`
-
-| Параметр | Значение | Описание |
-|---|---|---|
-| `CONFIG_FILE` | `"loft"` |  |
-| `GPIO_EXP` | `{{0x20,TYPE_MCP23017,"MCP23017"}}` |  |
-| `PCA9685_ADDR` | `{0}` | PWM |
-| `PCA9685_NAME` | `{"PCA9685"}/**/` |  |
-| `RC433_PINS` | `{D7}` |  |
-| `RC433_NAME` | `{"RC433"}/**/` |  |
-| `ONE_WIRE_PORT` | `{ D3 }` |  |
-| `ONE_WIRE_NAME` | `{"1-WIRE"}/**/` |  |
-
-### `src/configs/oled32.h`
-
-| Параметр | Значение | Описание |
-|---|---|---|
-| `CONFIG_FILE` | `"oled32"` |  |
-| `DIDGI_PINS` | `{0,4,5}` |  |
-| `RESENDER` | `{"Resender"}` | Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия |
-| `ENCODER_CNT` | `1` | PinA PinB Name="encoder"; PinA with interapt |
-| `ENCODER_TYPE2` | `` |  |
-| `ENCODER` | `{{18,19,"энкодер"}}` |  |
-| `BME_280` | `{ 0x76 }` | //датчик температуры, влажности, давления. питание 3.3В(платки 6 пинов); питание 5В(платки 4 пинов) |
-| `BME_280_NAME` | `{"BME_280"}/**/` |  |
-| `AIR_TH_MODE` | `0` | HDC1080 влажности и температуры. 3.3v |
-| `AIR_TH_NAME` | `"hdc1080"` |  |
-| `CCS811` | `{0x5a}` | //качества воздуха //eCO2: от 400 до 8 192 частей на миллион. Питание 3.3В |
-| `CCS811_resert` | `{14}` |  |
-| `CCS811_NAME` | `{"CCS811*"}` |  |
-| `MCP4017_INIT` | `` | ЦАП 0x2f http://www.kosmodrom.com.ua/el.php?name=MCP4017T-502E_LT http://www.kosmodrom.com.ua/el.php?name=MCP4018T-103E-LT http://www.kosmodrom.com.ua/el.php?name=MCP4017T-503ELT |
-| `MCP4017_NAME` | `"Resist"` |  |
-| `BH1750_ADDR` | `{0}` | Датчик освещенности x23(addr LOW) x5c(addr HIGH) |
-| `BH1750_NAME` | `{"BH1750"}/**/` |  |
-| `VL53L0X_` | `` | Датчик растояния 0x29 |
-| `VL53L0X_NAME` | `"VL53L0X"` |  |
-| `~~VL53L0X_TimingBudget~~` | `20000` | default = 33000; HIGH_SPEED = 20000; HIGH_ACCURACY = 200000 *(по умолчанию выключен)* |
-| `~~VL53L0X_LONG_RANGE~~` | `` | #define VL53L0X_TimingBudget 20000 // default = 33000; HIGH_SPEED = 20000; HIGH_ACCURACY = 200000 *(по умолчанию выключен)* |
-| `RDM6300_` | `Serial2` | //RFID считыватель |
-| `RDM6300_NAME` | `"RDM6300*"/**/` |  |
-| `WS_COLOR_ORDER` | `GRB` |  |
-| `WS_CHIPSET` | `WS2811` |  |
-| `WS_INDICATOR_PINS` | `23` |  |
-| `WS_INDICATOR_LESD` | `10` |  |
-| `WS_INDICATOR_NAME` | `"ws-indicator"` |  |
-
-### `src/configs/roller.h`
-
-| Параметр | Значение | Описание |
-|---|---|---|
-| `CONFIG_FILE` | `"roller"` |  |
-| `RESENDER` | `{"Resender"}` | Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия |
-| `~~CRONE_NAME~~` | `"CRONE"` | Планировщик *(по умолчанию выключен)* |
-| `~~DIDGI_PINS~~` | `{ 0,9,10,14 }` | cant use GPIO 6,7,8,11 for esp8266 *(по умолчанию выключен)* |
-| `~~SERVO_PINS~~` | `{0}` |  *(по умолчанию выключен)* |
-| `~~SERVO_NAME~~` | `{"D0"}` | #define SERVO_PINS {0} *(по умолчанию выключен)* |
-| `GPIO_EXP` | `{{0x20,TYPE_PCF8574,"PCF8574"}}` |  |
-| `~~BH1750_ADDR~~` | `{0}` | Датчик освещенности *(по умолчанию выключен)* |
-| `~~BH1750_NAME~~` | `{"BH1750*"}/**/` | Датчик освещенности #define BH1750_ADDR {0} *(по умолчанию выключен)* |
-| `ROLLER_BLINDS_COUNT` | `1` | FALLING – прерывание сработает, когда состояние вывода изменится с высокого уровня на низкий. RISING – прерывание сработает, когда состояние вывода изменится с низкого уровня на высокий CHANGE – прерывание будет срабатывать всякий раз, когда меняется состояние вывода false – чтение в ускоренном цикле контроллера(без прерывания с вклююченым анитидребезгом) метод прерывания параметры: pin_moto_dir, pin_moto_on, pin_move_counter, Interrupt_method_counter, end_min_stop, Interrupt_method_end,name * управление роликовыми ролетами |
-| `~~ROLLER_BLINDS~~` | `{{0,false,10,false,"roller blinds 1"}}` |  *(по умолчанию выключен)* |
-| `ROLLER_BLINDS` | `{{14, RISING, 9, RISING, "roller blinds 2"}}` | #define ROLLER_BLINDS {{0,false,10,false,"roller blinds 1"}} |
+| `CONFIG_FILE` | `"kc868_a2_curtain_master"` |  |
+| `NETWORK_ETHERNET_ONLY` | `` | --- Сеть: LAN8720A, Ethernet-only, DHCP ------------------------------------ |
+| `ETH_PHY_TYPE` | `ETH_PHY_LAN8720` |  |
+| `ETH_PHY_ADDR` | `0` |  |
+| `ETH_PHY_MDC` | `23` |  |
+| `ETH_PHY_MDIO` | `18` |  |
+| `ETH_PHY_POWER` | `-1` |  |
+| `ETH_CLK_MODE` | `ETH_CLOCK_GPIO17_OUT` |  |
+| `NETWORK_PRIORITY_DEFAULT` | `NETWORK_PRIORITY_ETH_ONLY` |  |
+| `RESENDER` | `{"ReSender"}` |  |
+| `RESENDER_DEFAULT_CONFIG` | `"[]"` |  |
+| `ENABLE_RESENDER_TRACE` | `` |  |
+| `SYSTEM_STATUS` | `` | --- Общая шина RS-485: шторы MY_485 и счётчик KWS-303 ----------------------- Оба модуля используют один UART и общий арбитраж шины. |
+| `RS485_SHARED_BUS` | `` |  |
+| `MY_485` | `"MY_485"` |  |
+| `MY_485_SERIAL` | `Serial2` |  |
+| `MY_485_BAUDRATE` | `9600` | совпадает с curtain_rs485_driver (8N1) |
+| `MY_485_RX_PIN` | `35` |  |
+| `MY_485_TX_PIN` | `32` |  |
+| `MY_485_NT18B07` | `` |  |
+| `MY_485_NT38D01_PROFILE` | `1` |  |
+| `TAC11xx_SERIAL` | `Serial2` | KWS-303L на адресе 42 обслуживается штатным TAC11xx модулем. |
+| `TAC11xx_MAX_CNT` | `1` |  |
+| `TAC11xx_BAUDRATE` | `9600` |  |
+| `TAC11xx_RX_PIN` | `35` |  |
+| `TAC11xx_TX_PIN` | `32` |  |
+| `TAC11xx_READ_PERIOD` | `30` |  |
+| `TAC11xx_SMART_KWS_SCAN` | `` |  |
+| `TAC11xx_DEFAULT_ADDRS` | `{42}` |  |
+| `TAC11xx_DEFAULT_TYPES` | `{TAC11XX_DEVICE_KWS303L}` |  |
+| `TAC11xx_DEFAULT_PARAM_MASKS` | `{8142887UL}` |  |
+| `TAC11xx_DEFAULT_OUT_ADDR` | `"mmy_home/heating/towel_warmers"` |  |
+| `DIDGI_NAME` | `"io"` | --- Бортовые GPIO: 2 реле + 2 сухих контакта ------------------------------ Единая didgi-модель (TYPE_DIDGI в gpio_exp): первая половина пинов по умолчанию назначается выходами, вторая — входами. Порядок {R1, R2, DI1, DI2} даёт роль 0b0011 — реле как выходы, оптопары как входы. Переназначить режим и инверсию можно потом из web-интерфейса без перепрошивки. |
+| `DIDGI_PINS` | `{15, 2, 36, 39}` |  |
+| `DIDGI_DEFAULT_ROLE` | `0b1100` | Маска ролей: 1 = input, 0 = output. Биты по порядку пинов из DIDGI_PINS. {R1=15, R2=2, DI1=36, DI2=39} → 0b1100 = 12 (реле на выход, оптопары на вход). |
+| `DIDGI_DEFAULT_MODE` | `0` |  |
+| `DIDGI_DEFAULT_INVERT` | `0` |  |
+| `I2C_SDA_PIN` | `4` | --- I2C (разъём на плате) -------------------------------------------------- Пины отличаются от стандартных ESP32 (21/22) — задаём явно, чтобы Wire.begin() в main.cpp стартовал на правильных GPIO. Сам bus «молчит», пока не включены модули конкретных датчиков (BH1750_ADDR, BME_280, CCS811 и т.п.). |
+| `I2C_SCL_PIN` | `16` |  |
 
 ### `src/configs/rs485_gateway_eth01.h`
 
 | Параметр | Значение | Описание |
 |---|---|---|
 | `CONFIG_FILE` | `"rs485_gateway_eth01"` |  |
-| `ETH_PHY_TYPE` | `ETH_PHY_LAN8720` | Wireless-Tag WT32-ETH01 / LAN8720 RMII |
+| `NETWORK_ETHERNET_ONLY` | `` | Wireless-Tag WT32-ETH01 / LAN8720 RMII |
+| `ETH_PHY_TYPE` | `ETH_PHY_LAN8720` |  |
 | `ETH_PHY_ADDR` | `1` |  |
 | `ETH_PHY_MDC` | `23` |  |
 | `ETH_PHY_MDIO` | `18` |  |
 | `ETH_PHY_POWER` | `16` |  |
 | `ETH_CLK_MODE` | `ETH_CLOCK_GPIO0_IN` |  |
 | `NETWORK_PRIORITY_DEFAULT` | `NETWORK_PRIORITY_ETH_ONLY` | Initial gateway mode: Ethernet only, DHCP by default |
-| `DISABLE_WIFI_UPDATE` | `` |  |
 | `MY_485` | `"MY_485"` |  |
 | `MY_485_SERIAL` | `Serial2` |  |
 | `MY_485_BAUDRATE` | `9600` |  |
@@ -778,17 +1030,7 @@
 | `MY_485_DE_PIN` | `33` |  |
 | `MQTT_CLIENT` | `` |  |
 | `MQTT_BUFFER_SIZE` | `1024` |  |
-| `MQTT_SERVER_DEFAULT` | `"192.168.1.199"` |  |
 | `HA_DISCOVERY` | `` |  |
-
-### `src/configs/watch_dog.h`
-
-| Параметр | Значение | Описание |
-|---|---|---|
-| `CONFIG_FILE` | `"watch_dog"` |  |
-| `WATCH_DOG` | `{"WatchDog"}` |  |
-| `DIDGI_PINS` | `{0, 13, 12 ,14}` |  |
-| `TIME_C` | `0` |  |
 
 ### `src/configs/wather_filter.h`
 
@@ -799,23 +1041,67 @@
 | `TIME_C` | `0` |  |
 | `WIFI_STATUS_LED` | `5` |  |
 | `CRONE_NAME` | `"CRONE"` | Планировщик |
-| `LOGS` | `"LOGS"` | модуль для логирования локальных переменных |
-| `MAX_LOGS_TASK` | `50` |  |
+| `MQTT_CLIENT` | `` |  |
+| `MQTT_BUFFER_SIZE` | `1024` | HA Discovery payloads run 300–800 bytes; the default 128-byte MQTT buffer drops them silently and HA never sees the entities. 1024 covers the biggest osmos payload with headroom. Applies on the next firmware flash — this env has no wifi_ota in platformio.ini, so OTA is not available. |
+| `HA_DISCOVERY` | `` |  |
+| `NTC_INVALID_TEMPERATURE` | `19.0f` |  |
 | `ANALOG_PINS` | `{ A6, A5, A7}` | Аналоговые входы |
 | `ANALOG_NAME` | `{"T", "TDS in", "TDS out"}` |  |
 | `DIDGI_PINS` | `{ 4, 16}` | 4 16 |
 | `COUNTER_PINS` | `{23,18}` | 5 18 |
 | `COUNTER_MODE` | `{CHANGE, CHANGE}` |  |
 | `COUNTER_NAME` | `{"in", "out"}` |  |
+| `COUNTER_INTERVAL` | `{10, 10}` |  |
+| `COUNTER_DIVISION` | `{1.0f, 1.0f}` |  |
+| `COUNTER_RATE_DIVISION` | `{1.0f, 1.0f}` |  |
+| `COUNTER_MIN_PULSE_INTERVAL_US` | `{100000UL, 100000UL}` |  |
+| `COUNTER_ADDR_COUNTER` | `{"mmy_home/osmosis/water/in_pulses", "mmy_home/osmosis/water/out_pulses"}` |  |
+| `COUNTER_ADDR_RECALC` | `{"mmy_home/osmosis/water/in_total", "mmy_home/osmosis/water/out_total"}` |  |
+| `COUNTER_ADDR_RATE` | `{"mmy_home/osmosis/water/in_flow", "mmy_home/osmosis/water/out_flow"}` |  |
+| `COUNTER_ADDR_RATE_RAW` | `{"mmy_home/osmosis/water/in_pulses_per_min", "mmy_home/osmosis/water/out_pulses_per_min"}` |  |
+| `COUNTER_TOTAL_UNIT` | `{"L", "L"}` |  |
+| `COUNTER_RATE_UNIT` | `{"L/min", "L/min"}` |  |
+| `COUNTER_RATE_RAW_UNIT` | `{"pulses/min", "pulses/min"}` |  |
+| `COUNTER_HA_DEVICE_CLASS` | `{"water", "water"}` |  |
 | `RESENDER` | `{"Resender"}` | Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия + логика |
+| `RESENDER_DEFAULT_CONFIG` | `R"json([{"type":11,"addr":"lanalog-34","param":{"vcc":3.3,"val_a":2.108508173,"val_b":0.7979204727,"val_c":6.535076315,"r_bals":4300,"connect":1,"addr_out":""}},{"type":12,"addr":"lanalog-33","param":{"temp_addr":"lrewriter-0-11:id=0","addr_out":"ltds_in"}},{"type":14,"addr":"ltds_in","param":{"addr_out":"ltds_in_filtered","depth":10,"trim_lo":2,"trim_hi":4}},{"type":12,"addr":"lanalog-35","param":{"temp_addr":"lrewriter-0-11:id=0","addr_out":"ltds_out"}},{"type":14,"addr":"ltds_out","param":{"addr_out":"ltds_out_filtered","depth":10,"trim_lo":2,"trim_hi":4}},{"type":10,"addr":"lcounter-18.reacalc_dif","param":{"mode":1,"mode_v1":1,"mode_v2":2,"input2":"lcounter-23.reacalc_dif","out_left":"","out_right":"l","addr_out":"lcounter"}},{"type":9,"addr":"lcounter-18.reacalc","param":{"interval":100,"interval_type":0,"mehod":0,"mehod_fix_value":"255","mode":0,"values":["lcounter","lcounter-23.reacalc","lcounter-18.reacalc","lrewriter-0-10:id=3.right","ltds_in_filtered","ltds_out_filtered","lrewriter-0-11:id=0","lcounter-23.reacalc","lcounter-18.reacalc"],"values_out":["lcounter_k","lcounter_in","lcounter_out_dark","lcounter_out_clean","ltds__in","ltds__out","ltemp_in","lcounter-23.reacalc_dif","lcounter-18.reacalc_dif"],"values_method":[1,1,1,1,1,1,1,2,2],"values_method_fix_value":[0,0,0,0,0,0,0,0,0],"values_mode":[0,0,0,0,0,0,0,0,0],"addr_out":"l"}},{"type":1,"addr":"lrewriter-0-11:id=0","param":{"addr_out":"mmy_home/osmosis/temperature"}},{"type":1,"addr":"ltds_in_filtered","param":{"addr_out":"mmy_home/osmosis/tds/in"}},{"type":1,"addr":"ltds_out_filtered","param":{"addr_out":"mmy_home/osmosis/tds/out"}}])json"` |  |
+| `RESENDER_OUTPUTS` | `{ \` |  |
+
+### `src/configs/wemos_d1_mini_opentherm.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `CONFIG_FILE` | `"wemos_d1_mini_opentherm"` |  |
+| `MQTT_CLIENT` | `` |  |
+| `MQTT_BUFFER_SIZE` | `1024` |  |
+| `HA_DISCOVERY` | `` |  |
+| `OPENTHERM_HA` | `` |  |
+| `I2C_SDA_PIN` | `12` | Keep the I2C scanner off D2 and D1. |
+| `I2C_SCL_PIN` | `14` |  |
+| `OPENTHERM` | `` |  |
+| `OPENTHERM_IN_PIN` | `4` |  |
+| `OPENTHERM_OUT_PIN` | `5` |  |
+| `OPENTHERM_POLL_IDS` | `3, 5, 6, 15, 17, 25, 26, 33, 35, 48, 49, 56, 57, 115, 125` |  |
 
 ## Система
+
+### `src/base/base_module.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `PUB_VALUE_T_MAX` | `64` |  |
+
+### `src/base/base_module_pre.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `WEB_VALUES_PAGE_CAPACITY` | `webValuesCapacity` |  |
 
 ### `src/base/config.h`
 
 | Параметр | Значение | Описание |
 |---|---|---|
-| `VERSION` | `"3.5.2"` |  |
+| `VERSION` | `"3.9.5-6"` |  |
 | `FR_NAME` | `"MHOME"` |  |
 | `T_PERIOD` | `10` |  |
 | `UART_SPEAD` | `115200` |  |
@@ -832,6 +1118,7 @@
 | Параметр | Значение | Описание |
 |---|---|---|
 | `CONF_CPP` | `` |  |
+| `MY_JSON_FILE_HELPERS` | `` |  |
 
 ### `src/base/convert.h`
 
@@ -856,7 +1143,6 @@
 | Параметр | Значение | Описание |
 |---|---|---|
 | `ENTITY_REGISTRY_H` | `` |  |
-| `ENTITY_REGISTRY_MAX` | `48` |  |
 
 ### `src/base/EthernetMY.h`
 
@@ -864,6 +1150,8 @@
 |---|---|---|
 | `ETHERNET_MY` | `` |  |
 | `ETH_PHY_POWER` | `-1` |  |
+| `ETH_BEGIN_POWER` | `ETH_PHY_POWER` |  |
+| `ETH_BEGIN_CLK_MODE` | `ETH_CLK_MODE` |  |
 
 ### `src/base/global.h`
 
@@ -881,10 +1169,10 @@
 
 | Параметр | Значение | Описание |
 |---|---|---|
+| `ETHERNET_ONLY` | `` |  |
 | `ANALOG_RESOLUTION` | `12` |  |
 | `ANALOG_MAX` | `4095` |  |
 | `CONFIG_DISABLE_HAL_LOCKS` | `1` |  |
-| `ARDUHAL_LOG_LEVEL` | `0` |  |
 | `TWO_CORE` | `` |  |
 | `SDA` | `21` |  |
 | `SCL` | `22` |  |
@@ -920,6 +1208,13 @@
 | `ISR_PREFIX` | `ICACHE_RAM_ATTR` |  |
 | `set_host` | `WiFi.hostname` |  |
 
+### `src/base/local_tasks.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `RESENDER_TRACE` | `` |  |
+| `SOCKET_VALUE_CACHE_MAX` | `256` |  |
+
 ### `src/base/mqtt_client.h`
 
 | Параметр | Значение | Описание |
@@ -937,6 +1232,12 @@
 | Параметр | Значение | Описание |
 |---|---|---|
 | `NETWORK_MANAGER_H` | `` |  |
+
+### `src/base/retained_state.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `MY_HOME_RETAINED_STATE_H` | `` |  |
 
 ### `src/base/rs485_shared.h`
 
@@ -958,3 +1259,4 @@
 | `WIFI_CONNECT_TIMEOUT` | `WIFI_SCAN_TIMEOUT * 2` |  |
 | `WIFI_TIMER_BITS` | `9` |  |
 | `WiFiMode` | `WiFiMode_t` |  |
+| `WIFI_CONFIG_MAX` | `10` |  |

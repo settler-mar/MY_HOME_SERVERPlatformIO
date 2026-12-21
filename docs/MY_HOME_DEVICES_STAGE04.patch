@@ -1,0 +1,195 @@
+diff --git a/my_home/backend/models/my_home.py b/my_home/backend/models/my_home.py
+index 12987a2..09a879e 100644
+--- a/my_home/backend/models/my_home.py
++++ b/my_home/backend/models/my_home.py
+@@ -514,8 +514,8 @@ class ConfigVersionManager:
+           raise TimeoutError("Board backup deadline reached")
+         self._write_backup_files(timestamp, files, config_changed=bool(changed))
+         record["archive"] = timestamp
+-        record["status"] = "created"
+         self.save_history_entry(timestamp, changed)
++        record["status"] = "created"
+       else:
+         record["status"] = "unchanged"
+     except (OSError, RuntimeError, ValueError) as error:
+@@ -539,14 +539,14 @@ class ConfigVersionManager:
+ 
+   def verify_backup(self, timestamp):
+     from utils.backup_snapshot import load_snapshot
+-    return load_snapshot(self.backup_root, timestamp).verify()
++    return load_snapshot(self.backup_root, timestamp, profile=self.profile).verify()
+ 
+   def restore_backup_to_directory(self, timestamp, dest_dir):
+     """Compatibility helper for callers that own an empty temporary directory."""
+     from utils.backup_snapshot import load_snapshot
+     from utils.backup_zip import restore_zip
+ 
+-    snapshot = load_snapshot(self.backup_root, timestamp)
++    snapshot = load_snapshot(self.backup_root, timestamp, profile=self.profile)
+     root = Path(dest_dir).resolve(strict=True)
+     if not root.is_relative_to(Path(tempfile.gettempdir()).resolve()) or any(root.iterdir()):
+       raise ValueError("Expected an empty temporary directory")
+diff --git a/my_home/backend/tests/test_backup_module_roundtrip.py b/my_home/backend/tests/test_backup_module_roundtrip.py
+new file mode 100644
+index 0000000..f552628
+--- /dev/null
++++ b/my_home/backend/tests/test_backup_module_roundtrip.py
+@@ -0,0 +1,43 @@
++"""Check the real capture format, preview and both ZIPs without a device."""
++
++import io
++import json
++from zipfile import ZipFile
++
++import pytest
++
++from models.my_home import ConfigVersionManager
++from utils.backup_recovery import prepare_recovery
++from utils.backup_snapshot import load_snapshot
++from utils.backup_zip import restore_zip
++
++
++def test_screen_recovery_preserves_unselected_bytes(tmp_path, monkeypatch):
++    stamp = "2026-11-25_01-00-02"
++    manager = ConfigVersionManager("", 75, backup_root=tmp_path, profile="test", firmware_version="3.9.0")
++    current = {"screen.json": b'{"standby_time":45,"standby_screen":"menu"}', "state.bin": b"\x00\xff"}
++    archived = {"screen.json": b'{"standby_time":20,"standby_screen":"menu"}', "state.bin": b"old"}
++    manager._write_backup_files(stamp, archived)
++    snapshot = load_snapshot(manager.backup_root, stamp, profile="test")
++    monkeypatch.setattr(manager, "_read_config", lambda *_: b'{"config_name":"test","version":"3.9.0"}')
++    monkeypatch.setattr(manager, "read_inventory", lambda: list(current))
++    monkeypatch.setattr(manager, "_capture_files", lambda *_: current.copy())
++
++    plan = prepare_recovery(manager, snapshot, ["screen"])
++    assert plan["ok"] and "menu" not in json.dumps(plan)
++    assert plan["modules"][0]["changes"] == [{"path": "standby_time", "current": 45, "archive": 20}]
++    package = prepare_recovery(manager, snapshot, ["screen"], plan["revision"])
++    with ZipFile(io.BytesIO(package)) as bundle:
++        for name in ("before.zip", "restored.zip"):
++            data = bundle.read(name)
++            assert restore_zip(data)["ok"]
++            with ZipFile(io.BytesIO(data)) as archive:
++                files = {p[7:]: archive.read(p) for p in archive.namelist() if p.startswith("config/")}
++                expected = current.copy()
++                if name == "restored.zip":
++                    expected["screen.json"] = archived["screen.json"]
++                assert files == expected
++    assert load_snapshot(manager.backup_root, stamp).files == archived
++    current["state.bin"] = b"changed after preview"
++    with pytest.raises(ValueError):
++        prepare_recovery(manager, snapshot, ["screen"], plan["revision"])
+diff --git a/my_home/backend/tests/test_backup_profile.py b/my_home/backend/tests/test_backup_profile.py
+index e083920..741f48d 100644
+--- a/my_home/backend/tests/test_backup_profile.py
++++ b/my_home/backend/tests/test_backup_profile.py
+@@ -58,3 +58,16 @@ def test_capture_and_legacy_profile_provenance(tmp_path):
+     path.write_text(json.dumps(old))
+     assert load_snapshot(root, stamp, profile="confirmed").manifest["profile_source"] == "export"
+     assert load_snapshot(root, stamp).manifest["profile"] is None
++
++
++def test_manager_rejects_other_profile(tmp_path):
++    mgr = my_home.ConfigVersionManager("", 77, backup_root=tmp_path, profile="master")
++    stamp = "2026-11-25_01-00-02"
++    mgr._write_backup_files(stamp, {"a.json": b"{}"})
++    assert mgr.verify_backup(stamp)["ok"]
++    mgr.profile = "slave"
++    dest = tmp_path / "trial"
++    dest.mkdir()
++    assert not mgr.verify_backup(stamp)["ok"]
++    assert not mgr.restore_backup_to_directory(stamp, dest)["ok"]
++    assert not list(dest.iterdir())
+diff --git a/my_home/backend/tests/test_backup_snapshot.py b/my_home/backend/tests/test_backup_snapshot.py
+index 6c39eab..334ef2f 100644
+--- a/my_home/backend/tests/test_backup_snapshot.py
++++ b/my_home/backend/tests/test_backup_snapshot.py
+@@ -172,3 +172,20 @@ def test_missing_v1_checksum_is_export_only(tmp_path):
+     assert not snapshot.integrity_ok and not snapshot.complete
+     assert snapshot.manifest["files"][0]["checksum_source"] == "export"
+     assert restore_zip(snapshot.export())["integrity_ok"]
++
++
++def test_last_successful_archive_excludes_partial_and_removed(tmp_path):
++    from utils.backup_snapshot import status_fields
++
++    create(tmp_path)
++    (tmp_path / NEW).mkdir()
++    backup_runs.append_run(str(tmp_path), dict(status="created", archive=NEW, partial=True,
++                                               started_at="2019-02-01"))
++    backup_runs.append_run(str(tmp_path), dict(status="unchanged", started_at="2026-12-20",
++                                               finished_at="2026-12-20T01:00:02"))
++    fields = status_fields(tmp_path)
++    assert fields["last_success_at"] == "2026-12-20T01:00:02"
++    assert fields["last_archive"] == NEW
++    assert fields["last_successful_archive"] == OLD
++    (tmp_path / OLD).rename(tmp_path / "removed")
++    assert status_fields(tmp_path)["last_successful_archive"] is None
+diff --git a/my_home/backend/tests/test_backup_stage5.py b/my_home/backend/tests/test_backup_stage5.py
+index 98a0758..2da7f2e 100644
+--- a/my_home/backend/tests/test_backup_stage5.py
++++ b/my_home/backend/tests/test_backup_stage5.py
+@@ -118,6 +118,16 @@ class ConfigVersionManagerRunTests(unittest.TestCase):
+         runs = backup_runs.list_runs(manager.backup_root)
+         self.assertEqual(runs[0]["status"], "created")
+ 
++    def test_history_error_does_not_mark_check_successful(self):
++        manager = self._make()
++        with self._patch_requests(["a.json"], {"a.json": b"{}"}), \
++                patch.object(manager, "save_history_entry", side_effect=OSError), \
++                patch.object(manager, "_update_device_backup_time") as update:
++            record = manager.run_backup_if_changed()
++        self.assertEqual(record["status"], "failed")
++        self.assertFalse(update.call_args.kwargs["success"])
++        self.assertTrue(os.path.isfile(os.path.join(manager.backup_root, record["archive"], "a.json")))
++
+     def test_unchanged_status_when_second_run_matches_first(self):
+         manager = self._make()
+         with self._patch_requests(["a.json"], {"a.json": b'{"v":1}'}):
+diff --git a/my_home/frontend/src/components/devices/BackupSection.vue b/my_home/frontend/src/components/devices/BackupSection.vue
+index 5672d58..b110838 100644
+--- a/my_home/frontend/src/components/devices/BackupSection.vue
++++ b/my_home/frontend/src/components/devices/BackupSection.vue
+@@ -123,7 +123,7 @@ const indicators = computed(() => {
+     {label: 'Последняя попытка проверки', value: data.last_attempt_at || data.last_check?.started_at},
+     {label: 'Успешная проверка изменений', value: data.last_success_at},
+     {label: 'Изменение конфигурации', value: data.last_change_at},
+-    {label: 'Последний архив', value: data.last_archive || data.last_created?.archive},
++    {label: 'Последний архив', value: 'last_archive' in data ? data.last_archive : data.last_created?.archive},
+     {label: 'Успешный архив по журналу', value: data.last_successful_archive},
+     {label: 'Проверка целостности', value: checkResult(data.last_integrity_at, data.integrity_archive, data.integrity_ok, 'Целостность подтверждена')},
+     {label: 'Сравнение с ESP', value: checkResult(data.last_comparison_at, data.comparison_archive, data.comparison_ok, 'Файлы совпадают')},
+diff --git a/my_home/frontend/src/components/devices/RestorePreview.vue b/my_home/frontend/src/components/devices/RestorePreview.vue
+index f6ddbed..e29e2c0 100644
+--- a/my_home/frontend/src/components/devices/RestorePreview.vue
++++ b/my_home/frontend/src/components/devices/RestorePreview.vue
+@@ -156,4 +156,8 @@ th, td { padding: 5px 8px; text-align: left; border-bottom: 1px solid rgba(var(-
+ th:first-child { width: 42%; }
+ thead { background: rgba(var(--v-theme-primary), .08); }
+ input { width: 1rem; height: 1rem; vertical-align: middle; margin-right: .4rem; }
++@media (max-width: 480px) {
++  .restore-preview .v-card-text { padding-inline: 12px; }
++  th, td { padding: 5px 3px; font-size: 0.875rem; }
++}
+ </style>
+diff --git a/my_home/frontend/tests/backup.cjs b/my_home/frontend/tests/backup.cjs
+index 4b2a0be..daa455c 100644
+--- a/my_home/frontend/tests/backup.cjs
++++ b/my_home/frontend/tests/backup.cjs
+@@ -41,7 +41,8 @@ async function test() {
+     calls.push(method + ' ' + path)
+     let json = {success: true}
+     if (path.endsWith('/backup/status')) Object.assign(json, {
+-      enabled: true, last_attempt_at: checked, last_success_at: checked, last_archive: timestamp,
++      enabled: true, last_attempt_at: checked, last_success_at: checked, last_archive: mode === 'empty' ? null : timestamp,
++      last_created: {archive: 'removed-archive'},
+       scheduler_status: 'running', last_check: {started_at: checked, status: 'unchanged'},
+     })
+     if (path.endsWith('/backup/history') || path.endsWith('/config/files')) {
+@@ -85,6 +86,7 @@ async function test() {
+     await visible('Файлы конфигураций не найдены')
+     click('Архивы')
+     await visible('История бэкапов пуста')
++    assert(!body.textContent.includes('removed-archive'))
+     mode = 'error'
+     body.querySelector('button[title="Обновить историю"]').click()
+     await visible('Не удалось загрузить историю')

@@ -34,13 +34,13 @@
 
 #define NETWORK_PRIORITY_DEFAULT NETWORK_PRIORITY_ETH_ONLY
 
-// --- MQTT / HA ---------------------------------------------------------------
-#define MQTT_CLIENT
-#define MQTT_BUFFER_SIZE 1024
-#define MQTT_SERVER_DEFAULT "192.168.1.199"
+#define RESENDER {"ReSender"}
+#define RESENDER_DEFAULT_CONFIG "[]"
+#define ENABLE_RESENDER_TRACE
 
 // --- Общая шина RS-485: шторы MY_485 и счётчик KWS-303 -----------------------
 // Оба модуля используют один UART и общий арбитраж шины.
+#define SYSTEM_STATUS
 #define RS485_SHARED_BUS
 #define MY_485          "MY_485"
 #define MY_485_SERIAL   Serial2
@@ -67,7 +67,7 @@
 // Единая didgi-модель (TYPE_DIDGI в gpio_exp): первая половина пинов по
 // умолчанию назначается выходами, вторая — входами. Порядок {R1, R2, DI1, DI2}
 // даёт роль 0b0011 — реле как выходы, оптопары как входы. Переназначить
-// режим и инверсию можно потом из web-интерфейса / MQTT без перепрошивки.
+// режим и инверсию можно потом из web-интерфейса без перепрошивки.
 #define DIDGI_NAME           "io"
 #define DIDGI_PINS           {15, 2, 36, 39}
 // Маска ролей: 1 = input, 0 = output. Биты по порядку пинов из DIDGI_PINS.

@@ -1,0 +1,25 @@
+{
+  "type": "form",
+  "data": [
+    {
+      "type": "addr_in",
+      "title": "Вход B (сброс для RS и SR)",
+      "name": "input2"
+    },
+    {
+      "type": "select",
+      "title": "Операция",
+      "name": "operation",
+      "variant": {
+        "0": "AND",
+        "1": "OR",
+        "2": "XOR",
+        "3": "RS · приоритет сброса",
+        "4": "SR · приоритет установки",
+        "5": "A > B",
+        "6": "A < B",
+        "7": "A = B"
+      }
+    }
+  ]
+}

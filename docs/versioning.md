@@ -11,14 +11,13 @@ The firmware uses semantic versions in the form `MAJOR.MINOR.PATCH`.
 The canonical version is stored in `VERSION`. The matching firmware macro in
 `src/base/config.h` is kept synchronized by `tools/version.py`.
 
-Examples:
+## Current roadmap
 
-```text
-python3 tools/version.py patch  # 3.6.0 -> 3.6.1
-python3 tools/version.py minor  # 3.6.1 -> 3.7.0
-python3 tools/version.py major  # 3.7.0 -> 4.0.0
-```
+Keep firmware in the 3.9.x series. Use one version for each batch of changes.
 
-Every release build should bump the appropriate component once before
-flashing. This keeps `/info`, serial diagnostics, and the dashboard firmware
-metadata aligned.
+- `python3 tools/version.py test` starts or increments the experimental suffix.
+- `python3 tools/version.py release` removes the suffix after a successful hardware test.
+- `python3 tools/version.py patch` increments the patch for a new release.
+
+Keep the version when rebuilding unchanged sources and configuration. Verify
+`VERSION` against `src/base/config.h` before building and `/info` after deployment.

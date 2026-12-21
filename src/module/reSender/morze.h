@@ -5,7 +5,7 @@ public:
   }
   void loop();
   void _dataIn(String val_s);
-  void _setParams(String param);
+  void _loadParams(const String &, JsonDocument &r) override;
   String _getParams();
 
   bool _isIntParam(String name);
@@ -52,9 +52,7 @@ bool RSMorzeModel::_isIntParam(String name) {
   return false;
 }
 
-void RSMorzeModel::_setParams(String param) {
-  DynamicJsonDocument r(2048);
-  deserializeJson(r, param);
+void RSMorzeModel::_loadParams(const String &, JsonDocument &r) {
   loadInt(tact, "tact", r);
   loadInt(pause, "pause", r);
   if (pause < 3)

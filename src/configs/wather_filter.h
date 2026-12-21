@@ -1,5 +1,12 @@
 #define CONFIG_FILE  "wather_filter"
 
+// Use the same HardwareSerial and Wire layouts as the Arduino core under LTO.
+#define USE_SDK_HAL_LOCKS
+// Use OTA by IP to fit the installed 1.25 MiB slot.
+#include <sdkconfig.h>
+#undef CONFIG_MDNS_MAX_INTERFACES
+#define DISABLE_SSDP
+
 #define UN_drebizg 4
 
 #define TIME_C 0
@@ -12,15 +19,12 @@
 #define MQTT_CLIENT
 // HA Discovery payloads run 300–800 bytes; the default 128-byte MQTT buffer
 // drops them silently and HA never sees the entities. 1024 covers the biggest
-// osmos payload with headroom. Applies on the next firmware flash — this env
-// has no wifi_ota in platformio.ini, so OTA is not available.
+// osmos payload with headroom.
 #define MQTT_BUFFER_SIZE 1024
 #define MQTT_SERVER_DEFAULT "192.168.1.199"
 #define HA_DISCOVERY
 #define NTC_INVALID_TEMPERATURE 19.0f
 #undef SYSTEM_SUPERVISOR_DISABLED
-// Keep the OTA compatibility build independent of the Core 3-only SSDP UDP API.
-#undef SSDP_MODE
 
 // Аналоговые входы
 #define ANALOG_PINS  { A6, A5, A7}

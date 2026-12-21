@@ -29,9 +29,9 @@ const form_element_map = {
       }
     }
     input.name = el.name;
-    let val = values[el.name] || '';
-    if (el._index !== undefined) val = val[el._index] || '';
-    input.value = val;
+    let val = values[el.name] ?? '';
+    if (el._index !== undefined) val = val[el._index] ?? '';
+    input.value = el.isJson && typeof val === 'object' ? JSON.stringify(val) : val;
     if (el.class) input.classList.add(el.class);
     root.appendChild(input);
 

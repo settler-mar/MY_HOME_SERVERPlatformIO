@@ -5,16 +5,14 @@ export function analog_ctrl(parent, el) {
   let span = document.createElement('span')
   span.setAttribute('update', el.code)
 
-  span.innerHTML = prittyFloat(el.val)
-  ws.subscribe(el.code, function (val) {
-    span.innerHTML = prittyFloat(val)
-  })
+  function update(val) {
+    span.textContent = Number.isFinite(parseFloat(val)) ? prittyFloat(val) : '—';
+  }
+  update(el.val);
+  ws.subscribe(el.code, update);
   parent.appendChild(span)
 
   if (el.min !== undefined && el.max !== undefined) {
-    let v = (parseFloat(el.val) - parseFloat(el.min)) / (parseFloat(el.max) - parseFloat(el.min)) * 100
-    if (v < 0) v = 0
-    if (v > 100) v = 100
     let progressbar = document.createElement('span')
     progressbar.className = 'progressbar'
     progressbar.setAttribute('min', el.min)
@@ -37,14 +35,13 @@ export function analog_ctrl(parent, el) {
       }
     }
     let bar = document.createElement('span')
-    bar.style.width = v.toFixed(2) + '%'
-
-    ws.subscribe(el.code, function (val) {
-      let v = (parseFloat(val) - parseFloat(el.min)) / (parseFloat(el.max) - parseFloat(el.min)) * 100
-      if (v < 0) v = 0
-      if (v > 100) v = 100
-      bar.style.width = v.toFixed(2) + '%'
-    })
+    function updateBar(val) {
+      const v = (parseFloat(val) - el.min) / (el.max - el.min) * 100;
+      bar.hidden = !Number.isFinite(v);
+      if (!bar.hidden) bar.style.width = Math.max(0, Math.min(100, v)).toFixed(2) + '%';
+    }
+    updateBar(el.val);
+    ws.subscribe(el.code, updateBar);
     progressbar.appendChild(bar)
 
     parent.appendChild(progressbar)

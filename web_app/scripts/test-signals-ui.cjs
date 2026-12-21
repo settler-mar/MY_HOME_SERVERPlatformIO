@@ -5,11 +5,12 @@ const { JSDOM, ResourceLoader } = require('jsdom');
 const read = path => readFileSync(__dirname + '/../' + path);
 const requests = [];
 const writes = [];
+let socket;
 let failure = '';
 class Assets extends ResourceLoader {
   fetch(url) {
     const { pathname } = new URL(url);
-    assert.ok(['/main.js', '/signals.chunk.js', '/ha_discovery.chunk.js', '/style.css'].includes(pathname));
+    assert.ok(['/main.js', '/editor.chunk.js', '/signals.chunk.js', '/ha_discovery.chunk.js', '/style.css'].includes(pathname));
     return Promise.resolve(read('dist' + pathname));
   }
 }
@@ -17,15 +18,16 @@ const dom = new JSDOM(read('public/index.html'), {
   url: 'http://localhost/#signals', runScripts: 'dangerously', resources: new Assets(),
   beforeParse(window) {
     window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
-    window.HTMLDialogElement.prototype.close = function () { this.onclose(); };
+    window.HTMLDialogElement.prototype.close = function () { this.open = false; this.onclose?.(); };
     window.HTMLElement.prototype.scrollIntoView = () => {};
-    window.WebSocket = class { send(data) { writes.push(data); } };
+    window.HTMLCanvasElement.prototype.getContext = () => null;
+    window.WebSocket = class { static OPEN = 1; readyState = 1; constructor() { socket = this; } send(data) { writes.push(data); } };
     window.XMLHttpRequest = class {
       open(method, path) { this.method = method; this.path = path; }
       setRequestHeader() {}
       send(body) {
         const path = this.path;
-        if (this.method !== 'GET' || body) writes.push(path);
+        if (this.method !== (path === '/status' ? 'POST' : 'GET') || body) writes.push(path);
         requests.push(path);
         const status = path === failure ? 503 : 200;
         const text = status !== 200 ? '' : path === '/status' ? '{"mqtt":"disabled"}' :
@@ -79,6 +81,21 @@ async function run() {
   }
   search('Voltage');
   for (const address of ['ltac.1.v', 'ltac.2.v']) assert.ok(all('article b').some(el => el.textContent === address));
+  const flow = () => {
+    for (const code of ['tac.1.v', 'tac.2.v']) socket.onmessage({ data: code + '#0' });
+  };
+  const before = requests.length;
+  flow();
+  const chart = '#signals .signal-chart';
+  const click = text => all(chart + ' button').find(el => el.textContent === text).click();
+  for (let i = 0; i < 20; i++) {
+    find('#signals article button').click();
+    flow();
+    assert.match(find(chart + ' .tracks span').textContent, /^0 /);
+    click('Закрыть график');
+    assert.equal(find(chart + ' canvas'), null);
+  }
+  assert.equal(requests.length, before);
   search('lanalog-34');
   all('article button').find(el => el.textContent === 'lrewriter-0-11:id=0').click();
   assert.equal(all('article').length, 1);
@@ -128,6 +145,7 @@ async function run() {
   refresh.click();
   await until(() => cards().length === 4);
   assert.match(cards()[1].textContent, /id=2/);
+  assert.ok(!all('.views button').some(b => b.textContent === 'Редактор'));
   failure = 'large';
   refresh.click();
   await until(() => cards().length === 20);
@@ -148,6 +166,88 @@ async function run() {
   failure = '';
   refresh.click();
   await until(() => !refresh.disabled);
+  const initialReads = requests.length;
+  action('Схема');
+  const dialog = '.automation-editor';
+  assert.equal(find('dialog.automation-editor'), null);
+  const processors = () => all('.world .processor');
+  find('.wire-hit').dispatchEvent(new window.MouseEvent('click'));
+  action('Удалить связь');
+  await until(() => find(dialog));
+  assert.equal(find('.inspector [name=mode]').value, '');
+  action('Отменить');
+  assert.equal(find('.inspector [name=mode]').value, 'lanalog-34');
+  action('Завершить');
+  processors()[0].click();
+  action('Удалить блок');
+  await until(() => processors().length === 4);
+  action('Отменить');
+  assert.equal(processors().length, 5);
+  action('Завершить');
+  processors()[0].click();
+  action('Изменить');
+  await until(() => find('.signal-picker'));
+  const picker = find('.signal-picker');
+  picker.open = true;
+  const term = picker.querySelector('input');
+  term.value = 'tac11xx in.text voltage';
+  term.dispatchEvent(new window.Event('input', { bubbles:true }));
+  assert.equal(picker.querySelectorAll('button').length, 2);
+  assert.equal(find('.inspector [name=mode]').value, 'lanalog-34');
+  picker.querySelector('button').click();
+  assert.equal(find('.inspector [name=mode]').value, 'ltac.1.v');
+  action('Сбросить поля');
+  action('Завершить');
+  function drag(source, target, cancel = false) {
+    const frame = find('.viewport');
+    frame.setPointerCapture = () => {};
+    window.document.elementFromPoint = () => target;
+    frame.onpointerdown({isPrimary:true,target:source,clientX:0,clientY:0});
+    frame.onpointermove({isPrimary:true,buttons:1,clientX:80,clientY:10});
+    assert.ok(find('.drag-wire'));
+    frame.onpointerup({type:cancel ? 'pointercancel' : 'pointerup'});
+    assert.equal(find('.drag-wire'), null);
+  }
+  drag(find('.outputs'), processors()[2].querySelector('.inputs'), true);
+  assert.equal(find(dialog), null);
+  drag(find('.outputs'), processors()[2].querySelector('.inputs'));
+  await until(() => find(dialog));
+  assert.equal(find('.inspector [name=mode]').value, 'lrewriter-0-11:id=0');
+  action('Отменить');
+  assert.equal(find('.inspector [name=mode]').value, 'lanalog-35');
+  action('Завершить');
+  for (let i = 0; i < 6; i++) {
+    action('Добавить блок');
+    await until(() => find(dialog + ' .processor'));
+    assert.equal(all(dialog).length, 1);
+    action('+ AND');
+    assert.equal(all(dialog + ' .processor').length, 6);
+    if (!i) {
+      drag(find('.signal'), find('[data-field=input2]'));
+      assert.equal(find('.inspector [name=input2]').value, 'lanalog-34');
+      assert.equal(find('.inspector [name=mode]').value, '');
+      action('Отменить');
+    }
+    const set = (name, value) => {
+      const field = find(dialog + ' [name=' + name + ']');
+      field.value = value;
+      field.dispatchEvent(new window.Event('input', { bubbles:true }));
+    };
+    set('mode','lsource');
+    set('input2','lsecond');
+    set('addr_out','lsecond');
+    action('Применить к копии');
+    action('Проверить');
+    assert.match(find(dialog + ' .inspector').textContent, /Цикл/);
+    assert.doesNotMatch(find(dialog).textContent, /Записать на стенде|Сценарий и журнал/);
+    action('Отменить');
+    action('Отменить');
+    assert.equal(all(dialog + ' .processor').length, 5);
+    action('Завершить');
+    assert.equal(find(dialog), null);
+  }
+  assert.equal(requests.length, initialReads);
+  assert.deepEqual(writes, []);
   action('Схема');
   find('[data-node="r:rewriter-0-9:id=4"]').click();
   action('Настроить');
@@ -178,6 +278,11 @@ async function run() {
   assert.equal(find('dialog [name=addr_out]').value, 'lx1');
   action('Закрыть');
   assert.equal(find('dialog'), null);
+  const pages = find('[aria-label="Страница схемы"]');
+  pages.value = '994';
+  pages.dispatchEvent(new window.Event('change'));
+  assert.equal(processors().length, 6);
+  assert.equal(processors()[5].dataset.node, 'r:rewriter-0-1:id=999');
   focus('lx20');
   assert.equal(selected(), 's:lx20');
   for (const id of ['s:lx19', 'r:rewriter-0-1:id=19', 's:lx20', 'r:rewriter-0-1:id=20', 's:lx21'])
@@ -187,6 +292,13 @@ async function run() {
   assert.equal(all('.world svg > path').length, 54);
   action('+');
   const position = find('.world').style.transform;
+  const reads = requests.length;
+  action('График');
+  assert.match(find('#diagrams .signal-chart .tracks').textContent, /lx20/);
+  action('Закрыть график');
+  assert.equal(selected(), 's:lx20');
+  assert.equal(find('.world').style.transform, position);
+  assert.equal(requests.length, reads);
   action('Свойства');
   assert.ok(find('.properties').textContent.includes('id=20'));
   action('Назад');
@@ -206,6 +318,6 @@ async function run() {
   assert.deepEqual(writes, []);
   assert.ok(requests.every(path => ['/nav.json', '/base_types', '/status', '/values', '/rewriter-0',
     '/pages/ha_discovery.json', '/nav_config.json', '/ha_discovery'].includes(path)));
-  console.log('Catalog, diagrams and HA Discovery passed:', requests.length, 'GET, no writes');
+  console.log('Catalog, diagrams and HA Discovery passed:', requests.length, 'read requests, no writes');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => window.close());

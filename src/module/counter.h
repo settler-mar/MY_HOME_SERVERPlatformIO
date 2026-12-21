@@ -28,6 +28,8 @@
  */
 
 #include "FunctionalInterrupt.h"
+#include "counter_rtc.h"
+#include <errno.h>
 
 class CounterModule : public BaseModule
 {
@@ -45,6 +47,8 @@ private:
   bool save();
   bool configJson();
   void init();
+  bool saveValue(double value);
+  void retain();
   void inc_count();
 
   byte is_loading = 2;
@@ -69,7 +73,7 @@ private:
   String rate_unit = "";
   String rate_raw_unit = "CPM";
   String ha_device_class = "";
-  float reacalc = 0;
+  double reacalc = 0;
 
   unsigned int min_delta = 0;
   unsigned int max_delta = 1000;
@@ -84,15 +88,28 @@ private:
   unsigned long _count_last = 0;
 
   unsigned long last_time = 0;
-  unsigned last_save_counter = 0;
+  byte channel = 0;
+  bool from_backup = false;
+  bool sampled = false;
+  bool retry = false;
+  bool use_limits = false;
+  uint32_t save_min_s = 0;
+  uint32_t save_max_s = 0;
+  uint32_t save_max_pulses = 0;
+  uint32_t first_change = 0;
+  uint32_t last_save = 0;
+  uint32_t last_attempt = 0;
+  uint64_t pending = 0;
+  uint32_t generation = 0;
+  double primary = 0;
 
-  unsigned long last_send = 0;
   unsigned long last_rate_time = 0;
 
 };
 
 CounterModule::CounterModule(uint8_t pin, String name_, int mode, byte configIndex)
 {
+  channel = configIndex;
   name = name_;
   url = "counter-" + String(pin);
 
@@ -167,17 +184,16 @@ CounterModule::CounterModule(uint8_t pin, String name_, int mode, byte configInd
   attachInterrupt(digitalPinToInterrupt(pin), std::bind(&CounterModule::inc_count, this), mode);
 
   FileFS.mkdir("/values");
+  load();
   init();
   configJson();
-
-  load();
   last_rate_time = millis();
   to_debug(2, "Counter init", name_);
 }
 
 bool CounterModule::configJson()
 {
-  tryLoad("COUNTER page", "/pages_base/blank.json", JSON, 2024);
+  tryLoad("COUNTER page", "/pages_base/blank.json", JSON, 2560);
 
   JSON["title"] = name;
   JSON["url"] = "/" + url;
@@ -285,37 +301,155 @@ bool CounterModule::configJson()
     data["name"] = "min_time_to_save";
   }
 
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "input";
+    data["title"] = "Minimum save interval, s";
+    data["name"] = "save_min_s";
+  }
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "input";
+    data["title"] = "Maximum unsaved time, s (0 = legacy)";
+    data["name"] = "save_max_s";
+  }
+  {
+    JsonObject data = JSON["data"].createNestedObject();
+    data["type"] = "input";
+    data["title"] = "Maximum unsaved pulses (0 = legacy)";
+    data["name"] = "save_max_pulses";
+  }
+
+  StorageWrite stats(StoragePages);
   configFile = FileFS.open("/pages/" + url + ".json", "w");
   if (!configFile)
   {
     to_debug(3, "Failed to open JSON file for writing");
     return false;
   }
-  serializeJson(JSON, configFile);
+  size_t written = serializeJson(JSON, configFile);
+  configFile.close();
+  size_t expected = measureJson(JSON);
+  stats.bytes(written, expected);
+  if (written != expected || JSON.overflowed())
+    return false;
+  stats.success();
   return true;
 }
 
-// Read one line from path and parse as float. Returns true only when the
-// file exists, opens, is non-empty, and parses to a finite non-negative value.
-// Empty files (truncated by a power loss mid-save) are rejected so the caller
-// can fall back to the backup copy instead of accepting a stale 0.
-static bool counter_read_value_file(const String &path, float &out)
+static bool counter_parse_total(const char *text, double &out)
 {
-  if (!FileFS.exists(path))
+  char *end;
+  errno = 0;
+  double value = strtod(text, &end);
+  if ((errno == ERANGE && value == 0) || end == text || !isfinite(value) || value < 0)
     return false;
-  File f = FileFS.open(path, "r");
-  if (!f)
-    return false;
-  String saved = f.readStringUntil('\n');
-  f.close();
-  saved.trim();
-  if (saved.length() == 0)
-    return false;
-  float value = saved.toFloat();
-  if (!isfinite(value) || value < 0)
+  while (*end == ' ' || *end == '\r' || *end == '\n' || *end == '\t')
+    end++;
+  if (*end)
     return false;
   out = value;
   return true;
+}
+
+static bool counter_read_value_file(const String &path, double &out, bool *unavailable = nullptr)
+{
+  if (!FileFS.exists(path))
+    return false;
+  File file = FileFS.open(path, "r");
+  if (!file)
+  {
+    if (unavailable)
+      *unavailable = true;
+    return false;
+  }
+  char text[64];
+  size_t size = file.size();
+  bool valid_size = size && size < sizeof(text);
+  size_t read = valid_size ? file.readBytes(text, size) : 0;
+  file.close();
+  if (valid_size && read != size && unavailable)
+    *unavailable = true;
+  if (!valid_size || read != size || memchr(text, 0, size))
+    return false;
+  text[size] = 0;
+  return counter_parse_total(text, out);
+}
+
+bool CounterModule::saveValue(double value)
+{
+  if (counterArchiveChanged[channel] || !isfinite(value) || value < 0)
+    return false;
+  StorageWrite stats(StorageCounter);
+  String base = "/values/" + url;
+  String path = base + ".txt";
+  String backup = base + ".bak";
+  String temp = base + ".tmp";
+  char text[32];
+  int length = snprintf(text, sizeof(text), "%.17g\r\n", value);
+  if (length <= 0 || size_t(length) >= sizeof(text) ||
+      path.length() != url.length() + 12 || backup.length() != path.length() || temp.length() != path.length())
+    return false;
+  File file = FileFS.open(temp, "w");
+  if (!file)
+    return false;
+  size_t written = file.write((const uint8_t *)text, length);
+  stats.bytes(written, length);
+  file.close();
+
+  double check;
+  bool valid = written == size_t(length) && counter_read_value_file(temp, check) && check == value;
+  // Never rotate an unreadable primary over the backup used at startup.
+  if (valid && !from_backup && FileFS.exists(path))
+  {
+    valid = counter_read_value_file(path, check) && check == primary;
+    if (valid)
+    {
+      FileFS.remove(backup);
+      stats.renameAttempt();
+      valid = FileFS.rename(path, backup);
+      from_backup = valid;
+    }
+  }
+  if (valid)
+    stats.renameAttempt();
+  if (!valid || !FileFS.rename(temp, path))
+  {
+    if (from_backup && !FileFS.exists(path))
+    {
+      stats.renameAttempt();
+      if (FileFS.rename(backup, path))
+        from_backup = false;
+    }
+    FileFS.remove(temp);
+    return false;
+  }
+  stats.success();
+  primary = value;
+  from_backup = false;
+  pending = 0;
+  retry = false;
+  last_save = millis();
+  if (generation)
+  {
+    CounterSnapshot empty = {};
+    counterSnapshotIO(channel, empty, true);
+    generation = 0;
+  }
+  return true;
+}
+
+void CounterModule::retain()
+{
+  if (!use_limits || from_backup || counterArchiveChanged[channel])
+    return;
+  if (++generation == 0)
+    generation = 1;
+  CounterSnapshot snapshot = {0x43540002, counterRtcPins[channel], channel, uint32_t(pending >> 32),
+                              generation, division, {}, uint32_t(pending), 0};
+  memcpy(snapshot.primary, &primary, sizeof(primary));
+  snapshot.checksum = snapshot.crc();
+  counterSnapshotIO(channel, snapshot, true);
 }
 
 void CounterModule::init()
@@ -323,40 +457,78 @@ void CounterModule::init()
   String valuePath = "/values/" + url + ".txt";
   String backupPath = "/values/" + url + ".bak";
 
-  float value = 0;
-  if (counter_read_value_file(valuePath, value))
+  bool unavailable = false;
+  bool valid = counter_read_value_file(valuePath, primary, &unavailable);
+  if (unavailable && counterWarmStart())
+    return;
+  CounterSnapshot snapshot = {};
+  if (counterSnapshotIO(channel, snapshot, false) && snapshot.format)
   {
-    reacalc = value;
+    CounterSnapshot empty = {};
+    if (!counterSnapshotIO(channel, empty, true))
+      snapshot.format = 0;
+  }
+  else
+    snapshot.format = 0;
+  if (unavailable)
+    return;
+  if (valid)
+  {
+    reacalc = primary;
     value_loaded = true;
+    if (!use_limits || !counterWarmStart() || counterArchiveChanged[channel] ||
+        !snapshot.generation || snapshot.division != division || snapshot.checksum != snapshot.crc())
+      return;
+    uint64_t pulses = 0;
+    if (snapshot.format == 0x43540002)
+    {
+      if (snapshot.channel != channel || snapshot.pin != counterRtcPins[channel] ||
+          memcmp(snapshot.primary, &primary, sizeof(primary)))
+        return;
+      pulses = (uint64_t(snapshot.pulsesHigh) << 32) | snapshot.pulses;
+    }
+    else if (snapshot.format == 0x43540001)
+    {
+      // In v1 the two totals were floats. Recover the exact pending pulse count.
+      struct {
+        uint32_t format, pin, channel, generation;
+        float division, primary, total;
+        uint32_t pulses, checksum;
+      } old;
+      static_assert(sizeof(old) == sizeof(snapshot), "Counter RTC v1 size");
+      memcpy(&old, &snapshot, sizeof(old));
+      if (old.channel != channel || old.pin != counterRtcPins[channel] ||
+          old.primary != float(primary) || !isfinite(old.total) || old.total < old.primary)
+        return;
+      pulses = old.pulses;
+    }
+    if (pulses)
+    {
+      pending = pulses;
+      reacalc = primary + double(pending) / division;
+      generation = snapshot.generation;
+      // Elapsed time before reboot is unknown. Save at the next sample.
+      retry = true;
+      last_attempt = millis() - 10000UL;
+      retain();
+    }
     return;
   }
 
-  if (counter_read_value_file(backupPath, value))
+  if (counter_read_value_file(backupPath, primary))
   {
-    reacalc = value;
+    reacalc = primary;
+    from_backup = true;
     value_loaded = true;
     to_debug(3, name, "Primary total unreadable, restored from backup");
     return;
   }
 
-  // Only accept a fresh "0" when neither file exists at all — a brand-new
-  // counter. If either file is present but unreadable, keep value_loaded
-  // false so the module retries instead of publishing a spurious reset.
-  if (!FileFS.exists(valuePath) && !FileFS.exists(backupPath))
+  if (!FileFS.exists(valuePath) && !FileFS.exists(backupPath) && saveValue(0))
   {
-    File fresh = FileFS.open(valuePath, "w");
-    if (fresh)
-    {
-      fresh.println(0);
-      fresh.close();
-      reacalc = 0;
-      value_loaded = true;
-      return;
-    }
-    to_debug(3, name, "Failed to create initial value file; retrying");
+    value_loaded = true;
     return;
   }
-
   to_debug(3, name, "Saved total unreadable; retrying");
 }
 
@@ -388,6 +560,9 @@ bool CounterModule::save()
   root["max_delta"] = max_delta;
   root["min_delta_to_save"] = min_delta_to_save;
   root["min_time_to_save"] = min_time_to_save;
+  root["save_min_s"] = save_min_s;
+  root["save_max_s"] = save_max_s;
+  root["save_max_pulses"] = save_max_pulses;
   root["addr_counter"] = addr_counter;
   root["addr_reacalc"] = addr_reacalc;
   root["addr_rate"] = addr_rate;
@@ -402,6 +577,7 @@ bool CounterModule::load()
   tryLoad("Counter load config", "/config/" + url + ".json", root, 1024);
 
   loadInt(interval, "interval", root);
+  const float defaultDivision = division;
   loadFloat(division, "division", root);
   loadFloat(rate_division, "rate_division", root);
   loadInt(average_samples, "average_samples", root);
@@ -409,6 +585,13 @@ bool CounterModule::load()
   loadInt(max_delta, "max_delta", root);
   loadInt(min_delta_to_save, "min_delta_to_save", root);
   loadInt(min_time_to_save, "min_time_to_save", root);
+  save_min_s = root["save_min_s"] | 0U;
+  save_max_s = root["save_max_s"] | 0U;
+  save_max_pulses = root["save_max_pulses"] | 0U;
+  if (save_min_s > 2147483 || save_max_s > 2147483 || save_max_pulses > INT32_MAX ||
+      !save_max_s || !save_max_pulses)
+    save_min_s = save_max_s = save_max_pulses = 0;
+  use_limits = save_max_s && save_max_pulses;
   loadStr(addr_counter, "addr_counter", root);
   loadStr(addr_reacalc, "addr_reacalc", root);
   loadStr(addr_rate, "addr_rate", root);
@@ -418,6 +601,8 @@ bool CounterModule::load()
     interval = MIN_INTERVAL;
   if (division == 0)
     division = 1;
+  if (!isfinite(division) || division < 0)
+    division = isfinite(defaultDivision) && defaultDivision > 0 ? defaultDivision : 1;
   if (rate_division == 0)
     rate_division = 1;
   if (average_samples < 1)
@@ -426,6 +611,17 @@ bool CounterModule::load()
     average_samples = MAX_AVERAGE_SAMPLES;
 
   return true;
+}
+
+static String counter_total_text(double value)
+{
+  if (!isfinite(value) || value < 0)
+    return "";
+  char text[48];
+  int length = snprintf(text, sizeof(text), "%.2f", value);
+  if (length <= 0 || size_t(length) >= sizeof(text))
+    return "";
+  return text;
 }
 
 void CounterModule::loop()
@@ -437,15 +633,17 @@ void CounterModule::loop()
     {
       if (!value_loaded)
       {
-        init();
         is_loading = 1;
         return;
       }
-      pub_value(addr_reacalc, String(reacalc));
+      const String total = counter_total_text(reacalc);
+      if (total.length())
+        pub_value(addr_reacalc, total);
       pub_value(addr_counter, String(_count));
 
       ModelSetLocalStart(url + ".counter", String(_count));
-      ModelSetLocalStart(url + ".reacalc", String(reacalc));
+      if (total.length())
+        ModelSetLocalStart(url + ".reacalc", total);
     }
   }
 }
@@ -454,76 +652,52 @@ bool CounterModule::sensor()
 {
   if (!value_loaded)
   {
-    init();
+    if (millis() - last_attempt >= 10000UL)
+    {
+      last_attempt = millis();
+      init();
+    }
     return false;
   }
 
-  if (last_send > millis())
+  uint32_t now = millis();
+  uint32_t elapsed = now - last_rate_time;
+  if (!elapsed || (sampled && elapsed < uint32_t(interval) * 1000UL))
     return false;
-
-  unsigned long now = millis();
-  unsigned long elapsed = now - last_rate_time;
-  if (elapsed == 0)
-    return false;
+  sampled = true;
   last_rate_time = now;
 
-  if (
-      ((last_time > 0) && (last_time + min_time_to_save * 1000 < millis())) ||
-      (_count > last_save_counter + min_delta_to_save))
-  {
-    last_time = 0;
-    last_save_counter = _count;
-
-    // Atomic save: write to .tmp → verify → rotate current to .bak → rename
-    // .tmp over current. Prevents the previous failure mode where a power
-    // loss between truncate ("w" mode) and the actual write left the primary
-    // file empty, which HA then interpreted as a counter reset on the next
-    // boot, inflating `total_increasing` statistics by the subsequent climb.
-    String valuePath = "/values/" + url + ".txt";
-    String backupPath = "/values/" + url + ".bak";
-    String tempPath = "/values/" + url + ".tmp";
-
-    File tempFile = FileFS.open(tempPath, "w");
-    if (!tempFile)
-    {
-      to_debug(3, name, "Failed to open value tmp for write");
-    }
-    else
-    {
-      tempFile.println(reacalc);
-      tempFile.close();
-
-      // Verify the write before promoting it to primary.
-      float check = 0;
-      if (!counter_read_value_file(tempPath, check))
-      {
-        to_debug(3, name, "Value tmp verify failed; discarding");
-        FileFS.remove(tempPath);
-      }
-      else
-      {
-        if (FileFS.exists(valuePath))
-        {
-          FileFS.remove(backupPath);
-          FileFS.rename(valuePath, backupPath);
-        }
-        if (!FileFS.rename(tempPath, valuePath))
-        {
-          to_debug(3, name, "Value rename failed; discarding tmp");
-          FileFS.remove(tempPath);
-        }
-      }
-    }
-  }
-
-  unsigned long cnt_delta = _count - _count_last;
-  _count_last = _count;
+  const uint32_t count = _count;
+  uint32_t cnt_delta = count - _count_last;
+  _count_last = count;
 
   bool valid_delta = cnt_delta >= min_delta && cnt_delta <= max_delta;
   if (valid_delta && cnt_delta > 0)
   {
+    if (!pending)
+      first_change = now;
     last_time = now;
-    reacalc += cnt_delta / division;
+    pending += cnt_delta;
+    reacalc = primary + double(pending) / division;
+    retain();
+  }
+
+  if (pending && !counterArchiveChanged[channel])
+  {
+    bool idle = now - last_time > min_time_to_save * 1000UL;
+    bool due = idle || pending > min_delta_to_save;
+    if (use_limits)
+      due = (now - first_change) / 1000UL >= save_max_s || pending >= save_max_pulses ||
+            ((now - last_save) / 1000UL >= save_min_s && due);
+    if (retry ? now - last_attempt >= 10000UL : due)
+    {
+      last_attempt = now;
+      if (reacalc == primary || !saveValue(reacalc))
+      {
+        retry = true;
+        to_debug(3, name, "Counter total not saved; retrying");
+      }
+    }
   }
 
   rate_raw = valid_delta ? cnt_delta * 60000.0f / elapsed : 0;
@@ -537,19 +711,49 @@ bool CounterModule::sensor()
   rate_average = rate_sample_count ? rate_sum / rate_sample_count : 0;
   rate = rate_average / rate_division;
 
-  last_send = now + interval * 1000;
-
-  pub_value(addr_reacalc, String(reacalc));
+  const String total = counter_total_text(reacalc);
+  if (total.length())
+    pub_value(addr_reacalc, total);
   pub_value(addr_counter, String(_count));
   pub_value(addr_rate_raw, String(rate_raw));
   pub_value(addr_rate, String(rate));
 
   ModelSetLocalStart(url + ".counter", String(_count));
-  ModelSetLocalStart(url + ".reacalc", String(reacalc));
+  if (total.length())
+    ModelSetLocalStart(url + ".reacalc", total);
   ModelSetLocalStart(url + ".rate_raw", String(rate_raw));
   ModelSetLocalStart(url + ".rate", String(rate));
 
   return true;
+}
+
+static int counter_limit(const char *key, uint32_t previous)
+{
+  if (!server.hasArg(key))
+    return previous;
+  String text = server.arg(key);
+  char *end;
+  errno = 0;
+  long value = strtol(text.c_str(), &end, 10);
+  if (errno == ERANGE || end == text.c_str() || *end || value < 0 || value > INT32_MAX)
+    return -1;
+  return value;
+}
+
+static void counter_set_total(JsonObject object, const char *key, double value)
+{
+  // ArduinoJson rounds floating-point values to ten significant digits.
+  if (value < 9007199254740992.0 && value == uint64_t(value))
+    object[key] = uint64_t(value);
+  else
+  {
+    char text[32];
+    int length = snprintf(text, sizeof(text), "%.17g", value);
+    if (isfinite(value) && length > 0 && size_t(length) < sizeof(text))
+      object[key] = serialized(text);
+    else
+      object[key] = nullptr;
+  }
 }
 
 bool CounterModule::config_http(String url_)
@@ -561,11 +765,54 @@ bool CounterModule::config_http(String url_)
 
   if (server.hasArg("interval"))
   {
+    const float newDivision = StringToFloat(server.arg("division"));
+    const bool correct = server.arg("reculc_set").length() > 0;
+    double total = 0;
+    int pause = counter_limit("save_min_s", save_min_s);
+    int age = counter_limit("save_max_s", save_max_s);
+    int limit = counter_limit("save_max_pulses", save_max_pulses);
+    if (!isfinite(newDivision) || newDivision <= 0 || pause < 0 || age < 0 ||
+        pause > 2147483 || age > 2147483 || limit < 0 || ((age == 0) != (limit == 0)) ||
+        (correct && !counter_parse_total(server.arg("reculc_set").c_str(), total)))
+    {
+      server.send(400, "application/json", "{\"err\":\"Invalid counter settings\"}");
+      return true;
+    }
+    const uint32_t correction_count = _count;
+    if (!correct && newDivision != division && correction_count != _count_last)
+    {
+      server.send(409, "application/json", "{\"err\":\"Wait for the next counter sample\"}");
+      return true;
+    }
+    if (correct && generation)
+    {
+      CounterSnapshot empty = {};
+      counterSnapshotIO(channel, empty, true);
+    }
+    const bool flush = !correct && pending && (newDivision != division || !age);
+    if (counterArchiveChanged[channel] || (flush && reacalc == primary) ||
+        ((correct || flush) && !saveValue(correct ? total : reacalc)))
+    {
+      if (correct && generation)
+        retain();
+      server.send(500, "application/json", "{\"err\":\"Counter total not saved\"}");
+      return true;
+    }
+    if (correct)
+    {
+      _count_last = correction_count;
+      reacalc = total;
+      value_loaded = true;
+    }
+    save_min_s = pause;
+    save_max_s = age;
+    save_max_pulses = limit;
+    use_limits = age && limit;
     interval = StringToInt(server.arg("interval"));
     if (interval < MIN_INTERVAL)
       interval = MIN_INTERVAL;
 
-    division = StringToFloat(server.arg("division"));
+    division = newDivision;
     rate_division = StringToFloat(server.arg("rate_division"));
     byte new_average_samples = StringToInt(server.arg("average_samples"));
     if (rate_division == 0) rate_division = 1;
@@ -584,12 +831,6 @@ bool CounterModule::config_http(String url_)
     min_time_to_save = StringToInt(server.arg("min_time_to_save"));
     addr_counter = server.arg("addr_counter");
     addr_reacalc = server.arg("addr_reacalc");
-
-    if (server.arg("reculc_set").length() > 0)
-    {
-      last_time = millis();
-      reacalc = StringToFloat(server.arg("reculc_set"));
-    }
   }
 
   root["title"] = name;
@@ -602,10 +843,16 @@ bool CounterModule::config_http(String url_)
   root["max_delta"] = max_delta;
   root["min_delta_to_save"] = min_delta_to_save;
   root["min_time_to_save"] = min_time_to_save;
+  root["save_min_s"] = save_min_s;
+  root["save_max_s"] = save_max_s;
+  root["save_max_pulses"] = save_max_pulses;
   root["addr_counter"] = addr_counter;
   root["addr_reacalc"] = addr_reacalc;
   root["count"] = _count;
-  root["reacalc"] = reacalc;
+  if (value_loaded)
+    counter_set_total(root.as<JsonObject>(), "reacalc", reacalc);
+  else
+    root["reacalc"] = nullptr;
   root["rate_raw"] = rate_raw;
   root["rate_average"] = rate_average;
   root["rate"] = rate;
@@ -649,7 +896,10 @@ void CounterModule::val(JsonDocument &root)
     data["code"] = url + ".reacalc";
     data["title"] = name + " saved total";
     data["type"] = "in.analog";
-    data["val"] = reacalc;
+    if (value_loaded)
+      counter_set_total(data, "val", reacalc);
+    else
+      data["val"] = nullptr;
     data["mqtt"] = addr_reacalc;
   }
   {

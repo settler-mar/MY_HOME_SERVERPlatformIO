@@ -2,6 +2,7 @@ import { getPost } from './ajax.js'
 import { render_blk } from './randers/index.js'
 import { render_sub } from './randers/sub_menu.js'
 import ws from './ws.js';
+import { renderDashboard } from './randers/dashboard.js';
 
 class SPA {
   static instance = null;
@@ -61,11 +62,34 @@ class SPA {
     }.bind(this), 'GET')
   }
 
+  dashboardLinks() {
+    const dashboard = document.querySelector('#main .dashboard');
+    if (!dashboard) return;
+    for (const [selector, hash, title] of [
+      ['.dash-status', '#system', 'Система'],
+      ['.dash-tabs', '#diagrams', 'Схема']
+    ]) {
+      const row = dashboard.querySelector(selector);
+      row.querySelector('a')?.remove();
+      if (document.querySelector(this.nav + ' a[href="' + hash + '"]')) {
+        const link = document.createElement('a');
+        link.href = hash;
+        link.textContent = title;
+        row.append(link);
+      }
+    }
+  }
+
   set_menu(data) {
     if (typeof (data) == "object") {
+      let system = false, diagrams = false;
       function generate_menu_level(data) {
         let html = '';
         for (let i = 0; i < data.length; i++) {
+          const url = data[i].url;
+          if (/^\/?#rewriter-\d+$/.test(url)) diagrams = true;
+          if (/^\/?#(status|system)$/.test(url)) system = true;
+          if (/^\/?#(status|system|signals|diagrams)$/.test(url)) continue;
           html += "<li><a href='" + data[i].url + "'>" + data[i].title + "</a>"
           if (data[i]['items']) {
             html += "<ul>" + generate_menu_level(data[i]['items']) + "</ul>"
@@ -76,8 +100,10 @@ class SPA {
       }
 
       document.querySelectorAll(this.nav)[0].innerHTML = generate_menu_level(data) +
+        (system ? '<li><a href="#system">Система</a></li>' : '') +
         '<li><a href="#signals">Сигналы</a></li>' +
-        '<li><a href="#diagrams">Схемы ReSender</a></li>'
+        (diagrams ? '<li><a href="#diagrams">Схемы ReSender</a></li>' : '');
+      this.dashboardLinks();
       return;
     }
 
@@ -91,6 +117,13 @@ class SPA {
   }
 
   show(pageName, param) {
+    if (this.stopPage) {
+      if (this.stopPage() === false) {
+        history.replaceState(null, '', '#diagrams');
+        return;
+      }
+      this.stopPage = null;
+    }
     const request = ++this.page_request;
     ws.unsubscribe()
     this.all_section = document.querySelectorAll('section');
@@ -146,6 +179,20 @@ class SPA {
       }
     }
 
+    if (pageName === 'system') {
+      this_page.querySelector('h2 .text').textContent = 'Система';
+      this_page.classList.add('show');
+      this_content.textContent = 'Загрузка…';
+      import(/* webpackChunkName: "system" */ './randers/system.js')
+        .then(module => {
+          if (request === this.page_request) this.stopPage = module.renderSystem(this_content);
+        })
+        .catch(() => {
+          if (request === this.page_request) this_content.textContent = 'Не удалось загрузить страницу.';
+        });
+      return;
+    }
+
     if (pageName === 'signals' || pageName === 'diagrams') {
       const diagrams = pageName === 'diagrams';
       this_page.querySelector('h2 .text').textContent = diagrams ? 'Схемы ReSender' : 'Сигналы';
@@ -154,7 +201,7 @@ class SPA {
       const current = () => request === this.page_request;
       import(/* webpackChunkName: "signals" */ './randers/signals.js')
         .then(module => {
-          if (current()) return module.renderSignals(this_content, current, diagrams);
+          if (current()) this.stopPage = module.renderSignals(this_content, current, diagrams);
         })
         .catch(() => {
           if (current()) this_content.textContent = 'Не удалось загрузить страницу.';
@@ -200,13 +247,19 @@ class SPA {
       if (data.url) {
         let url = data.url;
         if (param && param != undefined) url += '?' + param;
+        if (pageName === 'main' && data.type === 'grid') {
+          this_page.querySelector('h2 .text').textContent = 'Главная';
+          this.stopPage = renderDashboard(this_content, data, url);
+          this.dashboardLinks();
+          return;
+        }
         getPost(url, '', function (json) {
           if (request !== this.page_request) return;
           addContent(this_content, render_blk.bind(this)(pageName, data, JSON.parse(json), url))
         }.bind(this),
           'GET')
       } else {
-        url = '/' + pageName;
+        const url = '/' + pageName;
         addContent(this_content, render_blk.bind(this)(pageName, data, {}, url))
       }
     }.bind(this), "GET")
@@ -222,7 +275,8 @@ class SPA {
       hash = spa_page.def;
       match = re.exec(hash);
     }
-    hash = match[1];
+    // Старые ссылки на статус должны работать без /pages/status.json.
+    hash = match[1] === 'status' ? 'system' : match[1];
     var param = match[3];
     spa_page.show(hash, param);
   }

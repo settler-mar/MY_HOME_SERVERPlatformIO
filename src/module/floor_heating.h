@@ -246,10 +246,15 @@ public:
 private:
   void configJson();
   void setDefaults(FloorHeatingConfig& c) const;
-  bool load();
+  bool readConfig(const String& path, JsonDocument& root, FloorHeatingConfig& tmp) const;
+  bool load(bool matchState = false);
   bool save();
-  bool loadState();
-  bool saveState() const;
+  bool readState(const String& path, JsonDocument& root) const;
+  bool loadState(FloorHeatingConfig* backupConfig = nullptr, bool legacyPair = false);
+  bool saveState();
+  bool boundState = false;
+  bool recoveredState = false;
+  bool recoveredConfig = false;
   void requestSave(bool config_changed = false);
   void flushPendingSave();
   bool validate(const FloorHeatingConfig& c, String& err) const;
@@ -401,7 +406,23 @@ FloorHeatingModel::FloorHeatingModel() {
   resetRuntime();
   configJson();
   if (load()) {
-    loadState();
+    // Read both backup names before migrating settings from the old config.
+    const bool migrate = !FileFS.exists(FLOOR_HEATING_STATE_PATH) &&
+        !FileFS.exists(FLOOR_HEATING_STATE_PATH ".bak") && !FileFS.exists(FLOOR_HEATING_STATE_BAK);
+    // A reset between the two writes may leave the matching config in .bak.
+    const bool restored = loadState() || (!migrate && load(true));
+    // Bind legacy state before marking its config. Never require a missing binding.
+    if ((restored && (boundState || saveState())) || (migrate && saveState())) {
+      if (!save()) {
+        save_error = true;
+        requestSave(true);
+      }
+    } else {
+      save_error = true;
+      if (migrate || restored)
+        requestSave(false);
+      to_debug(3, "FLOOR_HEATING state not restored or migrated");
+    }
     config_ok = true;
     applyConfig();
     to_debug(2, "FLOOR_HEATING loaded zones", String(cfg.zone_count));
@@ -592,11 +613,22 @@ void FloorHeatingModel::configJson() {
   JSON["title"] = name;
   JSON["url"] = "/" + url;
 
-  File out = FileFS.open("/pages/" + url + ".json", "w");
-  if (!out)
+  auto writePage = [&](const String& path) {
+    StorageWrite stats(StoragePages);
+    File out = FileFS.open(path, "w");
+    if (!out)
+      return false;
+    size_t written = serializeJson(JSON, out);
+    size_t expected = measureJson(JSON);
+    stats.bytes(written, expected);
+    out.close();
+    if (written != expected || JSON.overflowed())
+      return false;
+    stats.success();
+    return true;
+  };
+  if (!writePage("/pages/" + url + ".json"))
     return;
-  serializeJson(JSON, out);
-  out.close();
 
   File zoneFile = FileFS.open("/pages_base/floor_heating_zone.json", "r");
   if (!zoneFile)
@@ -608,11 +640,7 @@ void FloorHeatingModel::configJson() {
   }
   zoneFile.close();
   JSON["url"] = "/" + url;
-  out = FileFS.open("/pages/floor_heating_zone.json", "w");
-  if (!out)
-    return;
-  serializeJson(JSON, out);
-  out.close();
+  writePage("/pages/floor_heating_zone.json");
 }
 
 void FloorHeatingModel::parseConfig(JsonDocument& root, FloorHeatingConfig& out) const {
@@ -772,6 +800,10 @@ bool FloorHeatingModel::validate(const FloorHeatingConfig& c, String& err) const
       err = "zone " + String(i) + " invalid heat request settings";
       return false;
     }
+    if (!isfinite(z.setpoint_c) || z.setpoint_c < 5.0f || z.setpoint_c > 45.0f) {
+      err = "zone " + String(i) + " setpoint invalid";
+      return false;
+    }
     if (!z.enabled)
       continue;
     if (z.valve_addr.length() == 0) {
@@ -792,8 +824,7 @@ bool FloorHeatingModel::validate(const FloorHeatingConfig& c, String& err) const
       err = "zone " + String(i) + " floor limits invalid";
       return false;
     }
-    if (z.setpoint_c < 5.0f || z.setpoint_c > 45.0f ||
-        z.hyst_on_c < 0.05f || z.hyst_on_c > 5.0f ||
+    if (z.hyst_on_c < 0.05f || z.hyst_on_c > 5.0f ||
         z.hyst_off_c < 0.05f || z.hyst_off_c > 5.0f ||
         z.floor_max_c < 10.0f || z.floor_max_c > 70.0f ||
         z.floor_emergency_c > 80.0f) {
@@ -875,41 +906,65 @@ bool FloorHeatingModel::validate(const FloorHeatingConfig& c, String& err) const
   return true;
 }
 
-bool FloorHeatingModel::load() {
+bool FloorHeatingModel::readConfig(const String& path, JsonDocument& root, FloorHeatingConfig& tmp) const {
+  File f = FileFS.open(path, "r");
+  if (!f)
+    return false;
+
+  DeserializationError err = deserializeJson(root, f);
+  f.close();
+  if (err) {
+    to_debug(3, "FLOOR_HEATING json parse err", err.c_str());
+    return false;
+  }
+  if (!root["zones"].is<JsonArray>() || root["zones"].size() > FLOOR_HEATING_MAX_ZONES) {
+    to_debug(3, "FLOOR_HEATING config incomplete", path);
+    return false;
+  }
+
+  setDefaults(tmp);
+  parseConfig(root, tmp);
+  // Old disabled zones could have an empty target.
+  for (uint8_t i = 0; i < tmp.zone_count; i++) {
+    FloorHeatingZone& z = tmp.zones[i];
+    if (!z.enabled && (!isfinite(z.setpoint_c) || z.setpoint_c < 5.0f || z.setpoint_c > 45.0f))
+      z.setpoint_c = 22.0f;
+  }
+
+  String verr;
+  if (!validate(tmp, verr)) {
+    to_debug(3, "FLOOR_HEATING config invalid", verr);
+    return false;
+  }
+  return true;
+}
+
+bool FloorHeatingModel::load(bool matchState) {
   const String paths[] = {FLOOR_HEATING_CONFIG_PATH, String(FLOOR_HEATING_CONFIG_PATH) + ".bak", FLOOR_HEATING_CONFIG_BAK};
-  for (uint8_t attempt = 0; attempt < 3; attempt++) {
+  for (uint8_t attempt = matchState ? 1 : 0; attempt < 3; attempt++) {
     const String& path = paths[attempt];
-    File f = FileFS.open(path, "r");
-    if (!f)
-      continue;
-
-    DynamicJsonDocument root(FLOOR_HEATING_JSON_BUF);
-    DeserializationError err = deserializeJson(root, f);
-    f.close();
-    if (err) {
-      to_debug(3, "FLOOR_HEATING json parse err", err.c_str());
-      continue;
-    }
-    if (!root.containsKey("zones") || !root["zones"].is<JsonArray>()) {
-      to_debug(3, "FLOOR_HEATING config incomplete", path);
-      continue;
-    }
-
     FloorHeatingConfig tmp;
-    setDefaults(tmp);
-    parseConfig(root, tmp);
-
-    String verr;
-    if (!validate(tmp, verr)) {
-      to_debug(3, "FLOOR_HEATING config invalid", verr);
-      continue;
+    bool bound;
+    {
+      DynamicJsonDocument root(FLOOR_HEATING_JSON_BUF);
+      if (!readConfig(path, root, tmp))
+        continue;
+      bound = root.containsKey("zone_binding");
+    }
+    if (matchState) {
+      // The first migration leaves both .json.bak files without bindings.
+      bool legacyPair = attempt == 1 && !bound && boundState && tmp.zone_count == cfg.zone_count;
+      for (uint8_t i = 0; legacyPair && i < cfg.zone_count; i++) {
+        legacyPair = tmp.zones[i].name == cfg.zones[i].name &&
+                     tmp.zones[i].valve_addr == cfg.zones[i].valve_addr;
+      }
+      String err;
+      if (!loadState(&tmp, legacyPair) || !validate(tmp, err))
+        continue;
     }
     cfg = tmp;
-    // Older releases stored setpoints/enabled/summer_mode in the static file.
-    // Keep the parsed values in RAM; saveState() migrates them on first write.
-    if (!FileFS.exists(FLOOR_HEATING_STATE_PATH) && !FileFS.exists(FLOOR_HEATING_STATE_BAK))
-      saveState();
-    save();
+    boundState = bound;
+    recoveredConfig = attempt > 0;
     if (attempt > 0)
       to_debug(2, "FLOOR_HEATING restored config from backup");
     return true;
@@ -983,41 +1038,86 @@ void FloorHeatingModel::serializeConfig(JsonDocument& root) const {
   }
 }
 
-bool FloorHeatingModel::loadState() {
+bool FloorHeatingModel::readState(const String& path, JsonDocument& root) const {
+  File f = FileFS.open(path, "r");
+  if (!f) return false;
+  if (deserializeJson(root, f)) { f.close(); return false; }
+  f.close();
+  JsonArray zones = root["zones"].as<JsonArray>();
+  auto validFlag = [](JsonVariant value) {
+    return value.is<bool>() || (value.is<uint8_t>() && value.as<uint8_t>() <= 1);
+  };
+  if (!zones || zones.size() > FLOOR_HEATING_MAX_ZONES ||
+      (root.containsKey("summer_mode") && !validFlag(root["summer_mode"])))
+    return false;
+  for (JsonVariant zone : zones) {
+    if (root.containsKey("zone_binding") &&
+        (!zone["name"].is<const char*>() || !zone["valve_addr"].is<const char*>()))
+      return false;
+    float target = zone["setpoint_c"] | 0.0f;
+    if (!validFlag(zone["enabled"]) || !zone["setpoint_c"].is<float>() || !isfinite(target) ||
+        ((target < 5 || target > 45) && (target != 0 || zone["enabled"].as<bool>())))
+      return false;
+  }
+  return true;
+}
+
+bool FloorHeatingModel::loadState(FloorHeatingConfig* backupConfig, bool legacyPair) {
+  FloorHeatingConfig& target = backupConfig ? *backupConfig : cfg;
   const String paths[] = {FLOOR_HEATING_STATE_PATH, String(FLOOR_HEATING_STATE_PATH) + ".bak", FLOOR_HEATING_STATE_BAK};
   for (uint8_t attempt = 0; attempt < 3; attempt++) {
     const String& path = paths[attempt];
-    File f = FileFS.open(path, "r");
-    if (!f) continue;
     DynamicJsonDocument root(4096);
-    if (deserializeJson(root, f)) { f.close(); continue; }
-    f.close();
-    if (root.containsKey("summer_mode")) cfg.summer_mode = root["summer_mode"].as<bool>();
+    if (!readState(path, root))
+      continue;
     JsonArray zones = root["zones"].as<JsonArray>();
-    if (!zones) return true;
-    uint8_t i = 0;
-    for (JsonVariant v : zones) {
-      if (i >= cfg.zone_count) break;
-      JsonObject z = v.as<JsonObject>();
-      if (z.containsKey("setpoint_c")) cfg.zones[i].setpoint_c = z["setpoint_c"].as<float>();
-      if (z.containsKey("enabled")) cfg.zones[i].enabled = z["enabled"].as<bool>();
-      i++;
+    if (zones.size() != target.zone_count)
+      continue;
+    if (root.containsKey("zone_binding")) {
+      bool match = true;
+      for (uint8_t i = 0; i < target.zone_count; i++) {
+        if (target.zones[i].name != zones[i]["name"].as<const char*>() ||
+            target.zones[i].valve_addr != zones[i]["valve_addr"].as<const char*>()) {
+          match = false;
+          break;
+        }
+      }
+      if (!match)
+        continue;
+    } else if ((boundState || backupConfig) && !(legacyPair && attempt == 1)) {
+      continue;
+    }
+    recoveredState = attempt > 0;
+    if (root.containsKey("summer_mode")) target.summer_mode = root["summer_mode"].as<bool>();
+    for (uint8_t i = 0; i < target.zone_count; i++) {
+      const float value = zones[i]["setpoint_c"].as<float>();
+      target.zones[i].setpoint_c = value == 0 ? 22.0f : value;
+      target.zones[i].enabled = zones[i]["enabled"].as<bool>();
     }
     return true;
   }
   return false;
 }
 
-bool FloorHeatingModel::saveState() const {
+bool FloorHeatingModel::saveState() {
   DynamicJsonDocument root(4096);
+  // The primary file can become unreadable after startup. Keep the last good backup.
+  const bool keepBackup = recoveredState || !readState(FLOOR_HEATING_STATE_PATH, root);
+  root.clear();
+  root["zone_binding"] = 1;
   root["summer_mode"] = cfg.summer_mode;
   JsonArray zones = root.createNestedArray("zones");
   for (uint8_t i = 0; i < cfg.zone_count; i++) {
     JsonObject z = zones.createNestedObject();
+    z["name"] = cfg.zones[i].name;
+    z["valve_addr"] = cfg.zones[i].valve_addr;
     z["setpoint_c"] = cfg.zones[i].setpoint_c;
     z["enabled"] = cfg.zones[i].enabled;
   }
-  return saveJsonFileAtomic(FLOOR_HEATING_STATE_PATH, root);
+  if (!saveJsonFileAtomic(FLOOR_HEATING_STATE_PATH, root, StorageHeating, keepBackup))
+    return false;
+  recoveredState = false;
+  return true;
 }
 
 bool FloorHeatingModel::save() {
@@ -1028,9 +1128,20 @@ bool FloorHeatingModel::save() {
   }
 
   DynamicJsonDocument root(FLOOR_HEATING_JSON_BUF);
+  bool keepBackup = true;
+  if (!recoveredConfig && FileFS.exists(FLOOR_HEATING_CONFIG_PATH)) {
+    std::unique_ptr<FloorHeatingConfig> tmp(new (std::nothrow) FloorHeatingConfig);
+    keepBackup = !tmp || !readConfig(FLOOR_HEATING_CONFIG_PATH, root, *tmp);
+    root.clear();
+  }
   serializeConfig(root);
+  root["zone_binding"] = 1;
 
-  return saveJsonFileAtomic(FLOOR_HEATING_CONFIG_PATH, root);
+  if (!saveJsonFileAtomic(FLOOR_HEATING_CONFIG_PATH, root, StorageHeating, keepBackup))
+    return false;
+  recoveredConfig = false;
+  boundState = true;
+  return true;
 }
 
 void FloorHeatingModel::requestSave(bool config_changed) {
@@ -1066,6 +1177,9 @@ void FloorHeatingModel::flushPendingSave() {
   // State must still be attempted if the larger static config cannot be saved.
   const bool config_saved = !write_config || save();
   const bool state_saved = !write_state || saveState();
+  // Keep the last matching pair if more changes arrive before a retry.
+  if (!config_saved && write_state && state_saved) recoveredState = true;
+  if (!state_saved && write_config && config_saved) recoveredConfig = true;
 #ifdef ESP32
   portENTER_CRITICAL(&save_mux);
 #endif
@@ -2769,13 +2883,26 @@ bool FloorHeatingModel::config_http(String url_) {
       for (uint8_t i = zi; i + 1 < next.zone_count; i++)
         next.zones[i] = next.zones[i + 1];
       next.zone_count--;
-      cfg = next;
-      requestSave(true);
-      config_ok = true;
-      applyConfig();
-      agg_valid = false;
-      reply["msg"] = "Zone removed; save pending (10s)";
-      reply["refresh"] = true;
+      auto remap = [zi](int8_t& index) {
+        if (index == zi) index = -1;
+        else if (index > zi) index--;
+      };
+      for (uint8_t i = 0; i < next.zone_count; i++) {
+        remap(next.zones[i].backup_air_zone);
+        remap(next.zones[i].backup_floor_zone);
+      }
+      String verr;
+      if (!validate(next, verr)) {
+        reply["err"] = verr;
+      } else {
+        cfg = next;
+        requestSave(true);
+        config_ok = true;
+        applyConfig();
+        agg_valid = false;
+        reply["msg"] = "Zone removed; save pending (10s)";
+        reply["refresh"] = true;
+      }
     }
   }
 

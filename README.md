@@ -1,170 +1,58 @@
-http://arduino.ru/forum/programmirovanie/klass-protsessy-i-programma-blink-bottom#comment-209838
-http://robotday.ru/2015/04/12/%D0%BA%D0%BB%D0%B0%D1%81%D1%81%D1%8B-%D0%B8-%D0%BE%D0%B1%D1%8A%D0%B5%D0%BA%D1%82%D1%8B-%D0%B2-arduino/
-https://habr.com/post/346006/
+# MY_HOME
 
-https://cppforeach.wordpress.com/2008/05/19/around_access_modifiers/
-http://ci-plus-plus-snachala.ru/?p=42
+Прошивка для контролерів ESP8266 та ESP32. Підтримує локальне керування, вебінтерфейс, ReSender, RS-485, OpenTherm і Home Assistant. Набір функцій залежить від профілю.
 
-https://github.com/tzapu/WiFiManager
+## Вибір плати
 
-   lavel
-        1 - общая информация
-        2 - важная информация
-        3 - критическая информация
+Для встановленої плати відкрийте `http://<IP-плати>/info`. Звірте `config_name` із першим стовпцем. Перейдіть за посиланням, щоб перевірити контакти, параметри та команду збірки.
 
-    debug_lavel
-            0-все
-            1-важная информация + критические
-            2-критические
-            3-отключены
- 
+| Профіль PlatformIO | Призначення | Платформа та мережа |
+| --- | --- | --- |
+| [`didgi_big_clock`](docs/profiles/didgi_big_clock.md) | Великий годинник | ESP8266 · Wi-Fi |
+| [`didgi_clock`](docs/profiles/didgi_clock.md) | Годинник | ESP8266 · Wi-Fi |
+| [`box_fingerprint`](docs/profiles/box_fingerprint.md) | Сканер відбитків пальців | ESP32 · Wi-Fi |
+| [`hkl_ea8`](docs/profiles/hkl_ea8.md) | HKL-EA8 · сумісність | ESP32 · Ethernet |
+| [`hkl_ea8_master`](docs/profiles/hkl_ea8_master.md) | HKL-EA8 · головний контролер | ESP32 · Ethernet |
+| [`hkl_ea8_slave`](docs/profiles/hkl_ea8_slave.md) | HKL-EA8 · контролер поверху | ESP32 · Ethernet |
+| [`rs485_gateway_eth01`](docs/profiles/rs485_gateway_eth01.md) | WT32-ETH01 · шлюз RS-485 | ESP32 · Ethernet |
+| [`dingtian_dt_r002`](docs/profiles/dingtian_dt_r002.md) | Dingtian DT-R002 | ESP32 · Ethernet |
+| [`kc868_a2_curtain_master`](docs/profiles/kc868_a2_curtain_master.md) | KC868-A2 · штори | ESP32 · Ethernet |
+| [`industrial_panel_eth01`](docs/profiles/industrial_panel_eth01.md) | WT32-ETH01 · панель обліку | ESP32 · Ethernet |
+| [`wather_filter`](docs/profiles/wather_filter.md) | Водопідготовка | ESP32 · Wi-Fi |
+| [`wemos_d1_mini_opentherm`](docs/profiles/wemos_d1_mini_opentherm.md) | Wemos D1 mini · OpenTherm | ESP8266 · Wi-Fi |
 
- MQTT_CLIENT - включить MQTT
- ESP_auth_def - авторизация для веб конфигурации
- ANALOGS {a1}- аналоговый вход
+Базові середовища [nodemcu](docs/profiles/nodemcu.md) та [esp32](docs/profiles/esp32.md) задають спільні параметри збірки. Для пристрою виберіть один із 12 профілів таблиці. Типовий профіль — `hkl_ea8`.
 
-## Протоколы
-- l - Локальный
-- m - MQTT
-- n - NARODMON
-- e - MODULE2MODULE (e<module_local_url>:<local_addr>) - только передача 
+## Збірка
 
- ## CRONE - отпрака сообщений по расписанию
- пример `* * * * * *`
- Содержит последовательно
- - секунда (0 или 00-59)
- - минуты (0 или 00-59)
- - часы (0-23)
- - день (1-31)
- - месяц (1-12)
- - день недели (0-6 = вс-сб)
+1. Установіть Git, Python 3 і PlatformIO Core. [Команди для macOS, Windows і Linux](docs/wemos_d1_mini_opentherm_uk.md) наведено в розділі 2. Змініть назву профілю відповідно до плати.
+2. Відкрийте каталог з [platformio.ini](platformio.ini). Для прикладу зберіть прошивку Wemos.
 
-Можно вписать
-- `*` - любое значение
-- `*/2` - четное
-- `1/2` - не четное
-- `1-3` - от 1 до 3-х
-- `1-10/2` - не четное до 10
-- `1,3,8` - 1, 3 или 8
+   ```bash
+   pio run -e wemos_d1_mini_opentherm
+   ```
 
-## RESENDER - пересылка сообщений
-Имеет встроенную логику обравботки.
-- режим
-- входящий адрес
-- адрес отправлеия
-- check - ожидаемое значение на входе(если пусто то любое)
-- value - значение на выходе (если пусто то по программе)
-- параметры в формате JSON
+3. Перевірте `SUCCESS`. Файл прошивки — `.pio/build/<профіль>/firmware.bin`. Збірка не записує прошивку на плату.
+4. Перед оновленням перевірте профіль, версію, таблицю розділів і резервну копію. Після запису звірте `/info` із [VERSION](VERSION).
 
-Значения в поле параметры для всех режимов
-- if - условие выполнения. Массив вида ```[['addr1','>',255],['addr2','=',10],['addr3','<>',55],['addr3','!=','addr4']]```. Адресс должен быть текстом, значение числом.
-- if_is_or - если имеет зачение, то if будет через OR иначе AND
-- delay - задержка отправки в милисекундах
+**Вебінтерфейс зберігається окремо.** OTA прошивки не оновлює LittleFS. Команда `uploadfs` замінює файлову систему разом із налаштуваннями. Не переносіть `data/config` з іншої плати. Для оновлення лише інтерфейсу використовуйте [інструкцію web_app](web_app/README.md).
 
-режимы:
-- транзит (что получил то и отправл)
-- didgi invert (ивертирует вход)
-- min-max (пропорционально меняе значение и ограничивает его. в параметоах задается min,max - для выхода. Можно добавить min_in,max_in для выходаопционально)
-- triger - переклюает значение 0/255 при каждом сигнале на входе
-- fade time - плавное изменение переменной. Усанавливается за какое время достигнет параметром time 
-- fade stelp - плавное изменение переменной. Усанавливается шаг параметром step
-- a*(x+b)+c - вычесление по формуле. Значения беруться из параметров. По умолчанию a=1 b=0 c=0
-- a/(x+b)+c - вычесление по формуле. Значения беруться из параметров. По умолчанию a=1 b=0 c=0
-- average - скользящее среднее. Параметр `depth` задаёт глубину окна от 1 до 30 (по умолчанию 5). До заполнения окна среднее считается по уже полученным значениям
+Для перевірки збірки на обох платформах використовуйте `pio run -e hkl_ea8 -e wemos_d1_mini_opentherm`. Для перевірки ReSender на ESP8266 виберіть `didgi_clock`. Звіти попередніх версій містять назви профілів, які діяли на дату перевірки.
 
+## Адреси MY_HOME
 
-## SCREEN - экран
+| Префікс | Призначення |
+| --- | --- |
+| `l` | Локальне значення, наприклад `lopentherm.supply` |
+| `m` | Тема MQTT |
+| `n` | Публікація Narodmon |
+| `e` | Передавання між модулями у форматі `e<module_local_url>:<local_addr>` |
 
-Файлы конфигурации экрана
+## Документація
 
-global.json - общая оконтовка для всех экранов
-
-```
-{
-  "titleH":8, // только для global.json. Указывает высоту верхней панели
-  "fullscreen":true, // отключить отрисовку из файла global для текущего экрана
-  "type":"menu", // тип экрана menu,list, custom
-  "btn0":{ // параметры по клавише 0. если отсутствует то не сраотает. 0-индекс клавиши
-    "cmd" : "inc", // обязательный параметр. указывает на действие
-    "type": 0, // Указывает на набор параметров
-  }
-  "menu":{} // блок для экрана с списками (menu,list )
-  "data":[] // список элементов для отрисовки. Используется для экрана global и custom
-}
-```
-
-Варианты для CMD
-- dec - отнять 
-- inc - добавить
-- up/down - двежение по меню
-- enter - выбрать пункт меню
-
-Наборы параметров
-1. min,max,step,addr - подходит для изменения параметра через inc/dec
-2. addres, val - подходит для ENTER в случае задания значения параметра
-3. screen - переход на экран
-4. addr - переключатель
-
-
-
-Структура блока menu
-``` "font-size": 5, // размер шрифта
-    "items":[ // элементы меню
-      {"title":"Время","addr":"lclock.time"},
-      {"title":"Дата","addr":"lclock.date"},
-      {"title":"Ip","addr":"lip"},
-      {"title":"cnt","addr":"ltest","min":0,"max":100,"step":2,"numAfterDecimal":0},
-      {"title":"screen","screen":"clock"},
-      {"title":"send","addres":"ltest","val":"150"},
-      {"title":"Подсвeтка","addr":"lled","type":"switch"}
-    ]
-```
-
-Для элементов меню
-- title - подпись
-- addr - привязанный адрес
-- screen - при ENTER перейдет на этот экран
-- addres - при ENTER отправит значение из val
-- type - метод отрисовки (switch)
-- "min":0,"max":100,"step":2,"numAfterDecimal":0 - настраеваемый параметр который можно менять кнопками через inc/dec
-
-Общие параметры для элементов отрисовки
-- font-size 
-- font-mode
-- draw-color (дефолт 1)
-- addr - возмет значение из адреса
-- value - фиксированное значение
-- substr - оставить от строки N знаков
-
-
-Элементы для отрисовки
-- wifi(x:h-14, y:-2) - значек wifi с текущим уровнем
-- HLine(x:0, y:w, w:th-1) - горизонтальная линия 1px
-- VLine(x:0, y:h, h:1) - вертикальная линия 1px
-- box(x:0, y:h, w:w, h:10) - прямоугольник закрашеный
-- frame(x:0, y:h, w:w, h:10) - рамка прямоугольная 1px
-- rframe(x:0, y:h, w:w, h:10, r:4) - рамка прямоугольная 1px со скруглениями
-- circle(x:0,y:h,r:10,mode:U8G2_DRAW_ALL) - круг 1px
-- disc(x:0,y:h,r:10,mode:U8G2_DRAW_ALL) - круг закрашеный
-- text(x:1,y:th-2) - вывод текста
-- switch(x:0, y:h, w:w, h:10) - переключатель
-- gauge(x:H-5, y:W/2-5, r:h-8, min:0, max:100,a0:0,a1:180,mode:109) - аналоговая шкала
-- button(x:0, y:0, w:w) - кнопка
-- progressbar(x:0, y:h, w:w, h:10, min:0, max:100) - индикаторная шкала
-
-mode для gauge - нстройки режимов
-1. стрелка треугольником
-2. стрелка линия
-4. дальняя дуга
-8. бижнаяя дуга
-16. круг по цнтру
-32. long ticks * 7
-64. short ticks * 27
-128. текущее значение через заливку шкалы
-256. текущее значение через сектор
-
-
-Константы при отрисовки для стандартных значений
-- h - высота экрана
-- w - ширина экрана
-- th - значение titleH
+- [Wemos, підключення OpenTherm, пошук ID котла й MQTT Discovery](docs/wemos_d1_mini_opentherm_uk.md)
+- [Ролі HKL-EA8](docs/hkl_ea8_profiles.md), [запит тепла](docs/heat_request.md), [опалювальний сезон](docs/heating_season.md)
+- [Довідник конфігурації](docs/README.md) та [локальний редактор](docs/index.html)
+- [Приклади CRONE, ReSender і SCREEN](docs/module_examples.md)
+- [Обмін із Home Assistant](docs/ha_values_ws_contract.txt)
+- [План робіт](docs/MY_HOME_ROADMAP.md) та [версії прошивки](docs/versioning.md)

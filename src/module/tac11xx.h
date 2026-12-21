@@ -1433,6 +1433,11 @@ void TACModel::loop()
 
 void TACModel::loopFast()
 {
+#ifdef RS485_SHARED_BUS
+  // Занятая шина не означает отказ счётчика. Сохраняем индекс и срок опроса.
+  if (rs485SharedBus.isBusy())
+    return;
+#endif
   uint32_t now = millis();
   if ((int32_t)(now - next_read_ms) >= 0)
   {

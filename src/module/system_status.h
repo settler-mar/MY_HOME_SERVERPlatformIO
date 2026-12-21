@@ -3,6 +3,7 @@
 
 #include <ArduinoJson.h>
 #include "system_metrics.h"
+#include "storage_status.h"
 #ifdef ESP32
 #include <esp_system.h>
 #include <esp_chip_info.h>
@@ -92,8 +93,13 @@ public:
 #else
     reply["reset_reason"] = ESP.getResetReason();
 #endif
+    addStorageStatus(reply);
     String out;
-    const size_t length = measureJson(reply);
+    size_t length = measureJson(reply);
+    if (reply.containsKey("storage") && !out.reserve(length + 1)) {
+      reply.remove("storage");
+      length = measureJson(reply);
+    }
     if (!reply.capacity() || reply.overflowed() || !out.reserve(length + 1) ||
         serializeJson(reply, out) != length) {
       server.send(503, "application/json", "{\"error\":\"low_memory\"}");

@@ -228,6 +228,11 @@ bool MY_485_Model::config_http_device() {
   root["active"] = dev->active;
   root["online"] = dev->online;
   root["last_seen"] = (millis() - dev->last_seen) / 1000;
+  if (dev->device_type == RS485_DEVICE_CURTAIN) {
+    root["missed_responses"] = dev->missed_responses;
+    root["response_timeouts"] = dev->response_timeouts;
+    root["unchanged_motion_polls"] = dev->unchanged_motion_polls;
+  }
   root["curtain_inverted"] = dev->curtain_inverted ? 1 : 0;
   root["position"] = curtainPosition(dev, dev->position);
   root["target_position"] = curtainPosition(dev, dev->target_position);

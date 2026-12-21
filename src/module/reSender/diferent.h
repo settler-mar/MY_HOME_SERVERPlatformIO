@@ -8,12 +8,15 @@ public:
   bool _isIntParam(String name);
   void _dataIn(String val_s);
   void _dataInAll(String addr, String val_s);
-  void _setParams(String param);
+  void _loadParams(const String &, JsonDocument &r) override;
   String _getParams();
 
   void getVal(JsonDocument &root);
 
 private:
+  bool portsReady(JsonVariantConst r) const override {
+    return copied(r["input2"], input2) && copied(r["out_left"], out_left) && copied(r["out_right"], out_right);
+  }
   String input2 = "";
   float val = 0;
   float val2 = 0;
@@ -39,10 +42,8 @@ bool RSDiferent::_isIntParam(String name)
   return false;
 }
 
-void RSDiferent::_setParams(String param)
+void RSDiferent::_loadParams(const String &, JsonDocument &r)
 {
-  DynamicJsonDocument r(2048);
-  deserializeJson(r, param);
 
   loadInt(mode, "mode", r);
   loadInt(mode_v1, "mode_v1", r);

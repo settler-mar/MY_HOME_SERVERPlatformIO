@@ -6,7 +6,7 @@ public:
     name = "min_max";
   }
   void _dataIn(String val_s);
-  void _setParams(String param);
+  void _loadParams(const String &, JsonDocument &r) override;
   String _getParams();
   void getVal(JsonDocument &root);
 
@@ -18,10 +18,8 @@ private:
   float in_min, out_min, in_max, out_max;
 };
 
-void RSMinMaxModel::_setParams(String param)
+void RSMinMaxModel::_loadParams(const String &, JsonDocument &r)
 {
-  DynamicJsonDocument r(2048);
-  deserializeJson(r, param);
   mode = 0;
   if (r.containsKey("in_min") && r.containsKey("in_max") && (r["in_min"].as<String>() != "") && (r["in_max"].as<String>() != ""))
   {

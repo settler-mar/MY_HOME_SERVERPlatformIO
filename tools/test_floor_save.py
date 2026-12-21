@@ -21,6 +21,7 @@ uint32_t millis() { return clock_ms; }
 void to_debug(int, const char*) {}
 struct FloorHeatingModel {
  bool save_config_pending=false, save_state_pending=false, save_error=false;
+ bool recoveredConfig=false, recoveredState=false;
  uint32_t save_since_ms=0, save_revision=0;
  bool config_ok=true, state_ok=true, mutate_during_save=false;
  int config_writes=0, state_writes=0, value=0, disk=-1;
@@ -53,6 +54,7 @@ int main() {
  clock_ms=20000; m.loop();
  assert(m.config_writes==1 && m.state_writes==2 && m.disk==3);
  assert(m.save_config_pending && !m.save_state_pending && m.save_error);
+ assert(m.recoveredState && !m.recoveredConfig);
  clock_ms=29999; m.loop(); assert(m.config_writes==1);
  m.config_ok=true; clock_ms=30000; m.loop();
  assert(m.config_writes==2 && m.state_writes==2 && !m.save_error && !m.save_config_pending);
@@ -70,6 +72,8 @@ int main() {
  int count=m.state_writes;
  clock_ms=4999; m.loop(); assert(m.state_writes==count);
  clock_ms=5000; m.loop(); assert(m.state_writes==count+1);
+ m.requestSave(true); m.state_ok=false; clock_ms+=10000; m.loop();
+ assert(m.recoveredConfig && m.save_state_pending && !m.save_config_pending);
 }
 '''
 with tempfile.TemporaryDirectory() as d:

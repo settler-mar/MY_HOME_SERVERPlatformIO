@@ -9,6 +9,7 @@ data/config*/
 data/screen/
 .pio/
 log/*
+/logs/
 log.txt
 *.log
 *.csv

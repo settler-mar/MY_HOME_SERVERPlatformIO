@@ -1,5 +1,6 @@
 <html>
     <head>
+      <meta charset="utf-8">
       <title>ESP-CONFIG</title>
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <link rel='stylesheet' href='style.css?v=20261005'/>
@@ -12,6 +13,21 @@
           <div id="site_title">
             <h1><a href="#">ESP <span>config</span></a></h1>
           </div>
+          <div class="page-view">
+            <button type="button" id="page-width" aria-pressed="false">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 3v14M18 3v14M5 10h10M8 7l-3 3 3 3M12 7l3 3-3 3"/></svg>
+              На всю ширину
+            </button>
+            <button type="button" id="page-screen" aria-pressed="false">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg>
+              На весь экран
+            </button>
+            <span role="status"></span>
+          </div>
+          <button type="button" id="page-menu" aria-controls="menu" aria-expanded="false">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 4h16M2 10h16M2 16h16"/></svg>
+            Меню
+          </button>
           <ul id="menu">
           </ul>
         </header>

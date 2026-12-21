@@ -1,0 +1,74 @@
+.system-panel {
+  font: 14px/1.4 Tahoma, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: $ink;
+  overflow-wrap: anywhere;
+
+  .sys-line {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding: 3px 2px 9px;
+    span { color: #486075; }
+  }
+
+  .sys-note {
+    background: #fff4dc;
+    border-left: 4px solid #bf640e;
+    color: #75400e;
+    padding: 8px 12px;
+    margin-bottom: 10px;
+  }
+
+  .sys-cards, .sys-plots, .sys-rows {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .sys-cards, .sys-plots { margin-bottom: 12px; }
+  .sys-cards > div, .sys-plots > div, details {
+    background: white;
+    border: 1px solid $line;
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .sys-cards {
+    span { color: #49647a; }
+    b { display: block; font-size: 22px; margin: 5px 0; }
+    i:not([hidden]) {
+      display: block;
+      height: 6px;
+      margin: 11px 0 5px;
+      border-radius: 4px;
+      background: linear-gradient(to right, var(--ink) var(--level), #e2eaf0 var(--level));
+    }
+  }
+  .sys-plots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    span { display: inline-block; margin-left: 12px; font-size: 12px; }
+    span:before { content: ''; display: inline-block; width: 16px; margin: 0 5px 3px 0; }
+    .sys-solid:before { border-top: 2px solid #1462bb; }
+    .sys-dash:before { border-top: 2px dashed #ae490f; }
+    canvas { display: block; width: 100%; height: 145px; margin-top: 8px; }
+  }
+  details { margin-top: 10px; }
+  summary { font-weight: bold; cursor: pointer; }
+  .sys-rows {
+    color: #49647a;
+    font-size: 13px;
+    margin-top: 10px;
+    > div { border-top: 1px solid #e1eaf0; padding-top: 6px; }
+    strong { display: block; font-size: 14px; color: $ink; }
+  }
+  small { display: block; margin-top: 10px; color: #49647a; }
+}
+
+@media screen and (max-width: 768px) {
+  .system-panel {
+    .sys-cards, .sys-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sys-cards b { font-size: 18px; }
+    .sys-plots { grid-template-columns: minmax(0, 1fr); }
+    .sys-cards > div, .sys-plots > div, details { padding: 10px; }
+  }
+}

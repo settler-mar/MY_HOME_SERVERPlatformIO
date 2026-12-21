@@ -258,6 +258,11 @@ void MY_485_Model::processIncomingData() {
       continue;
     }
     if (discard_input_line) continue;
+    // На общей линии после Modbus могут остаться двоичные байты.
+    if ((uint8_t)c < 0x20 || (uint8_t)c > 0x7E) {
+      input_buffer = "";
+      continue;
+    }
     if (input_buffer.length() < 192) {
       input_buffer += c;
     } else {
@@ -290,6 +295,7 @@ void MY_485_Model::pollNextDevice() {
 
     RS485Device* timed_out = findDevice(timed_out_request.address);
     if (timed_out) {
+      timed_out->response_timeouts++;
       if (timed_out->missed_responses < 255) timed_out->missed_responses++;
       if (timed_out->missed_responses >= 3 && timed_out->online) {
         timed_out->online = false;
@@ -322,9 +328,11 @@ void MY_485_Model::pollNextDevice() {
         dev->device_type == RS485_DEVICE_NT18B07 ||
         dev->device_type == RS485_DEVICE_NT38D01)
       continue;
-    const unsigned long interval = (dev->device_type == RS485_DEVICE_CURTAIN && dev->moving)
-                                       ? 500UL
-                                       : (unsigned long)polling_interval * 1000UL;
+    unsigned long interval = (unsigned long)polling_interval * 1000UL;
+    // После 20 одинаковых ответов MOVING возвращаем обычный опрос.
+    if (dev->device_type == RS485_DEVICE_CURTAIN && dev->moving && dev->online &&
+        !dev->missed_responses && dev->unchanged_motion_polls < 20)
+      interval = 500UL;
     const unsigned long elapsed = now - dev->last_poll;
     if (elapsed >= interval && (!selected || elapsed - interval > selected_overdue)) {
       selected = dev;

@@ -43,6 +43,7 @@ export function getPost(url, data, callback, type, errCb, retries = RETRIES_ON_N
       else errCb && errCb(0, 'network');
     };
     x.send(body);
+    return x;
   };
-  attempt(retries);
+  return attempt(retries);
 }

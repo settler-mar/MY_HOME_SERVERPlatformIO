@@ -56,6 +56,7 @@ export function buildCatalog(profile) {
       const node = signal('l' + code);
       node.unknown = false;
       node.title = String(field.title ?? group.title ?? code);
+      node.deviceTitle = group.title;
       node.type = String(field.type || '');
       node.unit = field.unit ?? field.units ?? '';
       node.value = field.val;
@@ -94,7 +95,7 @@ export function buildCatalog(profile) {
         }
       }
       if (type === 12) inputs.push([params.temp_addr, 'temp_addr (данные)']);
-      if (type === 10) inputs.push([params.input2, 'input2 (данные)']);
+      if (type === 10 || type === 16) inputs.push([params.input2, 'input2 (данные)']);
 
       const route = { id, type, params, address, inputs: new Set(), outputs: new Set(), edges: [] };
       routes.push(route);

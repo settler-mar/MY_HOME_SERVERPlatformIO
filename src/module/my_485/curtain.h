@@ -45,6 +45,11 @@ bool MY_485_Model::parseCurtainState(RS485Device* dev, const String& response) {
         (state_value == "closed" && position != 0));
   if (!state_consistent) return false;
 
+  if (!moving || !dev->moving || position != dev->position ||
+      target_position != dev->target_position || state_value != dev->state)
+    dev->unchanged_motion_polls = 0;
+  else if (dev->unchanged_motion_polls < 20)
+    dev->unchanged_motion_polls++;
   dev->position = position;
   dev->target_position = target_position;
   dev->state = state_value;
@@ -115,7 +120,6 @@ void MY_485_Model::publishCurtainState(RS485Device* dev) {
     state_json["target_position"] = curtainPosition(dev, dev->target_position);
   state_json["state"]  = curtainState(dev);
   state_json["moving"] = dev->moving;
-  state_json["last_seen"] = dev->last_seen;
   if (dev->error.length() > 0)   state_json["error"] = dev->error;
 
   String payload;

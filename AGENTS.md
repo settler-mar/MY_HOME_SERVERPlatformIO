@@ -81,6 +81,11 @@ Deliver correct, tested, maintainable code while minimizing redundant context, t
 
 ## Firmware versioning for AI agents
 
+- Keep all stages of the current MY_HOME roadmap in the 3.9.x series.
+  This rule overrides the general major and minor rules below for this block.
+  Use `patch` for a new firmware release and `test` for hardware test iterations.
+  Change the series only when the owner requests it.
+
 - Before building or flashing firmware after source changes, classify the
   accumulated changes and bump the version automatically with
   `python3 tools/version.py <level>`:
@@ -137,6 +142,12 @@ Deliver correct, tested, maintainable code while minimizing redundant context, t
 - Treat `config.h`, device configs, IPs, Wi-Fi values, and upload targets as sensitive configuration; do not expose or silently change them.
 - Comments may be Russian or English; match nearby code. Add comments only for hardware constraints or non-obvious behavior.
 
+## Частота публикаций MQTT
+
+- Отделяй частоту опроса от частоты публикации. Передавай состояние при первом получении, изменении и восстановлении связи. Повторяй его по таймеру только при необходимости. Укажи интервал и причину.
+- Оставляй метки опроса (`last_seen`), время с последнего ответа и счётчики опроса во внутреннем состоянии и HTTP-диагностике. Не добавляй их в MQTT-состояние.
+- Проверяй число сообщений по каждой теме при повторных одинаковых ответах. Проверь изменения значений, ошибки, потерю связи и восстановление. Сохраняй совместимость MQTT Discovery и подтверждения команд.
+
 ## Adding or changing a module
 
 - Mirror the closest module in `src/module/`; keep declarations and definitions in its header if that is the local pattern.
@@ -150,6 +161,7 @@ Deliver correct, tested, maintainable code while minimizing redundant context, t
 - For builds use direct PlatformIO commands such as `pio run -e <environment>`; for the current default environment use `hkl_ea8`.
 - Do not upload firmware, erase flash, modify live devices, or run `build_data.sh` unless explicitly requested. If deployment is requested, confirm the exact environment and upload target first.
 - For web source changes run `npm run build` in `web_app/` and check only intended generated files.
+- When UI deployment is requested, follow [web_app/README.md](web_app/README.md). Firmware OTA leaves the UI files unchanged. Preserve the device configuration and verify the new UI in the browser.
 - `build_data.sh` replaces `data/`.
 - If PlatformIO or hardware is unavailable, perform focused static checks and state exactly what was not verified.
 

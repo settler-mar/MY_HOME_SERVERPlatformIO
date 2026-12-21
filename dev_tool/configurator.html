@@ -11,7 +11,7 @@
 </main></div>
 <script>"use strict";
 const SCHEMA=__CONFIG_SCHEMA__,$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const profilePaths=Object.keys(SCHEMA).filter(p=>p.startsWith("src/configs/")).sort();
+const profilePaths=Object.keys(SCHEMA).filter(p=>p.startsWith("src/configs/")&&SCHEMA[p].some(x=>x.name==="CONFIG_FILE"&&!x.commented_out)).sort();
 const categoryRules=[["Сеть и доступ",/^(WIFI|ETH_|NETWORK|MQTT|HTTP|OTA|SSDP|LLMNR|NETBIOS|MULTICAST|ESP_auth)/i],["Интерфейсы",/^(I2C|SDA|SCL|UART|SOFTWARESERIAL|RS485|MY_485|TAC11|KWS306|ONE_WIRE)/i],["Датчики",/^(ADS|ANALOG|AIR_|BME|BMP|DHT|ENS|CCS|BH1750|VL53|INA|GP2|COUNTER|JBD|RDM)/i],["Исполнительные устройства",/^(DIDGI|GPIO|PCA|MCP|SERVO|DIMER|ROLLER|WS|TM1637|RC433|FPM|MOTOR)/i],["Автоматизация",/^(RESENDER|CRONE|MODES|PID|TERMOSTAT|LOGS|HA_|PROGRESS|WATCH_DOG)/i],["Система",/^(CONFIG_|ARDUHAL|DEBUG|FILE_|MIN_|MAX_|T_PERIOD|PULSE|VCC|TWO_CORE|UN_)/i]];
 function category(n){for(const [l,r] of categoryRules)if(r.test(n))return l;return"Прочее"}function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}function allItems(){return[].concat(...Object.entries(SCHEMA).map(([file,a])=>a.map(x=>({...x,file,category:category(x.name)}))))}
 let view="docs",filter="",docsScope="all",editorItems=[],fileName="device_config.h";

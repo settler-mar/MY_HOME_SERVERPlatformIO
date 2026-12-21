@@ -12,7 +12,7 @@ public:
   void _dataIn(String val_s);
   bool _isFloatParam(String name);
   bool _isIntParam(String name);
-  void _setParams(String param);
+  void _loadParams(const String &, JsonDocument &r) override;
   String _getParams();
   void getVal(JsonDocument &root);
 
@@ -120,10 +120,8 @@ void RSNTCModel::_dataIn(String val_s)
   ModelSetLocalStart(url, calc_t);
 }
 
-void RSNTCModel::_setParams(String param)
+void RSNTCModel::_loadParams(const String &, JsonDocument &r)
 {
-  DynamicJsonDocument r(2048);
-  deserializeJson(r, param);
   loadFloat(vcc, "vcc", r);
   byte preset = 0;
   loadInt(preset, "preset", r);

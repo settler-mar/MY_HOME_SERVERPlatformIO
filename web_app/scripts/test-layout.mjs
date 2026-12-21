@@ -5,9 +5,9 @@ import { buildCatalog } from '../src/signals.mjs';
 import { buildDiagrams } from '../src/diagrams.mjs';
 import { layout } from '../src/layout.mjs';
 
-function check(rules) {
+function check(rules, positions) {
   const before = structuredClone(rules);
-  const graph = layout(rules);
+  const graph = layout(rules, positions);
   assert.deepEqual(rules, before);
   const { nodes, edges, width, height } = graph;
   const byId = new Map(nodes.map(node => [node.id, node]));
@@ -70,3 +70,9 @@ assert.equal(chain.nodes.length, 2001);
 assert.equal(chain.edges.length, 2000);
 assert.ok(chain.width < 1000);
 console.log('ReSender layout OK: geometry, shared output, feedback, self-loop, 1000 rules');
+
+check([
+  { id: 'two', inputs: ['lb'], outputs: ['la'], feedback: ['la'] },
+  { id: 'one', inputs: ['la','lc'], outputs: ['lb','ld'], feedback: ['lb'] },
+  { id: 'three', inputs: ['lc'], outputs: ['ld'] }
+], { one: { x: 1200 }, two: { x: 40 } });

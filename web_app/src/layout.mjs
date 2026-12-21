@@ -1,3 +1,14 @@
+export function layoutKey(group) {
+  return 'my-home.layout.' + location.host + '.' + group;
+}
+
+export function readLayout(group) {
+  const positions = JSON.parse(localStorage.getItem(layoutKey(group)));
+  if (positions && Object.values(positions).every(p => Number.isInteger(p.row) &&
+      Number.isInteger(p.x) && p.x >= 0 && p.x <= 1200)) return positions;
+  return {};
+}
+
 // Reuse a vertical lane when the previous line ends above the next line.
 function lanes() {
   const spans = [];
@@ -21,7 +32,7 @@ function lanes() {
   };
 }
 
-export function layout(rules) {
+export function layout(rules, positions = {}) {
   const ruleWidth = 292;
   const signalWidth = 206;
   const nodes = [];
@@ -42,7 +53,7 @@ export function layout(rules) {
       height += 12;
     }
     const y = height + 8;
-    const h = 72 + 28 * Math.max(1, rule.inputs.length, rule.outputs.length);
+    const h = 72 + 28 * Math.max(1, rule.inputs.length + (rule.emptyInputs?.length || 0), rule.outputs.length);
     const node = { id: 'r:' + rule.id, rule, w: ruleWidth, h, y };
     nodes.push(node);
     rows.push({ node, returns });
@@ -85,10 +96,12 @@ export function layout(rules) {
   }
   const sourceX = 16;
   const ruleX = left.place(sourceX + signalWidth);
-  const outputX = right.place(ruleX + ruleWidth);
+  let extra = 0;
+  for (const rule of rules) extra = Math.max(extra, positions[rule.id]?.x || 0);
+  const outputX = right.place(ruleX + ruleWidth + extra);
   const width = outer.place(outputX + signalWidth);
   for (const node of nodes)
-    node.x = node.rule ? ruleX : written.has(node.address) ? outputX : sourceX;
+    node.x = node.rule ? ruleX + (positions[node.rule.id]?.x || 0) : written.has(node.address) ? outputX : sourceX;
 
   const edges = lines.map(({ from, to, start, end, lane, via, turn, back }) => {
     let d = 'M' + (from.x + from.w) + ' ' + start;

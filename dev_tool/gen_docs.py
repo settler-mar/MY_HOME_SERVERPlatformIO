@@ -1,8 +1,9 @@
-"""Generate static config documentation/editor in docs/config/."""
+"""Generate static config documentation/editor in docs/."""
 from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -38,7 +39,10 @@ def write_markdown(groups: dict) -> None:
         "# Конфигурация MY_HOME", "",
         "Справочник сгенерирован из исходного кода. Интерактивный редактор: "
         "[`index.html`](index.html). Для обновления выполните "
-        "`python3 dev_tool/gen_docs.py`.",
+        "`python3 dev_tool/gen_docs.py`.", "",
+        "Параметры доступа и сетевые адреса установки исключены. "
+        "Выбирайте готовую конфигурацию в [списке профилей](../README.md). "
+        "Редактор показывает макросы заголовка без раскрытия вложенных включений.",
     ]
     current = None
     for path in sorted(groups, key=lambda p: (section(p), p.lower())):
@@ -66,6 +70,11 @@ def write_html(groups: dict) -> None:
 def main() -> None:
     os.makedirs(OUT, exist_ok=True)
     groups = group_by_file(scan(REPO, SCAN_TARGETS))
+    # Keep credentials and installation-specific addresses out of shared files.
+    private = re.compile(r"^(wifi_ssid|wifi_password|MQTT_SERVER_DEFAULT|ETH_PRIMARY_DEVICE_.*|"
+                         r"ETH_DEFAULT_(IP|IP_FROM_MAC|DNS|GATEWAY|SUBNET))$", re.I)
+    for path, items in groups.items():
+        groups[path] = [item for item in items if not private.match(item["name"])]
     write_json(groups)
     write_markdown(groups)
     write_html(groups)

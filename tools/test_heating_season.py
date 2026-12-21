@@ -19,7 +19,6 @@ def function(text, signature):
 floor = (ROOT / 'src/module/floor_heating.h').read_text()
 boiler = (ROOT / 'src/module/boiler_ctrl.h').read_text()
 valve = function(floor, 'void FloorHeatingModel::driveValve(')
-valve = valve.replace('String(zone_index)', 'std::to_string(zone_index)')
 # Isolate the season branch before the unrelated source-demand parser.
 command = boiler.split('void FloorBoilerManagerModel::dataIn(String addr, String val) {', 1)[1]
 command = command.split('  if (!config_ok || !cfg.enabled)', 1)[0]
@@ -30,6 +29,7 @@ floor_command = floor_command.replace('local_addr.remove(0, 1)', 'local_addr.era
 code = r'''
 #include <algorithm>
 #include <cassert>
+#include <cstring>
 #include <string>
 #include <cstdint>
 #include <vector>
@@ -43,17 +43,21 @@ void pub_value_t(String address, int value) {
   if (address == "relay") physical.push_back(value);
 }
 void pub_value_t(String, const char*) {}
-struct FloorHeatingSensorRuntime { float value; bool usable; };
+enum { FH_Q_UNKNOWN, FH_Q_FAULT, FH_ZS_DISABLED, FH_ZS_FAULT, FH_BLK_NO_VALVE,
+       FH_BLK_FLOOR_EMERGENCY, FH_BLK_AIR_LOST, FH_BLK_FLOOR_LOST };
+struct FloorHeatingSensorRuntime { float value; bool usable; int quality; };
 struct FloorHeatingZone {
   bool enabled = false;
   uint8_t air_sensor_count = 0, floor_sensor_count = 0;
   float setpoint_c = 22, hyst_on_c = .5f, hyst_off_c = .5f;
   String valve_addr = "relay";
   int valve_type = 0;
-  uint16_t valve_actuator_open_s = 300;
+  uint16_t valve_actuator_open_s = 300, valve_min_close_s = 0;
 };
 struct FloorHeatingZoneRuntime {
   FloorHeatingSensorRuntime air{}, floor{};
+  int state = 0, block = 0;
+  bool maintenance_valve = false, exercise_active = false, maintenance_reached = false;
   bool valve_cmd = false, last_pub_valid = false, last_pub_phys = false;
   uint32_t last_valve_pub_s = 0;
   uint32_t valve_motion_since_ms = 0, valve_motion_total_ms = 0, valve_motion_left_ms = 0;
@@ -63,13 +67,16 @@ struct FloorHeatingModel {
   struct {
     bool summer_mode = false, with_master = true, maintenance_mode = false;
     uint8_t zone_count = 3;
-    uint16_t maintenance_delay_s = 10;
+    uint16_t maintenance_delay_s = 10, boiler_feedback_stale_s = 30;
+    String master_result_addr;
     FloorHeatingZone zones[3];
   } cfg;
   FloorHeatingZoneRuntime rt[3];
   float maintenance_average_c = -1, maintenance_setpoint_c = -1;
-  bool maintenance_has_zones = false, maintenance_heat_allowed = false;
-  bool maintenance_uses_air = false, maintenance_heat = false;
+  bool maintenance_heat = false, maintenance_command = false;
+  uint32_t maintenance_command_ms = 0, maintenance_handover_until_s = 0, master_result_ms = 0;
+  int master_result = 0;
+  bool masterResultFresh(uint32_t) const;
   uint32_t maintenance_since_s = 0;
   bool sensorUsable(const FloorHeatingSensorRuntime& s) const { return s.usable; }
   void updateMaintenance(uint32_t now_s, bool heat_allowed);
@@ -79,13 +86,15 @@ struct FloorHeatingModel {
   int saves = 0;
   void requestSave() { ++saves; }
   void dataIn(String addr, String v);
-  void driveValve(uint8_t, const FloorHeatingZone&, FloorHeatingZoneRuntime&);
+  void driveValve(const FloorHeatingZone&, FloorHeatingZoneRuntime&);
   const char* valveState(const FloorHeatingZoneRuntime&) const;
   int32_t valveMotionSeconds(const FloorHeatingZoneRuntime&) const;
 };
 struct FloorBoilerManagerModel {
   struct { bool summer_mode = false; } cfg;
   bool config_ok = true, persist_ok = true;
+  bool normal_request[2] = {};
+  uint32_t normal_request_ms[2] = {};
   int saves = 0, applies = 0, loops = 0;
   bool saveState() { ++saves; return persist_ok; }
   void applyConfig() { ++applies; }
@@ -98,13 +107,15 @@ code += valve + '\nvoid FloorBoilerManagerModel::dataIn(String addr, String val)
 code += function(floor, 'const char* FloorHeatingModel::valveState(') + '\n'
 code += function(floor, 'int32_t FloorHeatingModel::valveMotionSeconds(') + '\n'
 code += function(floor, 'void FloorHeatingModel::updateMaintenance(') + '\n'
+code += function(floor, 'bool FloorHeatingModel::masterResultFresh(') + '\n'
 code += function(floor, 'const char* FloorHeatingModel::maintenanceStatus(') + '\n'
 code += r'''
 int main() {
   FloorHeatingModel maintenance;
+  // Check the aggregate and command separately. A master must confirm maintenance.
   maintenance.cfg.maintenance_mode = true;
   maintenance.updateMaintenance(1, true);
-  assert(String(maintenance.maintenanceStatus()) == "no_zones");
+  assert(!maintenance.maintenance_heat && maintenance.maintenance_setpoint_c == -1);
   auto& air_zone = maintenance.cfg.zones[0];
   air_zone.enabled = true;
   air_zone.air_sensor_count = 1;
@@ -114,29 +125,37 @@ int main() {
   floor_zone.setpoint_c = 27;
   maintenance.cfg.zones[2].air_sensor_count = 1;
   maintenance.cfg.zones[2].setpoint_c = 35;
-  maintenance.rt[2].air = {14, true};
+  maintenance.rt[2].air = {14, true, 0};
   maintenance.updateMaintenance(2, true);
-  assert(String(maintenance.maintenanceStatus()) == "no_temperature");
-  maintenance.rt[1].floor = {26, true};
+  assert(maintenance.maintenance_average_c == -1 && !maintenance.maintenance_since_s);
+  maintenance.rt[1].floor = {26, true, 0};
   maintenance.updateMaintenance(3, true);
-  assert(maintenance.maintenance_setpoint_c == 27 && !maintenance.maintenance_uses_air);
+  assert(maintenance.maintenance_setpoint_c == 27 && maintenance.maintenance_average_c == 26);
   maintenance.cfg.summer_mode = true;
   maintenance.updateMaintenance(13, true);
-  assert(String(maintenance.maintenanceStatus()) == "summer" && !maintenance.maintenance_heat);
+  assert(!maintenance.maintenance_since_s && !maintenance.maintenance_heat);
+  assert(String(maintenance.maintenanceStatus()) == "idle");
   maintenance.cfg.summer_mode = false;
-  maintenance.rt[0].air = {21, true};
+  maintenance.rt[0].air = {21, true, 0};
   maintenance.updateMaintenance(14, false);
-  assert(String(maintenance.maintenanceStatus()) == "blocked");
+  assert(!maintenance.maintenance_since_s && !maintenance.maintenance_heat);
+  assert(String(maintenance.maintenanceStatus()) == "idle");
   maintenance.updateMaintenance(15, true);
-  assert(maintenance.maintenance_setpoint_c == 22 && maintenance.maintenance_uses_air);
-  assert(String(maintenance.maintenanceStatus()) == "delay");
+  assert(maintenance.maintenance_setpoint_c == 24.5f && maintenance.maintenance_average_c == 23.5f);
+  assert(maintenance.maintenance_since_s == 15);
+  assert(String(maintenance.maintenanceStatus()) == "idle");
   maintenance.updateMaintenance(24, true);
   assert(!maintenance.maintenance_heat);
   maintenance.updateMaintenance(25, true);
+  assert(maintenance.maintenance_heat && String(maintenance.maintenanceStatus()) == "idle");
+  maintenance.dataIn("lboiler_ctrl.maintenance_mode", "1");
   assert(String(maintenance.maintenanceStatus()) == "requested");
-  maintenance.rt[0].air = {22.5, true};
+  maintenance.rt[0].air = {22.5f, true, 0};
   maintenance.updateMaintenance(26, true);
-  assert(String(maintenance.maintenanceStatus()) == "idle");
+  assert(maintenance.maintenance_setpoint_c == 27 && maintenance.maintenance_heat);
+  maintenance.rt[1].floor = {27.5f, true, 0};
+  maintenance.updateMaintenance(27, true);
+  assert(!maintenance.maintenance_heat && String(maintenance.maintenanceStatus()) == "idle");
   FloorHeatingModel local, remote;
   for (const char* season : {"1", "0", "1", "0"}) {
     local.dataIn("floor_heating.summer_command", season);
@@ -161,16 +180,16 @@ int main() {
       FloorHeatingZoneRuntime rt;
       rt.valve_cmd = demand;
       floor.cfg.summer_mode = false;
-      floor.driveValve(0, zone, rt);
+      floor.driveValve(zone, rt);
       assert(physical.back() == ((type == FH_VALVE_NO ? !demand : demand) ? 255 : 0));
       floor.cfg.summer_mode = true;
-      floor.driveValve(0, zone, rt);
+      floor.driveValve(zone, rt);
       assert(physical.back() == 0);
       auto count = physical.size();
-      floor.driveValve(0, zone, rt);
+      floor.driveValve(zone, rt);
       assert(physical.size() == count);
       now += 61000;
-      floor.driveValve(0, zone, rt);
+      floor.driveValve(zone, rt);
       assert(physical.size() == count + 1 && physical.back() == 0);
     }
   }
@@ -180,7 +199,7 @@ int main() {
   now = UINT32_MAX - 999;
   auto check = [&](bool open, const char* state, int seconds) {
     motion.valve_cmd = open;
-    floor.driveValve(0, zone, motion);
+    floor.driveValve(zone, motion);
     assert(String(floor.valveState(motion)) == state);
     assert(floor.valveMotionSeconds(motion) == seconds);
   };

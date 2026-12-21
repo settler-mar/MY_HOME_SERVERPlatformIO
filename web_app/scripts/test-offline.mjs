@@ -76,6 +76,63 @@ const saved = await read(location.origin + '/rewriter-0', form.toString());
 assert.deepEqual(saved.mode, ['ldemo.relay']);
 assert.deepEqual((await read('/rewriter-0')).mode, ['ldemo.relay']);
 const stored = await read('/rewriter-0');
+const groupPost = (type, params) => new URLSearchParams({
+  id: rules.id, mode: 'lin', mode_type: type, mode_param: JSON.stringify(params)
+});
+for (const [type, params] of [
+  ['15x', {}], ['0', {}], ['17', {}], ['256', {}], ['1e1', {}],
+  [15, { operation: 9 }], [15, { operation: '2' }], [15, { operation: null }],
+  [15, { if_v1: Array(11), if_v2: Array(11), if_mode: Array(11) }],
+  [15, { interval_ms: -1 }], [15, { interval_ms: 2147483648 }], [15, { interval_ms: 1.2 }],
+  [15, { low: 2, high: 1 }], [15, { low: '0' }], [15, { high: 1e40 }],
+  [15, { low: 1, high: 1.00000001 }], [16, { operation: 8 }], [16, { input2: 'z!' }],
+  [16, { input2: 'l' }], [16, { input2: 'mabc de' }], [16, { input2: null }]
+]) {
+  await read('/rewriter-0', groupPost(type, params), 400);
+  assert.deepEqual(await read('/rewriter-0'), stored);
+}
+const mixed = groupPost(15, { operation: 8, interval_ms: 2147483647, extra: 'keep' });
+mixed.append('mode[]', 'lb');
+mixed.append('mode_type[]', '16');
+mixed.append('mode_param[]', '{"operation":7,"input2":""}');
+for (const key of ['mode', 'mode_type', 'mode_param']) mixed.append(key + '[]', '');
+await read('/rewriter-0', mixed);
+const pair = await read('/rewriter-0');
+assert.deepEqual(pair.mode_type, [15, 16]);
+assert.deepEqual(pair.mode, ['lin', 'lb']);
+await read('/rewriter-0-15x', 'id=0&type=15', 400);
+assert.deepEqual(await read('/rewriter-0'), pair);
+for (const bad of ['id=&type=15', 'id=0.0&type=15', 'id=256&type=15', 'id=0&type=15&low=',
+  'id=0&type=15&operation=0b10', 'id=0&type=15&interval_ms=1%20',
+  'id=0&type=15&operation=', 'id=0&type=15&interval_ms=0.1', 'id=0&type=15&operation=9',
+  'id=0&type=15&low=1&high=1.00000001', 'id=0&type=15&interval_ms=2147483648']) {
+  await read('/rewriter-0-15', bad, 400);
+  assert.deepEqual(await read('/rewriter-0'), pair);
+}
+await read('/rewriter-0-16', 'id=1&type=16&input2=z!', 400);
+assert.deepEqual(await read('/rewriter-0'), pair);
+await read('/rewriter-0-16', 'id=1&type=16&input2=');
+await read('/rewriter-0-16', 'id=1&type=16&input2=mtest');
+await read('/rewriter-0-15', 'id=0&type=15&operation=0&low=-2&high=3&interval_ms=0');
+const edited = await read('/rewriter-0');
+assert.equal(JSON.parse(edited.mode_param[1]).input2, 'mtest');
+assert.deepEqual(JSON.parse(edited.mode_param[0]), { operation: 0, low: -2, high: 3, interval_ms: 0, extra: 'keep' });
+for (const type of [15,16]) {
+  form.set('mode_type[]', String(type));
+  form.set('mode_param[]', '');
+  await read('/rewriter-0', form.toString());
+  const event = await read('/rewriter-0-' + type + '?id=0');
+  assert.equal(event.operation, 0);
+  if (type === 15) assert.equal(event.low, 0);
+  form.set('mode_param[]', '{');
+  await read('/rewriter-0', form.toString(), 400);
+  form.delete('mode_param[]');
+  await read('/rewriter-0', form.toString(), 400);
+  assert.equal((await read('/rewriter-0')).mode_type[0], type);
+}
+form.set('mode_type[]','1');
+form.set('mode_param[]','{}');
+await read('/rewriter-0', form.toString());
 for (const [scenario, count] of [['branches', 7], ['chain', 1000], ['empty', 0]]) {
   device.setScenario(scenario);
   location.hash = '#diagrams';

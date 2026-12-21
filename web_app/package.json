@@ -7,6 +7,7 @@
     "start": "webpack-dev-server --mode development",
     "build": "webpack --mode production && node scripts/gzip-dist.js",
     "dev": "webpack --mode development",
+    "deploy:ui": "npm run build && node scripts/deploy-ui.mjs",
     "build:esp": "npm run build && cp dist/*.gz ../data/"
   },
   "keywords": [],

@@ -1,6 +1,9 @@
+import { picker, description } from './signal-search.js'
 import { getPost } from '../ajax.js'
+import { operations, logic } from '../diagrams.mjs'
 
 const labels = {
+  operation: 'Операция', interval_ms: 'Интервал, мс', low: 'Нижний порог', high: 'Верхний порог',
   addr_out: 'Адрес выхода', temp_addr: 'Адрес температуры', input2: 'Второй вход',
   check: 'Проверка входа', val: 'Подстановка', delay: 'Задержка, мс',
   publish_value: 'Публикация результата', unit: 'Единица измерения',
@@ -19,7 +22,7 @@ const options = {
 const operands = ['A', 'B', 'B − A', 'A − B', 'A + B'];
 const addresses = ['addr_out', 'temp_addr', 'input2', 'out_left', 'out_right', 'values_out', 'values'];
 const limits = ['in_min', 'in_max', 'out_min', 'out_max'];
-const floats = ['vcc', 'r_bals', 'val_a', 'val_b', 'val_c', 'var_a', 'var_b', 'var_c', 'var_d'];
+const floats = ['low', 'high', 'vcc', 'r_bals', 'val_a', 'val_b', 'val_c', 'var_a', 'var_b', 'var_c', 'var_d'];
 
 function request(path, body = '') {
   return new Promise((resolve, reject) => {
@@ -64,6 +67,8 @@ export function openSettings(panel, route, view, signals) {
   const original = route.params;
   const defaults = { addr_out: '', check: '', val: '', publish_value: 0, unit: '' };
   if (![5, 8].includes(route.type)) defaults.delay = 0;
+  if (route.type === 16) Object.assign(defaults, { operation: 0, input2: '' });
+  if (route.type === 15) Object.assign(defaults, { operation: 0, interval_ms: 1000, low: 0, high: 1 });
   const controls = [];
   const values = { ...defaults, ...original };
   const readonly = process.env.NODE_ENV === 'development' &&
@@ -77,9 +82,11 @@ export function openSettings(panel, route, view, signals) {
 
   const suggestions = document.createElement('datalist');
   suggestions.id = 'rule-addresses';
-  for (const signal of signals.values()) suggestions.appendChild(new Option(signal.title, signal.address));
+  for (const signal of signals.values()) suggestions.appendChild(new Option(description(signal), signal.address));
   dialog.appendChild(suggestions);
   const variants = { ...options };
+  if (route.type === 16) variants.operation = logic;
+  if (route.type === 15) variants.operation = operations;
   if (route.type === 10) Object.assign(variants, { mode: ['−', '/'], mode_v1: operands, mode_v2: operands });
   if (route.type === 9) Object.assign(variants, { mode: options.values_mode, mehod: options.values_method });
   if (route.type === 6) variants.mode = ['ax³ + bx² + cx + d', 'a / (bx + c) + d'];
@@ -97,10 +104,10 @@ export function openSettings(panel, route, view, signals) {
       input.type = 'number';
       input.step = floats.includes(name) || limits.includes(name) ? 'any' : '1';
       input.required = true;
-      if (name === 'delay' || name === 'depth') {
+      if (name === 'delay' || name === 'interval_ms' || name === 'depth') {
         input.step = 1;
-        input.min = name === 'delay' ? 0 : 1;
-        input.max = name === 'delay' ? 2147483647 : 30;
+        input.min = name === 'depth' ? 1 : 0;
+        input.max = name === 'depth' ? 30 : 2147483647;
       }
       if (['vcc', 'r_bals'].includes(name)) input.min = 0.000001;
     }
@@ -114,6 +121,8 @@ export function openSettings(panel, route, view, signals) {
     input.value = value;
     label.appendChild(input);
     fields.appendChild(label);
+    if (!input.disabled && addresses.includes(name) && !choices)
+      picker(fields, input, signals, ['temp_addr','input2','values'].includes(name));
     controls.push({ name, value, i, input, text });
   }
   for (const [name, value] of Object.entries(values)) {
@@ -159,6 +168,20 @@ export function openSettings(panel, route, view, signals) {
     if (busy || !changes.length) return;
     if (!fields.disabled) {
       const number = key => Number(fields.elements.namedItem(key)?.value);
+      if (route.type === 16 && !/^[lm]\S+$/.test(fields.elements.namedItem('input2').value)) {
+        status.textContent = 'Для второго входа нужен адрес l или m с именем.';
+        return;
+      }
+      if (route.type === 16 && fields.elements.namedItem('input2').value.startsWith('m') &&
+          new TextEncoder().encode(fields.elements.namedItem('input2').value.slice(1)).length < 4) {
+        status.textContent = 'Тема MQTT должна содержать не менее 4 байт.';
+        return;
+      }
+      if (route.type === 15 && (!Number.isFinite(Math.fround(number('low'))) ||
+          !Number.isFinite(Math.fround(number('high'))) || !(Math.fround(number('low')) < Math.fround(number('high'))))) {
+        status.textContent = 'Проверьте нижний и верхний пороги.';
+        return;
+      }
       if (route.type === 3) {
         for (const side of ['in', 'out']) {
           if (side + '_min' in original && !(Math.fround(number(side + '_min')) < Math.fround(number(side + '_max')))) {

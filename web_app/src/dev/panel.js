@@ -1,5 +1,6 @@
 import { getPost } from '../ajax';
 import spa from '../spa';
+import { mountSimulation } from './simulation-panel';
 import { connected, reset, setScenario } from './device';
 
 export function mount() {
@@ -9,9 +10,13 @@ export function mount() {
     <strong>MY_HOME · Локальная модель</strong>
     <select aria-label="Сценарий">
       <option value="normal">Штатный режим</option>
+      <option value="many-values">500 датчиков</option>
+      <option value="no-values">Нет значений</option>
       <option value="branches">Схема с циклом</option>
       <option value="chain">Цепь из 1 000 правил</option>
       <option value="empty">Без правил</option>
+      <option value="legacy">Старая прошивка</option>
+      <option value="psram">С PSRAM</option>
       <option value="low">Нехватка памяти</option>
       <option value="offline">Разрыв связи</option>
     </select>
@@ -58,14 +63,19 @@ export function mount() {
   scenario.onchange = () => {
     setScenario(scenario.value);
     update();
-    if (!['offline', 'low'].includes(scenario.value) && !document.querySelector('section.show form')) spa.onhashchange();
+    if (location.hash !== '#system' && !['offline', 'low'].includes(scenario.value) && !document.querySelector('section.show form')) spa.onhashchange();
   };
   panel.querySelector('button').onclick = () => {
     reset();
     location.reload();
   };
   update();
+  const drawSignals = mountSimulation(panel, scenario, () => {
+    if (location.hash === '#diagrams') spa.onhashchange();
+    else location.hash = '#diagrams';
+  });
   setInterval(() => {
     if (lastConnection !== connected()) update();
+    if (location.hash === '#diagrams') drawSignals();
   }, 250);
 }

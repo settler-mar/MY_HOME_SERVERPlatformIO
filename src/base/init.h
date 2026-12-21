@@ -6,7 +6,9 @@
 #define ANALOG_RESOLUTION 12
 #define ANALOG_MAX 4095
 
+#ifndef USE_SDK_HAL_LOCKS
 #define CONFIG_DISABLE_HAL_LOCKS 1
+#endif
 #define TWO_CORE
 #ifndef ETHERNET_ONLY
 #include <esp_wifi.h>

@@ -12,6 +12,8 @@ public:
     started = true;
   }
 
+  bool isBusy() const { return busy; }
+
   bool acquire()
   {
     if (busy)

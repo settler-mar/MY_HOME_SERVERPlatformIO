@@ -13,8 +13,8 @@ python3 dev_tool/gen_docs.py
 Writes into `docs/`:
 
 - `index.html` — self-contained searchable viewer and config editor.
-- `schema.json` — raw parsed data, useful in CI or for other tooling.
-- `README.md` — Russian grouped tables of every macro for GitHub rendering.
+- `schema.json` — parsed macros without local Wi-Fi credentials or device network addresses, useful in CI or for other tooling.
+- `README.md` — Russian grouped tables of the exported macros for GitHub rendering.
 
 Regenerate after you add or rename configs. The files are intended to be
 committed so the repo stays browsable.

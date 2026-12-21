@@ -9,7 +9,7 @@ let tpls_collection = {}
 
 const grid_el = {
   "in.text"(parent, el) {
-    parent.innerText = el.val;
+    parent.innerText = el.val ?? '—';
     if (el.code) {
       parent.setAttribute('update', el.code)
       ws.subscribe(el.code, function (val) {
@@ -60,9 +60,9 @@ const grid_el = {
     let input = document.createElement('input');
     input.type = 'number';
     input.value = el.val;
-    if (el.min !== undefined) el.setAttribute('min', el.min);
-    if (el.max !== undefined) el.setAttribute('max', el.max);
-    if (el.step !== undefined) el.setAttribute('step', el.step);
+    if (el.min !== undefined) input.setAttribute('min', el.min);
+    if (el.max !== undefined) input.setAttribute('max', el.max);
+    if (el.step !== undefined) input.setAttribute('step', el.step);
     if (el.code) {
       parent.setAttribute('update', el.code)
       ws.subscribe(el.code, function (val) {
@@ -75,7 +75,7 @@ const grid_el = {
     parent.appendChild(input);
   },
   "in.int"(parent, el) {
-    parent.innerText = el.val;
+    parent.innerText = el.val ?? '—';
     if (el.code) {
       parent.setAttribute('update', el.code)
       ws.subscribe(el.code, function (val) {
@@ -270,7 +270,7 @@ export function render_grid(pageName, data, values, url) {
 
 
   for (let el of values) {
-    if (typeof el == 'undefined') continue;
+    if (!el) continue;
     let blk = document.createElement('div');
     blk.className = 'grid_item';
 
@@ -298,7 +298,10 @@ export function render_grid(pageName, data, values, url) {
       getPost('/tpls/' + el.tpl + '.js', '', function (tpl) {
         tpl = new Function('item', tpl)
         for (let item of tpls_collection[el.tpl]) {
+          if (!item.blk.isConnected) continue;
+          const star = item.blk.querySelector('.dash-star');
           tpl(item)
+          if (star) item.blk.prepend(star);
         }
         tpls_collection[el.tpl] = tpl
       }, 'GET')

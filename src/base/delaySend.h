@@ -15,7 +15,7 @@ public:
   void prev(delaySend* r) { _prev = r; };
 
   bool test() {
-    if (delay_time < millis()) {
+    if (int32_t(millis() - delay_time) > 0) {
       pub_value_t(addr, val);
       return true;
     }
@@ -27,7 +27,7 @@ private:
   delaySend* _prev = nullptr;
   String addr = "";
   String val = "";
-  unsigned long delay_time;
+  uint32_t delay_time;
 };
 
 delaySend* delaySendFirst = nullptr;
@@ -35,6 +35,7 @@ delaySend* delaySendLast = nullptr;
 
 void delaySendAdd(int delay, String addr, String val) {
   delaySend* d = new delaySend(delay, addr, val);
+  PublicationLock lock;
   if (not delaySendFirst) {
     delaySendFirst = d;
     delaySendLast = d;
@@ -46,20 +47,41 @@ void delaySendAdd(int delay, String addr, String val) {
   }
 }
 
-void delaySendLoop(delaySend* r) {
-  if (not r)
-    return;
-  if (r->test()) {
-    r->prev()->next(r->next());
-    r->next()->prev(r->prev());
-    delaySendLoop(r->next());
-    delete r;
-    return;
-  }delaySendLoop(r->next());
-}
-
 void delaySendLoopStart() {
-  delaySendLoop(delaySendFirst);
+  delaySend* r;
+  delaySend* last;
+  {
+    PublicationLock lock;
+    r = delaySendFirst;
+    last = delaySendLast;
+  }
+  // Only this loop removes nodes. New entries wait for the next pass.
+  while (r) {
+    bool atEnd = r == last;
+    if (!r->test()) {
+      if (atEnd)
+        break;
+      r = r->next();
+      continue;
+    }
+    delaySend* next;
+    {
+      PublicationLock lock;
+      next = r->next();
+      if (r->prev())
+        r->prev()->next(next);
+      else
+        delaySendFirst = next;
+      if (next)
+        next->prev(r->prev());
+      else
+        delaySendLast = r->prev();
+    }
+    delete r;
+    if (atEnd)
+      break;
+    r = next;
+  }
 }
 
 #endif

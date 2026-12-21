@@ -1,5 +1,10 @@
 DeviceWebSocketsServer webSocket(81);
 
+#if defined(RESENDER) && defined(ENABLE_RESENDER_TRACE) && !defined(DISABLE_WEB_DEBUG)
+#define RESENDER_TRACE
+#include <module/reSender/trace.h>
+#endif
+
 #if defined(ESP32) && defined(TWO_CORE)
 struct SocketBroadcast {
   char text[512];
@@ -62,6 +67,9 @@ void webSocketEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t length)
   //Serial.println("webSocketEvent");
   switch (type) {
   case WStype_DISCONNECTED:
+#ifdef RESENDER_TRACE
+    ruleTrace.stop(num);
+#endif
     to_debug(1, "webSocket", String(num) + " Disconnected!");
     break;
   case WStype_CONNECTED: {
@@ -99,6 +107,12 @@ void webSocketEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t length)
   }break;
   case WStype_TEXT:
     String str_p = uint_8_toString(payload);
+#ifdef RESENDER_TRACE
+    if (str_p.startsWith("?rs ") && str_p.indexOf('#') < 0) {
+      traceRequest(num, str_p);
+      break;
+    }
+#endif
     to_debug(1, "webSocket", String(num) + ") get Text: " + str_p);
 
     int j = str_p.lastIndexOf("#");
@@ -160,7 +174,8 @@ void loopSocketUptime() {
   if (!webSocket.sendBroadcast(frame, length))
     return;
 #else
-  webSocket.broadcastTXT("millis#" + String(now_ms));
+  String message = "millis#" + String(now_ms);
+  webSocket.broadcastTXT(message);
 #endif
   last_send_ms = now_ms;
 }

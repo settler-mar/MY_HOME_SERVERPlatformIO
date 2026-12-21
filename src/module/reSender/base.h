@@ -2,7 +2,7 @@ class ReSenderMod
 {
 public:
   ReSenderMod(String _addr, byte i, byte _mode);
-  ~ReSenderMod()
+  virtual ~ReSenderMod()
   {
     if (_next)
     {
@@ -18,13 +18,21 @@ public:
   byte getType() { return mode; }
   String getParams();
   virtual String _getParams() { return "{}"; };
-  void setParams(String param);
-  virtual void _setParams(String param){};
+  static bool parseParams(const String &params, JsonDocument &r, byte type);
+  bool setParams(const String &param);
+  void activate();
+  bool ready(const String &source, const String &link) const {
+    return enabled() && addr == source && link.length() && url == link;
+  }
+  void applyParams(const String &params, JsonDocument &r);
+  void loadParams(String params);
+  bool enabled() const { return !invalidParams; }
+  virtual void _loadParams(const String &, JsonDocument &) {}
   byte getIndex() { return index; }
   String getName() { return name; }
   void setUrl(String _url);
 
-  void dataIn(String addr, String val_s);
+  void dataIn(const String &addr, const String &val_s);
 
   virtual void _dataIn(String val_s)
   {
@@ -32,6 +40,12 @@ public:
   };
 
   virtual void _dataInAll(String addr, String val_s){};
+  virtual bool _acceptInput(const String &source, const String &value)
+  {
+    _dataInAll(source, value);
+    return addr == source;
+  }
+  virtual void _applyInput(const String &, const String &value) { _dataIn(value); }
 
   virtual bool _isArrParam(String name) { return false; };
   virtual bool _isIntParam(String name) { return false; };
@@ -50,13 +64,26 @@ private:
   byte mode = 0;
   String check_input_value = "";
 
+  std::unique_ptr<String> invalidParams;
   byte if_cnt = 0;
+  bool active = false;
+  uint32_t archiveInputs = 0;
   byte is_or = 0;
   String if_v1[10];
   String if_v2[10];
   String if_mode[10];
 
 protected:
+  virtual bool portsReady(JsonVariantConst) const { return true; }
+  static bool copied(JsonVariantConst source, const String &value) {
+    JsonString text = source.as<JsonString>();
+    return !text.c_str() || (text.size() == value.length() && value == text.c_str());
+  }
+  virtual void subscribeSecond() {}
+  void subscribe_value(const String &source) {
+    if (active)
+      ::subscribe_value(source);
+  }
   byte index = 0;
   String addr = "";
   String addr_out = "";
@@ -82,6 +109,8 @@ protected:
 #include "tds.h"
 #include "average.h"
 #include "trim_mean.h"
+#include "event.h"
+#include "logic.h"
 
 #define ReSenderModName \
   {                     \
@@ -99,6 +128,8 @@ protected:
         "tds",          \
         "average",      \
         "trim_mean",    \
+        "event",        \
+        "logic",        \
   }
 
 #define ReSenderModConfig \
@@ -116,25 +147,29 @@ protected:
         "ntc",            \
         "tds",            \
         "average",        \
-        "trim_mean"       \
+        "trim_mean",      \
+        "event",          \
+        "logic"           \
   }
 
 #define CaseReSenderModule                                                       \
   if (param["type"] == 1)                                                        \
-    res = new ReSenderMod(addr, i, param["type"]);                               \
-  elif (param["type"] == 2) res = new RSInvertModel(addr, i, param["type"]);     \
-  elif (param["type"] == 3) res = new RSMinMaxModel(addr, i, param["type"]);     \
-  elif (param["type"] == 4) res = new RSTrigerModel(addr, i, param["type"]);     \
-  elif (param["type"] == 5) res = new RSFadeModel(addr, i, param["type"]);       \
-  elif (param["type"] == 6) res = new RSFormulaModel(addr, i, param["type"]);    \
-  elif (param["type"] == 7) res = new RSCaseModel(addr, i, param["type"]);       \
-  elif (param["type"] == 8) res = new RSMorzeModel(addr, i, param["type"]);      \
-  elif (param["type"] == 9) res = new RSInterruptsModel(addr, i, param["type"]); \
-  elif (param["type"] == 10) res = new RSDiferent(addr, i, param["type"]);       \
-  elif (param["type"] == 11) res = new RSNTCModel(addr, i, param["type"]);       \
-  elif (param["type"] == 12) res = new RSTDSModel(addr, i, param["type"]);       \
-  elif (param["type"] == 13) res = new RSAverageModel(addr, i, param["type"]);   \
-  elif (param["type"] == 14) res = new RSTrimMeanModel(addr, i, param["type"]);  \
+    res = new (std::nothrow) ReSenderMod(addr, i, param["type"]);                               \
+  elif (param["type"] == 2) res = new (std::nothrow) RSInvertModel(addr, i, param["type"]);     \
+  elif (param["type"] == 3) res = new (std::nothrow) RSMinMaxModel(addr, i, param["type"]);     \
+  elif (param["type"] == 4) res = new (std::nothrow) RSTrigerModel(addr, i, param["type"]);     \
+  elif (param["type"] == 5) res = new (std::nothrow) RSFadeModel(addr, i, param["type"]);       \
+  elif (param["type"] == 6) res = new (std::nothrow) RSFormulaModel(addr, i, param["type"]);    \
+  elif (param["type"] == 7) res = new (std::nothrow) RSCaseModel(addr, i, param["type"]);       \
+  elif (param["type"] == 8) res = new (std::nothrow) RSMorzeModel(addr, i, param["type"]);      \
+  elif (param["type"] == 9) res = new (std::nothrow) RSInterruptsModel(addr, i, param["type"]); \
+  elif (param["type"] == 10) res = new (std::nothrow) RSDiferent(addr, i, param["type"]);       \
+  elif (param["type"] == 11) res = new (std::nothrow) RSNTCModel(addr, i, param["type"]);       \
+  elif (param["type"] == 12) res = new (std::nothrow) RSTDSModel(addr, i, param["type"]);       \
+  elif (param["type"] == 13) res = new (std::nothrow) RSAverageModel(addr, i, param["type"]);   \
+  elif (param["type"] == 14) res = new (std::nothrow) RSTrimMeanModel(addr, i, param["type"]);  \
+  elif (param["type"] == 15) res = new (std::nothrow) RSEventModel(addr, i, param["type"]);     \
+  elif (param["type"] == 16) res = new (std::nothrow) RSLogicModel(addr, i, param["type"]);     \
   else continue;
 
 ReSenderMod::ReSenderMod(String _addr, byte i, byte _mode)
@@ -142,8 +177,21 @@ ReSenderMod::ReSenderMod(String _addr, byte i, byte _mode)
   addr = _addr;
   index = i;
   mode = _mode;
-  subscribe_value(addr);
 };
+
+void ReSenderMod::activate()
+{
+  active = true;
+  subscribe_value(addr);
+  subscribeSecond();
+  for (byte i = 0; i < if_cnt; ++i)
+  {
+    if (archiveInputs & (1UL << (2 * i)))
+      addAddrArhive(if_v1[i]);
+    if (archiveInputs & (2UL << (2 * i)))
+      addAddrArhive(if_v2[i]);
+  }
+}
 
 void ReSenderMod::setUrl(String _url)
 {
@@ -151,10 +199,82 @@ void ReSenderMod::setUrl(String _url)
     url = _url;
 }
 
-void ReSenderMod::setParams(String params)
+void ReSenderMod::loadParams(String params)
+{
+  // Keep the rule position and the original parameters for repair.
+  if (!setParams(params))
+    invalidParams.reset(new String(std::move(params)));
+}
+
+bool ReSenderMod::parseParams(const String &params, JsonDocument &r, byte type)
+{
+  if (params != "" && deserializeJson(r, params))
+    return false;
+  if (type == 15 || type == 16)
+  {
+    if (params != "" && !r.is<JsonObject>())
+      return false;
+    if (r.containsKey("operation") && (!r["operation"].is<byte>() || r["operation"].as<byte>() > (type == 15 ? 8 : 7)))
+      return false;
+  }
+  if (type == 16 && r.containsKey("input2"))
+  {
+    JsonString input2 = r["input2"].as<JsonString>();
+    const char *address = input2.c_str();
+    if (!address || (input2.size() && (input2.size() < 2 || (address[0] != 'l' && address[0] != 'm'))))
+      return false;
+    for (size_t i = 1; i < input2.size(); i++)
+      if ((unsigned char)address[i] <= ' ')
+        return false;
+  }
+  if (type == 15)
+  {
+    if (r.containsKey("interval_ms") && (!r["interval_ms"].is<int>() || r["interval_ms"].as<int>() < 0))
+      return false;
+    if ((r.containsKey("low") && !r["low"].is<float>()) || (r.containsKey("high") && !r["high"].is<float>()))
+      return false;
+    float low = r["low"] | 0.0f;
+    float high = r["high"] | 1.0f;
+    if (!std::isfinite(low) || !std::isfinite(high) || low >= high)
+      return false;
+  }
+  const size_t limit = sizeof(if_v1) / sizeof(if_v1[0]);
+  if (r["if_v1"].size() > limit && r["if_v2"].size() > limit && r["if_mode"].size() > limit)
+    return false;
+  if (type == 7 && r["case"].size() > 20 && r["case_out"].size() > 20)
+    return false;
+  if (type == 8 && (r["codes"].size() > 10 || r["codes_in"].size() > 10 ||
+                    r["codes_count"].size() > 10 || r["codes_pause"].size() > 10))
+    return false;
+  if (type == 9 && r["values"].size() > maxLineCount && r["values_out"].size() > maxLineCount)
+  {
+    size_t count = min(r["values"].size(), r["values_out"].size());
+    size_t active = 0;
+    for (size_t i = 0; i < count; i++)
+      if (r["values_out"][i].as<String>() != "" && ++active > maxLineCount)
+        return false;
+  }
+  return true;
+}
+
+bool ReSenderMod::setParams(const String &params)
 {
   DynamicJsonDocument r(5060);
-  deserializeJson(r, params);
+  if (!r.capacity() || !parseParams(params, r, mode))
+    return false;
+  applyParams(params, r);
+  for (byte i = 0; i < if_cnt; i++)
+    if (!copied(r["if_v1"][i], if_v1[i]) || !copied(r["if_v2"][i], if_v2[i]) ||
+        !copied(r["if_mode"][i], if_mode[i]))
+      return false;
+  return copied(r["addr_out"], addr_out) && copied(r["val"], val) &&
+         copied(r["check"], check_input_value) && copied(r["unit"], publish_unit) &&
+         portsReady(r.as<JsonVariantConst>());
+}
+
+void ReSenderMod::applyParams(const String &params, JsonDocument &r)
+{
+  invalidParams.reset();
 
   loadStr(check_input_value, "check", r);
   loadStr(addr_out, "addr_out", r);
@@ -164,6 +284,7 @@ void ReSenderMod::setParams(String params)
   loadInt(publish_value, "publish_value", r);
   loadStr(publish_unit, "unit", r);
 
+  archiveInputs = 0;
   if_cnt = 0;
   if (r.containsKey("if_v1") && r.containsKey("if_v2") && r.containsKey("if_mode"))
   {
@@ -172,16 +293,28 @@ void ReSenderMod::setParams(String params)
     {
       if_v1[i] = r["if_v1"][i].as<String>();
       if_v2[i] = r["if_v2"][i].as<String>();
-      ArrAddAddrArhiveIfStr(r["if_v1"][i]);
-      ArrAddAddrArhiveIfStr(r["if_v2"][i]);
+      if (active)
+      {
+        ArrAddAddrArhiveIfStr(r["if_v1"][i]);
+        ArrAddAddrArhiveIfStr(r["if_v2"][i]);
+      }
+      else
+      {
+        if (r["if_v1"][i].is<const char*>())
+          archiveInputs |= 1UL << (2 * i);
+        if (r["if_v2"][i].is<const char*>())
+          archiveInputs |= 2UL << (2 * i);
+      }
       if_mode[i] = r["if_mode"][i].as<String>();
     }
   }
-  _setParams(params);
+  _loadParams(params, r);
 }
 
 String ReSenderMod::getParams()
 {
+  if (invalidParams)
+    return *invalidParams;
   DynamicJsonDocument params(4060);
 
   deserializeJson(params, _getParams());
@@ -210,6 +343,8 @@ String ReSenderMod::getParams()
       params["if_mode"].add(if_mode[i]);
     }
   };
+  if (params.overflowed())
+    return "";
   String out;
   serializeJson(params, out);
   return out;
@@ -254,24 +389,62 @@ void ReSenderMod::appendVal(JsonDocument &root)
     data["unit"] = publish_unit;
 }
 
-void ReSenderMod::dataIn(String _addr, String val_s)
+void ReSenderMod::dataIn(const String &_addr, const String &val_s)
 {
-  _dataInAll(_addr, val_s);
-  if (addr != _addr)
+  if (!enabled())
+    return;
+  if (!_acceptInput(_addr, val_s))
     return;
 
+#ifdef RESENDER_TRACE
+  const uint32_t token = ruleTrace.begin(url, val_s);
+#endif
   if (check_input_value != "" && check_input_value != val_s)
+  {
+#ifdef RESENDER_TRACE
+    if (token) ruleTrace.finish(token, "input", &check_input_value);
+#endif
     return;
+  }
 
   if (if_cnt > 0)
   {
     bool result = true;
     for (byte i = 0; i < if_cnt; i++)
     {
+#ifdef RESENDER_TRACE
+      // Preserve the single archive read and the original numeric conversion.
+      bool leftKnown = true, rightKnown = true;
+      auto operand = [token](const String &key, bool &known) -> float {
+        if (isFloat(key)) {
+          if (token) {
+            known = false;
+            for (size_t j = 0; j < key.length(); j++)
+              if (isDigit(key.charAt(j))) {
+                known = true;
+                break;
+              }
+          }
+          return StringToWord(key);
+        }
+        if (!token) return getAddrArhiveF(key);
+        String raw = getAddrArhive(key);
+        char *end;
+        strtof(raw.c_str(), &end);
+        known = end != raw.c_str() && !*end;
+        return StringToFloat(raw);
+      };
+      float v1 = operand(if_v1[i], leftKnown);
+      float v2 = operand(if_v2[i], rightKnown);
+#else
       float v1 = isFloat(if_v1[i]) ? StringToWord(if_v1[i]) : getAddrArhiveF(if_v1[i]);
       float v2 = isFloat(if_v2[i]) ? StringToWord(if_v2[i]) : getAddrArhiveF(if_v2[i]);
-
-      if (comparison(v1, if_mode[i], v2))
+#endif
+      bool matched = comparison(v1, if_mode[i], v2);
+#ifdef RESENDER_TRACE
+      if (token) ruleTrace.check(token, leftKnown ? v1 : NAN, if_mode[i], rightKnown ? v2 : NAN, matched);
+#endif
+      if (matched)
       {
         if (is_or)
         {
@@ -289,13 +462,18 @@ void ReSenderMod::dataIn(String _addr, String val_s)
       }
     }
     if (!result)
+    {
+#ifdef RESENDER_TRACE
+      if (token) ruleTrace.finish(token, "blocked");
+#endif
       return;
+    }
   }
 
-  if (val != "")
-    val_s = val;
-
-  _dataIn(val_s);
+  _applyInput(_addr, val != "" ? val : val_s);
+#ifdef RESENDER_TRACE
+  if (token) ruleTrace.finish(token);
+#endif
 }
 
 void ReSenderMod::send(String addr, String value)
@@ -314,28 +492,34 @@ void ReSenderMod::send(String addr, String value)
   {
     delaySendAdd(delay, addr, value);
   }
+#ifdef RESENDER_TRACE
+  ruleTrace.output(url, addr, value, delay);
+#endif
 }
 
 void ReSenderLoop(ReSenderMod *r)
 {
   if (not r)
     return;
-  r->loop();
+  if (r->enabled())
+    r->loop();
   ReSenderLoop(r->next());
 }
 
-void ReSenderDataIn(ReSenderMod *r, String addr, String val_s)
+void ReSenderDataIn(ReSenderMod *r, const String &addr, const String &val_s)
 {
-  if (not r)
-    return;
-  r->dataIn(addr, val_s);
-  ReSenderDataIn(r->next(), addr, val_s);
+  while (r)
+  {
+    r->dataIn(addr, val_s);
+    r = r->next();
+  }
 }
 
 void ReSenderVal(ReSenderMod *r, JsonDocument &root)
 {
   if (not r)
     return;
-  r->appendVal(root);
+  if (r->enabled())
+    r->appendVal(root);
   ReSenderVal(r->next(), root);
 }

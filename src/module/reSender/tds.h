@@ -8,20 +8,21 @@ public:
   void _dataIn(String val_s);
   void getVal(JsonDocument &root);
   void getPars(JsonDocument &root);
-  void _setParams(String param);
+  void _loadParams(const String &, JsonDocument &r) override;
   String _getParams();
   void _dataInAll(String addr, String val_s);
 
 private:
+  bool portsReady(JsonVariantConst r) const override {
+    return copied(r["temp_addr"], temp_addr);
+  }
   float tds = 0;
   float temperture = 19.0f;
   String temp_addr = "";
 };
 
-void RSTDSModel::_setParams(String param)
+void RSTDSModel::_loadParams(const String &, JsonDocument &r)
 {
-  DynamicJsonDocument r(2048);
-  deserializeJson(r, param);
   loadStr(temp_addr, "temp_addr", r);
 }
 

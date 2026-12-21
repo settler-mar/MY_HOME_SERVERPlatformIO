@@ -13,7 +13,7 @@ public:
     name = "trim_mean";
   }
   void _dataIn(String val_s);
-  void _setParams(String param);
+  void _loadParams(const String &, JsonDocument &r) override;
   String _getParams();
   bool _isIntParam(String name);
   void getVal(JsonDocument &root);
@@ -34,10 +34,8 @@ bool RSTrimMeanModel::_isIntParam(String name)
   return name == "depth" || name == "trim_lo" || name == "trim_hi";
 }
 
-void RSTrimMeanModel::_setParams(String param)
+void RSTrimMeanModel::_loadParams(const String &, JsonDocument &r)
 {
-  DynamicJsonDocument r(256);
-  deserializeJson(r, param);
   loadInt(depth, "depth", r);
   loadInt(trim_lo, "trim_lo", r);
   loadInt(trim_hi, "trim_hi", r);

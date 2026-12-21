@@ -1,6 +1,9 @@
-const handlers = [
+export const operations = ['Гистерезис', 'TON · задержка включения', 'TOF · задержка выключения',
+  'Импульс', 'Передний фронт', 'Задний фронт', 'Тайм-аут данных', 'Подавление дребезга', 'Ограничение частоты'];
+export const logic = ['AND', 'OR', 'XOR', 'RS · сброс', 'SR · установка', 'A > B', 'A < B', 'A = B'];
+export const handlers = [
   '', 'Передача', 'Инверсия', 'Диапазон', 'Триггер', 'Плавное изменение', 'Формула',
-  'Выбор значения', 'Морзе', 'Прерывания', 'Два входа', 'NTC', 'TDS', 'Среднее', 'Усечённое среднее'
+  'Выбор значения', 'Морзе', 'Прерывания', 'Два входа', 'NTC', 'TDS', 'Среднее', 'Усечённое среднее', 'Событие', 'Логика'
 ];
 
 function describe(rule, type, params, address) {
@@ -75,6 +78,8 @@ function describe(rule, type, params, address) {
     case 11: settings('preset', 'vcc', 'val_a', 'val_b', 'val_c', 'r_bals', 'connect'); break;
     case 12: settings('temp_addr'); break;
     case 13: settings('depth'); break;
+    case 16: settings('input2'); break;
+    case 15: settings('interval_ms', 'low', 'high'); break;
     case 14: settings('depth', 'trim_lo', 'trim_hi'); break;
   }
 }
@@ -103,7 +108,8 @@ export function buildDiagrams({ routes, nodes }) {
       if (!feedback.has(to) && returnsTo(byAddress, to, from)) feedback.add(to);
     }
     const rule = {
-      id, title: (handlers[type] || 'Неизвестный обработчик') + ' · ' + type,
+      id, title: ((type === 15 && operations[params.operation ?? 0]) ||
+        (type === 16 && logic[params.operation ?? 0]) || handlers[type] || 'Неизвестный обработчик') + ' · ' + type,
       unknown: !handlers[type], inputs: [...inputs], outputs: [...outputs],
       conditions: [], transforms: [], delays: [], feedback: [...feedback]
     };

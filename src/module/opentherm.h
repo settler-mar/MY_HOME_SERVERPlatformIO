@@ -90,7 +90,24 @@ public:
     }
   }
 
+#ifdef OPENTHERM_HA
+  void haDiscovery(bool remove) override {
+    haSensor(remove, "connected", "OpenTherm", "connectivity");
+    haSensor(remove, "fault", "Boiler fault", "problem");
+    haSensor(remove, "flame", "Flame", nullptr);
+    haSensor(remove, "ch_active", "Heating", "heat");
+    haSensor(remove, "dhw_active", "Hot water", nullptr);
+    haSensor(remove, "supply", "Supply temperature", "temperature", "°C");
+    haSensor(remove, "dhw_temperature", "Hot water temperature", "temperature", "°C");
+    haSensor(remove, "modulation", "Modulation", nullptr, "%");
+    ha_state = "";
+  }
+#endif
+
   void loopSecond() override {
+#ifdef OPENTHERM_HA
+    publishHA();
+#endif
     if (errors != published_errors && millis() - last_error_pub_ms >= 30000UL)
       publishErrors(millis());
     if (scan_running && !connected()) {
@@ -330,6 +347,66 @@ public:
   }
 
 private:
+#ifdef OPENTHERM_HA
+  String ha_state;
+  uint32_t ha_stamp = 0;
+
+  String haTopic() const {
+    return "my_home/" + getChipId() + "/opentherm/state";
+  }
+
+  void haSensor(bool remove, const char* key, const char* title, const char* device_class,
+                const char* unit = nullptr) {
+    String component = unit ? "sensor" : "binary_sensor";
+    String oid = String("opentherm_") + key;
+    if (remove) {
+      haDiscoveryRemove(component, oid);
+      return;
+    }
+    DynamicJsonDocument p(1024);
+    p["name"] = title;
+    p["state_topic"] = haTopic();
+    p["value_template"] = String("{{ value_json.") + key + " | default('None') }}";
+    p["expire_after"] = 150;
+    if (device_class) p["device_class"] = device_class;
+    if (unit) p["unit_of_measurement"] = unit;
+    if (strcmp(key, "connected") != 0) {
+      p["availability_topic"] = haTopic();
+      p["availability_template"] = String("{{ 'online' if value_json.") + key +
+        " is defined else 'offline' }}";
+    }
+    haDiscoveryPublish(component, oid, p);
+  }
+
+  void publishHA() {
+    if (!mqtt_connect || start_init || !ha_discovery_model || !ha_discovery_model->isEnabled()) {
+      ha_state = "";
+      return;
+    }
+    StaticJsonDocument<256> state;
+    const bool online = connected();
+    state["connected"] = online ? "ON" : "OFF";
+    if (online) {
+      state["fault"] = slave_status & 1 ? "ON" : "OFF";
+      state["ch_active"] = slave_status & 2 ? "ON" : "OFF";
+      state["dhw_active"] = slave_status & 4 ? "ON" : "OFF";
+      state["flame"] = slave_status & 8 ? "ON" : "OFF";
+      for (const OTReading& r : readings) {
+        if (r.id != 17 && r.id != 25 && r.id != 26) continue;
+        if (r.stamp && millis() - r.stamp < 120000UL) state[r.key] = decode(r);
+      }
+    }
+    String payload;
+    serializeJson(state, payload);
+    // Refresh before HA expires the state if the controller stops responding.
+    if (payload == ha_state && millis() - ha_stamp < 60000UL) return;
+    if (mqtt.publish(haTopic(), payload)) {
+      ha_state = payload;
+      ha_stamp = millis();
+    }
+  }
+#endif
+
   uint32_t exchange_stamp = 0, activity_stamp = 0;
   uint16_t dhw_bounds = 0;
   bool dhw_bounds_received = false;

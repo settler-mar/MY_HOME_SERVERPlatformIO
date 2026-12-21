@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' ws://192.168.1.49:81; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<title>Стабильность · Стенд 49</title>
+<style>
+body{max-width:55rem;margin:auto;padding:1rem;font:16px/1.5 system-ui;color:#18304a}
+button{padding:.65rem 1rem;background:#00605c;color:white;border:none;border-radius:.4rem;cursor:pointer}
+button:disabled{background:#546776;cursor:wait}
+pre{background:#edf4f9;padding:1rem;white-space:pre-wrap}
+output{display:block;margin:1rem 0;font-weight:bold}
+</style>
+<h1>Стабильность · Стенд 49</h1>
+<p>Только чтение. Один WebSocket без команд. Опрос каждые 10 с. Не изменяйте настройки. Оставьте вкладку открытой до конца проверки.</p>
+<button id="start">Наблюдать 10 минут</button>
+<output id="result">Ожидание</output><pre id="log"></pre>
+<script>
+'use strict';
+const start = document.getElementById('start');
+const result = document.getElementById('result');
+const log = document.getElementById('log');
+const now = ()=>Math.round(performance.now());
+const pause = ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const valid = n=>Number.isSafeInteger(n) && n>=0;
+
+async function read(path) {
+  const opts = {cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)};
+  if (path==='/status') Object.assign(opts,{method:'POST',body:new URLSearchParams()});
+  const reply = await fetch(path,opts);
+  if (!reply.ok) throw Error();
+  return reply.json();
+}
+
+async function sample() {
+  const at = now();
+  const s = await read('/status');
+  const latency = now()-at;
+  const a = s.storage;
+  if (s.mqtt!=='disabled' || !Array.isArray(a) || a.length!==12 ||
+      !valid(a[0]) || !a[0] || !valid(a[1]) || a[1]>a[0] || !valid(a[6]) || a[6]>=300 ||
+      !valid(s.internal_heap_free) || !valid(s.internal_heap_largest) || !valid(s.internal_heap_min) ||
+      !/^\d+ s$/.test(s.uptime)) throw Error();
+  const groups = a.slice(7);
+  if (!groups.every(row=>Array.isArray(row) && row.length===7 && row.every(valid))) throw Error();
+  return {at,latency,age:a[6],used:a[1],groups,uptime:parseInt(s.uptime,10),
+    free:s.internal_heap_free,largest:s.internal_heap_largest,low:s.internal_heap_min};
+}
+
+function observe() {
+  const ws = new WebSocket('ws://192.168.1.49:81/');
+  const state = {frames:0,ticks:0,errors:0,drops:0,maxGap:0,last:now()};
+  ws.onerror = ()=>state.errors++;
+  ws.onclose = e=>{state.drops++;state.code=e.code;};
+  ws.onmessage = e=>{
+    state.frames++;
+    if (typeof e.data!=='string') return;
+    const match = e.data.match(/(?:^|[\r\n])millis#(\d+)(?:$|[\r\n])/);
+    if (!match) return;
+    const tick = Number(match[1]);
+    if (tick<state.tick) state.errors++;
+    state.tick = tick;
+    state.ticks++;
+    const at = now();
+    state.maxGap = Math.max(state.maxGap,at-state.last);
+    state.last = at;
+  };
+  return {ws,state};
+}
+
+function summary(rows,link) {
+  const first = rows[0], last = rows.at(-1);
+  const diff = last.groups.map((row,i)=>row.map((v,j)=>v-first.groups[i][j]));
+  const totals = diff.reduce((sum,row)=>sum.map((v,j)=>v+row[j]),Array(7).fill(0));
+  const refresh = rows.filter((r,i)=>i && r.age<rows[i-1].age);
+  const delays = rows.map(r=>r.latency).sort((a,b)=>a-b);
+  const range = key=>[first[key],Math.min(...rows.map(r=>r[key])),last[key]].join(' / ');
+  const gap = Math.max(link.maxGap,now()-link.last);
+  const names = ['Счётчики','Отопление','Правила','Страницы','Прочее'];
+  log.textContent = [
+    'WS · кадров '+link.frames+' · millis '+link.ticks+' · наибольшая пауза '+gap+' мс',
+    'Ошибок '+link.errors+' · обрывов '+link.drops+' · код обрыва '+(link.code ?? '—'),
+    'POST /status · '+rows.length+' · медиана '+delays[Math.floor(delays.length/2)]+' мс · максимум '+delays.at(-1)+' мс',
+    'Сбросов возраста кеша '+refresh.length+' · время ответов, мс '+refresh.map(r=>r.latency).join(', '),
+    'RAM · начало / минимум / конец, Б',
+    'Свободно '+range('free')+' · крупнейший блок '+range('largest'),
+    'Минимум с запуска '+first.low+' → '+last.low+' Б · LittleFS занято '+first.used+' → '+last.used+' Б',
+    'F01 · Δ попыток / сохранений / байт / пропусков / ошибок / коротких записей / переименований',
+    'Всего '+totals.join(' / '),...diff.map((row,i)=>names[i]+' '+row.join(' / ')),
+    'От начала, мс | uptime, с | запрос, мс | кеш, с | свободно, Б | блок, Б | занято, Б',
+    ...rows.map(r=>[r.at-first.at,r.uptime,r.latency,r.age,r.free,r.largest,r.used].join(' | '))
+  ].join('\n');
+  return {refresh:refresh.length,changed:totals.some(Boolean),gap};
+}
+
+start.onclick = async()=>{
+  if (start.disabled) return;
+  start.disabled = true;
+  log.textContent = '';
+  result.textContent = 'Проверка платы';
+  let session;
+  try {
+    if (location.origin!=='http://192.168.1.49' || window.top!==window.self) throw Error();
+    const d = await read('/info');
+    if (d.config_name!=='kc868_a2_curtain_master' || String(d.chip_id)!=='9914036' ||
+        !['3.9.5-2','3.9.5-3'].includes(d.version) || d.fs_name!=='LittleFS') throw Error();
+    const rows = [await sample()];
+    session = observe();
+    const begin = now(), link = session.state;
+    for (let i=1; i<=62; i++) {
+      const prev = rows.at(-1);
+      result.textContent = d.version+' · MQTT выключен · '+Math.round((now()-begin)/1000)+' с · кадров '+link.frames;
+      await pause(Math.max(begin+i*10000,prev.at+9500)-now());
+      if (i>1 && now()-prev.at>20000) throw Error();
+      const r = await sample();
+      if (r.uptime<prev.uptime || r.groups.some((row,k)=>row.some((v,j)=>v<prev.groups[k][j]))) throw Error();
+      rows.push(r);
+      const {refresh,changed,gap} = summary(rows,link);
+      if (link.drops || link.errors || !link.ticks || gap>45000 || session.ws.readyState!==WebSocket.OPEN) {
+        result.textContent = 'Стоп. Нарушена связь WS.';
+        return;
+      }
+      if (i>=60 && (refresh>=2 || i===62)) {
+        result.textContent = d.version+' · MQTT выключен · '+Math.round((now()-begin)/1000)+' с · '+
+          (refresh<2?'Недостаточно обновлений кеша':changed?'Изменились счётчики F01':'Наблюдение завершено без записей F01');
+        return;
+      }
+    }
+  } catch {
+    result.textContent = 'Стоп. Проверьте плату, MQTT, непрерывность опроса и данные F01.';
+  } finally {
+    if (session) session.ws.close(1000);
+    start.disabled = false;
+  }
+};
+</script>
+</html>

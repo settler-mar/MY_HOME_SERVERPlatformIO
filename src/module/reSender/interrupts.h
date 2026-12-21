@@ -21,12 +21,25 @@ public:
   void _dataInAll(String addr, String val_s);
   bool _isIntParam(String name);
   bool _isArrParam(String name);
-  void _setParams(String param);
+  void _loadParams(const String &, JsonDocument &r) override;
   String _getParams();
   void loop();
   void getVal(JsonDocument &root);
 
 private:
+  bool portsReady(JsonVariantConst r) const override {
+    size_t channel = 0;
+    const size_t count = min(r["values"].size(), r["values_out"].size());
+    for (size_t i = 0; i < count; i++) {
+      if (r["values_out"][i] == "")
+        continue;
+      if (channel >= chenal_count || !copied(r["values"][i], values_in[channel]) ||
+          !copied(r["values_out"][i], values_out[channel]))
+        return false;
+      channel++;
+    }
+    return channel == chenal_count && copied(r["mehod_fix_value"], mehod_fix_value);
+  }
   void change_status(byte new_status);
   int interval = 100;
   byte interval_type = 0;
@@ -55,10 +68,8 @@ private:
   byte status = 0; // 1 - change, 0 - no change
 };
 
-void RSInterruptsModel::_setParams(String param)
+void RSInterruptsModel::_loadParams(const String &, JsonDocument &r)
 {
-  DynamicJsonDocument r(2048);
-  deserializeJson(r, param);
   loadInt(interval, "interval", r);
   loadInt(interval_type, "interval_type", r);
   loadInt(mehod, "mehod", r);

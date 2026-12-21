@@ -45,7 +45,14 @@ public:
 
   bool sendBroadcast(char *frame, size_t length) {
     sendingBroadcast = true;
-    const bool sent = broadcastTXT(frame, length, true);
+    bool sent = true;
+    for (auto &client : _clients) {
+      // TCP can be connected before the WebSocket handshake completes.
+      if (clientIsConnected(&client) && client.status == WSC_CONNECTED &&
+          !sendFrame(&client, WSop_text, reinterpret_cast<uint8_t *>(frame), length, true, true))
+        sent = false;
+      WEBSOCKETS_YIELD();
+    }
     sendingBroadcast = false;
     if (!sent) {
       broadcastBackoff = true;
@@ -1195,6 +1202,9 @@ void loopProcessing()
   reportHeapFailurePhase("http");
 #endif
   webSocket.loop();
+#ifdef RESENDER_TRACE
+  ruleTrace.expire();
+#endif
 #if defined(ESP32) && defined(HEAP_FAILURE_DIAGNOSTICS)
   reportHeapFailurePhase("ws_loop");
 #endif

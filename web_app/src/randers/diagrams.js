@@ -1,3 +1,5 @@
+import { readLayout } from '../layout.mjs'
+import { matchesSignal } from './signal-search.js'
 import { renderCanvas } from './canvas.js'
 import { buildDiagrams } from '../diagrams.mjs'
 
@@ -43,16 +45,45 @@ export function renderDiagram(parent, rule, signals, follow) {
   if (rule.feedback.length) add(card, 'footer', '↶ Обратная связь · ' + rule.feedback.join(', '));
 }
 
-export function renderDiagrams(results, catalog, search, filter, status, summary, load, savedView) {
+export function renderDiagrams(results, catalog, search, filter, status, summary, load, savedView, chart, profile) {
   const diagrams = buildDiagrams(catalog);
   const signals = new Map(catalog.nodes.map(node => [node.address, node]));
   const views = add(results.parentNode, 'div', '', 'views');
   results.before(views);
   const cards = add(views, 'button', 'Карточки');
   const canvas = add(views, 'button', 'Схема');
+  let opening = false;
+  async function edit(action, target, address) {
+    if (opening) return;
+    opening = true;
+    const network = results.querySelector('.network');
+    const { selected, wire } = view;
+    const controls = [cards, canvas, search, filter, search.parentNode.querySelector('button')];
+    const lock = disabled => controls.forEach(el => el.disabled = disabled);
+    lock(true);
+    try {
+      const { openEditor } = await import(/* webpackChunkName: "editor" */ './editor.js');
+      if (!views.isConnected) return;
+      if (network !== results.querySelector('.network') || view.selected !== selected || view.wire !== wire)
+        return lock(false);
+      openEditor(results, profile, renderCanvas, renderDiagram, saved => {
+        lock(false);
+        if (saved) {
+          search.value = filter.value = '';
+          delete search.dataset.address;
+          load({ graph: true, selected: view.selected, scale: view.scale });
+        }
+        else display();
+      }, view, action, target, address, chart);
+      status.textContent = summary;
+    } catch (error) {
+      lock(false);
+      status.textContent = 'Редактор недоступен. ' + error.message;
+    } finally { opening = false; }
+  }
   const view = savedView || {};
   let graph = !!savedView;
-  if (savedView) {
+  if (savedView && !savedView.graph) {
     const rule = diagrams.find(item => 'r:' + item.id === view.selected);
     if (rule) {
       delete search.dataset.address;
@@ -89,9 +120,8 @@ export function renderDiagrams(results, catalog, search, filter, status, summary
     });
     const matches = available.filter(rule => {
       if (exact) return rule.inputs.includes(exact) || rule.outputs.includes(exact);
-      return !query || [rule.id, rule.title, ...rule.inputs, ...rule.outputs,
-        ...[...rule.inputs, ...rule.outputs].map(address => signals.get(address)?.title || '')]
-        .some(text => text.toLowerCase().includes(query));
+      return !query || [rule.id, rule.title].some(text => text.toLowerCase().includes(query)) ||
+        [...rule.inputs, ...rule.outputs].some(address => matchesSignal(signals.get(address), query));
     });
     status.textContent = summary + ' · Правил ' + matches.length + ' из ' + diagrams.length;
     results.replaceChildren();
@@ -113,10 +143,23 @@ export function renderDiagrams(results, catalog, search, filter, status, summary
       add(controls, 'span', (start + 1) + '–' + Math.min(matches.length, start + 20) + ' из ' + matches.length);
       if (start + 20 < matches.length) move('Далее', 20);
     }
-    if (!matches.length) return;
+    view.filterActive = !!(filter.value || query);
+    if (profile?.rules?.length) {
+      view.edit = edit;
+      if (!view.positions) {
+        try {
+          const group = profile.rules.find(g => view.selected?.startsWith('r:' + g.id + '-'));
+          view.positions = readLayout((group || profile.rules[0]).id);
+        } catch { /* Use automatic layout when browser storage is unavailable. */ }
+      }
+    }
+    if (!matches.length) {
+      if (graph && view.edit) add(results, 'button', 'Добавить блок').onclick = () => edit('add');
+      return;
+    }
     if (!graph) return page(0);
     view.reload = id => load({ selected: 'r:' + id, origin: 'r:' + id, scale: view.scale });
-    renderCanvas(results, available, signals, catalog.routes, matches, exact || query, view, renderDiagram);
+    renderCanvas(results, available, signals, catalog.routes, matches, exact || query, view, renderDiagram, chart);
   }
   function reset() {
     for (const key of Object.keys(view)) delete view[key];

@@ -6,7 +6,7 @@ public:
     name = "fade";
   }
   void _dataIn(String val_s);
-  void _setParams(String param);
+  void _loadParams(const String &, JsonDocument &r) override;
   String _getParams();
 
   bool _isIntParam(String name);
@@ -39,10 +39,8 @@ bool RSFadeModel::_isFloatParam(String name)
   return false;
 }
 
-void RSFadeModel::_setParams(String param)
+void RSFadeModel::_loadParams(const String &, JsonDocument &r)
 {
-  DynamicJsonDocument r(2048);
-  deserializeJson(r, param);
   loadInt(mode, "mode", r);
   loadFloat(delta, "param", r);
 }

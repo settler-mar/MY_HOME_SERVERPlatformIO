@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' ws://192.168.1.49:81; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<title>WebSocket · Стенд 49</title>
+<style>
+body{max-width:55rem;margin:auto;padding:1rem;font:16px/1.5 system-ui;color:#18304a}
+button{padding:.65rem 1rem;background:#00605c;color:white;border:none;border-radius:.4rem;cursor:pointer}
+button:disabled{background:#546776;cursor:wait}
+pre{background:#edf4f9;padding:1rem;white-space:pre-wrap}
+output{display:block;margin:1rem 0;font-weight:bold}
+</style>
+<h1>WebSocket · Стенд 49</h1>
+<p>Только чтение. Пауза между подключениями составляет 500 мс. Проверка остановится после трёх попыток подряд без millis.</p>
+<button id="start">Проверить 20 подключений</button>
+<output id="result">Ожидание</output><pre id="log"></pre>
+<script>
+'use strict';
+const start = document.getElementById('start');
+const result = document.getElementById('result');
+const log = document.getElementById('log');
+
+async function version() {
+  if (location.origin !== 'http://192.168.1.49' || window.top !== window.self) return;
+  const reply = await fetch('/info', {cache:'no-store', redirect:'error', signal:AbortSignal.timeout(8000)});
+  if (!reply.ok) return;
+  const d = await reply.json();
+  if (d.config_name === 'kc868_a2_curtain_master' && String(d.chip_id) === '9914036' &&
+      ['3.9.5-1','3.9.5-2'].includes(d.version)) return d.version;
+}
+
+function connect() {
+  return new Promise(resolve=>{
+    const begin = performance.now();
+    const ws = new WebSocket('ws://192.168.1.49:81/');
+    let frames = 0, first, timer, closing = false, error = false;
+    let limit = setTimeout(()=>close(false),8000);
+    function finish(code,clean) {
+      clearTimeout(limit);
+      clearTimeout(timer);
+      ws.onclose = ws.onmessage = ws.onerror = null;
+      resolve({ready:closing,code,clean,frames,first,error,time:Math.round(performance.now()-begin)});
+    }
+    function close(ready) {
+      clearTimeout(limit);
+      clearTimeout(timer);
+      ws.onmessage = null;
+      closing = ready && ws.readyState === WebSocket.OPEN;
+      limit = setTimeout(()=>finish(null,null),3000);
+      ws.close(1000);
+    }
+    ws.onerror = ()=>{ error = true; };
+    ws.onclose = e=>finish(e.code,e.wasClean);
+    ws.onmessage = e=>{
+      frames++;
+      if (first === undefined && typeof e.data === 'string' && /(^|[\r\n])millis#/.test(e.data)) {
+        first = Math.round(performance.now()-begin);
+        clearTimeout(limit);
+        timer = setTimeout(()=>close(true),300);
+      }
+    };
+  });
+}
+
+start.onclick = async()=>{
+  if (start.disabled) return;
+  start.disabled = true;
+  log.textContent = '';
+  result.textContent = 'Проверка платы';
+  let locked = false;
+  try {
+    const firmware = await version();
+    if (!firmware) {
+      result.textContent = 'Стоп. Проверьте плату и версию.';
+      return;
+    }
+    const begin = performance.now();
+    log.textContent = 'Версия ' + firmware + '\n';
+    let delivered = 0, passed = 0, closed = 0, missed = 0;
+    for (let i=1; i<=20; i++) {
+      result.textContent = 'Подключение ' + i + ' из 20';
+      const r = await connect();
+      if (r.first !== undefined) {
+        delivered++;
+        missed = 0;
+      } else missed++;
+      if (r.ready) passed++;
+      if (r.clean && (r.code === 1000 || r.code === 1005)) closed++;
+      log.textContent += i + ' · кадров ' + r.frames + ' · millis ' + (r.first ?? '—') + ' мс' +
+        ' · 300 мс ' + (r.ready ? 'да' : 'нет') + ' · код ' + (r.code ?? '—') +
+        ' · wasClean ' + (r.clean ?? '—') + (r.error ? ' · ошибка WS' : '') + ' · ' + r.time + ' мс\n';
+      result.textContent = 'Попыток ' + i + ' · millis ' + delivered + ' · связь 300 мс ' + passed +
+        ' · штатных закрытий ' + closed + ' · ' + Math.round(performance.now()-begin) + ' мс';
+      if (r.code === null || missed === 3) {
+        locked = r.code === null;
+        result.textContent += locked ? ' · Закрытие не подтверждено' : ' · Три попытки без millis';
+        break;
+      }
+      if (i<20) await new Promise(resolve=>setTimeout(resolve,500));
+    }
+  } catch {
+    result.textContent = 'Стоп. Ошибка подключения.';
+  } finally {
+    start.disabled = locked;
+  }
+};
+</script>
+</html>

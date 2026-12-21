@@ -1,6 +1,7 @@
 #ifndef CONF_CPP
 #define CONF_CPP
 
+#include "storage_stats.h"
 #ifndef MY_JSON_FILE_HELPERS
 #define MY_JSON_FILE_HELPERS
 inline bool loadJsonFile(const String& path, JsonDocument& json)
@@ -22,42 +23,94 @@ inline bool loadJsonFile(const String& path, JsonDocument& json)
   return false;
 }
 
-inline bool saveJsonFileAtomic(const String& path, JsonDocument& json)
+// Compare the serialized stream without building a second JSON document.
+class JsonFileComparison {
+  File& file;
+  char buffer[128];
+  size_t offset = 0, available = 0, remaining;
+public:
+  bool equal = true;
+  JsonFileComparison(File& source, size_t length) : file(source), remaining(length) {}
+  size_t write(uint8_t value) { return write(&value, 1); }
+  size_t write(const uint8_t* data, size_t count) {
+    size_t done = 0;
+    while (equal && done < count) {
+      if (offset == available) {
+        available = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
+        if (!available || file.readBytes(buffer, available) != available) {
+          equal = false;
+          break;
+        }
+        remaining -= available;
+        offset = 0;
+      }
+      size_t part = available - offset;
+      if (part > count - done) part = count - done;
+      equal = !memcmp(buffer + offset, data + done, part);
+      done += part;
+      offset += part;
+    }
+    return done;
+  }
+};
+
+inline bool matchesJsonFile(const String& path, JsonDocument& json, size_t length) {
+  File file = FileFS.open(path, "r");
+  if (!file || file.size() != length)
+    return false;
+  JsonFileComparison comparison(file, length);
+  return serializeJson(json, comparison) == length && comparison.equal;
+}
+
+inline bool saveJsonFileAtomic(const String& path, JsonDocument& json, StorageGroup group = StorageOther,
+                               bool preserveBackup = false)
 {
+  StorageWrite stats(group);
+  const size_t expected = measureJson(json);
+  if (json.overflowed() || expected <= 2 || !path.length())
+    return false;
+  if (group == StorageHeating && matchesJsonFile(path, json, expected)) {
+    stats.skip();
+    return true;
+  }
   const String temp = path + ".tmp";
   const String backup = path + ".bak";
+  if (temp.length() != path.length() + 4 || backup.length() != path.length() + 4)
+    return false;
   File file = FileFS.open(temp, "w");
   if (!file)
     return false;
   const size_t written = serializeJson(json, file);
-  // Never replace a valid configuration with an empty document.  This can
-  // happen when ArduinoJson cannot allocate a large temporary document.
-  if (written <= 2 || json.overflowed())
+  stats.bytes(written, expected);
+  file.flush();
+  file.close();
+  if (written != expected || (group == StorageHeating && !matchesJsonFile(temp, json, expected)))
   {
-    file.close();
     FileFS.remove(temp);
     return false;
   }
-  file.flush();
-  file.close();
-
-  const bool hadPrimary = FileFS.exists(path);
+  const bool hadPrimary = !preserveBackup && FileFS.exists(path);
   if (hadPrimary)
   {
     FileFS.remove(backup);
+    stats.renameAttempt();
     if (!FileFS.rename(path, backup))
     {
       FileFS.remove(temp);
       return false;
     }
   }
+  stats.renameAttempt();
   if (!FileFS.rename(temp, path))
   {
-    if (hadPrimary)
+    if (hadPrimary) {
+      stats.renameAttempt();
       FileFS.rename(backup, path);
+    }
     FileFS.remove(temp);
     return false;
   }
+  stats.success();
   return true;
 }
 #endif

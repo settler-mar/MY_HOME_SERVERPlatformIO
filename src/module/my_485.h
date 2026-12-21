@@ -178,6 +178,8 @@ struct RS485Device {
   int target_position;
   String state;
   bool moving;
+  uint8_t unchanged_motion_polls = 0;
+  uint32_t response_timeouts = 0;
   bool online;
   uint8_t missed_responses;
   String error;
@@ -978,6 +980,9 @@ void MY_485_Model::sendCommand(uint8_t device_addr, String cmd, uint8_t attempts
 #endif
   
 #ifdef MY_485_SERIAL
+  // Незавершённый ответ предыдущего запроса не должен попасть в новый.
+  input_buffer = "";
+  discard_input_line = false;
   String full_cmd = String(device_addr) + ":" + cmd + "\r\n";
 #ifdef MY_485_DE_PIN
   digitalWrite(MY_485_DE_PIN, HIGH);

@@ -48,7 +48,10 @@
           "10": "diferent",
           "11": "ntc",
           "12": "tds",
-          "13": "average"
+          "13": "average",
+          "14": "trim_mean",
+          "15": "event",
+          "16": "logic"
         }
       },
       {

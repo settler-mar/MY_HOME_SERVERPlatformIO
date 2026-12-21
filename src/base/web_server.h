@@ -199,6 +199,10 @@ bool httpGuardRequest()
 }
 #endif
 
+#ifdef COUNTER_PINS
+static void counterInvalidateArchive(const String &path);
+#endif
+
 void handleFileUpload()
 {
 #ifdef ESP_auth_def
@@ -222,6 +226,10 @@ void handleFileUpload()
     Serial.print("handleFileUpload Name: ");
     Serial.println(filename);
     fsUploadFile = FileFS.open(filename, "w");
+#ifdef COUNTER_PINS
+    if (fsUploadFile)
+      counterInvalidateArchive(filename);
+#endif
     filename = String();
   }
   elif (upload.status == UPLOAD_FILE_WRITE)
@@ -251,7 +259,12 @@ void handleFileDelete()
     return server.send(500, "text/plain", "BAD PATH");
   if (!FileFS.exists(path))
     return server.send(404, "text/plain", "FileNotFound");
+#ifdef COUNTER_PINS
+  if (FileFS.remove(path))
+    counterInvalidateArchive(path);
+#else
   FileFS.remove(path);
+#endif
   server.send(200, "text/plain", "");
   path = String();
 }
@@ -271,6 +284,9 @@ void handleFileCreate()
     file.close();
   else
     return server.send(500, "text/plain", "CREATE FAILED");
+#ifdef COUNTER_PINS
+  counterInvalidateArchive(path);
+#endif
   server.send(200, "text/plain", "");
   path = String();
 }

@@ -7,6 +7,9 @@ class WS {
     this.animationEnd = 'webkitAnimationEnd mozAnimationEnd MSAnimationEnd oanimationend animationend';
     this.error = 0
     this.values = {}
+    this.listeners = new Set()
+    this.session = 0
+    this.received = Object.create(null)
     this.subscribers = {}
     this.pending = {}
   }
@@ -23,6 +26,9 @@ class WS {
   }
 
   start() {
+    this.session++;
+    this.onTrace?.(null);
+    this.received = Object.create(null);
     if (this.ws) {
       this.ws.close();
       this.ws.onclose = function () { };
@@ -43,6 +49,7 @@ class WS {
       clearTimeout(ws.timer);
       clearInterval(ws.timer);
       ws.timer = null;
+      ws.onConnection?.(true);
       const pending = Object.entries(ws.pending);
       ws.pending = {};
       for (const [addr, val] of pending) {
@@ -68,6 +75,9 @@ class WS {
 
     this.ws.onclose = function () {
       console.log('WebSocket connection closed');
+      ws.received = Object.create(null);
+      ws.onTrace?.(null);
+      ws.onConnection?.(false);
       ws.error++
       if (ws.ws) ws.ws.close();
       if (ws.error > 600) ws.error = 600
@@ -84,6 +94,10 @@ class WS {
     };
 
     this.ws.onmessage = function (e) {
+      if (typeof e.data === 'string' && e.data.startsWith('!rs {')) {
+        ws.onTrace?.(e.data.slice(4));
+        return;
+      }
       console.log('Server: ', e.data);
       var t = e.data.split('#');
       var command = t.shift();
@@ -135,7 +149,9 @@ class WS {
               return;
             }
       */
+      ws.received[command] = Date.now();
       ws.values[command] = val
+      for (const listener of ws.listeners) listener(command, val, ws.received[command], ws.session);
       ws.send_to_subscribers(command, val)
       /*var els = document.querySelectorAll('[update="' + command + '"]');
       for (var i = 0; i < els.length; i++) {
