@@ -367,7 +367,6 @@ SoftwareSerial SoftwareSerial0 SoftwareSerialPortPins0;
 #endif
 
 #ifdef ADS1115_ADDR
-// #include "ADS1115.h"
 #include "Adafruit_ADS1015.h"
 #include "module/ads1115.h"
 #endif

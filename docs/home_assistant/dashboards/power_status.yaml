@@ -91,4 +91,4 @@ cards:
       - sensor.kws_4_kws_4_current_c
 
 # Гейгер / Радиация / Вода / Осмос перенесены на /lovelace/razone —
-# см. home_assistant/dashboards/razone.yaml.
+# см. razone.yaml.

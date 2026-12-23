@@ -2,8 +2,6 @@
 /**
  * encoderMy module.  Rotary encoder input.
  *
- * #include <Encoder.h> https://github.com/PaulStoffregen/Encoder
- *
  * Dependencies: ENCODER_TYPE2
  *
  * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
@@ -58,7 +56,6 @@ private:
   void configJson();
   void loadData();
 
-  //Encoder enc;
 
   String baseJson = "/pages_base/encoder.json";
 

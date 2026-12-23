@@ -5,7 +5,7 @@
 Полный цикл короче 180 с считается коротким. При потере связи контроллер учитывает фрагмент отдельно.
 После перезапуска статистика сбрасывается.
 
-[История в Home Assistant](../home_assistant/README_opentherm.md)
+[История в Home Assistant](home_assistant/README_opentherm.md)
 
 ## Original transport (3.7.5)
 

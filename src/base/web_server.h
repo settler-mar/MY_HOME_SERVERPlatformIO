@@ -15,7 +15,60 @@ extern TaskHandle_t loop_core1_handle;
 #include <esp_partition.h>
 void supervisorFeedTask();
 #endif
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+// Chrome может открыть TCP-соединение заранее и оставить его без запроса.
+// Пока ждём первый байт, даём другим клиентам доступ к WebServer.
+class MyHomeWebServer : public WebServer {
+  struct WaitingClient {
+    NetworkClient client;
+    unsigned long since = 0;
+    bool used = false;
+  };
+  WaitingClient waiting[2];
+
+public:
+  using WebServer::WebServer;
+
+  void handleClient() override {
+    if (_currentStatus == HC_WAIT_CLOSE) {
+      WebServer::handleClient();
+      return;
+    }
+
+    for (auto& slot : waiting) {
+      if (!slot.used) continue;
+      if (!slot.client.connected() || millis() - slot.since > HTTP_MAX_DATA_WAIT) {
+        slot.client.stop();
+        slot.used = false;
+        continue;
+      }
+      if (!slot.client.available()) continue;
+      // Даже при заполненных слотах обслуживаем готовый запрос.
+      slot.used = _currentStatus == HC_WAIT_READ;
+      std::swap(_currentClient, slot.client);
+      std::swap(_statusChange, slot.since);
+      _currentStatus = HC_WAIT_READ;
+      break;
+    }
+
+    WebServer::handleClient();
+    // После возврата HC_WAIT_READ означает, что разбор запроса ещё не начался.
+    if (_currentStatus != HC_WAIT_READ) return;
+    for (auto& slot : waiting) {
+      if (slot.used) continue;
+      slot.client = _currentClient;
+      slot.since = _statusChange;
+      slot.used = true;
+      _currentClient = NetworkClient();
+      _currentStatus = HC_NONE;
+      return;
+    }
+  }
+};
+MyHomeWebServer server(HTTP_PORT);
+#else
 WebServer server(HTTP_PORT);
+#endif
 #include "MyRequestMidleware.h"
 #else
 #include <ESP8266WebServer.h>

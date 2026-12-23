@@ -273,6 +273,7 @@ public:
   void haDiscovery(bool remove);
   bool config_http(String url);
   void val(JsonDocument& root);
+  bool socketValuesPage(JsonDocument& root, size_t page) override;
   void dataIn(String addr, String val);
 
 private:
@@ -1140,198 +1141,224 @@ void MY_485_Model::loop() {
 
 
 void MY_485_Model::val(JsonDocument& root) {
+  for (size_t page = 0; socketValuesPage(root, page); ++page) {}
+}
+
+bool MY_485_Model::socketValuesPage(JsonDocument& root, size_t page) {
+  if (page == 0) {
+    JsonObject data = root.createNestedObject();
+    data["href"] = "/#" + url;
+    data["title"] = name + " · Шина RS-485";
+
+    JsonArray array2 = data.createNestedArray("data");
+
+    {
+      JsonObject item = array2.createNestedObject();
+      item["code"] = url + ".status";
+      item["type"] = "in.text";
+      item["val"] = status_message;
+    }
+
+    {
+      JsonObject item = array2.createNestedObject();
+      item["code"] = url + ".mode";
+      item["type"] = "in.text";
+      item["val"] = mode == 0 ? "Normal" : "Waiting";
+    }
+
+    {
+      JsonObject item = array2.createNestedObject();
+      item["code"] = url + ".device_count";
+      item["type"] = "in.text";
+      item["val"] = device_count;
+    }
+
+    return true;
+  }
+  if (page > device_count) return false;
+
+  // Сортируем только карточки. Порядок опроса шины не меняем.
+  RS485Device* ordered[MAX_CONFIG_DEVICES];
+  size_t count = 0;
+  for (RS485Device* dev = devices; dev && count < MAX_CONFIG_DEVICES; dev = dev->next) {
+    size_t i = count++;
+    while (i && ordered[i - 1]->address > dev->address) {
+      ordered[i] = ordered[i - 1];
+      --i;
+    }
+    ordered[i] = dev;
+  }
+  if (page > count) return false;
+  RS485Device* current_device = ordered[page - 1];
+  String title = current_device->name;
+  if (!title.length()) title = deviceTypeName(current_device->device_type);
+  // Старый интерфейс вставляет заголовок как HTML.
+  title.replace("&", "&amp;");
+  title.replace("<", "&lt;");
+  title.replace(">", "&gt;");
   JsonObject data = root.createNestedObject();
   data["href"] = "/#" + url;
-  data["title"] = name;
-  
+  data["title"] = title + " · RS-485 · Адрес " + String(current_device->address);
   JsonArray array2 = data.createNestedArray("data");
-  
-  {
-    JsonObject item = array2.createNestedObject();
-    item["code"] = url + ".status";
-    item["type"] = "in.text";
-    item["val"] = status_message;
-  }
-
-  {
-    JsonObject item = array2.createNestedObject();
-    item["code"] = url + ".mode";
-    item["type"] = "in.text";
-    item["val"] = mode == 0 ? "Normal" : "Waiting";
-  }
-  
-  {
-    JsonObject item = array2.createNestedObject();
-    item["code"] = url + ".device_count";
-    item["type"] = "in.text";
-    item["val"] = device_count;
-  }
-  
-  // Добавляем данные от каждого устройства
-  RS485Device* current_device = devices;
-  while (current_device) {
-    // Пример для air_control устройств (тип 0)
-    if (current_device->device_type == RS485_DEVICE_AIR_CONTROL) {
-      {
-        JsonObject item = array2.createNestedObject();
-        item["code"] = url + ".dev" + String(current_device->address) + ".temperature";
-        item["type"] = "in.text";
-        item["val"] = "-";
-        item["mqtt"] = current_device->mqtt_prefix + "/temperature";
-      }
-      {
-        JsonObject item = array2.createNestedObject();
-        item["code"] = url + ".dev" + String(current_device->address) + ".humidity";
-        item["type"] = "in.text";
-        item["val"] = "-";
-        item["mqtt"] = current_device->mqtt_prefix + "/humidity";
-      }
-      {
-        JsonObject item = array2.createNestedObject();
-        item["code"] = url + ".dev" + String(current_device->address) + ".pressure";
-        item["type"] = "in.text";
-        item["val"] = "-";
-        item["mqtt"] = current_device->mqtt_prefix + "/pressure";
-      }
-      {
-        JsonObject item = array2.createNestedObject();
-        item["code"] = url + ".dev" + String(current_device->address) + ".angle";
-        item["type"] = "in.text";
-        item["val"] = "-";
-        item["mqtt"] = current_device->mqtt_prefix + "/angle";
-      }
-      {
-        JsonObject item = array2.createNestedObject();
-        item["code"] = url + ".dev" + String(current_device->address) + ".valve_angle";
-        item["type"] = "in.text";
-        item["val"] = "-";
-        item["mqtt"] = current_device->mqtt_prefix + "/valve_angle";
-      }
-      {
-        JsonObject item = array2.createNestedObject();
-        item["code"] = url + ".dev" + String(current_device->address) + ".valve_state";
-        item["type"] = "in.text";
-        item["val"] = "-";
-        item["mqtt"] = current_device->mqtt_prefix + "/valve_state";
-      }
+  if (current_device->device_type == RS485_DEVICE_AIR_CONTROL) {
+    {
+      JsonObject item = array2.createNestedObject();
+      item["code"] = url + ".dev" + String(current_device->address) + ".temperature";
+      item["type"] = "in.text";
+      item["val"] = "-";
+      item["mqtt"] = current_device->mqtt_prefix + "/temperature";
     }
-    else if (current_device->device_type == RS485_DEVICE_CURTAIN) {
-      String devBase = url + ".dev" + String(current_device->address);
-      {
-        JsonObject item = array2.createNestedObject();
-        item["code"] = devBase + ".online";
-        item["type"] = "in.didgi";
-        item["title"] = current_device->name + " online";
-        item["val"] = current_device->online ? 255 : 0;
-      }
-      {
-        JsonObject item = array2.createNestedObject();
-        item["code"] = devBase + ".state";
-        item["type"] = "in.text";
-        item["title"] = current_device->name + " state";
-        item["val"] = curtainState(current_device);
-      }
-      {
-        JsonObject item = array2.createNestedObject();
-        item["code"] = devBase + ".position";
-        item["type"] = "out.text";
-        item["title"] = current_device->name + " position";
-        item["val"] = curtainPosition(current_device, current_device->position);
-      }
-      {
-        JsonObject item = array2.createNestedObject();
-        item["code"] = devBase + ".open";
-        item["type"] = "out.didgi";
-        item["title"] = current_device->name + ": Open";
-        item["val"] = 0;
-        item["on"] = "OPEN";
-        item["off"] = "OPEN";
-      }
-      {
-        JsonObject item = array2.createNestedObject();
-        item["code"] = devBase + ".close";
-        item["type"] = "out.didgi";
-        item["title"] = current_device->name + ": Close";
-        item["val"] = 0;
-        item["on"] = "CLOSE";
-        item["off"] = "CLOSE";
-      }
-      {
-        JsonObject item = array2.createNestedObject();
-        item["code"] = devBase + ".stop";
-        item["type"] = "out.didgi";
-        item["title"] = current_device->name + ": Stop";
-        item["val"] = 0;
-        item["on"] = "STOP";
-        item["off"] = "STOP";
-      }
+    {
+      JsonObject item = array2.createNestedObject();
+      item["code"] = url + ".dev" + String(current_device->address) + ".humidity";
+      item["type"] = "in.text";
+      item["val"] = "-";
+      item["mqtt"] = current_device->mqtt_prefix + "/humidity";
     }
-    else if (current_device->device_type == RS485_DEVICE_NT18B07 || current_device->device_type == RS485_DEVICE_NT38D01) {
-      {
+    {
+      JsonObject item = array2.createNestedObject();
+      item["code"] = url + ".dev" + String(current_device->address) + ".pressure";
+      item["type"] = "in.text";
+      item["val"] = "-";
+      item["mqtt"] = current_device->mqtt_prefix + "/pressure";
+    }
+    {
+      JsonObject item = array2.createNestedObject();
+      item["code"] = url + ".dev" + String(current_device->address) + ".angle";
+      item["type"] = "in.text";
+      item["val"] = "-";
+      item["mqtt"] = current_device->mqtt_prefix + "/angle";
+    }
+    {
+      JsonObject item = array2.createNestedObject();
+      item["code"] = url + ".dev" + String(current_device->address) + ".valve_angle";
+      item["type"] = "in.text";
+      item["val"] = "-";
+      item["mqtt"] = current_device->mqtt_prefix + "/valve_angle";
+    }
+    {
+      JsonObject item = array2.createNestedObject();
+      item["code"] = url + ".dev" + String(current_device->address) + ".valve_state";
+      item["type"] = "in.text";
+      item["val"] = "-";
+      item["mqtt"] = current_device->mqtt_prefix + "/valve_state";
+    }
+  }
+  else if (current_device->device_type == RS485_DEVICE_CURTAIN) {
+    String devBase = url + ".dev" + String(current_device->address);
+    {
+      JsonObject item = array2.createNestedObject();
+      item["code"] = devBase + ".online";
+      item["type"] = "in.didgi";
+      item["title"] = current_device->name + " online";
+      item["val"] = current_device->online ? 255 : 0;
+    }
+    {
+      JsonObject item = array2.createNestedObject();
+      item["code"] = devBase + ".state";
+      item["type"] = "in.text";
+      item["title"] = current_device->name + " state";
+      item["val"] = curtainState(current_device);
+    }
+    {
+      JsonObject item = array2.createNestedObject();
+      item["code"] = devBase + ".position";
+      item["type"] = "out.text";
+      item["title"] = current_device->name + " position";
+      item["val"] = curtainPosition(current_device, current_device->position);
+    }
+    {
+      JsonObject item = array2.createNestedObject();
+      item["code"] = devBase + ".open";
+      item["type"] = "out.didgi";
+      item["title"] = current_device->name + ": Open";
+      item["val"] = 0;
+      item["on"] = "OPEN";
+      item["off"] = "OPEN";
+    }
+    {
+      JsonObject item = array2.createNestedObject();
+      item["code"] = devBase + ".close";
+      item["type"] = "out.didgi";
+      item["title"] = current_device->name + ": Close";
+      item["val"] = 0;
+      item["on"] = "CLOSE";
+      item["off"] = "CLOSE";
+    }
+    {
+      JsonObject item = array2.createNestedObject();
+      item["code"] = devBase + ".stop";
+      item["type"] = "out.didgi";
+      item["title"] = current_device->name + ": Stop";
+      item["val"] = 0;
+      item["on"] = "STOP";
+      item["off"] = "STOP";
+    }
+  }
+  else if (current_device->device_type == RS485_DEVICE_NT18B07 || current_device->device_type == RS485_DEVICE_NT38D01) {
+    {
+      JsonObject item = array2.createNestedObject();
+      item["code"] = url + ".dev" + String(current_device->address) + ".online";
+      item["type"] = "in.didgi";
+      item["val"] = current_device->online ? 255 : 0;
+    }
+    for (uint8_t channel = 0; channel < current_device->temperature_channel_count; channel++) {
+      if (!(current_device->temperature_enabled_mask & (1U << channel))) continue;
+      JsonObject item = array2.createNestedObject();
+      item["code"] = url + ".dev" + String(current_device->address) + ".temperature" + String(channel + 1);
+      item["type"] = "in.analog";
+      item["title"] = current_device->name + " CH" + String(channel + 1);
+      item["units"] = "°C";
+      if (current_device->temperature_valid[channel])
+        item["val"] = String((current_device->temperatures[channel] + current_device->temperature_corrections[channel]) / 10.0f, 1);
+      else
+        item["val"] = "";
+      item["mqtt"] = current_device->mqtt_prefix + "/temperature/" + String(channel + 1);
+    }
+  }
+  else if (current_device->device_type == RS485_DEVICE_RELAY) {
+    String devBase = url + ".dev" + String(current_device->address);
+    {
+      JsonObject item = array2.createNestedObject();
+      item["code"] = devBase + ".online";
+      item["type"] = "in.didgi";
+      item["title"] = current_device->name + " online";
+      item["val"] = current_device->online ? 255 : 0;
+    }
+    for (uint8_t channel = 0; channel < current_device->relay_channel_count; channel++) {
+      JsonObject input = array2.createNestedObject();
+      input["code"] = devBase + ".input" + String(channel + 1);
+      input["type"] = "in.didgi";
+      input["title"] = current_device->name + " IN" + String(channel + 1);
+      input["val"] = (current_device->relay_input_mask & (1U << channel)) ? 255 : 0;
+      input["mqtt"] = current_device->mqtt_prefix + "/input/" + String(channel + 1);
+      JsonObject output = array2.createNestedObject();
+      output["code"] = devBase + ".output" + String(channel + 1);
+      output["type"] = "out.didgi";
+      output["title"] = current_device->name + " OUT" + String(channel + 1);
+      output["val"] = (current_device->relay_output_mask & (1U << channel)) ? 255 : 0;
+      output["on"] = "1";
+      output["off"] = "0";
+      output["mqtt"] = current_device->mqtt_prefix + "/output/" + String(channel + 1);
+    }
+    if (current_device->kws303l) {
+      for (uint8_t param_index = 0; param_index < MY485_KWS303L_PARAM_COUNT; param_index++) {
+        if (param_index == 9) continue;
+        const MY485KWS303LParam& param = MY485_KWS303L_PARAMS[param_index];
         JsonObject item = array2.createNestedObject();
-        item["code"] = url + ".dev" + String(current_device->address) + ".online";
-        item["type"] = "in.didgi";
-        item["val"] = current_device->online ? 255 : 0;
-      }
-      for (uint8_t channel = 0; channel < current_device->temperature_channel_count; channel++) {
-        if (!(current_device->temperature_enabled_mask & (1U << channel))) continue;
-        JsonObject item = array2.createNestedObject();
-        item["code"] = url + ".dev" + String(current_device->address) + ".temperature" + String(channel + 1);
+        item["code"] = devBase + "." + param.key;
         item["type"] = "in.analog";
-        item["title"] = current_device->name + " CH" + String(channel + 1);
-        item["units"] = "°C";
-        if (current_device->temperature_valid[channel])
-          item["val"] = String((current_device->temperatures[channel] + current_device->temperature_corrections[channel]) / 10.0f, 1);
+        item["title"] = current_device->name + ": " + param.title;
+        item["units"] = param.units;
+        if (current_device->kws303l_valid_mask & (1U << param_index))
+          item["val"] = String(current_device->kws303l_values[param_index] * param.scale, 3);
         else
           item["val"] = "";
-        item["mqtt"] = current_device->mqtt_prefix + "/temperature/" + String(channel + 1);
+        item["mqtt"] = current_device->mqtt_prefix + "/meter/" + param.key;
       }
     }
-    else if (current_device->device_type == RS485_DEVICE_RELAY) {
-      String devBase = url + ".dev" + String(current_device->address);
-      {
-        JsonObject item = array2.createNestedObject();
-        item["code"] = devBase + ".online";
-        item["type"] = "in.didgi";
-        item["title"] = current_device->name + " online";
-        item["val"] = current_device->online ? 255 : 0;
-      }
-      for (uint8_t channel = 0; channel < current_device->relay_channel_count; channel++) {
-        JsonObject input = array2.createNestedObject();
-        input["code"] = devBase + ".input" + String(channel + 1);
-        input["type"] = "in.didgi";
-        input["title"] = current_device->name + " IN" + String(channel + 1);
-        input["val"] = (current_device->relay_input_mask & (1U << channel)) ? 255 : 0;
-        input["mqtt"] = current_device->mqtt_prefix + "/input/" + String(channel + 1);
-
-        JsonObject output = array2.createNestedObject();
-        output["code"] = devBase + ".output" + String(channel + 1);
-        output["type"] = "out.didgi";
-        output["title"] = current_device->name + " OUT" + String(channel + 1);
-        output["val"] = (current_device->relay_output_mask & (1U << channel)) ? 255 : 0;
-        output["on"] = "1";
-        output["off"] = "0";
-        output["mqtt"] = current_device->mqtt_prefix + "/output/" + String(channel + 1);
-      }
-      if (current_device->kws303l) {
-        for (uint8_t param_index = 0; param_index < MY485_KWS303L_PARAM_COUNT; param_index++) {
-          if (param_index == 9) continue;
-          const MY485KWS303LParam& param = MY485_KWS303L_PARAMS[param_index];
-          JsonObject item = array2.createNestedObject();
-          item["code"] = devBase + "." + param.key;
-          item["type"] = "in.analog";
-          item["title"] = current_device->name + ": " + param.title;
-          item["units"] = param.units;
-          if (current_device->kws303l_valid_mask & (1U << param_index))
-            item["val"] = String(current_device->kws303l_values[param_index] * param.scale, 3);
-          else
-            item["val"] = "";
-          item["mqtt"] = current_device->mqtt_prefix + "/meter/" + param.key;
-        }
-      }
-    }
-    current_device = current_device->next;
   }
+  return true;
 }
 
 void MY_485_Model_init() {

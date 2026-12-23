@@ -159,10 +159,10 @@ Deliver correct, tested, maintainable code while minimizing redundant context, t
 ## Validation
 
 - For builds use direct PlatformIO commands such as `pio run -e <environment>`; for the current default environment use `hkl_ea8`.
-- Do not upload firmware, erase flash, modify live devices, or run `build_data.sh` unless explicitly requested. If deployment is requested, confirm the exact environment and upload target first.
+- Do not upload firmware, erase flash, or modify live devices unless explicitly requested. If deployment is requested, confirm the exact environment and upload target first.
 - For web source changes run `npm run build` in `web_app/` and check only intended generated files.
 - When UI deployment is requested, follow [web_app/README.md](web_app/README.md). Firmware OTA leaves the UI files unchanged. Preserve the device configuration and verify the new UI in the browser.
-- `build_data.sh` replaces `data/`.
+- Run `npm run build:esp` in `web_app/` to copy the compressed UI into `data/` when requested. Preserve the other files in `data/`.
 - If PlatformIO or hardware is unavailable, perform focused static checks and state exactly what was not verified.
 
 ## Response discipline
