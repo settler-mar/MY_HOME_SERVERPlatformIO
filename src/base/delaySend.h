@@ -3,7 +3,7 @@
 
 class delaySend {
 public:
-  delaySend(int delay, String _addr, String _val) {
+  delaySend(int delay, String _addr, String _val, const void *rule) : owner(rule) {
     addr = _addr;
     val = _val;
     delay_time = millis() + delay;
@@ -14,7 +14,15 @@ public:
   void next(delaySend* r) { _next = r; };
   void prev(delaySend* r) { _prev = r; };
 
+  void cancel(const void *rule) {
+    if (rule == owner) cancelled = true;
+  }
+
   bool test() {
+    {
+      PublicationLock lock;
+      if (cancelled) return true;
+    }
     if (int32_t(millis() - delay_time) > 0) {
       pub_value_t(addr, val);
       return true;
@@ -23,6 +31,8 @@ public:
   }
 
 private:
+  const void *owner;
+  bool cancelled = false;
   delaySend* _next = nullptr;
   delaySend* _prev = nullptr;
   String addr = "";
@@ -33,8 +43,9 @@ private:
 delaySend* delaySendFirst = nullptr;
 delaySend* delaySendLast = nullptr;
 
-void delaySendAdd(int delay, String addr, String val) {
-  delaySend* d = new delaySend(delay, addr, val);
+void delaySendAdd(int delay, String addr, String val, const void *owner = nullptr) {
+  delaySend* d = new (std::nothrow) delaySend(delay, addr, val, owner);
+  if (!d) return;
   PublicationLock lock;
   if (not delaySendFirst) {
     delaySendFirst = d;
@@ -45,6 +56,12 @@ void delaySendAdd(int delay, String addr, String val) {
     d->prev(delaySendLast);
     delaySendLast = d;
   }
+}
+
+void delaySendCancel(const void *owner) {
+  PublicationLock lock;
+  for (delaySend *item = delaySendFirst; item; item = item->next())
+    item->cancel(owner);
 }
 
 void delaySendLoopStart() {

@@ -1,0 +1,32 @@
+type: vertical-stack
+cards:
+  - type: entities
+    title: Горелка OpenTherm
+    show_header_toggle: false
+    entities:
+      - entity: sensor.opentherm_starts_hour
+        name: Пуски с начала часа
+      - entity: sensor.opentherm_starts_day
+        name: Пуски за сегодня
+      - entity: sensor.opentherm_cycles_day
+        name: Полные циклы за сегодня
+      - entity: sensor.opentherm_short_day
+        name: Из них короче 180 с
+      - entity: sensor.opentherm_short_percent_day
+        name: Доля коротких циклов
+      - entity: sensor.opentherm_cycle_average_day
+        name: Средняя по времени получения (оценка)
+      - entity: sensor.opentherm_incomplete_day
+        name: Неполные фрагменты за сегодня
+  - type: history-graph
+    title: Пуски с начала каждого часа
+    hours_to_show: 24
+    entities:
+      - entity: sensor.opentherm_starts_hour
+        name: Пуски
+  - type: history-graph
+    title: Доля коротких циклов за каждый день
+    hours_to_show: 168
+    entities:
+      - entity: sensor.opentherm_short_percent_day
+        name: Доля коротких циклов

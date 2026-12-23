@@ -122,6 +122,7 @@ void MY_485_Model::applyAddressChange(uint8_t old_address, uint8_t new_address) 
     dev->last_seen = millis();
     dev->online = false;
     dev->missed_responses = 0;
+    dev->retry.reset();
     publishNT18B07Discovery(dev);
   } else {
     dev = addDevice(new_address, RS485_DEVICE_NT18B07, "NT18B07 " + String(new_address));
@@ -223,7 +224,7 @@ RS485Device* MY_485_Model::nt18b07NextDevice() {
         (dev->device_type != RS485_DEVICE_NT18B07 && dev->device_type != RS485_DEVICE_NT38D01))
       continue;
     unsigned long elapsed = now - dev->last_poll;
-    if (elapsed < dev->temperature_poll_interval_ms) continue;
+    if (elapsed < dev->temperature_poll_interval_ms || !dev->retry.due(now, 0)) continue;
     unsigned long overdue = elapsed - dev->temperature_poll_interval_ms;
     if (!selected || overdue > selected_overdue) {
       selected = dev;
@@ -266,6 +267,7 @@ void MY_485_Model::nt18b07ProcessTemperatures(uint8_t address) {
   if (dev->temperature_enabled_mask == 0) dev->temperature_enabled_mask = 1;
   dev->last_seen = millis();
   dev->missed_responses = 0;
+  dev->retry.reset();
   if (!dev->online) {
     dev->online = true;
     ModelSetLocalStart(url + ".dev" + String(address) + ".online", 255);
@@ -334,6 +336,9 @@ void MY_485_Model::nt18b07ProcessTemperatures(uint8_t address) {
 }
 
 void MY_485_Model::nt18b07FinishRequest(bool timeout) {
+  ++bus_requests;
+  bus_wait_ms += millis() - nt18b07_request_started;
+  if (timeout) ++bus_timeouts;
   const NT18B07Request completed = nt18b07_request;
   const uint8_t completed_address = nt18b07_request_address;
   const bool relay_address_request = completed == NT18B07_REQUEST_RELAY_SET_ADDRESS;
@@ -406,7 +411,7 @@ void MY_485_Model::nt18b07FinishRequest(bool timeout) {
       }
     } else if (!nt18b07_boot_scan && dev &&
                (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01)) {
-      if (dev->missed_responses < 255) dev->missed_responses++;
+      dev->missedPoll();
       if (dev->missed_responses >= 3 && dev->online) {
         dev->online = false;
         ModelSetLocalStart(url + ".dev" + String(dev->address) + ".online", 0);
@@ -482,8 +487,13 @@ void MY_485_Model::nt18b07FinishRequest(bool timeout) {
       }
     } else if (completed_address != 0) {
       RS485Device* dev = findDevice(completed_address);
-      if (dev && dev->device_type == RS485_DEVICE_RELAY && dev->missed_responses < 255)
-        dev->missed_responses++;
+      if (dev && dev->device_type == RS485_DEVICE_RELAY && !relay_scan_active) {
+        dev->missedPoll();
+        if (dev->missed_responses >= 3 && dev->online) {
+          dev->online = false;
+          ModelSetLocalStart(url + ".dev" + String(dev->address) + ".online", 0);
+        }
+      }
     }
     return;
   }
@@ -543,6 +553,8 @@ void MY_485_Model::nt18b07StartFullScan() {
   nt18b07_next_factory_probe = 0;
   clearPendingRequest();
   mode = 0;
+  pending_bind_address = 0;
+  pending_bind_uid = "";
   status_message = "Full RS-485 scan started (addresses 1-254)";
 }
 
@@ -702,7 +714,7 @@ bool MY_485_Model::nt18b07Loop() {
   }
 
   // Нет активного запроса: пытаемся запланировать следующий.
-  if (pending_address != 0 || mode != 0) return false;
+  if (pending_address != 0 || mode != 0 || hasQueuedStop()) return false;
   if ((int32_t)(millis() - nt18b07_next_request) >= 0) {
     nt18b07ScheduleNext();
     return nt18b07_request != NT18B07_REQUEST_NONE;

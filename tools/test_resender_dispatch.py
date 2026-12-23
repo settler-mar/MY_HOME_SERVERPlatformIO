@@ -27,6 +27,7 @@ def program(src):
         part(convert, "word StringToWord", "//const char* StringToChar"),
         part(convert, "float StringToFloat", "/*"),
         part(helpers, "boolean comparison", "  }return true;\n}") + "  }return true;\n}\n",
+        (base.parent / "control.h").read_text(),
         part(base, "class ReSenderMod", '#include "invert.h"'),
         part(base, "ReSenderMod::ReSenderMod", "bool ReSenderMod::isArrParam"),
         part(base, "void ReSenderMod::dataIn", "void ReSenderLoop"),
@@ -141,7 +142,11 @@ float getAddrArhiveF(String key) {
   return key == "lleft" ? leftValue : rightValue;
 }
 void pub_value_t(String addr, String val) { calls.push_back(addr + "=" + val); }
-void delaySendAdd(int ms, String addr, String val) {
+struct RuleLock {};
+uint32_t testNow = 0;
+uint32_t millis() { return testNow; }
+void delaySendCancel(const void*) {}
+void delaySendAdd(int ms, String addr, String val, const void*) {
   calls.push_back(std::to_string(ms) + ":" + addr + "=" + val);
 }
 """
@@ -155,6 +160,73 @@ void expect(std::vector<String> expected) {
   calls.clear();
 }
 int main() {
+  {
+    ReSenderMod rule("la",0,1);
+    assert(rule.setParams(R"({"disabled":1,"addr_out":"lb"})"));
+    rule.dataIn("la","1");
+    expect({});
+    assert(rule.getParams().find("disabled")!=String::npos);
+    testNow=UINT32_MAX-10;
+    assert(rule.setParams(R"({"addr_out":"lb","min_on_ms":10,"max_on_ms":20,"min_off_ms":5,"starts_hour":2})"));
+    rule.dataIn("la","1");
+    expect({});
+    testNow+=5;
+    rule.dataIn("la","1");
+    rule.dataIn("la","0");
+    testNow+=9;
+    rule.run();
+    expect({"lb=1"});
+    testNow++;
+    rule.run();
+    expect({"lb=0"});
+    testNow+=5;
+    rule.dataIn("la","1");
+    testNow+=20;
+    rule.run();
+    expect({"lb=1","lb=0"});
+    testNow+=5;
+    rule.dataIn("la","1");
+    expect({});
+    rule.dataIn("la","0");
+    rule.dataIn("la","1");
+    expect({"lb=0"});
+    testNow+=3600000;
+    rule.run();
+    rule.dataIn("la","1");
+    expect({"lb=1"});
+    ReSenderMod step("la",0,1);
+    assert(!step.setParams(R"({"addr_out":"lb","feedback":"la","expected":"1","next_addr":"lc","next_value":"1","timeout_ms":10})"));
+    assert(!step.setParams(R"({"addr_out":"lb","feedback":"lb","expected":"1","next_addr":"lc","next_value":"1","timeout_ms":10})"));
+    assert(step.setParams(R"({"addr_out":"lb","feedback":"lf","expected":"1","next_addr":"lc","next_value":"1","timeout_ms":10,"wait_ms":5,"error_addr":"le"})"));
+    step.dataIn("la","1");
+    step.dataIn("lf","0");
+    testNow+=9;
+    step.dataIn("lf","1");
+    testNow+=4;
+    step.run();
+    expect({"lb=1"});
+    testNow++;
+    step.run();
+    expect({"lc=1"});
+    step.dataIn("la","1");
+    testNow+=10;
+    step.dataIn("lf","1");
+    step.run();
+    expect({"lb=1","le=255"});
+    step.dataIn("la","1");
+    step.dataIn("la","0");
+    step.dataIn("la","0");
+    step.dataIn("lf","1");
+    testNow+=20;
+    step.run();
+    expect({"lb=1"});
+    step.dataIn("la","1");
+    step.pause(1);
+    testNow+=1000;
+    step.run();
+    expect({"lb=1"});
+    testNow=0;
+  }
   assert(!comparison(0.1f,"=",0) && comparison(0.1f,"!=",0));
   assert(!comparison(0.1f,"<=",0) && !comparison(-0.1f,">=",0));
   assert(StringToWord("-2") == 0 && StringToWord("2.9") == 2);

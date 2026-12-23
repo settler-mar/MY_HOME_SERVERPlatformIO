@@ -5,6 +5,7 @@ public:
   {
     name = "event";
   }
+  void resetPending() { pending = output = false; previous = unknown; }
   void loop() override;
   void _dataIn(String val_s) override;
   void _loadParams(const String &, JsonDocument &r) override;

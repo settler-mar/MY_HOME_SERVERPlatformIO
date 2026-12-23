@@ -41,6 +41,8 @@
 // --- Общая шина RS-485: шторы MY_485 и счётчик KWS-303 -----------------------
 // Оба модуля используют один UART и общий арбитраж шины.
 #define SYSTEM_STATUS
+#define ENABLE_MODULE_TIMING
+#define ENABLE_ADAPTIVE_METER_POLL
 #define RS485_SHARED_BUS
 #define MY_485          "MY_485"
 #define MY_485_SERIAL   Serial2

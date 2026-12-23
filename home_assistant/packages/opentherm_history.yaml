@@ -1,0 +1,79 @@
+# Один HKL Master. Сначала привяжите накопительные значения в MY_HOME-devices.
+utility_meter:
+  opentherm_starts_hour:
+    source: sensor.opentherm_observed_starts
+    cycle: hourly
+    periodically_resetting: true
+  opentherm_starts_day:
+    source: sensor.opentherm_observed_starts
+    cycle: daily
+    periodically_resetting: true
+  opentherm_cycles_day:
+    source: sensor.opentherm_observed_cycles
+    cycle: daily
+    periodically_resetting: true
+  opentherm_short_day:
+    source: sensor.opentherm_short_cycles
+    cycle: daily
+    periodically_resetting: true
+  opentherm_incomplete_day:
+    source: sensor.opentherm_incomplete
+    cycle: daily
+    periodically_resetting: true
+  opentherm_seconds_day:
+    source: sensor.opentherm_observed_s
+    cycle: daily
+    periodically_resetting: true
+
+template:
+  - sensor:
+      - name: "OpenTherm · Доля коротких циклов за сегодня"
+        default_entity_id: sensor.opentherm_short_percent_day
+        unique_id: my_home_opentherm_short_percent_day
+        unit_of_measurement: "%"
+        availability: >-
+          {% set total = states('sensor.opentherm_cycles_day') | float(-1) %}
+          {% set short = states('sensor.opentherm_short_day') | float(-1) %}
+          {{ total > 0 and 0 <= short <= total }}
+        state: >-
+          {% set total = states('sensor.opentherm_cycles_day') | float(-1) %}
+          {% set short = states('sensor.opentherm_short_day') | float(-1) %}
+          {{ (100 * short / total) | round(1) if total > 0 and 0 <= short <= total else none }}
+      - name: "OpenTherm · Средняя за сегодня по времени получения (оценка)"
+        default_entity_id: sensor.opentherm_cycle_average_day
+        unique_id: my_home_opentherm_cycle_average_day
+        unit_of_measurement: "мин"
+        availability: >-
+          {% set total = states('sensor.opentherm_cycles_day') | float(-1) %}
+          {% set seconds = states('sensor.opentherm_seconds_day') | float(-1) %}
+          {{ total > 0 and seconds > 0 and (seconds / total / 60) | round(2) > 0
+             and (as_timestamp(states.sensor.opentherm_cycles_day.last_changed)
+                  - as_timestamp(states.sensor.opentherm_seconds_day.last_changed)) | abs <= 5 }}
+        state: >-
+          {% set total = states('sensor.opentherm_cycles_day') | float(-1) %}
+          {% set seconds = states('sensor.opentherm_seconds_day') | float(-1) %}
+          {% set avg = (seconds / total / 60) | round(2) if total > 0 and seconds > 0 else 0 %}
+          {{ avg if avg > 0 else none }}
+
+automation:
+  - id: my_home_opentherm_short_notice
+    alias: "OpenTherm · Уведомить о коротких циклах"
+    initial_state: false
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.opentherm_short_day
+        above: 4
+        for: "00:01:00"
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ is_number(states('sensor.opentherm_short_percent_day')) }}
+    actions:
+      - action: persistent_notification.create
+        data:
+          notification_id: my_home_opentherm_short_notice
+          title: "OpenTherm · Короткие циклы"
+          message: >-
+            За сегодня зарегистрировано коротких циклов длительностью менее 180 с —
+            {{ states('sensor.opentherm_short_day') | int }}.
+            Проверьте график работы горелки и число неполных циклов.

@@ -175,7 +175,7 @@ bool networkManager_run()
     // Priority Ethernet, fallback to WiFi
     ethernetMulti.run();
     
-    // Get Ethernet problem level: 0 = connected, 1 = no cable, 2 = cable but no IP
+    // Get Ethernet problem level: 0 = connected, 1 = no cable, 2 = cable but no IP, 3 = driver init failed
     byte problemLevel = ethernetMulti.getProblemLevel();
     
     // Log problem status only when it changes (connected status is logged in EthernetMY.h)
@@ -186,6 +186,8 @@ bool networkManager_run()
         to_debug(2, "Ethernet status: No cable (link down)");
       } else if (problemLevel == 2) {
         to_debug(2, "Ethernet status: Cable connected but no IP (connection problem)");
+      } else if (problemLevel == 3) {
+        to_debug(2, "Ethernet status: Driver init failed");
       }
     }
     if (problemLevel == 0 && lastReportedProblemLevel != 0) {
@@ -228,14 +230,15 @@ bool networkManager_run()
       }
       
       // Use appropriate timeout based on problem level
-      int timeoutSeconds = (problemLevel == 1) ? config.eth_timeout_no_cable : config.eth_timeout_no_ip;
+      int timeoutSeconds = (problemLevel == 1 || problemLevel == 3) ? config.eth_timeout_no_cable : config.eth_timeout_no_ip;
       unsigned long waitTime = millis() - ethernetWaitStart;
       unsigned long timeoutMs = timeoutSeconds * 1000;
       
       if (waitTime > timeoutMs && !wifiFallbackStarted)
       {
         // Ethernet not connected after timeout - start WiFi fallback
-        String problemDesc = (problemLevel == 1) ? "no cable" : "connection problem";
+        String problemDesc = problemLevel == 3 ? "driver init failed" :
+                             problemLevel == 1 ? "no cable" : "no IP";
         to_debug(2, "Ethernet not connected - starting WiFi fallback", problemDesc);
         wifiFallbackStarted = true;
         if (WiFi.getMode() != WIFI_STA && WiFi.getMode() != WIFI_AP_STA)

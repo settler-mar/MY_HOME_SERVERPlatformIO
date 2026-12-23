@@ -14,6 +14,7 @@ static std::vector<Sample> sent;
 static std::vector<String> subscriptions;
 static uint32_t clock_ms;
 
+uint32_t millis() { return clock_ms; }
 void subscribe_value(String address) { subscriptions.push_back(address); }
 
 class ReSenderMod
@@ -106,6 +107,26 @@ int main()
   shared.dataIn("mroom/b", "0");
   assert(sent.empty());
 
+  sent.clear();
+  params["fresh_ms"] = 20;
+  params["operation"] = 0;
+  clock_ms = UINT32_MAX - 10;
+  rule._loadParams("", params);
+  DynamicJsonDocument roundtrip(1024);
+  assert(!deserializeJson(roundtrip, rule._getParams()));
+  assert(roundtrip["fresh_ms"] == 20 && roundtrip["input2"] == "mroom/b");
+  rule.dataIn("la", "1");
+  rule.dataIn("mroom/b", "1");
+  clock_ms += 19;
+  rule.loop();
+  assert(sent.size()==1);
+  clock_ms++;
+  rule.loop();
+  assert(sent.size()==2 && sent.back().second==0);
+  rule.dataIn("la", "1");
+  assert(sent.size()==2);
+  rule.dataIn("mroom/b", "1");
+  assert(sent.size()==3);
   std::ifstream form("data/pages_base/rw/logic.json");
   DynamicJsonDocument schema(4096);
   assert(!deserializeJson(schema, form));

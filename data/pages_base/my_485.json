@@ -20,6 +20,11 @@
         {"type": "text", "title": "Bus status", "name": "status_message", "readonly": true},
         {"type": "text", "title": "Discovery mode", "name": "mode_text", "readonly": true, "update_name": "local_mode"},
         {"type": "text", "title": "Registered devices", "name": "device_count", "readonly": true},
+        {"type": "text", "title": "Requests since boot", "name": "bus_requests", "readonly": true},
+        {"type": "text", "title": "Timeouts since boot", "name": "bus_timeouts", "readonly": true},
+        {"type": "text", "title": "Total response wait (ms)", "name": "bus_wait_ms", "readonly": true},
+        {"type": "text", "title": "Curtain commands queued", "name": "queue_depth", "readonly": true},
+        {"type": "text", "title": "Commands rejected by full queue", "name": "queue_full", "readonly": true},
         {"type": "button", "title": false, "value": "Normal Operation", "vars": {"command": 0, "mode": 0}},
         {"type": "button", "title": false, "value": "Wait for New Devices", "vars": {"command": 0, "mode": 1}},
         {"type": "button", "title": false, "value": "Scan RS-485 addresses 1-254", "vars": {"command": 7}},
@@ -36,6 +41,9 @@
         {"type": "text", "title": "Baudrate", "name": "baudrate", "readonly": true},
         {"type": "input", "title": "Response Timeout (ms)", "name": "response_timeout", "hint": "100-10000 ms"},
         {"type": "input", "title": "Default ASCII polling interval (seconds)", "name": "polling_interval", "hint": "Air Control and Curtain: 1-3600 seconds. Temperature modules have an individual interval."},
+        {"type": "input", "title": "First offline retry (s)", "name": "retry_first_s", "hint": "RS-485 devices and meters. Use increasing values from 1 to 3600 s."},
+        {"type": "input", "title": "Second offline retry (s)", "name": "retry_next_s"},
+        {"type": "input", "title": "Later offline retries (s)", "name": "retry_max_s", "hint": "The regular polling interval remains the minimum."},
         {"type": "submit", "title": false, "value": "Save Settings", "vars": {"save_settings": 1}}
       ]
     },

@@ -19,7 +19,12 @@ void MY_485_Model::mode_waiting_for_new() {
   }
 
   if (pending_bind_address != 0) {
-    if (now - pending_bind_since > (unsigned long)response_timeout) {
+    if (bind_waiting_to_send) {
+      if (now - pending_bind_since < 300UL) return;
+      sendCommandBroadcast("SET_ID " + String(pending_bind_address) + " UID=" + pending_bind_uid);
+      bind_waiting_to_send = false;
+      pending_bind_since = millis();
+    } else if (now - pending_bind_since > (unsigned long)response_timeout) {
       status_message = "Bind address assignment timeout";
       pending_bind_uid = "";
       pending_bind_address = 0;
@@ -92,7 +97,7 @@ void MY_485_Model::handleBindResponse(const String& response, uint8_t response_a
   }
 
   // Фаза 2: slave подтвердил присвоенный адрес.
-  if (pending_bind_address == id && response_address == id && pending_bind_uid == uid) {
+  if (!bind_waiting_to_send && pending_bind_address == id && response_address == id && pending_bind_uid == uid) {
     const String default_name = (type == RS485_DEVICE_CURTAIN ? "Curtain " : "Air Control ") + String(id);
     RS485Device* dev = addDevice((uint8_t)id, type, default_name);
     if (dev) {
@@ -132,17 +137,16 @@ bool MY_485_Model::assignDiscoveredDevice(const String& uid) {
   if (!discovered) return false;
 
   uint8_t free_addr;
-  if (!assignFreeAddress(&free_addr)) return false;
+  if (!assignFreeAddress(&free_addr) || !lockSharedBus()) return false;
 
   pending_bind_uid = uid;
   pending_bind_address = free_addr;
-  pending_bind_since = millis();
+  bind_waiting_to_send = true;
   // BIND_START будит слэйва, если его локальный 60-с таймер истёк. Между
   // BIND_START и SET_ID даём шине освободиться — slave успевает ответить на
   // 1-2 ранних команды (хвост GET_ID + сам BIND_START).
   sendCommandBroadcast("BIND_START");
-  delay(300);
-  sendCommandBroadcast("SET_ID " + String(free_addr) + " UID=" + uid);
+  pending_bind_since = millis();
   status_message = "Assigning RS-485 address " + String(free_addr);
   return true;
 }

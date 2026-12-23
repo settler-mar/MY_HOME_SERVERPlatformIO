@@ -1,3 +1,8 @@
+#ifdef ESP8266
+#include <memory>
+#include <new>
+#endif
+
 class BaseModule;
 
 void normalizeValueTree(JsonVariant);
@@ -27,7 +32,17 @@ constexpr size_t webValuesCapacity = 16384;
 // HTTP and the initial WebSocket snapshot run on the same server task.
 StaticJsonDocument<WEB_VALUES_PAGE_CAPACITY> webValuesBuffer;
 #endif
-bool sendValModelResponse(BaseModule*, bool, bool&, JsonDocument&);
+// На ESP8266 массив из 256 строк занимает 3072 Б из 4096 Б стека.
+struct ValueCodeBuffer {
+#ifdef ESP8266
+  std::unique_ptr<String[]> codes{new (std::nothrow) String[256]};
+  String *data() { return codes.get(); }
+#else
+  String codes[256];
+  String *data() { return codes; }
+#endif
+};
+bool sendValModelResponse(BaseModule*, bool, bool&, JsonDocument&, String*);
 void pub_value(String, String);
 void pub_value(String, byte, String);
 void pub_value(String addr, double val) {

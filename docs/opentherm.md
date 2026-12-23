@@ -1,4 +1,13 @@
-# OpenTherm (hkl_ea8, 3.7.5)
+# OpenTherm (hkl_ea8)
+
+С версии 3.9.7-2 флаг `ENABLE_OT_STATS` включает статистику горелки.
+Контроллер считает пуски по переходу пламени из OFF в ON в последовательных ответах ID 0.
+Полный цикл короче 180 с считается коротким. При потере связи контроллер учитывает фрагмент отдельно.
+После перезапуска статистика сбрасывается.
+
+[История в Home Assistant](../home_assistant/README_opentherm.md)
+
+## Original transport (3.7.5)
 
 Separate `OpenThermModel` transport, enabled with `OPENTHERM`.
 Target: Viessmann Vitodens 050-W B0KA 25 kW. Actual supported data IDs

@@ -3,6 +3,7 @@ public:
   RSMorzeModel(String _addr, byte i, byte _mode) : ReSenderMod(_addr, i, _mode) {
     name = "morze";
   }
+  void resetPending() { active_status = 0; }
   void loop();
   void _dataIn(String val_s);
   void _loadParams(const String &, JsonDocument &r) override;

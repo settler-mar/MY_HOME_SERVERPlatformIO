@@ -1,6 +1,15 @@
 // #include <Arduino.h> //Увеличивает объем памяти на 12% для esp12 и замедляет скорость работы
 #include "base/define.h"
 #include "base/init.h"
+#include "base/boot_stage.h"
+
+#ifdef ENABLE_BOOT_RECOVERY
+#if !defined(ESP32) || !defined(ENABLE_BOOT_STAGE) || !defined(ETHERNET_ONLY) || !defined(TWO_CORE)
+#error "Boot recovery requires the ESP32 Ethernet panel with boot stages and task supervisor"
+#endif
+// Сохраняем адрес RTC счётчиков. Проверять размещение по ELF.
+#include "base/boot_recovery.h"
+#endif
 
 #include <ArduinoJson.h> //https://github.com/bblanchon/ArduinoJson
 #include <SPI.h>
@@ -11,6 +20,7 @@
 #include "Ticker.h"
 
 #include "../config.h"
+#include "base/debug_scope.h"
 #include "base/pre.h"
 
 #include "base/base_module_pre.h"
@@ -483,24 +493,23 @@ TaskHandle_t loop_core1_handle = NULL;
 #ifndef SYSTEM_SUPERVISOR_BOOT_GRACE_MS
 #define SYSTEM_SUPERVISOR_BOOT_GRACE_MS 120000UL
 #endif
-volatile uint32_t supervisor_loop_processing_seen = 0;
-volatile uint32_t supervisor_loop_main_seen = 0;
+static uint32_t supervisor_loop_processing_seen;
+static uint32_t supervisor_loop_main_seen;
 
 void supervisorMarkProcessing()
 {
-  supervisor_loop_processing_seen = millis();
+  __atomic_store_n(&supervisor_loop_processing_seen, millis(), __ATOMIC_RELAXED);
 }
 
 void supervisorMarkMain()
 {
-  supervisor_loop_main_seen = millis();
+  __atomic_store_n(&supervisor_loop_main_seen, millis(), __ATOMIC_RELAXED);
 }
 
-void supervisorInit()
+bool supervisorInit()
 {
-  uint32_t now = millis();
-  supervisor_loop_processing_seen = now;
-  supervisor_loop_main_seen = now;
+  supervisorMarkProcessing();
+  supervisorMarkMain();
   esp_err_t task_status = esp_task_wdt_status(NULL);
 #if ESP_IDF_VERSION_MAJOR >= 5
   esp_task_wdt_config_t wdt_config = {
@@ -523,20 +532,27 @@ void supervisorInit()
 #else
   if (task_status == ESP_ERR_INVALID_STATE)
     task_status = esp_task_wdt_init(SYSTEM_SUPERVISOR_TIMEOUT_MS / 1000, true);
+  else if (task_status == ESP_ERR_NOT_FOUND)
+    task_status = ESP_OK;
 #endif
-  if (esp_task_wdt_status(NULL) == ESP_ERR_NOT_FOUND) {
-    const esp_err_t register_status = esp_task_wdt_add(NULL);
-    if (register_status != ESP_OK)
-      to_debug(1, "SYSTEM_SUPERVISOR task registration failed", String((int)register_status));
-  }
-  if (task_status != ESP_OK && task_status != ESP_ERR_NOT_FOUND)
+  if (task_status != ESP_OK) {
     to_debug(1, "SYSTEM_SUPERVISOR init failed", String((int)task_status));
+    return false;
+  }
+  task_status = esp_task_wdt_status(NULL);
+  if (task_status == ESP_ERR_NOT_FOUND)
+    task_status = esp_task_wdt_add(NULL);
+  if (task_status != ESP_OK) {
+    to_debug(1, "SYSTEM_SUPERVISOR task registration failed", String((int)task_status));
+    return false;
+  }
   to_debug(2, "ESP reset reason", String((int)esp_reset_reason()));
+  return true;
 }
 
-void supervisorRegisterTask(TaskHandle_t handle)
+bool supervisorRegisterTask(TaskHandle_t handle)
 {
-  if (handle) esp_task_wdt_add(handle);
+  return handle && esp_task_wdt_add(handle) == ESP_OK;
 }
 
 void supervisorFeedTask()
@@ -553,45 +569,80 @@ void supervisorCheck()
     return;
   }
 #endif
-  if (!start_s || millis() < SYSTEM_SUPERVISOR_BOOT_GRACE_MS) {
+  static bool bootGrace = true;
+  if (bootGrace && millis() >= SYSTEM_SUPERVISOR_BOOT_GRACE_MS)
+    bootGrace = false;
+  if (!start_s || bootGrace) {
     supervisorMarkProcessing();
     supervisorMarkMain();
     return;
   }
-  uint32_t now = millis();
-  if ((uint32_t)(now - supervisor_loop_processing_seen) > SYSTEM_SUPERVISOR_TIMEOUT_MS ||
-      (uint32_t)(now - supervisor_loop_main_seen) > SYSTEM_SUPERVISOR_TIMEOUT_MS) {
+  // Другое ядро может обновить метку между чтениями. Время берём последним.
+  const uint32_t processing = __atomic_load_n(&supervisor_loop_processing_seen, __ATOMIC_RELAXED);
+  const uint32_t mainLoop = __atomic_load_n(&supervisor_loop_main_seen, __ATOMIC_RELAXED);
+  const uint32_t now = millis();
+  if (now - processing > SYSTEM_SUPERVISOR_TIMEOUT_MS ||
+      now - mainLoop > SYSTEM_SUPERVISOR_TIMEOUT_MS) {
     to_debug(1, "SYSTEM_SUPERVISOR restart");
     delay(100);
+#ifdef ENABLE_BOOT_RECOVERY
+    recoverySupervisorReset();
+#endif
     ESP.restart();
   }
 }
 #else
 void supervisorMarkProcessing() {}
 void supervisorMarkMain() {}
-void supervisorInit() {}
-void supervisorRegisterTask(void *) {}
+bool supervisorInit() { return true; }
+bool supervisorRegisterTask(void *) { return true; }
 void supervisorFeedTask() {}
 void supervisorCheck() {}
 #endif
 
+#ifdef ENABLE_BOOT_RECOVERY
+#ifndef SYSTEM_SUPERVISOR
+#error "Boot recovery requires the task supervisor"
+#endif
+#include "base/recovery_panel.h"
+#endif
+
+static void startupFailed(const char *operation)
+{
+  Serial.println(operation);
+#ifdef ENABLE_BOOT_RECOVERY
+  recoverySupervisorReset();
+#endif
+  ESP.restart();
+}
+
 #ifdef TWO_CORE
+static bool loopTasksReady;
+
 void loopCore0(void *parameter)
 {
+  while (!__atomic_load_n(&loopTasksReady, __ATOMIC_ACQUIRE)) vTaskDelay(1);
   for (;;)
   {
     loopProcessing();
     supervisorMarkProcessing();
+#ifdef ENABLE_BOOT_RECOVERY
+    __atomic_store_n(&recoveryProcessing, millis(), __ATOMIC_RELAXED);
+#endif
     supervisorFeedTask();
     delay(10);
   }
 }
 void loopCore1(void *parameter)
 {
+  while (!__atomic_load_n(&loopTasksReady, __ATOMIC_ACQUIRE)) vTaskDelay(1);
   for (;;)
   {
     loopMain();
     supervisorMarkMain();
+#ifdef ENABLE_BOOT_RECOVERY
+    __atomic_store_n(&recoveryMain, millis(), __ATOMIC_RELAXED);
+#endif
     supervisorFeedTask();
     delay(10);
   }
@@ -899,7 +950,27 @@ void initHeapFailureDiagnostics() {
 
 void setup()
 {
+#if defined(ESP32) && defined(ENABLE_BOOT_STAGE)
+  bootStageInit();
+#endif
+#ifdef ENABLE_BOOT_RECOVERY
+  recoveryActive = recoveryInit();
+#endif
+  bootStageMark(BOOT_UART);
   Serial.begin(UART_SPEAD);
+#ifdef ENABLE_BOOT_RECOVERY
+  if (recoveryActive) {
+    recoveryBegin();
+    return;
+  }
+#endif
+#if defined(ESP32) && defined(ENABLE_BOOT_STAGE)
+  // До инициализации сети не ставим сообщение в очередь WebSocket.
+  if (3 > debug_lavel) {
+    Serial.print("Previous boot stage    ");
+    Serial.println(previousBootStage);
+  }
+#endif
 #if defined(ESP32) && defined(HEAP_FAILURE_DIAGNOSTICS)
   initHeapFailureDiagnostics();
 #endif
@@ -909,6 +980,7 @@ void setup()
   delay(20);
 
 // ESP.wdtDisable();
+  bootStageMark(BOOT_I2C);
 #if defined(I2C_SDA_PIN) && defined(I2C_SCL_PIN)
   Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
 #elif defined(SDA) && defined(SCL)
@@ -943,6 +1015,7 @@ void setup()
   // to_debug();
   // listNetworks();
 
+  bootStageMark(BOOT_FS);
   to_debug(3, "Mounting FS...");
   to_debug(3, "FS type", FS_Name);
   if (!FileFS.begin())
@@ -960,6 +1033,7 @@ void setup()
 #endif
   }
 
+  bootStageMark(BOOT_CONFIG);
   if (!loadConfig())
   {
     defaultConfig();
@@ -971,6 +1045,7 @@ void setup()
 #endif
   to_debug(3, "Hostname ", config.hostname);
 
+  bootStageMark(BOOT_GLOBAL);
   init_global();
 
 #ifndef NOT_DEVISE_ON_DEBUG
@@ -986,20 +1061,27 @@ void setup()
     timerNarodmon.start();
 #endif
 
+    bootStageMark(BOOT_MODELS);
     initModel();
     to_debug(3, "start addr arhive");
     startInitAddrArhive();
 
+    bootStageMark(BOOT_FIRST_LOOP);
     to_debug(3, "start first loop");
     loopModel(_firstModel);
     to_debug(3, "model init finish");
   }
 
 #ifdef wifi_ota
+  bootStageMark(BOOT_OTA);
   OTA_init();
 #endif
 
-  supervisorInit();
+#ifdef SYSTEM_SUPERVISOR
+  bootStageMark(BOOT_SUPERVISOR);
+#endif
+  if (!supervisorInit())
+    return startupFailed("Supervisor init failed");
 
 #ifdef TWO_CORE
 #ifndef LOOP_CORE0_STACK_BYTES
@@ -1008,30 +1090,35 @@ void setup()
 #ifndef LOOP_CORE1_STACK_BYTES
 #define LOOP_CORE1_STACK_BYTES 40000
 #endif
+  bootStageMark(BOOT_TASKS);
   to_debug(3, "multi core init start");
-  xTaskCreatePinnedToCore(
+  if (xTaskCreatePinnedToCore(
       loopCore0,   // Имя функции для задачи
       "loopCore0", // Имя задачи (строка)
       LOOP_CORE0_STACK_BYTES, // Размер стека задачи в байтах (ESP32)
       NULL,        // Входящий параметр задачи (может быть NULL)
       1,           // Приоритет задачи (0 самый маленький)
       &loop_core0_handle, // Описатель задачи
-      0);          // Идентификатор ядра, на котором будет выполняться задача (0 или 1)
+      0) != pdPASS)
+    return startupFailed("loopCore0 create failed");
 
-  xTaskCreatePinnedToCore(
+  if (xTaskCreatePinnedToCore(
       loopCore1,   // Имя функции для задачи
       "loopCore1", // Имя задачи (строка)
       LOOP_CORE1_STACK_BYTES, // Размер стека задачи в байтах (ESP32)
       NULL,        // Входящий параметр задачи (может быть NULL)
       0,           // Приоритет задачи (0 самый маленький)
       &loop_core1_handle, // Описатель задачи
-      1);          // Идентификатор ядра, на котором будет выполняться задача (0 или 1)
-  supervisorRegisterTask(loop_core0_handle);
-  supervisorRegisterTask(loop_core1_handle);
-#else
-
+      1) != pdPASS)
+    return startupFailed("loopCore1 create failed");
+  if (!supervisorRegisterTask(loop_core0_handle))
+    return startupFailed("loopCore0 WDT registration failed");
+  if (!supervisorRegisterTask(loop_core1_handle))
+    return startupFailed("loopCore1 WDT registration failed");
+  __atomic_store_n(&loopTasksReady, true, __ATOMIC_RELEASE);
 #endif
 
+  bootStageMark(BOOT_NETWORK);
 #ifdef ETHERNET_ONLY
   networkManager_init();
 #else
@@ -1040,6 +1127,7 @@ void setup()
     wifiMulti.set_mode(WIFI_AP);
 // printFiles();
 #ifdef NOT_DEVISE_ON_DEBUG
+    bootStageMark(BOOT_DEBUG_EXIT);
     return;
 #endif
   }
@@ -1050,9 +1138,13 @@ void setup()
   }
 #endif
 
+  bootStageMark(BOOT_SERVER);
   server_init();
   to_debug(3, "server start");
 
+#if defined(Multicast) || defined(NetBios) || defined(LLMNR) || defined(SSDP_MODE)
+  bootStageMark(BOOT_SERVICES);
+#endif
 #ifdef Multicast
   mDNS_init();
 #endif
@@ -1093,6 +1185,7 @@ void setup()
 #endif
   to_debug(3, "setup finish");
   to_debug(3);
+  bootStageMark(BOOT_COMPLETE);
 }
 
 void loopDo()
@@ -1188,11 +1281,20 @@ void loopProcessing()
     loopDo();
     sensorDo();
   }
+#ifdef DELAY_SEND
+  // Drain timers on the HTTP task even when each cycle exceeds the polling period.
+  delaySendLoopStart();
+  pub_value_t_send();
+#else
   else
   {
     pub_value_t_send();
   }
+#endif
 
+#if defined(ENABLE_ADAPTIVE_METER_POLL) && defined(RS485_SHARED_BUS) && defined(KWS306L_SERIAL) && defined(TAC11xx_SERIAL)
+  meterProbeSent = false;
+#endif
   loopModelFast(_firstModel);
 #if defined(ESP32) && defined(HEAP_FAILURE_DIAGNOSTICS)
   reportHeapFailurePhase("modules");
@@ -1252,9 +1354,6 @@ void loopMain()
 #endif
   }
 
-#ifdef DELAY_SEND
-  delaySendLoopStart();
-#endif
   // webSocket.loop();
   // server.handleClient();
 
@@ -1265,6 +1364,13 @@ void loopMain()
 
 void loop()
 {
+#ifdef ENABLE_BOOT_RECOVERY
+  if (recoveryActive) {
+    recoveryLoop();
+    if (recoveryWatchdog) supervisorFeedTask();
+    return;
+  }
+#endif
   // Run network manager cyclically regardless of core count
   networkManager_run();
 
@@ -1289,6 +1395,9 @@ void loop()
   // vTaskDelete(NULL); // отключает loop
   supervisorCheck();
   supervisorFeedTask();
+#ifdef ENABLE_BOOT_RECOVERY
+  if (start_s) recoveryCheck(millis());
+#endif
   delay(100);
 #else
   if (start_s)

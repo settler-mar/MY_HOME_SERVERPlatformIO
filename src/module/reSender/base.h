@@ -1,9 +1,12 @@
+#include "control.h"
+
 class ReSenderMod
 {
 public:
   ReSenderMod(String _addr, byte i, byte _mode);
   virtual ~ReSenderMod()
   {
+    if (active) delaySendCancel(this);
     if (_next)
     {
       delete _next;
@@ -24,7 +27,39 @@ public:
   bool ready(const String &source, const String &link) const {
     return enabled() && addr == source && link.length() && url == link;
   }
-  void applyParams(const String &params, JsonDocument &r);
+  void applyParams(const String &params, JsonDocument &r, std::unique_ptr<RSControl> prepared);
+  virtual void resetPending() {}
+  bool busy() const { return control && control->on; }
+  bool locked() const {
+    return control && (control->on || control->count || control->tripped ||
+                       millis() - control->changed < control->minOff);
+  }
+  void updateControl(uint32_t now) {
+    if (control->tick(now)) send(addr_out, "0");
+  }
+  bool paused() const { return pauseMs != 0; }
+  bool disabled() const { return inactive; }
+  uint32_t remaining() const {
+    if (pauseMs == UINT32_MAX) return UINT32_MAX;
+    uint32_t elapsed = millis() - pauseStart;
+    return elapsed >= pauseMs ? 0 : (pauseMs - elapsed + 999) / 1000;
+  }
+  void pause(uint32_t seconds) {
+    pauseStart = millis();
+    pauseMs = seconds == UINT32_MAX ? UINT32_MAX : seconds * 1000UL;
+    delaySendCancel(this);
+    resetPending();
+    if (control) control->waiting = control->stop = false;
+  }
+  void run() {
+    if (!enabled() || inactive) return;
+    if (pauseMs) {
+      if (remaining()) return;
+      pauseMs = 0;
+    }
+    if (control) updateControl(millis());
+    loop();
+  }
   void loadParams(String params);
   bool enabled() const { return !invalidParams; }
   virtual void _loadParams(const String &, JsonDocument &) {}
@@ -67,6 +102,9 @@ private:
   std::unique_ptr<String> invalidParams;
   byte if_cnt = 0;
   bool active = false;
+  bool inactive = false;
+  uint32_t pauseStart = 0, pauseMs = 0;
+  std::unique_ptr<RSControl> control;
   uint32_t archiveInputs = 0;
   byte is_or = 0;
   String if_v1[10];
@@ -184,6 +222,7 @@ void ReSenderMod::activate()
   active = true;
   subscribe_value(addr);
   subscribeSecond();
+  if (control && control->feedback.length()) subscribe_value(control->feedback);
   for (byte i = 0; i < if_cnt; ++i)
   {
     if (archiveInputs & (1UL << (2 * i)))
@@ -210,6 +249,7 @@ bool ReSenderMod::parseParams(const String &params, JsonDocument &r, byte type)
 {
   if (params != "" && deserializeJson(r, params))
     return false;
+  if (!RSControl::valid(r, type)) return false;
   if (type == 15 || type == 16)
   {
     if (params != "" && !r.is<JsonObject>())
@@ -262,7 +302,10 @@ bool ReSenderMod::setParams(const String &params)
   DynamicJsonDocument r(5060);
   if (!r.capacity() || !parseParams(params, r, mode))
     return false;
-  applyParams(params, r);
+  std::unique_ptr<RSControl> prepared;
+  if (!RSControl::prepare(r, prepared) || (prepared && prepared->timeout && prepared->feedback == addr))
+    return false;
+  applyParams(params, r, std::move(prepared));
   for (byte i = 0; i < if_cnt; i++)
     if (!copied(r["if_v1"][i], if_v1[i]) || !copied(r["if_v2"][i], if_v2[i]) ||
         !copied(r["if_mode"][i], if_mode[i]))
@@ -272,8 +315,15 @@ bool ReSenderMod::setParams(const String &params)
          portsReady(r.as<JsonVariantConst>());
 }
 
-void ReSenderMod::applyParams(const String &params, JsonDocument &r)
+void ReSenderMod::applyParams(const String &params, JsonDocument &r, std::unique_ptr<RSControl> prepared)
 {
+  if (active) {
+    delaySendCancel(this);
+    resetPending();
+  }
+  control = std::move(prepared);
+  if (control && control->feedback.length()) subscribe_value(control->feedback);
+  inactive = r["disabled"] | 0;
   invalidParams.reset();
 
   loadStr(check_input_value, "check", r);
@@ -318,6 +368,8 @@ String ReSenderMod::getParams()
   DynamicJsonDocument params(4060);
 
   deserializeJson(params, _getParams());
+  if (inactive) params["disabled"] = 1;
+  if (control) control->save(params);
   if (check_input_value != "")
     varToDict(check_input_value, "check", params);
   varToDict(addr_out, "addr_out", params);
@@ -391,8 +443,22 @@ void ReSenderMod::appendVal(JsonDocument &root)
 
 void ReSenderMod::dataIn(const String &_addr, const String &val_s)
 {
-  if (!enabled())
+  if (!enabled() || inactive || pauseMs)
     return;
+  // A falling request aborts a running step before substitutions and filters.
+  if (control && control->next.length() && _addr == addr && val_s == "0") {
+    control->waiting = false;
+    return;
+  }
+  if (control && control->waiting && !control->confirmed && _addr == control->feedback) {
+    uint32_t now = millis();
+    updateControl(now);
+    if (control->waiting && val_s == control->expected) {
+      control->confirmed = true;
+      control->changed = now;
+    }
+    return;
+  }
   if (!_acceptInput(_addr, val_s))
     return;
 
@@ -470,7 +536,9 @@ void ReSenderMod::dataIn(const String &_addr, const String &val_s)
     }
   }
 
-  _applyInput(_addr, val != "" ? val : val_s);
+  if (control) updateControl(millis());
+  if (!control || control->accept(val != "" ? val : val_s, millis()))
+    _applyInput(_addr, val != "" ? val : val_s);
 #ifdef RESENDER_TRACE
   if (token) ruleTrace.finish(token);
 #endif
@@ -490,7 +558,7 @@ void ReSenderMod::send(String addr, String value)
   }
   else
   {
-    delaySendAdd(delay, addr, value);
+    delaySendAdd(delay, addr, value, this);
   }
 #ifdef RESENDER_TRACE
   ruleTrace.output(url, addr, value, delay);
@@ -501,8 +569,7 @@ void ReSenderLoop(ReSenderMod *r)
 {
   if (not r)
     return;
-  if (r->enabled())
-    r->loop();
+  r->run();
   ReSenderLoop(r->next());
 }
 

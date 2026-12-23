@@ -62,127 +62,111 @@ void addModel(BaseModule *model)
   _lastModel->next(nullptr);
 }
 
+#if defined(ESP32) && defined(SYSTEM_STATUS) && defined(ENABLE_MODULE_TIMING)
+#include "module_timing.h"
+#define TIME_MODULE_CALL(hook, call) do { ModuleCallTimer timer(model, hook); call; } while (0)
+#else
+#define TIME_MODULE_CALL(hook, call) call
+#endif
+
 void sensorModel(BaseModule *model)
 {
-  if (!model)
+  for (; model; model = model->next())
   {
-    _lastSensor = _firstModel;
-    return;
+    bool completed;
+    TIME_MODULE_CALL(SensorHook, completed = model->sensor());
+    if (completed)
+    {
+      model = model->next();
+      break;
+    }
   }
-  if (model->sensor())
-  {
-    _lastSensor = model->next();
-    if (!_lastSensor)
-      _lastSensor = _firstModel;
-  }
-  else
-  {
-    sensorModel(model->next());
-  }
+  _lastSensor = model ? model : _firstModel;
 }
 
 void loopModel(BaseModule *model)
 {
-  if (!model)
-  {
-    return;
-  }
-  model->loop();
-  loopModel(model->next());
+  for (; model; model = model->next())
+    TIME_MODULE_CALL(NormalHook, model->loop());
 }
 
 void loopModelFast(BaseModule *model)
 {
-  if (!model)
-    return;
-  model->loopFast();
-  loopModelFast(model->next());
+  for (; model; model = model->next())
+    TIME_MODULE_CALL(FastHook, model->loopFast());
 }
 
 void loopSecondModel(BaseModule *model)
 {
-  if (!model)
-    return;
-  model->loopSecond();
-  loopSecondModel(model->next());
+  for (; model; model = model->next())
+    TIME_MODULE_CALL(SecondHook, model->loopSecond());
 }
 
 void haDiscoveryModel(BaseModule *model, bool remove)
 {
-  if (!model)
-    return;
-  model->haDiscovery(remove);
-  haDiscoveryModel(model->next(), remove);
+  for (; model; model = model->next())
+    model->haDiscovery(remove);
 }
 
 void renderModel(BaseModule *model)
 {
-  if (!model)
-  {
-    return;
-  }
-  model->render();
-  renderModel(model->next());
+  for (; model; model = model->next())
+    TIME_MODULE_CALL(RenderHook, model->render());
 }
+
+#undef TIME_MODULE_CALL
 
 void navModel(BaseModule *model, JsonDocument &root)
 {
-  if (!model)
-    return;
-  model->menuItem(root);
-  navModel(model->next(), root);
+  for (; model; model = model->next())
+    model->menuItem(root);
 }
 
 bool httpModel(BaseModule *model, String url)
 {
-  if (!model)
-    return false;
-
-  if (model->config_http(url))
-    return true;
-  return httpModel(model->next(), url);
+  for (; model; model = model->next())
+    if (model->config_http(url))
+      return true;
+  return false;
 }
 
 bool jsonModel(BaseModule *model, String url)
 {
-  if (!model)
-    return false;
-
-  if (model->json(url))
-    return true;
-  return jsonModel(model->next(), url);
+  for (; model; model = model->next())
+    if (model->json(url))
+      return true;
+  return false;
 }
 
 void valModel(BaseModule *model, JsonDocument &root)
 {
-  if (!model)
-    return;
-
-  model->val(root);
-  valModel(model->next(), root);
+  for (; model; model = model->next())
+    model->val(root);
 }
 
 String valModelStr(BaseModule *model, bool hasArg = false)
 {
-  if (!model)
-    return "";
-
-  if (hasArg and !server.hasArg(model->get_url()))
-    return valModelStr(model->next(), hasArg);
-
-  String out = model->valStr();
-  if (out != "")
-    return out + "," + valModelStr(model->next(), hasArg);
-
-  DynamicJsonDocument root(webValuesCapacity);
-  model->val(root);
-  serializeJson(root, out);
-  if (out != "" && out != "null")
+  String out;
+  for (; model; model = model->next())
   {
-    // обрезаем 1-й и последний символ, т.к. это [ и ]
-    return out.substring(1, out.length() - 1) + "," + valModelStr(model->next(), hasArg);
+    if (hasArg and !server.hasArg(model->get_url()))
+      continue;
+
+    String group = model->valStr();
+    if (group == "")
+    {
+      DynamicJsonDocument root(webValuesCapacity);
+      model->val(root);
+      serializeJson(root, group);
+      if (group == "" || group == "null")
+        continue;
+      // Удаляем внешние скобки массива.
+      group = group.substring(1, group.length() - 1);
+    }
+    out += group;
+    out += ",";
   }
-  return valModelStr(model->next(), hasArg);
+  return out;
 }
 
 class ValueResponseWriter : public Print {
@@ -240,9 +224,8 @@ private:
   bool open = true;
 };
 
-bool sendValModelResponse(BaseModule *model, bool hasArg, bool &hasValue, JsonDocument &root)
+bool sendValModelResponse(BaseModule *model, bool hasArg, bool &hasValue, JsonDocument &root, String *knownCodes)
 {
-  String knownCodes[256];
   uint16_t knownCodeCount = 0;
   ValueResponseWriter writer;
 
@@ -343,9 +326,13 @@ void normalizeValueTree(JsonVariant value)
     JsonObject object = value.as<JsonObject>();
     if (object.containsKey("type"))
     {
-      String type = object["type"].as<String>();
-      type.replace(".didgi", ".digital");
-      object["type"] = type;
+      const char *raw = object["type"].as<const char *>();
+      if (!raw || strstr(raw, ".didgi"))
+      {
+        String type = object["type"].as<String>();
+        type.replace(".didgi", ".digital");
+        object["type"] = type;
+      }
     }
     if (object.containsKey("units") && !object.containsKey("unit"))
       object["unit"] = object["units"];
@@ -386,9 +373,13 @@ bool valueCodeRegistered(BaseModule *model, const String &code)
   for (; model; model = model->next())
   {
     DynamicJsonDocument root(webValuesCapacity);
-    model->val(root);
-    normalizeValueTree(root.as<JsonVariant>());
-    if (valueTreeHasCode(root.as<JsonVariantConst>(), code)) return true;
+    for (size_t page = 0;; page++) {
+      root.clear();
+      if (!model->socketValuesPage(root, page))
+        break;
+      normalizeValueTree(root.as<JsonVariant>());
+      if (valueTreeHasCode(root.as<JsonVariantConst>(), code)) return true;
+    }
   }
   return false;
 }
@@ -563,6 +554,9 @@ struct DeferredPublication {
 DeferredPublication deferredPublications[PUB_VALUE_T_MAX];
 unsigned int deferredFirst = 0;
 unsigned int deferredCount = 0;
+#ifdef SYSTEM_STATUS
+static uint32_t publicationQueueFull;
+#endif
 
 void pub_value_t_send();
 
@@ -586,6 +580,10 @@ void pub_value_t(String addr, byte j, String val)
         deferredCount++;
         return;
       }
+#ifdef SYSTEM_STATUS
+      // Полная очередь вызывает досрочную отправку без потери записи.
+      __atomic_store_n(&publicationQueueFull, publicationQueueFull + 1, __ATOMIC_RELAXED);
+#endif
     }
     pub_value_t_send();
   }
@@ -633,10 +631,8 @@ void subscribe_value(String addr)
 
 void loopInitAddrArhive(BaseModule *model)
 {
-  if (!model)
-    return;
-  model->initAddrArhive();
-  loopInitAddrArhive(model->next());
+  for (; model; model = model->next())
+    model->initAddrArhive();
 }
 
 String localAddrBase[localAddrMaxCnt];

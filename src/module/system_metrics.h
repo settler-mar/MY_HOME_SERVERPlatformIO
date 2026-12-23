@@ -24,20 +24,58 @@ private:
   uint32_t previous_idle = 0;
 };
 
+// Один писатель на цикл. Чтение /status не сбрасывает статистику.
+#ifdef ARDUINO_ARCH_ESP32
+static portMUX_TYPE loopWindowLock = portMUX_INITIALIZER_UNLOCKED;
+#endif
+struct LoopWindow {
+  uint32_t start = 0, count = 0, peak = 0, slow = 0, stalled = 0;
+  uint64_t total = 0;
+  uint32_t maximum = UINT32_MAX, average = 0, over50 = 0, over250 = 0;
+
+  void record(uint32_t now, uint32_t elapsed) {
+    if (!count) start = now;
+    if (now - start >= 60000000UL) {
+      const uint32_t mean = total / count;
+#ifdef ARDUINO_ARCH_ESP32
+      portENTER_CRITICAL(&loopWindowLock);
+#endif
+      average = mean;
+      over50 = slow;
+      over250 = stalled;
+      maximum = peak;
+#ifdef ARDUINO_ARCH_ESP32
+      portEXIT_CRITICAL(&loopWindowLock);
+#endif
+      start = now;
+      total = count = peak = slow = stalled = 0;
+    }
+    ++count;
+    total += elapsed;
+    if (elapsed > peak) peak = elapsed;
+    if (elapsed > 50000) ++slow;
+    if (elapsed > 250000) ++stalled;
+  }
+};
+
+static uint32_t processing_us = UINT32_MAX;
+static uint32_t main_us = UINT32_MAX;
+static LoopWindow processingWindow, mainWindow;
+
 class SystemLoopTimer {
 public:
   SystemLoopTimer(uint32_t &result) : duration_us(result), started_us(micros()) {}
   ~SystemLoopTimer() {
-    __atomic_store_n(&duration_us, uint32_t(micros() - started_us), __ATOMIC_RELAXED);
+    const uint32_t now = micros();
+    const uint32_t elapsed = now - started_us;
+    __atomic_store_n(&duration_us, elapsed, __ATOMIC_RELAXED);
+    (&duration_us == &processing_us ? processingWindow : mainWindow).record(now, elapsed);
   }
 
 private:
   uint32_t &duration_us;
   uint32_t started_us;
 };
-
-static uint32_t processing_us = UINT32_MAX;
-static uint32_t main_us = UINT32_MAX;
 
 #if defined(ESP32) && ESP_IDF_VERSION_MAJOR == 5 && ESP_IDF_VERSION_MINOR >= 5 && \
     !CONFIG_FREERTOS_SMP && configGENERATE_RUN_TIME_STATS && \

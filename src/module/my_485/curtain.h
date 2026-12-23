@@ -164,6 +164,7 @@ bool MY_485_Model::queueCurtainCommand(uint8_t address, const String& action, in
     queued_action = RS485_CURTAIN_SET_POSITION;
   if (queued_action == RS485_CURTAIN_NONE) return false;
 
+  auto rejectFull = [&]() { ++queue_full; return false; };
   if (queued_action == RS485_CURTAIN_STOP) {
     const bool stop_in_flight = pending_request.address == address &&
                                 pending_request.control &&
@@ -177,11 +178,11 @@ bool MY_485_Model::queueCurtainCommand(uint8_t address, const String& action, in
       const RS485CurtainCommand& current =
           command_queue[(command_queue_head + i) % MAX_QUEUED_COMMANDS];
       if (current.action != RS485_CURTAIN_STOP || current.address == address) continue;
-      if (reordered_count >= MAX_QUEUED_COMMANDS) return false;
+      if (reordered_count >= MAX_QUEUED_COMMANDS) return rejectFull();
       reordered[reordered_count++] = current;
     }
     if (!stop_in_flight) {
-      if (reordered_count >= MAX_QUEUED_COMMANDS) return false;
+      if (reordered_count >= MAX_QUEUED_COMMANDS) return rejectFull();
       reordered[reordered_count].address = address;
       reordered[reordered_count].action = RS485_CURTAIN_STOP;
       reordered[reordered_count].position = -1;
@@ -192,7 +193,7 @@ bool MY_485_Model::queueCurtainCommand(uint8_t address, const String& action, in
           command_queue[(command_queue_head + i) % MAX_QUEUED_COMMANDS];
       if (current.action == RS485_CURTAIN_STOP) continue;
       if (current.address == address) continue;
-      if (reordered_count >= MAX_QUEUED_COMMANDS) return false;
+      if (reordered_count >= MAX_QUEUED_COMMANDS) return rejectFull();
       reordered[reordered_count++] = current;
     }
 
@@ -204,7 +205,7 @@ bool MY_485_Model::queueCurtainCommand(uint8_t address, const String& action, in
     return true;
   }
 
-  if (command_queue_count >= MAX_QUEUED_COMMANDS) return false;
+  if (command_queue_count >= MAX_QUEUED_COMMANDS) return rejectFull();
 
   RS485CurtainCommand& queued = command_queue[command_queue_tail];
   queued.address = address;

@@ -11,9 +11,79 @@ export function number(value) {
   return Number.isFinite(value) && value >= 0 ? value : null;
 }
 
+export function fragmentation(free, largest) {
+  if (!number(free) || number(largest) === null || largest > free) return null;
+  return Math.round(1000 * (1 - largest / free)) / 10;
+}
+
+export function mqttStats(values) {
+  if (!Array.isArray(values) || ![7, 8].includes(values.length) ||
+      !values.every(n => Number.isInteger(n) && n >= 0 && n <= 0xffffffff)) return null;
+  const [sent, received, sent_bytes, received_bytes, errors, reconnects, peak_per_second, ot_skipped] = values;
+  return { sent, received, sent_bytes, received_bytes, errors, reconnects, peak_per_second, ot_skipped };
+}
+
+// Only export known measurements. Never pass through a device response.
+export function systemSnapshot(info, infoTime, status, statusTime, now) {
+  const result = { created_ms: now };
+  function collect(data, time, limit, keys) {
+    const age = Math.max(0, now - time);
+    const part = { received_ms: time, age_ms: age, stale: age > limit };
+    for (const key of keys) if (number(data[key]) !== null) part[key] = data[key];
+    const mqtt = mqttStats(data.mqtt_stats);
+    if (mqtt) part.mqtt_stats = mqtt;
+    return part;
+  }
+  const pool = key => ['free', 'min', 'largest', 'total'].map(s => key + '_' + s);
+  if (infoTime != null) {
+    result.info = collect(info, infoTime, 22500, [...pool('dma_heap'), 'run_time', 'mqtt_attempts',
+      'loop_core0_stack_min', 'loop_core1_stack_min', 'internal_heap_largest']);
+    if (typeof info.version === 'string' && /^\d+\.\d+\.\d+(-\d+)?$/.test(info.version)) result.info.version = info.version;
+    const heap = infoStatus(info).heap;
+    if (heap && Number.isSafeInteger(+heap)) result.info.heap = +heap;
+  }
+  if (statusTime != null) {
+    const data = collect(status, statusTime, 7500, [...pool('internal_heap'), ...pool('psram'),
+      'loop_processing_us', 'loop_main_us', 'boot_stage', 'http_requests', 'http_last_us',
+      'http_peak_us', 'publication_queue_full', 'socket_queue_full', 'mqtt_attempts']);
+    if (typeof status.uptime === 'string' && /^\d+ s$/.test(status.uptime)) {
+      const seconds = parseInt(status.uptime, 10);
+      if (Number.isSafeInteger(seconds)) data.uptime_s = seconds;
+    }
+    if (['connected', 'offline'].includes(status.network)) data.network = status.network;
+    if (['connected', 'offline', 'disabled'].includes(status.mqtt)) data.mqtt = status.mqtt;
+    if (['UP', 'DOWN'].includes(status.ethernet_link)) data.ethernet_link = status.ethernet_link;
+    if (['yes', 'no'].includes(status.brownout_reset)) data.brownout_reset = status.brownout_reset;
+    const storage = storageSummary(status.storage);
+    if (storage) {
+      const [attempts, saved, bytes, skipped, errors, shortWrites, renames] = storage.sum;
+      data.storage = {
+        total_bytes: storage.total, used_bytes: storage.used, capacity_age_s: storage.checked,
+        attempts, saved, bytes, skipped, errors, short_writes: shortWrites, rename_attempts: renames,
+        last_write_age_s: storage.age, window_s: storage.seconds,
+        window_saved: storage.saved, window_bytes: storage.bytes
+      };
+    }
+    for (const key of ['reset_reason', 'heap'])
+      if (/^\d+$/.test(status[key]) && Number.isSafeInteger(+status[key])) data[key] = +status[key];
+    for (const key of ['processing_60s', 'main_60s']) {
+      const values = status[key];
+      if (Array.isArray(values) && values.length === 4 && values.every(n => number(n) !== null))
+        data[key] = values.slice();
+    }
+    if (Array.isArray(status.cpu_percent))
+      data.cpu_percent = status.cpu_percent.slice(0, 2).map(n => number(n) !== null && n <= 100 ? n : null);
+    result.status = data;
+  }
+  return result;
+}
+
 // Без SYSTEM_STATUS прошивка передаёт свободный heap и время работы в /info.
 export function infoStatus(info) {
   const status = {};
+  if (Number.isInteger(info.mqtt_attempts) && info.mqtt_attempts >= 0) status.mqtt_attempts = info.mqtt_attempts;
+  if (mqttStats(info.mqtt_stats)) status.mqtt_stats = info.mqtt_stats;
+  if (number(info.internal_heap_largest) !== null) status.internal_heap_largest = info.internal_heap_largest;
   const heap = /^(\d+)(?:\/(\d+))?$/.exec(info.flash_heap);
   if (heap) status.heap = heap[1];
   if (number(info.run_time) !== null) status.uptime = Math.floor(info.run_time / 1000) + ' s';
@@ -40,7 +110,7 @@ export function parseReply(path, text) {
   try { data = JSON.parse(text); } catch { return null; }
   if (!data || typeof data !== 'object' || Array.isArray(data) || data.error) return null;
   for (const key of Object.keys(data)) {
-    if ((key === 'cpu_percent' || key === 'storage') && Array.isArray(data[key])) continue;
+    if (['cpu_percent', 'storage', 'processing_60s', 'main_60s', 'mqtt_stats'].includes(key) && Array.isArray(data[key])) continue;
     if (!['string', 'number', 'boolean'].includes(typeof data[key])) delete data[key];
   }
   const valid = path === '/status'

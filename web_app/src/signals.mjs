@@ -155,6 +155,11 @@ export function buildCatalog(profile) {
         if (publish) localOutput('');
       } else {
         output(params.addr_out, 'addr_out');
+        if (type === 1 && params.next_addr) {
+          const sources = params.feedback ? [...inputs, [params.feedback, 'подтверждение']] : inputs;
+          output(params.next_addr, 'следующий шаг', sources);
+          if (params.error_addr) output(params.error_addr, 'тайм-аут');
+        }
         // Morze calls pub_value directly. It bypasses ReSenderMod::send.
         if ([3, 5, 11, 14].includes(type) || (type !== 8 && publish)) localOutput('');
         if ((type === 11 || type === 12) && nodes.get(local + '.u')?.unknown === false)

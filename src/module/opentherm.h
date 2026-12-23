@@ -3,6 +3,9 @@
 
 #include <OpenTherm.h>
 #include "../base/retained_state.h"
+#if defined(ESP32) && defined(ENABLE_OT_STATS)
+#include "opentherm_stats.h"
+#endif
 #include <math.h>
 #include <stdlib.h>
 
@@ -44,7 +47,13 @@ public:
 
   void loop() override {
     uint32_t now = millis();
+#if defined(ESP32) && defined(ENABLE_OT_STATS)
+    if (stats.seen && !stats.fresh(now)) stats.gap();
+#endif
     bus.process();
+#if defined(ESP32) && defined(ENABLE_OT_STATS)
+    publishStats();
+#endif
     if (!bus.isReady()) return;
     uint8_t id;
     uint16_t value = 0;
@@ -88,6 +97,9 @@ public:
       if (id == 0) status_request = value >> 8;
       if (write) pending_write_value = value;
     }
+#if defined(ESP32) && defined(ENABLE_OT_STATS)
+    else if (id == 0) stats.gap();
+#endif
   }
 
 #ifdef OPENTHERM_HA
@@ -277,7 +289,14 @@ public:
     reply["rx_pin"] = OPENTHERM_IN_PIN;
     reply["tx_pin"] = OPENTHERM_OUT_PIN;
     String response;
+#if defined(ESP32) && defined(ENABLE_OT_STATS)
+    if (!serializeStatsReply(reply, response)) {
+      server.send(503, "application/json", "{\"error\":\"low_memory\"}");
+      return true;
+    }
+#else
     serializeJson(reply, response);
+#endif
     server.send(200, "application/json; charset=utf-8", response);
     return true;
   }
@@ -319,6 +338,17 @@ public:
       item["code"] = url + "." + r.key;
       item["val"] = decode(r);
     }
+#if defined(ESP32) && defined(ENABLE_OT_STATS)
+    const uint32_t now = millis();
+    for (uint8_t i = 0; i < statsCount; ++i) {
+      JsonObject item = values.createNestedObject();
+      item["title"] = statsTitle[i];
+      item["type"] = i == 0 ? "in.didgi" : "in.analog";
+      item["code"] = url + "." + statsKey[i];
+      item["val"] = statsValue(i, now);
+      if (i == 5) item["unit"] = "s";
+    }
+#endif
   }
 
   void writeTelemetry(JsonObject item) const {
@@ -347,6 +377,81 @@ public:
   }
 
 private:
+#if defined(ESP32) && defined(ENABLE_OT_STATS)
+  // Only loopProcessing handles bus.process(), HTTP and the WebSocket snapshot.
+  OpenThermStats stats;
+  static constexpr uint8_t statsCount = 6;
+  static constexpr const char* statsKey[statsCount] = {
+    "status_fresh", "observed_starts", "observed_cycles", "short_cycles", "incomplete", "observed_s"
+  };
+  static constexpr const char* statsTitle[statsCount] = {
+    "Свежий статус котла", "Пуски горелки", "Полные циклы горелки",
+    "Циклы короче 3 мин", "Неполные фрагменты", "Горение за полные циклы, с"
+  };
+  uint32_t sentStats[statsCount] = {};
+
+  bool serializeStatsReply(JsonDocument& reply, String& response) const {
+    size_t length = measureJson(reply);
+    if (!reply.capacity() || reply.overflowed() || !response.reserve(length + 1)) return false;
+    // Reserve the original response first. Statistics must not displace settings.
+    if (reply.capacity() - reply.memoryUsage() >= JSON_OBJECT_SIZE(18)) {
+      writeStats(reply.createNestedObject("burner_stats"));
+      const size_t extended = measureJson(reply);
+      if (!reply.overflowed() && response.reserve(extended + 1))
+        length = extended;
+      else
+        reply.remove("burner_stats");
+    }
+    return serializeJson(reply, response) == length;
+  }
+
+  uint32_t statsValue(uint8_t index, uint32_t now) const {
+    switch (index) {
+      case 0: return stats.fresh(now);
+      case 1: return stats.starts;
+      case 2: return stats.cycles;
+      case 3: return stats.short_cycles;
+      case 4: return stats.incomplete;
+      default: return stats.total_ms / 1000;
+    }
+  }
+
+  void publishStats() {
+    // Send at most one change per pass. Leave queue space for control messages.
+    const uint32_t now = millis();
+    for (uint8_t i = 0; i < statsCount; ++i) {
+      const uint32_t value = statsValue(i, now);
+      if (sentStats[i] == value) continue;
+#ifdef TWO_CORE
+      if (uxQueueSpacesAvailable(socketQueue) < 4) return;
+#endif
+      ModelSendSocket(url + "." + statsKey[i], String(value));
+      sentStats[i] = value;
+      return;
+    }
+  }
+
+  void writeStats(JsonObject item) const {
+    const uint32_t now = millis();
+    for (uint8_t i = 0; i < statsCount; ++i) item[statsKey[i]] = statsValue(i, now);
+    item["ch_cycles"] = stats.ch_cycles;
+    item["dhw_cycles"] = stats.dhw_cycles;
+    item["mixed_cycles"] = stats.mixed_cycles;
+    item["unknown_cycles"] = stats.unknown_cycles;
+    if (stats.cycles) {
+      item["last_s"] = stats.last_ms / 1000;
+      item["min_s"] = stats.min_ms / 1000;
+      item["max_s"] = stats.max_ms / 1000;
+      item["avg_s"] = stats.total_ms / stats.cycles / 1000;
+    }
+    if (stats.fresh(now) && stats.burning && stats.complete)
+      item["current_s"] = stats.currentMs(now) / 1000;
+    if (stats.min_modulation != 0xffff) {
+      item["min_modulation"] = stats.min_modulation / 256.0f;
+      item["max_modulation"] = stats.max_modulation / 256.0f;
+    }
+  }
+#endif
 #ifdef OPENTHERM_HA
   String ha_state;
   uint32_t ha_stamp = 0;
@@ -399,8 +504,12 @@ private:
     String payload;
     serializeJson(state, payload);
     // Refresh before HA expires the state if the controller stops responding.
-    if (payload == ha_state && millis() - ha_stamp < 60000UL) return;
-    if (mqtt.publish(haTopic(), payload)) {
+    if (payload == ha_state && millis() - ha_stamp < 60000UL) {
+      MqttStatsGuard guard;
+      ++mqttStats.otSkipped;
+      return;
+    }
+    if (mqttPublish(haTopic(), payload)) {
       ha_state = payload;
       ha_stamp = millis();
     }
@@ -673,6 +782,9 @@ private:
       }
     }
     if (!valid) {
+#if defined(ESP32) && defined(ENABLE_OT_STATS)
+      if (pending_id == 0) stats.gap();
+#endif
       ++errors;
       if (status == OpenThermResponseStatus::TIMEOUT) ++timeouts;
       if (errors == 1 || now - last_error_pub_ms >= 30000UL)
@@ -690,6 +802,9 @@ private:
         for (OTReading& r : readings) if (r.id == 5) r.stamp = 0;
       status_stamp = now ? now : 1;
       slave_status = raw & 0xff;
+#if defined(ESP32) && defined(ENABLE_OT_STATS)
+      stats.status(now, slave_status);
+#endif
       if (slave_status & (2 | 8)) activity_stamp = status_stamp;
 #ifdef ESP32
       retained.heating(status_request, slave_status);
@@ -701,6 +816,9 @@ private:
       if (first_status || (changed & 8)) emit("flame", raw & 8 ? 1 : 0);
     }
     if (pending_write) return;
+#if defined(ESP32) && defined(ENABLE_OT_STATS)
+    if (pending_id == 17 && stats.fresh(now)) stats.modulation(raw);
+#endif
     if (pending_id == 48 && (!dhw_bounds_received || dhw_bounds != raw)) {
       dhw_bounds = raw;
       dhw_bounds_received = true;

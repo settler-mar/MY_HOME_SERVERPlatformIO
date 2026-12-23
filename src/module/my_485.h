@@ -18,6 +18,7 @@
 
 #include <HardwareSerial.h>
 #include <ArduinoJson.h>
+#include "my_485/retry_settings.h"
 #ifdef RS485_SHARED_BUS
 #include "base/rs485_shared.h"
 #endif
@@ -182,6 +183,13 @@ struct RS485Device {
   uint32_t response_timeouts = 0;
   bool online;
   uint8_t missed_responses;
+  MeterRetry retry;
+
+  void missedPoll() {
+    if (missed_responses < 255) ++missed_responses;
+    if (missed_responses >= 3) retry.failed(millis());
+  }
+
   String error;
   unsigned long last_poll;
   bool curtain_inverted;
@@ -392,6 +400,8 @@ private:
   String pending_bind_uid = "";
   uint8_t pending_bind_address = 0;
   unsigned long pending_bind_since = 0;
+  bool bind_waiting_to_send = false;
+  uint32_t bus_requests = 0, bus_timeouts = 0, bus_wait_ms = 0, queue_full = 0;
   uint8_t pending_address = 0;
   RS485PendingRequest pending_request;
   unsigned long command_guard_until = 0;
@@ -570,12 +580,13 @@ boolean MY_485_Model::configJson() {
 }
 
 boolean MY_485_Model::load() {
-  tryLoad("MY_485 load config", "/config/" + url + ".json", root, 4096);
+  tryLoad("MY_485 load config", "/config/" + url + ".json", root, 4224);
   
   // serial_port и baudrate теперь из дефайнов в hkl_ea8.h
   loadInt(response_timeout, "response_timeout", root);
   loadInt(polling_interval, "polling_interval", root);
   loadInt(mode, "mode", root);
+  loadRetrySettings(root);
   
   // Загружаем список устройств
   if (root.containsKey("devices")) {
@@ -640,12 +651,13 @@ boolean MY_485_Model::load() {
 }
 
 bool MY_485_Model::save() {
-  DynamicJsonDocument root(4096);
+  DynamicJsonDocument root(4224);
   
   // serial_port и baudrate теперь из дефайнов в hkl_ea8.h
   varToDict(response_timeout, "response_timeout", root);
   varToDict(polling_interval, "polling_interval", root);
   varToDict(mode, "mode", root);
+  saveRetrySettings(root);
   
   // Сохраняем список устройств
   JsonArray devices_arr = root.createNestedArray("devices");
@@ -673,6 +685,7 @@ bool MY_485_Model::save() {
     dev = dev->next;
   }
   
+  if (root.overflowed()) return false;
   trySave("MY_485 save config", "/config/" + url + ".json", root);
   return true;
 }
@@ -953,6 +966,7 @@ void MY_485_Model::updateDeviceLastSeen(uint8_t address) {
     dev->active = true;
     dev->online = true;
     dev->missed_responses = 0;
+    dev->retry.reset();
   }
 }
 
@@ -969,6 +983,7 @@ bool MY_485_Model::assignFreeAddress(uint8_t* free_addr) {
 
 
 void MY_485_Model::clearPendingRequest() {
+  if (pending_address) bus_wait_ms += millis() - pending_request.sent_at;
   pending_address = 0;
   pending_request = RS485PendingRequest();
 }
@@ -996,13 +1011,14 @@ void MY_485_Model::sendCommand(uint8_t device_addr, String cmd, uint8_t attempts
 #endif
   to_debug(3, "MY_485 send", full_cmd);
   if (device_addr > 0) {
+    ++bus_requests;
     pending_address = device_addr;
     pending_request.address = device_addr;
     pending_request.command = cmd;
     pending_request.sent_at = millis();
     pending_request.attempts = attempts;
     pending_request.control = control;
-  } else {
+  } else if (!(mode == 1 && pending_bind_address)) {
     unlockSharedBus();
   }
 #endif
@@ -1112,7 +1128,7 @@ void MY_485_Model::loop() {
   }
 
 #ifdef RS485_SHARED_BUS
-  if (pending_address == 0
+  if (pending_address == 0 && !(mode == 1 && pending_bind_address)
 #ifdef MY_485_NT18B07
       && nt18b07_request == NT18B07_REQUEST_NONE
 #endif

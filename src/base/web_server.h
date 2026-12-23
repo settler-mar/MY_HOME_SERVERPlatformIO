@@ -365,16 +365,17 @@ void handleFileList()
 
 void main_values()
 {
+  ValueCodeBuffer knownCodes;
 #ifdef WEB_VALUES_STATIC_BUFFER
   JsonDocument &root = webValuesBuffer;
 #else
   DynamicJsonDocument root(WEB_VALUES_PAGE_CAPACITY);
-  if (root.capacity() == 0)
+#endif
+  if (!knownCodes.data() || root.capacity() == 0)
   {
     server.send(503, "text/plain", "Values temporarily unavailable");
     return;
   }
-#endif
   bool hasArg = server.args() > 0;
 #if defined(ESP32) && defined(HEAP_FAILURE_DIAGNOSTICS)
   const uint32_t started_ms = millis();
@@ -465,7 +466,7 @@ void main_values()
     server.sendContent(systemGroup);
     hasValue = true;
   }
-  if (sendValModelResponse(_firstModel, hasArg, hasValue, root)) {
+  if (sendValModelResponse(_firstModel, hasArg, hasValue, root, knownCodes.data())) {
     server.sendContent("]");
     server.sendContent("");
   }
@@ -517,6 +518,13 @@ void main_info()
   out += "\"flesh_size\":\"" + (String)getFlashSize() + "\",\n";
   out += "\"flash_chip_speed\":\"" + (String)ESP.getFlashChipSpeed() + "\",\n";
   out += "\"flash_chip_revision\":\"" + (String)getChipRevision() + "\",\n";
+#if defined(MQTT_CLIENT) && !defined(SYSTEM_STATUS)
+  out += "\"mqtt_attempts\":" + String(__atomic_load_n(&mqttAttempts, __ATOMIC_RELAXED)) + ",\n";
+  appendMqttStats(out);
+#endif
+#if defined(ESP8266) && defined(UMM_INFO) && !defined(SYSTEM_STATUS)
+  out += "\"internal_heap_largest\":" + String(ESP.getMaxFreeBlockSize()) + ",\n";
+#endif
 #ifdef ETHERNET_ONLY
   out += "\"ssid\":\"\",\n";
   out += "\"rssi\":\"-100\",\n";
@@ -812,8 +820,23 @@ void handleCoredumpDownload()
 }
 #endif
 
+#ifdef SYSTEM_STATUS
+static uint32_t httpLastUs, httpPeakUs, httpRequests;
+struct HttpRouteTimer {
+  uint32_t started = micros();
+  ~HttpRouteTimer() {
+    httpLastUs = micros() - started;
+    if (httpLastUs > httpPeakUs) httpPeakUs = httpLastUs;
+    ++httpRequests;
+  }
+};
+#endif
+
 void HTTP_route()
 {
+#ifdef SYSTEM_STATUS
+  HttpRouteTimer timer;
+#endif
 #ifdef ESP32
   if (httpGuardRequest()) return;
 #endif
@@ -1017,17 +1040,14 @@ void nav_menu()
     data["url"] = "/";
     root.add(data);
   }
-#endif
+#else
   {
     DynamicJsonDocument data(128);
     data["title"] = "Status";
-#ifdef COSTUM_INDEX
     data["url"] = "/#main";
-#else
-    data["url"] = "/";
-#endif
     root.add(data);
   }
+#endif
   {
     DynamicJsonDocument data(128);
     data["title"] = "Configuration";

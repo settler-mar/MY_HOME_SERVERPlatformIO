@@ -12,6 +12,7 @@
 
 // Dedicated OpenTherm transport on the exposed HMI/1-Wire header.
 #define OPENTHERM
+#define ENABLE_OT_STATS
 #define OPENTHERM_IN_PIN 15
 #define OPENTHERM_OUT_PIN 16
 #define OPENTHERM_POLL_IDS 3, 5, 6, 15, 17, 25, 26, 33, 35, 48, 49, 56, 57, 115, 125

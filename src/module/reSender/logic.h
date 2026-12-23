@@ -5,6 +5,17 @@ public:
   {
     name = "logic";
   }
+  void resetPending() { known_a = known_b = output = false; }
+  void loop() {
+    if (!fresh) return;
+    uint32_t now = millis();
+    if (known_a && now - seenA >= fresh) known_a = false;
+    if (known_b && now - seenB >= fresh) known_b = false;
+    if (output && (!known_a || !known_b)) {
+      output = false;
+      send(addr_out, "0");
+    }
+  }
   bool _acceptInput(const String &source, const String &) override;
   void _applyInput(const String &source, const String &value) override;
   void _loadParams(const String &, JsonDocument &r) override;
@@ -20,6 +31,7 @@ private:
     if (input2 != addr && input2.length() && input2[0] == 'm')
       subscribe_value(input2);
   }
+  uint32_t fresh = 0, seenA = 0, seenB = 0;
   String input2;
   float a = 0;
   float b = 0;
@@ -35,13 +47,15 @@ void RSLogicModel::_loadParams(const String &, JsonDocument &r)
   if (second != input2 && second != addr && second.length() && second[0] == 'm')
     subscribe_value(second);
   input2 = std::move(second);
+  fresh = r["fresh_ms"] | 0;
   operation = r["operation"] | 0;
   known_a = known_b = output = false;
 }
 
 String RSLogicModel::_getParams()
 {
-  DynamicJsonDocument r(JSON_OBJECT_SIZE(2) + input2.length() + 1);
+  DynamicJsonDocument r(JSON_OBJECT_SIZE(3) + input2.length() + 1);
+  if (fresh) r["fresh_ms"] = fresh;
   varToDict(operation, "operation", r);
   varToDict(input2, "input2", r);
   String out;
@@ -56,17 +70,20 @@ bool RSLogicModel::_acceptInput(const String &source, const String &)
 
 void RSLogicModel::_applyInput(const String &source, const String &value)
 {
+  if (fresh) loop();
   char *end;
   float number = strtof(value.c_str(), &end);
   if (end == value.c_str() || *end || !isfinite(number))
     return;
   if (source == addr)
   {
+    if (fresh) seenA = millis();
     a = number;
     known_a = true;
   }
   if (source == input2)
   {
+    if (fresh) seenB = millis();
     b = number;
     known_b = true;
   }

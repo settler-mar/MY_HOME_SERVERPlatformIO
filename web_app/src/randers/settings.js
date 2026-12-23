@@ -3,6 +3,13 @@ import { getPost } from '../ajax.js'
 import { operations, logic } from '../diagrams.mjs'
 
 const labels = {
+  disabled: 'Правило', fresh_ms: 'Срок действия входов, мс',
+  min_on_ms: 'Минимум работы, мс', min_off_ms: 'Минимум простоя, мс',
+  max_on_ms: 'Отключить через, мс', starts_hour: 'Пусков за час (0–16)',
+  feedback: 'Адрес подтверждения', expected: 'Ожидаемое значение',
+  timeout_ms: 'Срок подтверждения, мс', wait_ms: 'Пауза перед следующим шагом, мс',
+  next_addr: 'Следующий выход', next_value: 'Значение следующего шага',
+  error_addr: 'Выход при тайм-ауте (255)',
   operation: 'Операция', interval_ms: 'Интервал, мс', low: 'Нижний порог', high: 'Верхний порог',
   addr_out: 'Адрес выхода', temp_addr: 'Адрес температуры', input2: 'Второй вход',
   check: 'Проверка входа', val: 'Подстановка', delay: 'Задержка, мс',
@@ -13,6 +20,7 @@ const labels = {
   values: 'Вход канала', values_out: 'Выход канала', values_mode: 'Режим канала'
 };
 const options = {
+  disabled: ['Активно', 'Отключено до ручного включения'],
   connect: ['К питанию', 'К земле'], publish_value: ['Нет', 'Значения и WebSocket'],
   interval_type: ['Секунды', 'События'], is_or: ['0', '1'],
   values_mode: ['Изменение → покой', 'Покой → изменение', 'Оба перехода'],
@@ -20,7 +28,7 @@ const options = {
 };
 
 const operands = ['A', 'B', 'B − A', 'A − B', 'A + B'];
-const addresses = ['addr_out', 'temp_addr', 'input2', 'out_left', 'out_right', 'values_out', 'values'];
+const addresses = ['feedback', 'next_addr', 'error_addr', 'addr_out', 'temp_addr', 'input2', 'out_left', 'out_right', 'values_out', 'values'];
 const limits = ['in_min', 'in_max', 'out_min', 'out_max'];
 const floats = ['low', 'high', 'vcc', 'r_bals', 'val_a', 'val_b', 'val_c', 'var_a', 'var_b', 'var_c', 'var_d'];
 
@@ -111,6 +119,10 @@ export function openSettings(panel, route, view, signals) {
       }
       if (['vcc', 'r_bals'].includes(name)) input.min = 0.000001;
     }
+    if (name.endsWith('_ms') || name === 'starts_hour') {
+      input.min = 0;
+      input.max = name === 'starts_hour' ? 16 : 2147483647;
+    }
     if (addresses.includes(name)) input.setAttribute('list', suggestions.id);
     if (name === 'values_out' && value) input.required = true;
     if (name.startsWith('trim_') || name === 'values_method_fix_value') input.min = 0;
@@ -122,7 +134,7 @@ export function openSettings(panel, route, view, signals) {
     label.appendChild(input);
     fields.appendChild(label);
     if (!input.disabled && addresses.includes(name) && !choices)
-      picker(fields, input, signals, ['temp_addr','input2','values'].includes(name));
+      picker(fields, input, signals, ['feedback','temp_addr','input2','values'].includes(name));
     controls.push({ name, value, i, input, text });
   }
   for (const [name, value] of Object.entries(values)) {
@@ -150,6 +162,61 @@ export function openSettings(panel, route, view, signals) {
     return typeof raw === 'string' ? JSON.parse(raw) : raw;
   }
 
+  if (process.env.NODE_ENV !== 'development') {
+    const path = '/' + group + '-' + type;
+    const note = document.createElement('p');
+    const pause = document.createElement('select');
+    pause.setAttribute('aria-label', 'Временная пауза');
+    for (const [label, seconds] of [['Возобновить', 0], ['5 минут', 300], ['30 минут', 1800],
+      ['2 часа', 7200], ['24 часа', 86400], ['До перезагрузки', -1]])
+      pause.add(new Option(label, seconds));
+    const apply = document.createElement('button');
+    apply.type = 'button';
+    apply.textContent = 'Применить сразу';
+    function show(data) {
+      note.textContent = data.disabled ? 'Правило отключено в настройках' :
+        data.pause_s === -1 ? 'Пауза до перезагрузки' :
+        data.pause_s ? 'Осталось при чтении, с — ' + data.pause_s : 'Правило активно';
+      pause.value = data.pause_s ? '0' : '300';
+      apply.disabled = pause.disabled = !!data.disabled;
+    }
+    request(path + '?id=' + index + '&pause_status=1').then(data => {
+      if (!dialog.isConnected || !Number.isInteger(data.pause_s)) return;
+      defaults.disabled = 0;
+      if (route.type === 16) defaults.fresh_ms = 0;
+      if (route.type === 1) Object.assign(defaults, { min_on_ms: 0, min_off_ms: 0,
+        max_on_ms: 0, starts_hour: 0, feedback: '', expected: '', timeout_ms: 0,
+        wait_ms: 0, next_addr: '', next_value: '', error_addr: '' });
+      for (const [key, value] of Object.entries(defaults))
+        if (!(key in values)) field(key, value);
+      const help = document.createElement('p');
+      help.textContent = 'Пауза отменяет ожидающие команды. Выход сохраняет состояние.' +
+        (route.type === 1 ? ' Выберите защиту или последовательность. Задайте задержку отправки 0. Нулевые ограничения выключены.' :
+          route.type === 16 ? ' При потере свежести выход сбросится в 0. Значение 0 мс отключает проверку.' : '');
+      title.after(note, pause, apply, help);
+      show(data);
+    }).catch(() => {});
+    apply.onclick = async () => {
+      if (busy || changed().length) {
+        status.textContent = 'Сначала завершите редактирование.';
+        return;
+      }
+      busy = apply.disabled = close.disabled = submit.disabled = true;
+      try {
+        if (!equal(await current(), original)) throw Error('Правило изменилось. Обновите схему.');
+        const data = await request(path, new URLSearchParams({ id: index, pause_s: pause.value }).toString());
+        if (!Number.isInteger(data.pause_s)) throw Error('Устройство не подтвердило паузу.');
+        show(data);
+      } catch (error) {
+        note.textContent = 'Команда не подтверждена. ' + error.message;
+        apply.disabled = false;
+      } finally {
+        busy = close.disabled = false;
+        submit.disabled = !changed().length;
+      }
+    };
+  }
+
   const changed = () => controls.filter(c => String(c.value) !== c.input.value);
   form.oninput = () => {
     submit.disabled = !changed().length;
@@ -168,6 +235,33 @@ export function openSettings(panel, route, view, signals) {
     if (busy || !changes.length) return;
     if (!fields.disabled) {
       const number = key => Number(fields.elements.namedItem(key)?.value);
+      if (route.type === 1 && fields.elements.namedItem('starts_hour')) {
+        const text = key => fields.elements.namedItem(key).value;
+        const guard = ['min_on_ms','min_off_ms','max_on_ms','starts_hour'].some(key => number(key));
+        const step = text('next_addr') || text('feedback') || text('error_addr') || number('timeout_ms') || number('wait_ms');
+        if ((guard && step) || ((guard || step) && (number('delay') || !text('addr_out')))) {
+          status.textContent = 'Укажите выход. Выберите защиту или последовательность без общей задержки.';
+          return;
+        }
+        if (number('max_on_ms') && number('max_on_ms') < number('min_on_ms')) {
+          status.textContent = 'Максимум работы меньше минимума.';
+          return;
+        }
+        if (text('feedback') && [route.address, text('addr_out')].includes(text('feedback'))) {
+          status.textContent = 'Для подтверждения нужен отдельный вход.';
+          return;
+        }
+        if (step && (!text('next_addr') || !text('next_value') || (text('feedback') ?
+          !/^[lm]\S+$/.test(text('feedback')) || !text('expected') || !number('timeout_ms') :
+          !number('wait_ms') || number('timeout_ms')))) {
+          status.textContent = 'Задайте следующий выход и значение. Укажите паузу или подтверждение со сроком.';
+          return;
+        }
+      }
+      if (route.type === 16 && number('fresh_ms') && number('delay')) {
+        status.textContent = 'Для проверки срока действия входов задайте задержку отправки 0.';
+        return;
+      }
       if (route.type === 16 && !/^[lm]\S+$/.test(fields.elements.namedItem('input2').value)) {
         status.textContent = 'Для второго входа нужен адрес l или m с именем.';
         return;

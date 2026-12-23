@@ -9,6 +9,9 @@ DeviceWebSocketsServer webSocket(81);
 struct SocketBroadcast {
   char text[512];
 };
+#ifdef SYSTEM_STATUS
+static uint32_t socketQueueFull;
+#endif
 constexpr size_t socketQueueDepth = 16;
 StaticQueue_t socketQueueState;
 uint8_t socketQueueStorage[socketQueueDepth * sizeof(SocketBroadcast)];
@@ -22,7 +25,12 @@ void queueSocketBroadcast(const String &message) {
   if (!message.length() || message.length() >= sizeof(item.text))
     return;
   message.toCharArray(item.text, sizeof(item.text));
+#ifdef SYSTEM_STATUS
+  if (!xQueueSend(socketQueue, &item, 0))
+    __atomic_add_fetch(&socketQueueFull, 1U, __ATOMIC_RELAXED);
+#else
   xQueueSend(socketQueue, &item, 0);
+#endif
 #else
   webSocket.broadcastTXT(message.c_str(), message.length());
 #endif
@@ -274,7 +282,9 @@ bool sendInitialSocketTree(uint8_t num, JsonVariantConst value,
 
 bool sendInitialSocketValues(uint8_t num)
 {
-  String sentCodes[256];
+  ValueCodeBuffer buffer;
+  String *sentCodes = buffer.data();
+  if (!sentCodes) return false;
   uint16_t sentCodeCount = 0;
 #if !defined(ETHERNET_ONLY) && !defined(NETWORK_ETHERNET_ONLY)
 #ifdef ETH_PHY_TYPE

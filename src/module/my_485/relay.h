@@ -161,6 +161,7 @@ void MY_485_Model::relayProcessResponse(uint8_t address, uint8_t function) {
     dev->relay_channel_count = 2;
   dev->last_seen = millis();
   dev->missed_responses = 0;
+  dev->retry.reset();
   dev->online = true;
   dev->active = true;
   if (dev->kws303l) {
@@ -203,7 +204,7 @@ RS485Device* MY_485_Model::relayNextDevice() {
   for (RS485Device* dev = devices; dev; dev = dev->next) {
     if (!dev->active || dev->device_type != RS485_DEVICE_RELAY) continue;
     const unsigned long elapsed = now - dev->last_poll;
-    if (elapsed < dev->relay_poll_interval_ms) continue;
+    if (elapsed < dev->relay_poll_interval_ms || !dev->retry.due(now, 0)) continue;
     const unsigned long overdue = elapsed - dev->relay_poll_interval_ms;
     if (!selected || overdue > selected_overdue) {
       selected = dev;
@@ -218,6 +219,8 @@ void MY_485_Model::relayStartScan() {
   relay_scan_address = 1;
   nt18b07_next_request = millis();
   mode = 0;
+  pending_bind_address = 0;
+  pending_bind_uid = "";
   status_message = "Relay scan started (addresses 1-254)";
 }
 

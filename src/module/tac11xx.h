@@ -10,6 +10,9 @@
 #ifdef RS485_SHARED_BUS
 #include "base/rs485_shared.h"
 #endif
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+#include "my_485/retry_settings.h"
+#endif
 
 #ifndef TAC11xx_BAUDRATE
 #define TAC11xx_BAUDRATE 9600
@@ -300,9 +303,12 @@ private:
   void subscribe_relay_commands();
 
   void set_online(byte addr_index, bool online);
+  void reset_meter(byte i);
   void test_has_addr_send();
   bool is_init = false;
   bool need_save = false;
+  bool save_failed = false;
+  uint32_t save_failed_ms = 0;
 
   byte addr_list[TAC11xx_MAX_CNT];
   byte device_type[TAC11xx_MAX_CNT];
@@ -314,6 +320,9 @@ private:
   bool is_online[TAC11xx_MAX_CNT];
   int is_online_send[TAC11xx_MAX_CNT];
   byte offline_counter[TAC11xx_MAX_CNT];
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+  MeterRetryList<TAC11xx_MAX_CNT> offline_poll;
+#endif
 #if defined(TAC11xx_SHARED_PARAM_MASK) && defined(TAC11xx_DEFAULT_SHARED_GROUPS)
   byte shared_group[TAC11xx_MAX_CNT];
   uint32_t shared_failed_param_mask[TAC11xx_MAX_CNT];
@@ -334,16 +343,44 @@ private:
 
   byte read_addr_index = 0;
   byte read_param_index = 0;
+#ifndef ENABLE_ADAPTIVE_METER_POLL
   byte offline_addr_index = 0;
+#endif
   bool read_cycle_complete = false;
   uint32_t read_cycle_count = 0;
   uint32_t next_read_ms = 0;
+#ifndef ENABLE_ADAPTIVE_METER_POLL
   uint32_t next_offline_check_ms = 0;
+#endif
 
   bool has_addr_send = false;
   String addr_send = "ltac_send";
   bool has_new_offline = false;
 };
+
+void TACModel::reset_meter(byte i)
+{
+  is_online[i] = false;
+  is_online_send[i] = 0;
+  offline_counter[i] = 0;
+#if defined(TAC11xx_SHARED_PARAM_MASK) && defined(TAC11xx_DEFAULT_SHARED_GROUPS)
+  shared_failed_param_mask[i] = 0;
+#endif
+#if defined(TAC11xx_SMART_KWS_SCAN) || defined(TAC11xx_SMART_TAC_SCAN)
+  smart_relay_known[i] = false;
+  smart_power_known[i] = false;
+  smart_energy_due[i] = true;
+  smart_last_energy_read_ms[i] = 0;
+#endif
+
+  for (int j = 0; j < TAC11xx_PARAM_CNT; j++)
+  {
+    data[i][j] = 0;
+    // sentinel: force first publish even when sensor reads 0
+    data_send_data[i][j] = INT32_MIN;
+    data_send_local_data[i][j] = INT32_MIN;
+  }
+}
 
 TACModel::TACModel()
 {
@@ -359,27 +396,12 @@ TACModel::TACModel()
   {
     addr_list[i] = i;
     device_type[i] = TAC11XX_DEVICE_TAC;
-    is_online[i] = false;
-    offline_counter[i] = 0;
 #if defined(TAC11xx_SHARED_PARAM_MASK) && defined(TAC11xx_DEFAULT_SHARED_GROUPS)
     shared_group[i] = 0;
-    shared_failed_param_mask[i] = 0;
 #endif
-#if defined(TAC11xx_SMART_KWS_SCAN) || defined(TAC11xx_SMART_TAC_SCAN)
-    smart_relay_known[i] = false;
-    smart_power_known[i] = false;
-    smart_energy_due[i] = true;
-    smart_last_energy_read_ms[i] = 0;
-#endif
-
+    reset_meter(i);
     for (int j = 0; j < TAC11xx_PARAM_CNT; j++)
-    {
       params_settings[i][j] = 1;
-      data[i][j] = 0;
-      // sentinel: force first publish even when sensor reads 0
-      data_send_data[i][j] = INT32_MIN;
-      data_send_local_data[i][j] = INT32_MIN;
-    }
   }
 
 #if defined(TAC11xx_DEFAULT_ADDRS) && defined(TAC11xx_DEFAULT_PARAM_MASKS)
@@ -585,6 +607,13 @@ bool TACModel::configJson()
     data["name"] = "try_offline_check";
   }
 
+#if defined(ENABLE_ADAPTIVE_METER_POLL) && !defined(MY_485)
+  addRetryFields(JSON["data"].as<JsonArray>());
+#endif
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+  addMeterStats(JSON["data"].as<JsonArray>());
+  if (JSON.overflowed()) return false;
+#endif
   configFile = FileFS.open("/pages/" + url + ".json", "w");
   if (!configFile)
   {
@@ -681,7 +710,14 @@ bool TACModel::load()
   loadIntMin(read_period, "read_period", root, T_PERIOD);
   loadIntMin(try_offline_check, "try_offline_check", root, 2);
   loadInt(chech_offline_by_param, "chech_offline_by_param", root);
+#if defined(ENABLE_ADAPTIVE_METER_POLL) && !defined(MY_485)
+  loadRetrySettings(root);
+#endif
   loadIntMin(chech_offline_period, "chech_offline_period", root, T_PERIOD / 2);
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+  if (root["chech_offline_period"].is<int>() && root["chech_offline_period"].as<int>() == 0)
+    chech_offline_period = 0;
+#endif
   return true;
 }
 
@@ -711,6 +747,9 @@ bool TACModel::save()
   root["read_period"] = read_period;
   root["try_offline_check"] = try_offline_check;
   root["chech_offline_by_param"] = chech_offline_by_param;
+#if defined(ENABLE_ADAPTIVE_METER_POLL) && !defined(MY_485)
+  saveRetrySettings(root);
+#endif
   root["chech_offline_period"] = chech_offline_period;
   root["config_version"] = 5;
   trySave("Power meters save config", "/config/" + url + ".json", root);
@@ -860,10 +899,18 @@ bool TACModel::read_int(byte addr_index, byte param_index)
     }
   }
 
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+  tacReadStats.record(millis() - started, pos == 0);
+#endif
   if (pos < 5 || !check_crc(response, pos))
   {
     return false;
   }
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+  if (response[0] != addr_list[addr_index] || response[1] != TAC11xx_GET_INT ||
+      response[2] != 2 * param->addr[3] || pos != response[2] + 5)
+    return false;
+#endif
 
   if (response[2] == 0 || response[2] > 4 || pos < response[2] + 5)
     return false;
@@ -1244,6 +1291,12 @@ void TACModel::set_online(byte addr_index, bool online)
   {
     offline_counter[addr_index] = 0;
   }
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+  if (online)
+    offline_poll.retry[addr_index].reset();
+  else if (!is_online[addr_index] && addr_list[addr_index])
+    offline_poll.retry[addr_index].failed(millis());
+#endif
 
   ModelSetLocalStart(url + ".online_calc." + String(addr_index), String(online ? 255 : 0) + "_" + String(offline_counter[addr_index]));
   if (is_online_send[addr_index] > 0)
@@ -1268,6 +1321,16 @@ bool TACModel::config_http(String url_)
   {
     String value_t;
     String name_t;
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+#if !defined(MY_485)
+    if (!readRetrySettings()) return true;
+#endif
+    const byte previous_count = addr_cnt;
+    byte previous_addr[TAC11xx_MAX_CNT];
+    memcpy(previous_addr, addr_list, sizeof(previous_addr));
+    byte previous_type[TAC11xx_MAX_CNT];
+    memcpy(previous_type, device_type, sizeof(previous_type));
+#endif
     addr_cnt = 0;
     byte device_type_cnt = 0;
 #if defined(TAC11xx_SHARED_PARAM_MASK) && defined(TAC11xx_DEFAULT_SHARED_GROUPS)
@@ -1283,6 +1346,11 @@ bool TACModel::config_http(String url_)
       try_offline_check = 2;
     chech_offline_by_param = server.arg("chech_offline_by_param").toInt();
     chech_offline_period = server.arg("chech_offline_period").toInt();
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+    offline_poll.reset();
+    read_addr_index = 0;
+    read_param_index = 0;
+#endif
 
     for (byte j = 0; j < TAC11xx_PARAM_CNT; j++)
     {
@@ -1349,12 +1417,22 @@ bool TACModel::config_http(String url_)
     {
       addr_cnt = TAC11xx_MAX_CNT;
     }
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+    for (byte i = 0; i < addr_cnt; i++)
+    {
+      if (i < previous_count && previous_addr[i] == addr_list[i] && previous_type[i] == device_type[i])
+        continue;
+      reset_meter(i);
+      is_init = false;
+    }
+#endif
 
 #ifdef TAC11xx_REQUIRE_TOTAL_ACTIVE_ENERGY
     for (byte i = 0; i < addr_cnt; i++)
       params_settings[i][TAC11xx_TOTAL_ACTIVE_ENERGY_PARAM] = 1;
 #endif
 
+    save_failed = false;
     need_save = true;
     subscribe_relay_commands();
   }
@@ -1365,9 +1443,17 @@ bool TACModel::config_http(String url_)
   out += "\"tpl\":\"table\",";
   out += "\"out_addr\":\"" + out_addr + "\",";
   out += "\"addr_send\":\"" + addr_send + "\",";
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+  out += "\"bus_requests\":" + String(tacReadStats.requests) + ",";
+  out += "\"bus_timeouts\":" + String(tacReadStats.timeouts) + ",";
+  out += "\"bus_wait_ms\":" + String(tacReadStats.wait_ms) + ",";
+#endif
   out += "\"read_period\":" + String(read_period) + ",";
   out += "\"try_offline_check\":" + String(try_offline_check) + ",";
   out += "\"chech_offline_by_param\":" + String(chech_offline_by_param) + ",";
+#if defined(ENABLE_ADAPTIVE_METER_POLL) && !defined(MY_485)
+  appendRetrySettings(out);
+#endif
   out += "\"chech_offline_period\":" + String(chech_offline_period) + ",";
 #if defined(TAC11xx_SHARED_PARAM_MASK) && defined(TAC11xx_DEFAULT_SHARED_GROUPS)
   out += "\"group_help\":\"Группа 0 отключает общий опрос. Приборы групп 1-3 совместно используют напряжение, частоту и температуру: значение читается один раз с первого доступного прибора, при ошибке выбирается следующий, затем результат копируется во включённые выходы группы. Режимы Real time / 20 cycles и / 60 cycles задают редкий опрос выбранного параметра; для группы используется самый частый из включённых периодов.\",";
@@ -1424,11 +1510,11 @@ bool TACModel::config_http(String url_)
 
 void TACModel::loop()
 {
-  if (need_save)
-  {
-    Serial.println("TAC11xx save");
-    save();
-  }
+  if (!need_save || (save_failed && millis() - save_failed_ms < 60000UL))
+    return;
+  save_failed = !save();
+  if (save_failed)
+    save_failed_ms = millis();
 }
 
 void TACModel::loopFast()
@@ -1475,6 +1561,17 @@ void TACModel::loopFast()
     }
   }
 
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+  if (is_init && chech_offline_by_param < TAC11xx_PARAM_CNT && chech_offline_period)
+  {
+    const uint32_t period_ms = (uint32_t)chech_offline_period * (1000 / T_PERIOD);
+    byte i = offline_poll.nextDue(millis(), period_ms, addr_cnt, is_online, [this](byte index) {
+      return addr_list[index] && TAC11xx_get_param(device_type[index], chech_offline_by_param) != nullptr;
+    }, period_ms * addr_cnt);
+    if (i < addr_cnt)
+      set_online(i, read_int(i, chech_offline_by_param));
+  }
+#else
   now = millis();
   if (is_init && addr_cnt > 0 && chech_offline_period != 0 && chech_offline_by_param != 255 &&
       (int32_t)(now - next_offline_check_ms) >= 0)
@@ -1488,6 +1585,7 @@ void TACModel::loopFast()
     }
     next_offline_check_ms = millis() + (uint32_t)chech_offline_period * (1000 / T_PERIOD);
   }
+#endif
   if (has_addr_send && has_new_offline)
   {
     for (byte i = 0; i < addr_cnt; i++)

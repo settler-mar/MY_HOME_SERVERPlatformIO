@@ -285,9 +285,11 @@ void MY_485_Model::pollNextDevice() {
                                       : (unsigned long)response_timeout;
     if (now - pending_request.sent_at <= timeout) return;
 
+    ++bus_timeouts;
     const RS485PendingRequest timed_out_request = pending_request;
     if (timed_out_request.control && timed_out_request.attempts < 2) {
       to_debug(2, "MY_485 retry", String(timed_out_request.address) + ":" + timed_out_request.command);
+      bus_wait_ms += now - timed_out_request.sent_at;
       sendCommand(timed_out_request.address, timed_out_request.command,
                   timed_out_request.attempts + 1, true);
       return;
@@ -296,7 +298,7 @@ void MY_485_Model::pollNextDevice() {
     RS485Device* timed_out = findDevice(timed_out_request.address);
     if (timed_out) {
       timed_out->response_timeouts++;
-      if (timed_out->missed_responses < 255) timed_out->missed_responses++;
+      timed_out->missedPoll();
       if (timed_out->missed_responses >= 3 && timed_out->online) {
         timed_out->online = false;
         publishCurtainAvailability(timed_out);
@@ -320,13 +322,13 @@ void MY_485_Model::pollNextDevice() {
     return;
   }
 
-  // Выбираем самое просроченное устройство (кроме NT18B07/NT38D01 — у них свой loop).
+  // Выбираем самое просроченное устройство (только текстовый протокол).
   RS485Device* selected = nullptr;
   unsigned long selected_overdue = 0;
   for (RS485Device* dev = devices; dev; dev = dev->next) {
     if (!dev->active ||
-        dev->device_type == RS485_DEVICE_NT18B07 ||
-        dev->device_type == RS485_DEVICE_NT38D01)
+        (dev->device_type != RS485_DEVICE_AIR_CONTROL && dev->device_type != RS485_DEVICE_CURTAIN) ||
+        !dev->retry.due(now, 0))
       continue;
     unsigned long interval = (unsigned long)polling_interval * 1000UL;
     // После 20 одинаковых ответов MOVING возвращаем обычный опрос.

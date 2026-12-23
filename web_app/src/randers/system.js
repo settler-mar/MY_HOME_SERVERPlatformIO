@@ -1,6 +1,6 @@
 import { getPost } from '../ajax.js'
 import ws from '../ws.js'
-import { appendSample, infoStatus, memoryLimited, number, parseReply, sample, storageSummary } from '../system.mjs'
+import { appendSample, fragmentation, infoStatus, memoryLimited, mqttStats, number, parseReply, sample, storageSummary, systemSnapshot } from '../system.mjs'
 import { drawHistory } from '../history.mjs'
 
 const cores = [
@@ -9,6 +9,14 @@ const cores = [
 ];
 const memory = [{ key: 'ram', color: '#007762' }];
 const missing = 'Нет данных';
+// Коды из src/base/boot_stage.h. Этап показывает последнюю отметку до сброса.
+const bootStages = [
+  'Этап неизвестен', 'Запуск UART', 'Инициализация I²C', 'Подключение файловой системы',
+  'Загрузка настроек', 'Инициализация общих данных', 'Инициализация модулей',
+  'Первый обход модулей', 'Инициализация OTA', 'Запуск контроля задач', 'Создание задач',
+  'Инициализация сети', 'Запуск веб-сервера', 'Запуск сетевых служб',
+  'Выход в режиме отладки', 'Загрузка завершена'
+];
 const timeLabel = time => new Date(time).toLocaleTimeString('ru-RU');
 const format = (value, unit) => number(value) === null ? missing : value.toLocaleString('ru-RU') + ' ' + unit;
 
@@ -22,10 +30,89 @@ function resetReason(status) {
     (names[reason] || 'Сброс') + ' · код ' + reason;
 }
 
+function renderModuleTiming(panel, rows) {
+  const block = document.createElement('details');
+  block.open = true;
+  block.dataset.id = 'timing';
+  block.innerHTML = `
+    <summary>Время работы модулей</summary>
+    <small>Учитываются вызовы, завершённые за 30 с измерения. Время включает ожидание ответа устройств.
+    Показано до 12 результатов в порядке убывания максимальной задержки.
+    Контроллер хранит результаты 5 минут.</small>
+    <p role="status" data-id="timing-status"></p>
+    <div class="sys-line">
+      <button type="button" data-timing="start">Запустить на 30 с</button>
+      <button type="button" data-timing="stop">Остановить</button>
+      <button type="button" data-timing="refresh">Обновить</button>
+      <button type="button" data-timing="clear">Очистить результат</button>
+    </div>
+    <div class="sys-rows" data-id="timing-rows"></div>`;
+  panel.appendChild(block);
+  const note = block.querySelector('[role="status"]');
+  const buttons = block.querySelectorAll('button');
+  let xhr, timer, closed = false;
+
+  function show(state, text, items = []) {
+    note.textContent = text;
+    for (const button of buttons) {
+      const action = button.dataset.timing;
+      button.disabled = state === 'busy' || (action === 'start' && !['idle', 'done'].includes(state)) ||
+        (action === 'stop' && state !== 'running') || (action === 'clear' && state !== 'done');
+    }
+    rows('timing-rows', items);
+  }
+
+  function request(action, autoRead = true) {
+    if (closed) return;
+    clearTimeout(timer);
+    show('busy', 'Получение данных…');
+    const query = action === 'refresh' ? '' : '?action=' + action;
+    xhr = getPost('/module_timing' + query, '', text => {
+      if (closed) return;
+      let data;
+      try { data = JSON.parse(text); } catch { data = null; }
+      if (!['idle', 'running', 'done'].includes(data?.state) || !Array.isArray(data.rows) ||
+          data.rows.length > 12 || !data.rows.every(row => typeof row?.module === 'string' &&
+            typeof row.hook === 'string' && Number.isSafeInteger(row.count) && row.count > 0 &&
+            Number.isFinite(row.avg_us) && row.avg_us >= 0 && Number.isFinite(row.max_us) && row.max_us >= 0))
+        return show('error', 'Неверный ответ контроллера. Обновите данные.');
+      if (data.state === 'idle') return show('idle', 'Нет результатов измерения.');
+      if (data.state === 'running') {
+        const ms = data.remaining_ms;
+        show('running', autoRead ? 'Идёт измерение. Результат появится автоматически.' : 'Идёт измерение. Обновите данные позже.');
+        if (autoRead) timer = setTimeout(() => request('refresh', false),
+          (Number.isInteger(ms) && ms >= 0 && ms <= 30000 ? ms : 30000) + 250);
+        return;
+      }
+      show('done', data.rows.length ? 'Измерение завершено.' : 'За время измерения вызовов не было.',
+        data.rows.sort((a, b) => b.max_us - a.max_us).map(row => [
+          row.module + ' · ' + row.hook + ' · вызовов ' + row.count,
+          'Макс. ' + format(row.max_us, 'мкс') + ' · среднее ' + format(row.avg_us, 'мкс')
+        ]));
+    }, 'POST', code => {
+      if (closed) return;
+      const reason = code === 409 ? 'Конфликт состояния' : code === 503 ? 'Недостаточно ресурсов' : 'Нет данных';
+      show('error', reason + (code ? ' · HTTP ' + code : '') + '. Обновите данные.');
+    }, 0);
+  }
+
+  for (const button of buttons) button.onclick = () => request(button.dataset.timing);
+  request('refresh');
+  return () => {
+    closed = true;
+    clearTimeout(timer);
+    xhr?.abort?.();
+    block.remove();
+  };
+}
+
 export function renderSystem(parent) {
   parent.innerHTML = `
     <div class="system-panel">
       <div class="sys-line"><strong data-id="board"></strong><span data-id="updated"></span></div>
+      <div class="sys-line"><button type="button" disabled data-id="export">Скачать снимок JSON</button>
+        <small>Последние полученные показатели без адресов и настроек.</small>
+        <small role="status" data-id="export-error"></small></div>
       <div class="sys-note" role="status">Получение данных…</div>
       <div class="sys-cards">
         <div><span>CPU 0</span><b></b><i></i></div>
@@ -51,7 +138,13 @@ export function renderSystem(parent) {
       <details open><summary>Память и стек</summary>
         <div class="sys-rows" data-id="heaps"></div>
         <div class="sys-rows" data-id="stack"></div>
-        <small>DMA может входить во внутреннюю память. Области не складываются.</small>
+        <small>DMA может входить во внутреннюю память. Области не складываются.
+          Индекс фрагментации показывает долю свободной памяти за пределами крупнейшего блока.</small>
+      </details>
+      <details open hidden data-id="mqtt-panel"><summary>MQTT с момента запуска</summary>
+        <div class="sys-rows" data-id="mqtt-stats"></div>
+        <small>Байты учитывают только данные сообщений. Отправку подтверждает библиотека MQTT.
+          Счётчики начинают с нуля после перезапуска или переполнения 32 бит.</small>
       </details>
       <details open><summary>Циклы, связь и перезапуск</summary><div class="sys-rows" data-id="device"></div></details>
     </div>`;
@@ -61,7 +154,26 @@ export function renderSystem(parent) {
   const note = parent.querySelector('.sys-note');
   const history = [];
   let timer, xhr, lastSuccess, infoTime, limited = false, stopped = false;
-  let info = {}, hasCpu;
+  let info = {}, hasCpu, closeTiming;
+  let statusData = {}, statusTime;
+  const download = field('export');
+  download.onclick = () => {
+    const error = field('export-error');
+    error.textContent = '';
+    let url;
+    try {
+      const snapshot = systemSnapshot(info, infoTime, statusData, statusTime, Date.now());
+      const link = document.createElement('a');
+      link.download = 'my-home-system.json';
+      url = URL.createObjectURL(new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' }));
+      link.href = url;
+      link.click();
+    } catch {
+      error.textContent = 'Не удалось скачать снимок. Повторите попытку.';
+    } finally {
+      if (url) setTimeout(() => URL.revokeObjectURL(url), 0);
+    }
+  };
 
   function rows(id, items) {
     const target = field(id);
@@ -92,6 +204,15 @@ export function renderSystem(parent) {
   }
 
   function update(status, error, delay, received) {
+    statusData = status;
+    statusTime = error || infoOnly ? null : received;
+    download.disabled = statusTime == null && infoTime == null;
+    if (!error && status.module_timing === true && !closeTiming)
+      closeTiming = renderModuleTiming(parent.querySelector('.system-panel'), rows);
+    if (!error && status.module_timing !== true && closeTiming) {
+      closeTiming();
+      closeTiming = null;
+    }
     const point = sample(status, received);
     appendSample(history, point);
     const total = number(status.internal_heap_total);
@@ -125,7 +246,19 @@ export function renderSystem(parent) {
       }
       for (const [suffix, title] of [['total', 'всего'], ['free', 'свободно'], ['min', 'минимум'], ['largest', 'крупнейший блок']])
         heaps.push([label + ' · ' + title, format(data[key + '_' + suffix], 'Б')]);
+      const free = data[key + '_free'] ?? (key === 'internal_heap' ? Number(status.heap) : null);
+      const index = fragmentation(free, data[key + '_largest']);
+      if (index !== null) heaps.push([label + ' · индекс фрагментации', format(index, '%')]);
     }
+    const mqtt = mqttStats(status.mqtt_stats);
+    field('mqtt-panel').hidden = !mqtt;
+    rows('mqtt-stats', mqtt ? [
+      ['Отправлено', mqtt.sent], ['Получено', mqtt.received],
+      ['Передано данных', format(mqtt.sent_bytes, 'Б')], ['Принято данных', format(mqtt.received_bytes, 'Б')],
+      ['Ошибки публикации', mqtt.errors], ['Повторные подключения', mqtt.reconnects],
+      ['Максимум публикаций за 1 с', mqtt.peak_per_second],
+      ...(mqtt.ot_skipped === undefined ? [] : [['Пропущено повторов OpenTherm HA', mqtt.ot_skipped]])
+    ] : []);
     const storage = storageSummary(status.storage);
     field('breakdown').hidden = !storage;
     if (storage) {
@@ -155,9 +288,27 @@ export function renderSystem(parent) {
       ['Мин. запас стека 1', format(info.loop_core1_stack_min, 'Б')],
       ['Замер DMA и стека', infoTime ? timeLabel(infoTime) : missing]
     ]);
+    const windowRows = (label, values) => {
+      if (!Array.isArray(values) || values.length !== 4 || !values.every(Number.isInteger)) return [];
+      const [peak, avg, slow, stalled] = values;
+      return [
+        [label + ' за прошлые 60 с', 'макс. ' + format(peak, 'мкс') + ', среднее ' + format(avg, 'мкс')],
+        [label + ' свыше 50 / 250 мс', slow + ' / ' + stalled]
+      ];
+    };
     rows('device', [
       ['Обработка', format(status.loop_processing_us, 'мкс')], ['Основной цикл', format(status.loop_main_us, 'мкс')],
+      ...windowRows('Обработка', status.processing_60s),
+      ...windowRows('Основной цикл', status.main_60s),
+      ...(Number.isInteger(status.http_requests) ? [
+        ['Запросы через HTTP_route с запуска', status.http_requests],
+        ['HTTP_route, последний / макс.', format(status.http_last_us, 'мкс') + ' / ' + format(status.http_peak_us, 'мкс')]
+      ] : []),
+      ...(Number.isInteger(status.publication_queue_full) ? [['Досрочные отправки при полной очереди', status.publication_queue_full]] : []),
+      ...(Number.isInteger(status.socket_queue_full) ? [['Переполнения очереди WebSocket', status.socket_queue_full]] : []),
+      ...(Number.isInteger(status.mqtt_attempts) ? [['Попытки подключения MQTT', status.mqtt_attempts]] : []),
       ['Причина сброса', resetReason(status)], ['Время работы', typeof status.uptime === 'string' ? status.uptime.replace(/ s$/, ' с') : missing],
+      ...(Number.isInteger(status.boot_stage) ? [['Отметка прошлой загрузки', bootStages[status.boot_stage] || bootStages[0]]] : []),
       ['MQTT', ({ connected: 'На связи', disabled: 'Выключен', offline: 'Нет связи' })[status.mqtt] || missing],
       ['Ethernet', status.ethernet_link || missing],
       ['Температура чипа', /^-?\d+(\.\d+)?$/.test(status.chip_temperature) ? status.chip_temperature + ' °C' : missing],
@@ -219,6 +370,7 @@ export function renderSystem(parent) {
   poll();
   return () => {
     stopped = true;
+    closeTiming?.();
     clearTimeout(timer);
     window.removeEventListener('resize', draw);
     xhr?.abort?.();

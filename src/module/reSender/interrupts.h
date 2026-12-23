@@ -23,6 +23,7 @@ public:
   bool _isArrParam(String name);
   void _loadParams(const String &, JsonDocument &r) override;
   String _getParams();
+  void resetPending() { status = 0; for (byte i = 0; i < chenal_count; i++) data_in_has_update[i] = false; }
   void loop();
   void getVal(JsonDocument &root);
 

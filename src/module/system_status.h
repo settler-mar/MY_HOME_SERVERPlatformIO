@@ -42,7 +42,19 @@ public:
     return true;
   }
 
+#if defined(ESP32) && defined(ENABLE_MODULE_TIMING)
+  void loop() override {
+    if (moduleTimings) timingTick(millis());
+  }
+#endif
+
   bool config_http(String url_) override {
+#if defined(ESP32) && defined(ENABLE_MODULE_TIMING)
+    if (url_ == "/module_timing") {
+      timingReply();
+      return true;
+    }
+#endif
     if (url_ != "/" + url)
       return false;
     DynamicJsonDocument reply(2048);
@@ -92,8 +104,29 @@ public:
     }
 #else
     reply["reset_reason"] = ESP.getResetReason();
+#ifdef UMM_INFO
+    reply["internal_heap_largest"] = ESP.getMaxFreeBlockSize();
+#endif
+#endif
+#if defined(ESP32) && defined(ENABLE_MODULE_TIMING)
+    reply["module_timing"] = true;
 #endif
     addStorageStatus(reply);
+    // Сначала резервируем место для штатной диагностики.
+    if (reply.capacity() - reply.memoryUsage() >= JSON_OBJECT_SIZE(8) + 2 * JSON_ARRAY_SIZE(4)) {
+      addWindow(reply, "processing_60s", processingWindow);
+      addWindow(reply, "main_60s", mainWindow);
+      reply["publication_queue_full"] = __atomic_load_n(&publicationQueueFull, __ATOMIC_RELAXED);
+      reply["http_requests"] = httpRequests;
+      reply["http_last_us"] = httpLastUs;
+      reply["http_peak_us"] = httpPeakUs;
+#ifdef MQTT_CLIENT
+      reply["mqtt_attempts"] = __atomic_load_n(&mqttAttempts, __ATOMIC_RELAXED);
+#endif
+#if defined(ESP32) && defined(TWO_CORE)
+      reply["socket_queue_full"] = __atomic_load_n(&socketQueueFull, __ATOMIC_RELAXED);
+#endif
+    }
     String out;
     size_t length = measureJson(reply);
     if (reply.containsKey("storage") && !out.reserve(length + 1)) {
@@ -105,6 +138,16 @@ public:
       server.send(503, "application/json", "{\"error\":\"low_memory\"}");
       return true;
     }
+#if defined(ESP32) && defined(ENABLE_BOOT_STAGE)
+    // Меняем закрывающую скобку только после успешного расширения строки.
+    char field[sizeof("\"boot_stage\":15}")];
+    const int size = snprintf(field, sizeof(field), "\"boot_stage\":%u}", (unsigned)previousBootStage);
+    if (size > 0 && (size_t)size < sizeof(field) && out.concat(field, size))
+      out.setCharAt(length - 1, ',');
+#endif
+#ifdef MQTT_CLIENT
+    appendMqttStats(out, true);
+#endif
     server.send(200, "application/json", out);
     return true;
   }
@@ -147,6 +190,95 @@ public:
   }
 
 private:
+#if defined(ESP32) && defined(ENABLE_MODULE_TIMING)
+  void timingReply() {
+    if (server.method() != HTTP_POST) {
+      server.send(405, "application/json", "{}");
+      return;
+    }
+    const uint32_t now = millis();
+    timingTick(now);
+    const String action = server.arg("action");
+    bool running = __atomic_load_n(&timingActive, __ATOMIC_RELAXED);
+    if ((running && (action == "start" || action == "clear")) || (!running && action == "stop")) {
+      server.send(409, "application/json", "{}");
+      return;
+    }
+    if (action == "start") {
+      if (ESP.getFreeHeap() < 16384 || !timingStart(_firstModel, now)) {
+        server.send(503, "application/json", "{}");
+        return;
+      }
+      running = true;
+    } else if (action == "stop") {
+      timingStop(now);
+      running = false;
+    } else if (action == "clear") {
+      timingClear();
+    } else if (action.length()) {
+      server.send(400, "application/json", "{}");
+      return;
+    }
+    const size_t capacity = JSON_OBJECT_SIZE(3) + JSON_ARRAY_SIZE(12) + 12 * (JSON_OBJECT_SIZE(5) + 64);
+    DynamicJsonDocument reply(running || !moduleTimings ? 192 : capacity);
+    reply["state"] = running ? "running" : moduleTimings ? "done" : "idle";
+    reply["remaining_ms"] = running ? 30000 - (now - timingStarted) : 0;
+    JsonArray rows = reply.createNestedArray("rows");
+    if (!running && moduleTimings) {
+      static const char *names[] = {"loop", "loopFast", "loopSecond", "sensor", "render"};
+      uint8_t top[12], used = 0;
+      for (uint8_t i = 0; i < timingCount * HookCount; ++i) {
+        const auto &sample = moduleTimings[i / HookCount].samples[i % HookCount];
+        if (!sample.count) continue;
+        uint8_t pos = used;
+        while (pos) {
+          uint8_t prev = top[pos - 1];
+          if (moduleTimings[prev / HookCount].samples[prev % HookCount].peak >= sample.peak) break;
+          if (pos < 12) top[pos] = prev;
+          --pos;
+        }
+        if (pos < 12) top[pos] = i;
+        if (used < 12) ++used;
+      }
+      for (uint8_t i = 0; i < used; ++i) {
+        const auto &item = moduleTimings[top[i] / HookCount];
+        uint8_t hook = top[i] % HookCount;
+        const auto &sample = item.samples[hook];
+        JsonObject row = rows.createNestedObject();
+        row["module"] = item.model->get_url() + " #" + String(top[i] / HookCount + 1);
+        row["hook"] = names[hook];
+        row["count"] = sample.count;
+        row["avg_us"] = sample.total / sample.count;
+        row["max_us"] = sample.peak;
+      }
+    }
+    String out;
+    const size_t length = measureJson(reply);
+    if (!reply.capacity() || reply.overflowed() || !out.reserve(length + 1) ||
+        serializeJson(reply, out) != length) {
+      server.send(503, "application/json", "{}");
+      return;
+    }
+    server.send(200, "application/json", out);
+  }
+#endif
+  void addWindow(JsonDocument &reply, const char *key, const LoopWindow &window) {
+#ifdef ARDUINO_ARCH_ESP32
+    portENTER_CRITICAL(&loopWindowLock);
+#endif
+    const uint32_t peak = window.maximum, average = window.average;
+    const uint32_t slow = window.over50, stalled = window.over250;
+#ifdef ARDUINO_ARCH_ESP32
+    portEXIT_CRITICAL(&loopWindowLock);
+#endif
+    if (peak == UINT32_MAX) return;
+    JsonArray row = reply.createNestedArray(key);
+    row.add(peak);
+    row.add(average);
+    row.add(slow);
+    row.add(stalled);
+  }
+
   void addDuration(JsonDocument &reply, const char *key, const uint32_t &duration) {
     const uint32_t value = __atomic_load_n(&duration, __ATOMIC_RELAXED);
     if (value != UINT32_MAX)

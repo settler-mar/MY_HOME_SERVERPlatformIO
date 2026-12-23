@@ -13,6 +13,7 @@ log/*
 log.txt
 *.log
 *.csv
+!/partitions_my_home.csv
 backups/
 tmp/
 .codex-attachments/
@@ -21,5 +22,17 @@ __pycache__/
 /upload
 Ticker
 lib/*/example*
-__pycache__/
 *.pyc
+
+# Local reports and device test evidence
+/docs/MY_HOME_ACCEPTANCE.md
+/docs/MY_HOME_ACCEPTANCE_395_3_AUDIT.md
+/docs/MY_HOME_ACCEPTANCE_395_5.md
+/docs/MY_HOME_IDEAS_REVIEW.md
+/docs/MY_HOME_NIGHT_REPORT.md
+/docs/MY_HOME_NIGHT_STATE.md
+/docs/MY_HOME_OPTIMIZATION_397.md
+/docs/MY_HOME_PANEL25_PROMPT.md
+/docs/Values_Performance_Developer.md
+/docs/archive/3.9/verification/
+/docs/feature_review/

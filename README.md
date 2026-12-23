@@ -25,6 +25,10 @@
 
 ## Збірка
 
+Після клонування виконайте `git submodule update --init --recursive` у корені проєкту.
+Перевірте наявність `lib/Ticker/Ticker.h`, `lib/Timezone/src/Timezone.h` та [таблиці розділів ESP32](partitions_my_home.csv).
+Для нової копії вебінтерфейсу встановіть залежності командою `npm ci` в каталозі `web_app` з Node.js 18.19.0.
+
 1. Установіть Git, Python 3 і PlatformIO Core. [Команди для macOS, Windows і Linux](docs/wemos_d1_mini_opentherm_uk.md) наведено в розділі 2. Змініть назву профілю відповідно до плати.
 2. Відкрийте каталог з [platformio.ini](platformio.ini). Для прикладу зберіть прошивку Wemos.
 

@@ -26,6 +26,20 @@ static uint32_t ulTaskGetIdleRunTimeCounterForCore(int core) {
 #include "../src/module/system_metrics.h"
 
 int main() {
+  LoopWindow window;
+  const uint32_t start = UINT32_MAX - 1000000;
+  window.record(start, 300000);
+  window.record(start + 500000, 50000);
+  window.record(start + 59999999, 250000);
+  assert(window.maximum == UINT32_MAX);
+  window.record(start + 60000000, 1);
+  assert(window.maximum == 300000 && window.average == 200000);
+  assert(window.over50 == 2 && window.over250 == 1);
+  window.record(start + 60000001, 2);
+  assert(window.maximum == 300000);
+  window.record(start + 120000000, 3);
+  assert(window.maximum == 2 && window.average == 1 && window.over50 == 0);
+
   SystemCpuSample cpu;
   cpu.update(UINT32_MAX - 999999, UINT32_MAX - 499999, 1000);
   assert(cpu.percent == -1);

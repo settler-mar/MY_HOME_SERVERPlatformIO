@@ -21,6 +21,8 @@ extern struct Config_srtuct config;
 class EthernetMY {
 private:
   bool eth_initialized = false;
+  uint8_t attempts = 0;
+  uint32_t failedAt = 0;
   bool ipConfigured = false; // Track if static IP has been configured
 
   void setStatusLed(bool on) {
@@ -111,7 +113,18 @@ public:
     pinMode(ETH_STATUS_LED, OUTPUT);
     setStatusLed(false);
 #endif
-    
+    beginEthernet();
+#endif
+#endif
+#endif
+#endif
+#endif
+  }
+
+private:
+  void beginEthernet() {
+#if defined(ETH_PHY_ADDR) && defined(ETH_PHY_MDC) && defined(ETH_PHY_MDIO) && defined(ETH_CLK_MODE)
+    ++attempts;
     // Initialize Ethernet
     // Core 3: ETH.begin(type, phy_addr, mdc, mdio, power, clk_mode)
     to_debug(1, String("ETH.begin PHY type=") + String((int)ETH_PHY_TYPE) +
@@ -120,7 +133,7 @@ public:
                  " mdio=" + String(ETH_PHY_MDIO) +
                  " pwr=" + String(ETH_BEGIN_POWER) +
                  " clk=" + String((int)ETH_BEGIN_CLK_MODE));
-    bool eth_ok = ETH.begin(
+    eth_initialized = ETH.begin(
       (eth_phy_type_t)ETH_PHY_TYPE,
       ETH_PHY_ADDR,
       ETH_PHY_MDC,
@@ -129,8 +142,18 @@ public:
       ETH_BEGIN_CLK_MODE
     );
 
-    eth_initialized = true;
-    to_debug(1, String("ETH.begin returned ") + (eth_ok ? "OK" : "FAIL"));
+    if (!eth_initialized) {
+      to_debug(1, "ETH.begin returned FAIL");
+      // A partially installed driver must not be started twice.
+      if (ETH.handle()) {
+        attempts = 3;
+      } else {
+        ETH.end();
+      }
+      failedAt = millis();
+      return;
+    }
+    to_debug(1, "ETH.begin returned OK");
     to_debug(1, String("ETH MAC=") + ETH.macAddress());
     to_debug(3, "Ethernet initialized");
 
@@ -147,16 +170,20 @@ public:
       }
     }
 #endif
-#endif
-#endif
-#endif
-#endif
   }
 
-  // Get Ethernet problem level: 0 = connected, 1 = no cable (link down), 2 = cable but no IP (link up but no connection)
+public:
+  bool ensureInitialized() {
+    // Do not repeat the power sequence or delay the loop between attempts.
+    if (!eth_initialized && attempts && attempts < 3 && millis() - failedAt >= 5000)
+      beginEthernet();
+    return eth_initialized;
+  }
+
+  // 0 = connected, 1 = link down, 2 = no IP, 3 = driver init failed.
   byte getProblemLevel() {
     if (!eth_initialized) {
-      return 1; // Not initialized = no cable problem
+      return 3;
     }
     
     bool linkUp = ETH.linkUp();
@@ -174,14 +201,7 @@ public:
   }
   
   void run() {
-    if (!eth_initialized) {
-      static unsigned long lastNotInitDebug = 0;
-      if (millis() - lastNotInitDebug > 10000) { // Every 10 seconds
-        lastNotInitDebug = millis();
-        to_debug(3, "Ethernet not initialized yet");
-      }
-      return;
-    }
+    if (!ensureInitialized()) return;
 
     // Check Ethernet link status
     bool linkUp = ETH.linkUp();

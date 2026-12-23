@@ -317,6 +317,7 @@ async function run() {
   assert.equal(cards().length, 0);
   assert.deepEqual(writes, []);
   assert.ok(requests.every(path => ['/nav.json', '/base_types', '/status', '/values', '/rewriter-0',
+    '/rewriter-0-9?id=4&pause_status=1', '/rewriter-0-1?id=0&pause_status=1',
     '/pages/ha_discovery.json', '/nav_config.json', '/ha_discovery'].includes(path)));
   console.log('Catalog, diagrams and HA Discovery passed:', requests.length, 'read requests, no writes');
 }

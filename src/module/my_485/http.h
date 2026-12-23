@@ -296,7 +296,7 @@ bool MY_485_Model::config_http(String url_) {
     return config_http_device();
   if (url_ != "/" + url) return false;
 
-  DynamicJsonDocument root(8192);
+  DynamicJsonDocument root(8352);
 
   // --- Команды ---
   if (server.hasArg("command")) {
@@ -323,11 +323,11 @@ bool MY_485_Model::config_http(String url_) {
       relay_scan_active = false;
       nt18b07_next_request = millis();
 #endif
+      pending_bind_uid = "";
+      pending_bind_address = 0;
       if (mode == 1) {
         waiting_mode_start = millis();
         discovered_count = 0;
-        pending_bind_uid = "";
-        pending_bind_address = 0;
         status_message = "Waiting for new devices...";
       } else {
         status_message = "Normal operation";
@@ -402,14 +402,23 @@ bool MY_485_Model::config_http(String url_) {
 
   // --- Сохранение настроек шины ---
   if (server.hasArg("save_settings")) {
+    const RetrySchedule previous_retry = retrySchedule;
+    const int previous_timeout = response_timeout, previous_interval = polling_interval;
+    if (!readRetrySettings()) return true;
     const int new_response_timeout = StringToInt(server.arg("response_timeout"));
     const int new_polling_interval = StringToInt(server.arg("polling_interval"));
     if (new_response_timeout >= 100 && new_response_timeout <= 10000)
       response_timeout = new_response_timeout;
     if (new_polling_interval >= 1 && new_polling_interval <= 3600)
       polling_interval = new_polling_interval;
-    save();
-    root["msg"] = "Settings saved";
+    if (save()) {
+      root["msg"] = "Settings saved";
+    } else {
+      retrySchedule = previous_retry;
+      response_timeout = previous_timeout;
+      polling_interval = previous_interval;
+      root["err"] = "Failed to save RS-485 settings";
+    }
   }
   if (server.hasArg("save_devices")) {
     if (saveDevicesFromHttp()) root["msg"] = "Device list saved";
@@ -428,6 +437,12 @@ bool MY_485_Model::config_http(String url_) {
 #endif
   root["response_timeout"] = response_timeout;
   root["polling_interval"] = polling_interval;
+  saveRetrySettings(root);
+  root["bus_requests"] = bus_requests;
+  root["bus_timeouts"] = bus_timeouts;
+  root["bus_wait_ms"] = bus_wait_ms;
+  root["queue_full"] = queue_full;
+  root["queue_depth"] = command_queue_count;
   root["status_message"] = status_message;
   root["device_count"] = device_count;
 

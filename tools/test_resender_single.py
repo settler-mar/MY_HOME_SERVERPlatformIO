@@ -19,11 +19,14 @@ host = host.replace('assert(path == primary ||', '''if(path==primary+".bak") ret
     assert(path == primary ||''')
 host = host.replace('bool saveRules(', 'String name; bool config_http(String); bool config_http_root(){return false;} bool saveRules(')
 http = HTTP.replace('  int args()', '''
+  int method() { return 1; }
+
   String arg(String key) {
     for (auto &item:fields) if (item.first==key) return item.second;
     return "";
   }
   int args()''')
+http = '#define HTTP_POST 1\n' + http
 methods = part(src/'module/reSender/base.h','bool ReSenderMod::isArrParam','void ReSenderMod::appendVal')
 handler = part(src/'module/resender.h','bool ReSender::config_http(String','bool ReSender::canReplaceGroup(bool& wrapped)')
 cases = r'''
@@ -67,6 +70,20 @@ int main() {
   DynamicJsonDocument decoded(1024);
   assert(!deserializeJson(decoded,doc[0]["param"].as<const char*>()));
   assert(decoded["future"]==123 && decoded["addr_out"]=="lx");
+  server.fields.push_back({"disabled","1"});
+  for (int disabled : {1,0}) {
+    server.fields.back().second = String(disabled);
+    server.status=0;
+    assert(group.config_http("/rewriter-0-1") && server.status==200);
+    assert(!deserializeJson(doc,stored));
+    rows=doc.as<JsonArray>();
+    assert(group.init(rows));
+    assert(group.model->disabled()==bool(disabled));
+    group.dataIn("la","8");
+    if (disabled) expect({});
+    else expect({"lx=8"});
+  }
+  server.fields.pop_back();
   stored=R"([{"type":1,"addr":"la","param":{}},{"type":1,"addr":"lc","param":")"+String(8500,'q')+R"("}])";
   assert(!deserializeJson(doc, "[]"));
   DynamicJsonDocument loader(10000);
@@ -77,6 +94,32 @@ int main() {
   assert(group.config_http("/rewriter-0-1") && server.status==500 && stored==large);
   group.dataIn("la","8");
   expect({"lx=8"});
+  auto pause = [&](String duration, int code) {
+    server.fields={{"id","0"},{"pause_s",duration}};
+    server.status=0;
+    assert(group.config_http("/rewriter-0-1") && server.status==code && stored==large);
+  };
+  pause("86401",400);
+  pause("-2",400);
+  testNow = UINT32_MAX-500;
+  pause("1",200);
+  testNow+=999;
+  group.model->run();
+  group.dataIn("la","8");
+  expect({});
+  testNow++;
+  group.model->run();
+  group.dataIn("la","8");
+  expect({"lx=8"});
+  pause("-1",200);
+  testNow+=100000000;
+  group.model->run();
+  group.dataIn("la","8");
+  expect({});
+  pause("0",200);
+  group.dataIn("la","8");
+  expect({"lx=8"});
+  server.fields={{"id","0"},{"type","1"},{"disabled","1"}};
   stored="[]";
   server.status=0;
   assert(group.config_http("/rewriter-0-1") && server.status==409 && stored=="[]");

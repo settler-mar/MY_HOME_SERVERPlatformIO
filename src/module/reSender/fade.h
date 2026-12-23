@@ -12,6 +12,7 @@ public:
   bool _isIntParam(String name);
   bool _isFloatParam(String name);
 
+  void resetPending() { active = false; }
   void loop();
   void getVal(JsonDocument &root);
 

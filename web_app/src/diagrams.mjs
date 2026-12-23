@@ -10,6 +10,12 @@ function describe(rule, type, params, address) {
   const { conditions, transforms, delays } = rule;
   const list = key => Array.isArray(params[key]) ? params[key] : [];
   const present = value => value != null && value !== '';
+  if (params.fresh_ms) conditions.push('Срок действия входов ' + params.fresh_ms + ' мс');
+  if (params.feedback) conditions.push(params.feedback + ' = ' + params.expected);
+  if (params.starts_hour) conditions.push('Пусков за час ≤ ' + params.starts_hour);
+  for (const [key, label] of [['min_on_ms','Минимум работы'], ['min_off_ms','Минимум простоя'],
+    ['max_on_ms','Максимум работы'], ['wait_ms','Пауза'], ['timeout_ms','Срок подтверждения']])
+    if (params[key]) delays.push(label + ' ' + params[key] + ' мс');
   if (present(params.check)) conditions.push('Вход = ' + params.check);
   const count = Math.min(list('if_mode').length, list('if_v1').length, list('if_v2').length);
   // Keep the stored flag. The name alone does not establish the runtime logic.
@@ -108,7 +114,7 @@ export function buildDiagrams({ routes, nodes }) {
       if (!feedback.has(to) && returnsTo(byAddress, to, from)) feedback.add(to);
     }
     const rule = {
-      id, title: ((type === 15 && operations[params.operation ?? 0]) ||
+      id, title: (params.disabled ? 'Отключено · ' : '') + ((type === 15 && operations[params.operation ?? 0]) ||
         (type === 16 && logic[params.operation ?? 0]) || handlers[type] || 'Неизвестный обработчик') + ' · ' + type,
       unknown: !handlers[type], inputs: [...inputs], outputs: [...outputs],
       conditions: [], transforms: [], delays: [], feedback: [...feedback]

@@ -38,6 +38,14 @@ void check(int size) {
 }
 
 int main() {
+  int first, second;
+  delaySendAdd(10, "A", "1", &first);
+  delaySendAdd(10, "A", "2", &second);
+  delaySendCancel(&first);
+  now = 11;
+  delaySendLoopStart();
+  check(0);
+  assert(sent.size() == 1 && sent.front() == "A2");
   for (uint32_t start : {0u, UINT32_MAX - 10, UINT32_MAX - 25}) {
     sent.clear();
     now = start;

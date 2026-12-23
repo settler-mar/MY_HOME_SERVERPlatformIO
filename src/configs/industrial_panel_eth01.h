@@ -7,19 +7,19 @@
 #define ETH_PHY_MDC 23
 #define ETH_PHY_MDIO 18
 #define ETH_PHY_POWER 16
-#define ETH_PHY_ENABLE_PIN 16
-#define ETH_CLK_MODE ETH_CLOCK_GPIO17_OUT
+// GPIO16 enables the external RMII clock. Do not use it as a PHY reset.
+#define ETH_PHY_ENABLE_PIN ETH_PHY_POWER
 #define ETH_BEGIN_POWER -1
-#define ETH_BEGIN_CLK_MODE ETH_CLOCK_GPIO17_OUT
+#define ETH_CLK_MODE ETH_CLOCK_GPIO0_IN
 #define NETWORK_PRIORITY_DEFAULT NETWORK_PRIORITY_ETH_ONLY
 
-// Diagnostic one-shot: toggles GPIO16 visibly and samples GPIO0 for RMII
-// REF_CLK activity before ETH.begin(). Enable while chasing a dead PHY.
-// 2026-11-13 probe on this board: GPIO0 ones=993/1000, 8 transitions ->
-// no 50 MHz REF_CLK; LAN8720 or its 25 MHz crystal is dead, needs rework.
-// #define ETH_PHY_PROBE
-
 #define WEB_VALUES_PAGE_CAPACITY 4096
+#define SYSTEM_STATUS
+#define ENABLE_MODULE_TIMING
+#define ENABLE_ADAPTIVE_METER_POLL
+#define ENABLE_BOOT_STAGE
+#define ENABLE_BOOT_RECOVERY
+#define ENABLE_RECOVERY_OTA
 
 // Shared automatic-direction RS485 bus.
 #define RS485_SHARED_BUS

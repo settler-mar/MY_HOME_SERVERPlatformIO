@@ -1,5 +1,6 @@
 import { render_grid } from './grid.js'
 import { render_form, render_command_form } from './form.js'
+import { burnerStats } from './opentherm.js'
 import { render_table } from './table.js'
 
 const components = {
@@ -50,5 +51,9 @@ function render_group(pageName, data, values, url, level = 0) {
     out.push(render_blk(pageName, el, values, url, level + 1))
   }
 
+  if (data.url === '/opentherm' && values.burner_stats) {
+    const panel = burnerStats(values.burner_stats);
+    if (panel) out.splice(1, 0, panel);
+  }
   return out
 }

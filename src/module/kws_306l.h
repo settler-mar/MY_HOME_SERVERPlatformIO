@@ -10,6 +10,9 @@
 #ifdef RS485_SHARED_BUS
 #include "base/rs485_shared.h"
 #endif
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+#include "my_485/retry_settings.h"
+#endif
 
 #ifndef KWS306L_BAUDRATE
 #define KWS306L_BAUDRATE 9600
@@ -321,9 +324,12 @@ private:
 #endif
 
   void set_online(byte addr_index, bool online);
+  void reset_meter(byte i);
   void test_has_addr_send();
   bool is_init = false;
   bool need_save = false;
+  bool save_failed = false;
+  uint32_t save_failed_ms = 0;
 
   byte addr_list[KWS306L_MAX_CNT];
   byte addr_cnt = 0;
@@ -334,6 +340,9 @@ private:
   bool is_online[KWS306L_MAX_CNT];
   int is_online_send[KWS306L_MAX_CNT];
   byte offline_counter[KWS306L_MAX_CNT];
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+  MeterRetryList<KWS306L_MAX_CNT> offline_poll;
+#endif
   uint16_t online_calc_state[KWS306L_MAX_CNT];
 #ifdef KWS306L_SMART_SCAN
   bool smart_relay_known[KWS306L_MAX_CNT];
@@ -363,6 +372,31 @@ private:
   bool rw_init_read = false;
 };
 
+void KWS306LModel::reset_meter(byte i)
+{
+  is_online[i] = false;
+  is_online_send[i] = 0;
+  offline_counter[i] = 0;
+  online_calc_state[i] = 0xFFFF;
+#ifdef KWS306L_SMART_SCAN
+  smart_relay_known[i] = false;
+  smart_power_known[i] = false;
+  for (byte j = 0; j < 4; j++)
+  {
+    smart_energy_due[i][j] = true;
+    smart_last_energy_read_ms[i][j] = 0;
+  }
+#endif
+
+  for (int j = 0; j < KWS306L_PARAM_CNT; j++)
+  {
+    data[i][j] = 0;
+    // sentinel: force first publish even when sensor reads 0
+    data_send_data[i][j] = INT32_MIN;
+    data_send_local_data[i][j] = INT32_MIN;
+  }
+}
+
 KWS306LModel::KWS306LModel()
 {
   to_debug(2, "KWS-306L model created");
@@ -380,27 +414,9 @@ KWS306LModel::KWS306LModel()
   for (int i = 0; i < KWS306L_MAX_CNT; i++)
   {
     addr_list[i] = i;
-    is_online[i] = false;
-    offline_counter[i] = 0;
-    online_calc_state[i] = 0xFFFF;
-#ifdef KWS306L_SMART_SCAN
-    smart_relay_known[i] = false;
-    smart_power_known[i] = false;
-    for (byte j = 0; j < 4; j++)
-    {
-      smart_energy_due[i][j] = true;
-      smart_last_energy_read_ms[i][j] = 0;
-    }
-#endif
-
+    reset_meter(i);
     for (int j = 0; j < KWS306L_PARAM_CNT; j++)
-    {
       params_settings[i][j] = 1;
-      data[i][j] = 0;
-      // sentinel: force first publish even when sensor reads 0
-      data_send_data[i][j] = INT32_MIN;
-      data_send_local_data[i][j] = INT32_MIN;
-    }
   }
 
 #if defined(KWS306L_DEFAULT_ADDRS) && defined(KWS306L_DEFAULT_PARAM_MASKS)
@@ -554,6 +570,13 @@ bool KWS306LModel::configJson()
     data["name"] = "try_offline_check";
   }
 
+#if defined(ENABLE_ADAPTIVE_METER_POLL) && !defined(MY_485) && !defined(TAC11xx_SERIAL)
+  addRetryFields(JSON["data"].as<JsonArray>());
+#endif
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+  addMeterStats(JSON["data"].as<JsonArray>());
+  if (JSON.overflowed()) return false;
+#endif
   configFile = FileFS.open("/pages/" + url + ".json", "w");
   if (!configFile)
   {
@@ -605,7 +628,14 @@ bool KWS306LModel::load()
   loadIntMin(read_period, "read_period", root, T_PERIOD);
   loadIntMin(try_offline_check, "try_offline_check", root, 2);
   loadInt(chech_offline_by_param, "chech_offline_by_param", root);
+#if defined(ENABLE_ADAPTIVE_METER_POLL) && !defined(MY_485) && !defined(TAC11xx_SERIAL)
+  loadRetrySettings(root);
+#endif
   loadIntMin(chech_offline_period, "chech_offline_period", root, T_PERIOD / 2);
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+  if (root["chech_offline_period"].is<int>() && root["chech_offline_period"].as<int>() == 0)
+    chech_offline_period = 0;
+#endif
   return true;
 }
 
@@ -631,6 +661,9 @@ bool KWS306LModel::save()
   root["read_period"] = read_period;
   root["try_offline_check"] = try_offline_check;
   root["chech_offline_by_param"] = chech_offline_by_param;
+#if defined(ENABLE_ADAPTIVE_METER_POLL) && !defined(MY_485) && !defined(TAC11xx_SERIAL)
+  saveRetrySettings(root);
+#endif
   root["chech_offline_period"] = chech_offline_period;
   root["config_version"] = 5;
   trySave("KWS-306L save config", "/config/" + url + ".json", root);
@@ -688,6 +721,10 @@ bool KWS306LModel::read_int(byte addr_index, byte param_index)
 {
   if (addr_index >= addr_cnt or addr_list[addr_index] == 0)
     return false;
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+  if (param_index >= KWS306L_PARAM_CNT)
+    return false;
+#endif
   // Skip W (write-only) registers - they cannot be read
   if (KWS306L_data_params[param_index].param_type == KWS306L_TYPE_W)
     return false;
@@ -719,10 +756,18 @@ bool KWS306LModel::read_int(byte addr_index, byte param_index)
     }
   }
 
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+  kwsReadStats.record(millis() - started, pos == 0);
+#endif
   if (pos < 5 || !check_crc(response, pos))
   {
     return false;
   }
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+  if (response[0] != addr_list[addr_index] || response[1] != KWS306L_GET_INT ||
+      response[2] != 2 * KWS306L_data_params[param_index].addr[3] || pos != response[2] + 5)
+    return false;
+#endif
 
   // Parse response: [addr][func][byte_count][data...][crc_l][crc_h]
   byte byte_count = response[2];
@@ -1013,6 +1058,12 @@ void KWS306LModel::set_online(byte addr_index, bool online)
   {
     offline_counter[addr_index] = 0;
   }
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+  if (online)
+    offline_poll.retry[addr_index].reset();
+  else if (!is_online[addr_index] && addr_list[addr_index])
+    offline_poll.retry[addr_index].failed(millis());
+#endif
 
   uint16_t calc_state = ((uint16_t)(online ? 1 : 0) << 8) | offline_counter[addr_index];
   if (online_calc_state[addr_index] != calc_state)
@@ -1222,6 +1273,14 @@ bool KWS306LModel::config_http(String url_)
   {
     String value_t;
     String name_t;
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+#if !defined(MY_485) && !defined(TAC11xx_SERIAL)
+    if (!readRetrySettings()) return true;
+#endif
+    const byte previous_count = addr_cnt;
+    byte previous_addr[KWS306L_MAX_CNT];
+    memcpy(previous_addr, addr_list, sizeof(previous_addr));
+#endif
     addr_cnt = 0;
     byte param_cnt[KWS306L_PARAM_CNT];
 
@@ -1233,6 +1292,9 @@ bool KWS306LModel::config_http(String url_)
       try_offline_check = 2;
     chech_offline_by_param = server.arg("chech_offline_by_param").toInt();
     chech_offline_period = server.arg("chech_offline_period").toInt();
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+    offline_poll.reset();
+#endif
 
     for (byte j = 0; j < KWS306L_PARAM_CNT; j++)
     {
@@ -1272,11 +1334,21 @@ bool KWS306LModel::config_http(String url_)
     {
       addr_cnt = KWS306L_MAX_CNT;
     }
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+    for (byte i = 0; i < addr_cnt; i++)
+    {
+      if (i < previous_count && previous_addr[i] == addr_list[i])
+        continue;
+      reset_meter(i);
+      is_init = false;
+    }
+#endif
 #ifdef KWS306L_REQUIRE_TOTAL_ACTIVE_ENERGY
     for (byte i = 0; i < addr_cnt; i++)
       params_settings[i][KWS306L_IDX_ENERGY_TOTAL] = 1;
 #endif
 
+    save_failed = false;
     need_save = true;
   }
 
@@ -1286,9 +1358,17 @@ bool KWS306LModel::config_http(String url_)
   out += "\"tpl\":\"table\",";
   out += "\"out_addr\":\"" + out_addr + "\",";
   out += "\"addr_send\":\"" + addr_send + "\",";
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+  out += "\"bus_requests\":" + String(kwsReadStats.requests) + ",";
+  out += "\"bus_timeouts\":" + String(kwsReadStats.timeouts) + ",";
+  out += "\"bus_wait_ms\":" + String(kwsReadStats.wait_ms) + ",";
+#endif
   out += "\"read_period\":" + String(read_period) + ",";
   out += "\"try_offline_check\":" + String(try_offline_check) + ",";
   out += "\"chech_offline_by_param\":" + String(chech_offline_by_param) + ",";
+#if defined(ENABLE_ADAPTIVE_METER_POLL) && !defined(MY_485) && !defined(TAC11xx_SERIAL)
+  appendRetrySettings(out);
+#endif
   out += "\"chech_offline_period\":" + String(chech_offline_period) + ",";
   out += "\"kws_addr\":[";
   for (byte i = 0; i < addr_cnt; i++)
@@ -1326,15 +1406,19 @@ bool KWS306LModel::config_http(String url_)
 
 void KWS306LModel::loop()
 {
-  if (need_save)
-  {
-    Serial.println("KWS-306L save");
-    save();
-  }
+  if (!need_save || (save_failed && millis() - save_failed_ms < 60000UL))
+    return;
+  save_failed = !save();
+  if (save_failed)
+    save_failed_ms = millis();
 }
 
 void KWS306LModel::loopFast()
 {
+#if defined(ENABLE_ADAPTIVE_METER_POLL) && defined(RS485_SHARED_BUS)
+  if (rs485SharedBus.isBusy())
+    return;
+#endif
   chech_offline_cnt--;
   read_cnt--;
   rw_read_cnt--;
@@ -1456,11 +1540,21 @@ void KWS306LModel::loopFast()
     read_cycle_count++;
     is_init = true;
   }
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+  const bool can_check = chech_offline_period && chech_offline_by_param < KWS306L_PARAM_CNT &&
+                         KWS306L_data_params[chech_offline_by_param].param_type != KWS306L_TYPE_W;
+  if (chech_offline_cnt == 0 && can_check)
+#else
   if (chech_offline_cnt == 0 && chech_offline_period != 0 && chech_offline_by_param != 255)
+#endif
   {
     chech_offline_cnt = chech_offline_period;
     for (byte i = 0; i < addr_cnt; i++)
     {
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+      if (!is_online[i] || !addr_list[i])
+        continue;
+#endif
       set_online(i, read_int(i, chech_offline_by_param));
     }
     if (read_cnt < chech_offline_period)
@@ -1468,6 +1562,18 @@ void KWS306LModel::loopFast()
       read_cnt = chech_offline_period;
     }
   }
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+  // Обычное чтение сбрасывает chech_offline_cnt. Возврат прибора проверяем отдельно.
+  if (is_init && can_check)
+  {
+    const uint32_t period_ms = (uint32_t)chech_offline_period * (1000 / T_PERIOD);
+    byte i = offline_poll.nextDue(millis(), period_ms, addr_cnt, is_online, [this](byte index) {
+      return addr_list[index] != 0;
+    });
+    if (i < addr_cnt)
+      set_online(i, read_int(i, chech_offline_by_param));
+  }
+#endif
   if (has_addr_send && has_new_offline)
   {
     for (byte i = 0; i < addr_cnt; i++)

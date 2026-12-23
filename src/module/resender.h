@@ -18,6 +18,18 @@
 #include <base/delaySend.h>
 #include <module/reSender/base.h>
 
+// MQTT can re-enter a rule via a local publication on the other task.
+#if defined(ESP32) && defined(TWO_CORE)
+static StaticSemaphore_t ruleMutexStorage;
+static SemaphoreHandle_t ruleMutex = xSemaphoreCreateRecursiveMutexStatic(&ruleMutexStorage);
+struct RuleLock {
+  RuleLock() { xSemaphoreTakeRecursive(ruleMutex, portMAX_DELAY); }
+  ~RuleLock() { xSemaphoreGiveRecursive(ruleMutex); }
+};
+#else
+struct RuleLock {};
+#endif
+
 class ReSender : public BaseModule {
 public:
   ReSender(int, String);
@@ -26,6 +38,19 @@ public:
   void dataIn(String addr, String val_s);
   void loop();
   void val(JsonDocument& root);
+  bool socketValuesPage(JsonDocument& root, size_t page) override {
+    RuleLock lock;
+    ReSenderMod* rule = model;
+    while (rule && page) {
+      rule = rule->next();
+      --page;
+    }
+    if (!rule)
+      return false;
+    if (rule->enabled())
+      rule->appendVal(root);
+    return true;
+  }
   void haDiscovery(bool remove);
 
 private:
@@ -55,6 +80,9 @@ ReSender::ReSender(int i, String name_) {
 }
 
 bool ReSender::init(JsonArray& root, const String* configs) {
+  if (configs)
+    for (ReSenderMod* rule = model; rule; rule = rule->next())
+      if (rule->paused() || rule->locked()) return false;
   std::unique_ptr<ReSenderMod> prepared;
   ReSenderMod* last = nullptr;
   byte i = 0;
@@ -99,6 +127,7 @@ bool ReSender::init(JsonArray& root, const String* configs) {
 }
 
 void ReSender::loop() {
+  RuleLock lock;
   ReSenderLoop(model);
 }
 
@@ -309,6 +338,7 @@ bool ReSender::config_http(String url_) {
     return false;
   
 
+  RuleLock lock;
   if (url_ == "/" + url)
     return config_http_root();
 
@@ -345,7 +375,30 @@ bool ReSender::config_http(String url_) {
   if (!res || id != j || res->getType() != type)
     return false;
 
+  if (server.hasArg("pause_s") || server.hasArg("pause_status")) {
+    if (server.hasArg("pause_s")) {
+      String text = server.arg("pause_s");
+      long seconds = text.toInt();
+      if (server.args() != 2 || server.method() != HTTP_POST || text != String(seconds) || seconds < -1 || seconds > 86400) {
+        server.send(400, "application/json", "{\"err\":\"Invalid pause.\"}");
+        return true;
+      }
+      if (res->busy() || res->disabled() || !res->enabled()) {
+        server.send(409, "application/json", "{\"err\":\"Rule unavailable.\"}");
+        return true;
+      }
+      if (seconds || res->paused()) res->pause((uint32_t)seconds);
+    }
+    server.send(200, "application/json", String("{\"pause_s\":") +
+        (res->remaining() == UINT32_MAX ? String("-1") : String((int)res->remaining())) +
+        ",\"disabled\":" + String((int)res->disabled()) + "}");
+    return true;
+  }
   if (server.hasArg("type")) {
+    if (res->locked() || res->paused()) {
+      server.send(409, "application/json", "{\"err\":\"Rule busy.\"}");
+      return true;
+    }
     to_debug(3, "resender","new config");
     const String path = "/config/" + url + ".json";
     if (path.length() != url.length() + sizeof("/config/.json") - 1) {
@@ -399,7 +452,10 @@ bool ReSender::config_http(String url_) {
         continue;
       name_t.replace("[]", "");
 
-      if ((type == 15 || type == 16) && (name_t == "interval_ms" || name_t == "operation" || res->isFloatParam(name_t))) {
+      if (name_t == "disabled" || name_t == "fresh_ms" || name_t == "min_on_ms" ||
+          name_t == "min_off_ms" || name_t == "max_on_ms" || name_t == "starts_hour" ||
+          name_t == "wait_ms" || name_t == "timeout_ms" ||
+          ((type == 15 || type == 16) && (name_t == "interval_ms" || name_t == "operation" || res->isFloatParam(name_t)))) {
         char *end;
         double number = strtod(value_t.c_str(), &end);
         if (end == value_t.c_str() || *end || !isfinite(number) ||
@@ -437,6 +493,15 @@ bool ReSender::config_http(String url_) {
       server.send(400, "application/json", "{\"err\":\"Invalid rule parameters.\"}");
       return true;
     }
+    std::unique_ptr<RSControl> prepared;
+    if (!RSControl::prepare(params, prepared)) {
+      server.send(503, "application/json", "{\"err\":\"Low memory.\"}");
+      return true;
+    }
+    if (prepared && prepared->timeout && prepared->feedback == res->getAddr()) {
+      server.send(400, "application/json", "{\"err\":\"Feedback matches input.\"}");
+      return true;
+    }
     bool written;
     if (stored) {
       row["param"] = out.c_str();
@@ -451,7 +516,7 @@ bool ReSender::config_http(String url_) {
       server.send(500, "application/json", "{\"err\":\"Data updated error.\"}");
       return true;
     }
-    res->applyParams(out, params);
+    res->applyParams(out, params, std::move(prepared));
   }
 
   DynamicJsonDocument root(2048);
@@ -518,6 +583,13 @@ bool ReSender::canReplaceGroup(bool& wrapped) {
           // The ordinary form omits these defaults on readback.
           if ((!strcmp(key, "if_v1") || !strcmp(key, "if_v2") || !strcmp(key, "if_mode")) &&
               value.is<JsonArrayConst>() && !value.size())
+            continue;
+          if ((!strcmp(key, "expected") || !strcmp(key, "feedback") || !strcmp(key, "next_addr") ||
+               !strcmp(key, "next_value") || !strcmp(key, "error_addr")) && value == "")
+            continue;
+          if ((!strcmp(key, "disabled") || !strcmp(key, "fresh_ms") || !strcmp(key, "min_on_ms") ||
+               !strcmp(key, "min_off_ms") || !strcmp(key, "max_on_ms") || !strcmp(key, "starts_hour") ||
+               !strcmp(key, "wait_ms") || !strcmp(key, "timeout_ms")) && value == 0)
             continue;
           if ((!strcmp(key, "check") || !strcmp(key, "val") || !strcmp(key, "unit")) && value == "")
             continue;
@@ -862,10 +934,12 @@ void ReSender::configJson() {
 };
 
 void ReSender::dataIn(String addr, String val_s) {
+  RuleLock lock;
   ReSenderDataIn(model, addr, val_s);
 }
 
 void ReSender::val(JsonDocument& root) {
+  RuleLock lock;
   ReSenderVal(model, root);
 }
 
