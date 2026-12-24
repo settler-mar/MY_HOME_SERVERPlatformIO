@@ -1,4 +1,4 @@
-#define VERSION "3.9.7-10"
+#define VERSION "3.10.1-16"
 #define FR_NAME "MHOME"
 
 //период кратности для опроса датчиков (раз в секунду)

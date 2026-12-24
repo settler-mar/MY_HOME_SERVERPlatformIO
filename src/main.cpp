@@ -1117,6 +1117,11 @@ void setup()
   __atomic_store_n(&loopTasksReady, true, __ATOMIC_RELEASE);
 #endif
 
+#if defined(SYSTEM_STATUS) && defined(ESP32)
+  if (!storageInfoInit())
+    to_debug(1, "storageInfo task create failed");
+#endif
+
   bootStageMark(BOOT_NETWORK);
 #ifdef ETHERNET_ONLY
   networkManager_init();
