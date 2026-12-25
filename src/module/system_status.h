@@ -219,33 +219,43 @@ private:
       server.send(400, "application/json", "{}");
       return;
     }
-    const size_t capacity = JSON_OBJECT_SIZE(3) + JSON_ARRAY_SIZE(12) + 12 * (JSON_OBJECT_SIZE(5) + 64);
-    DynamicJsonDocument reply(running || !moduleTimings ? 192 : capacity);
+    static const uint8_t kMaxRows = 40;
+    const size_t capacity = JSON_OBJECT_SIZE(6) + JSON_ARRAY_SIZE(kMaxRows) + kMaxRows * (JSON_OBJECT_SIZE(5) + 64);
+    DynamicJsonDocument reply(running || !moduleTimings ? 256 : capacity);
     reply["state"] = running ? "running" : moduleTimings ? "done" : "idle";
     reply["remaining_ms"] = running ? 30000 - (now - timingStarted) : 0;
+    if (!running && moduleTimings)
+      reply["window_ms"] = timingFinished - timingStarted;
     JsonArray rows = reply.createNestedArray("rows");
     if (!running && moduleTimings) {
       static const char *names[] = {"loop", "loopFast", "loopSecond", "sensor", "render"};
-      uint8_t top[12], used = 0;
+      // timingCount ограничен 32, хуков 5 — итого до 160 слотов, 1 байт каждый.
+      uint8_t order[32 * HookCount];
+      uint8_t used = 0;
+      uint32_t totalUs = 0;
       for (uint8_t i = 0; i < timingCount * HookCount; ++i) {
         const auto &sample = moduleTimings[i / HookCount].samples[i % HookCount];
         if (!sample.count) continue;
+        totalUs += sample.total;
         uint8_t pos = used;
         while (pos) {
-          uint8_t prev = top[pos - 1];
+          uint8_t prev = order[pos - 1];
           if (moduleTimings[prev / HookCount].samples[prev % HookCount].peak >= sample.peak) break;
-          if (pos < 12) top[pos] = prev;
+          order[pos] = prev;
           --pos;
         }
-        if (pos < 12) top[pos] = i;
-        if (used < 12) ++used;
+        order[pos] = i;
+        ++used;
       }
-      for (uint8_t i = 0; i < used; ++i) {
-        const auto &item = moduleTimings[top[i] / HookCount];
-        uint8_t hook = top[i] % HookCount;
+      reply["total_us"] = totalUs;
+      reply["total_count"] = used;
+      const uint8_t cap = used > kMaxRows ? kMaxRows : used;
+      for (uint8_t i = 0; i < cap; ++i) {
+        const auto &item = moduleTimings[order[i] / HookCount];
+        uint8_t hook = order[i] % HookCount;
         const auto &sample = item.samples[hook];
         JsonObject row = rows.createNestedObject();
-        row["module"] = item.model->get_url() + " #" + String(top[i] / HookCount + 1);
+        row["module"] = item.model->get_url() + " #" + String(order[i] / HookCount + 1);
         row["hook"] = names[hook];
         row["count"] = sample.count;
         row["avg_us"] = sample.total / sample.count;

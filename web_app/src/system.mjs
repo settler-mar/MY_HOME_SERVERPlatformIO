@@ -99,9 +99,65 @@ export function sample(status, time) {
   return { time, cpu0: cpu(0), cpu1: cpu(1), ram: bytes === null ? null : bytes / 1024 };
 }
 
+// Трёхуровневое хранилище: res0 — исходные 5-с точки за 5 мин, res1 — 30-с бакеты за 30 мин,
+// res2 — 60-с бакеты за 60 мин. Бакет хранит min/max/avg по каждому ряду.
+const HISTORY_SERIES = ['cpu0', 'cpu1', 'ram'];
+const HISTORY_LAYERS = [
+  { key: 'res0', bucketMs: 0, keepMs: 300000, maxPoints: 90 },
+  { key: 'res1', bucketMs: 30000, keepMs: 1800000, maxPoints: 90 },
+  { key: 'res2', bucketMs: 60000, keepMs: 3600000, maxPoints: 90 }
+];
+
+export function createHistory() {
+  const history = {};
+  for (const { key } of HISTORY_LAYERS) history[key] = [];
+  return history;
+}
+
 export function appendSample(history, point) {
-  history.push(point);
-  while (history.length > 61 || history[0].time < point.time - 300000) history.shift();
+  if (!history.res0) {
+    const seed = createHistory();
+    for (const k of Object.keys(seed)) if (!history[k]) history[k] = seed[k];
+  }
+  history.res0.push(point);
+  trimLayer(history.res0, HISTORY_LAYERS[0], point.time);
+  for (let i = 1; i < HISTORY_LAYERS.length; i++) upsertAggregate(history, HISTORY_LAYERS[i], point.time);
+}
+
+function trimLayer(arr, { keepMs, maxPoints }, now) {
+  // Чистим и «будущие» точки, если системные часы прыгнули назад.
+  for (let i = arr.length - 1; i >= 0; i--) if (arr[i].time > now) arr.splice(i, 1);
+  while (arr.length && (arr.length > maxPoints || arr[0].time < now - keepMs)) arr.shift();
+}
+
+function upsertAggregate(history, layer, now) {
+  const { key, bucketMs } = layer;
+  const epoch = Math.floor(now / bucketMs);
+  const start = epoch * bucketMs;
+  const end = start + bucketMs;
+  const samples = history.res0.filter(s => s.time >= start && s.time < end);
+  if (!samples.length) return;
+  const agg = { time: start + bucketMs / 2, epoch };
+  for (const name of HISTORY_SERIES) {
+    const vals = samples.map(s => s[name]).filter(v => Number.isFinite(v));
+    agg[name] = vals.length ? {
+      min: vals.reduce((a, b) => Math.min(a, b), Infinity),
+      max: vals.reduce((a, b) => Math.max(a, b), -Infinity),
+      avg: vals.reduce((a, b) => a + b, 0) / vals.length
+    } : null;
+  }
+  const dst = history[key];
+  const last = dst[dst.length - 1];
+  if (last && last.epoch === epoch) dst[dst.length - 1] = agg;
+  else if (last && epoch < last.epoch) return;      // «ретро»-сэмпл — игнор
+  else dst.push(agg);
+  trimLayer(dst, layer, now);
+}
+
+export function pickHistoryLayer(history, windowSeconds) {
+  if (windowSeconds <= 300) return { samples: history.res0 || [], bucketMs: 0 };
+  if (windowSeconds <= 1800) return { samples: history.res1 || [], bucketMs: 30000 };
+  return { samples: history.res2 || [], bucketMs: 60000 };
 }
 
 // Не принимай сообщение об ошибке с HTTP 200 за результат измерения.

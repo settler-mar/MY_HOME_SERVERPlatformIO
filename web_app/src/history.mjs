@@ -1,4 +1,17 @@
 // Samples are ordered by time in milliseconds. The caller owns the history.
+// Sample point[key] может быть числом (raw) или объектом {min,max,avg} (бакет).
+function sampleValue(s, key) {
+  const raw = s[key];
+  if (raw == null) return null;
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+  return Number.isFinite(raw.avg) ? raw.avg : null;
+}
+function sampleBand(s, key) {
+  const raw = s[key];
+  if (raw && typeof raw === 'object' && Number.isFinite(raw.min) && Number.isFinite(raw.max)) return raw;
+  return null;
+}
+
 export function drawHistory(canvas, samples, now, series, max, unit, options = {}) {
   const width = canvas.clientWidth, height = canvas.clientHeight;
   const ctx = canvas.getContext('2d');
@@ -11,7 +24,9 @@ export function drawHistory(canvas, samples, now, series, max, unit, options = {
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, width, height);
 
-  const windowMs = (options.seconds || 300) * 1000;
+  const windowSeconds = options.windowSeconds || options.seconds || 300;
+  const timeAxis = options.seconds ? 'seconds' : 'window';
+  const windowMs = windowSeconds * 1000;
   const start = now - windowMs;
   const inWindow = s => s.time >= start && s.time <= now;
   const visible = samples.filter(inWindow);
@@ -35,9 +50,13 @@ export function drawHistory(canvas, samples, now, series, max, unit, options = {
     }
   } else if (!(max > 0)) {
     max = 1;
-    for (const { key } of series)
-      for (const s of visible)
-        if (Number.isFinite(s[key])) max = Math.max(max, s[key]);
+    for (const { key } of series) {
+      for (const s of visible) {
+        const band = sampleBand(s, key);
+        const peak = band ? band.max : sampleValue(s, key);
+        if (Number.isFinite(peak)) max = Math.max(max, peak);
+      }
+    }
     const step = 10 ** Math.floor(Math.log10(max));
     max = Math.ceil(max / step) * step;
   }
@@ -60,17 +79,55 @@ export function drawHistory(canvas, samples, now, series, max, unit, options = {
     const value = min + (max - min) * (i / ticks);
     ctx.fillText(Number(value.toPrecision(7)) + (i === ticks ? ' ' + unit : ''), left - 7, y, left - 8);
   }
-  const intervals = options.seconds ? 6 : 5;
+  const intervals = timeAxis === 'seconds' ? 6 : windowSeconds >= 3600 ? 6 : windowSeconds >= 1800 ? 6 : windowSeconds >= 900 ? 5 : 5;
   for (let i = 0; i <= intervals; i++) {
     const x = left + (right - left) * i / intervals;
     ctx.moveTo(x, top);
     ctx.lineTo(x, bottom);
-    if (i > 0 && i < intervals && width < (options.seconds ? 450 : 390)) continue;
+    if (i > 0 && i < intervals && width < (timeAxis === 'seconds' ? 450 : 390)) continue;
     ctx.textAlign = i === intervals ? 'right' : 'center';
-    const offset = options.seconds ? (intervals - i) * options.seconds / intervals + ' с' : (5 - i) + ' мин';
-    ctx.fillText(i === intervals ? (options.paused ? 'пауза' : 'сейчас') : '−' + offset, x, height - 9);
+    const offsetSec = (intervals - i) * windowSeconds / intervals;
+    const label = timeAxis === 'seconds' ? offsetSec + ' с' :
+      windowSeconds >= 3600 ? (offsetSec / 60).toFixed(0) + ' м' :
+      (offsetSec / 60).toFixed(0) + ' мин';
+    ctx.fillText(i === intervals ? (options.paused ? 'пауза' : 'сейчас') : '−' + label, x, height - 9);
   }
   ctx.stroke();
+
+  const hasBand = !options.seconds && !options.discrete && series.some(({ key = 'value' }) =>
+    visible.some(s => sampleBand(s, key)));
+
+  if (hasBand) {
+    series.forEach(({ key = 'value', color }) => {
+      const points = visible
+        .map(s => ({ s, band: sampleBand(s, key) }))
+        .filter(({ band }) => {
+          if (!band) return false;
+          const hi = Math.max(min, Math.min(max, band.max));
+          const lo = Math.max(min, Math.min(max, band.min));
+          return hi > lo;
+        });
+      if (points.length < 2) return;
+      ctx.beginPath();
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.15;
+      for (let i = 0; i < points.length; i++) {
+        const { s, band } = points[i];
+        const x = left + (right - left) * (s.time - start) / windowMs;
+        const y = bottom - (bottom - top) * (Math.max(min, Math.min(max, band.max)) - min) / (max - min);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      for (let i = points.length - 1; i >= 0; i--) {
+        const { s, band } = points[i];
+        const x = left + (right - left) * (s.time - start) / windowMs;
+        const y = bottom - (bottom - top) * (Math.max(min, Math.min(max, band.min)) - min) / (max - min);
+        ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    });
+  }
 
   series.forEach(({ key = 'value', color, dashed, dash, label, samples: points }, index) => {
     ctx.strokeStyle = ctx.fillStyle = color;
@@ -81,14 +138,16 @@ export function drawHistory(canvas, samples, now, series, max, unit, options = {
     const size = index === 0 ? 5 : 4;
     for (const s of points || visible) {
       if (!inWindow(s)) continue;
-      const value = s[key];
+      const value = options.seconds ? s[key] : sampleValue(s, key);
       if (!Number.isFinite(value) || value < min || value > max) {
         previous = undefined;
         continue;
       }
       const x = left + (right - left) * (s.time - start) / windowMs;
       const y = bottom - (bottom - top) * (value - min) / (max - min);
-      if (!previous || (points ? s.epoch !== previous.epoch : s.time - previous.time > 7500)) {
+      const gap = points ? s.epoch !== previous?.epoch :
+        previous && !sampleBand(s, key) && !sampleBand(previous, key) && s.time - previous.time > 7500;
+      if (!previous || gap) {
         ctx.moveTo(x, y);
         ctx.fillRect(x - size / 2, y - size / 2, size, size);
       } else {
