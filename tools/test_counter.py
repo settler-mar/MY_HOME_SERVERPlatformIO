@@ -4,6 +4,7 @@ import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[1]
+include=root/'.pio/libdeps/industrial_panel_eth01/ArduinoJson/src'
 module = (root/'src/module/counter.h').read_text()
 def section(start, end):
     i = module.index(start)
@@ -38,9 +39,10 @@ struct File {
   size_t size(){return s->size();}
   size_t readBytes(char *p,size_t n){return fault == READ ? 0 : s->copy(p,n);}
   String readStringUntil(char c){return s->substr(0,s->find(c));}
+  size_t write(uint8_t b){return write(&b,1);}
   size_t write(const uint8_t *p,size_t n){
     if (fault==SHORT) --n;
-    s->assign((const char*)p,n);
+    s->append((const char*)p,n);
     if (fault==CORRUPT) s->at(0)='9';
     return n;
   }
@@ -68,17 +70,24 @@ struct {
 uint32_t now_ms;
 uint32_t millis(){return now_ms;}
 struct BaseModule { String name="test",url="counter-4"; };
-struct JsonDocument{};
-enum {StorageCounter};
+#include <ArduinoJson.h>
+void convertFromJson(JsonVariantConst value, String &out) {
+  out = value.as<std::string>();
+}
+#include "signal_address.h"
+enum {StorageCounter, StoragePages};
 struct StorageWrite { StorageWrite(int){} void bytes(size_t,size_t){} void success(){} void renameAttempt(){} };
 #define FALLING 2
 #define to_debug(...) ((void)0)
 std::string sentTotal, localTotal;
 unsigned sentCount, localCount;
+std::map<String,unsigned> published;
 void pub_value(String address, String text){
+  ++published[address];
   if(address=="mwater/total"){sentTotal=text;++sentCount;}
 }
 void ModelSetLocalStart(String address, String text){
+  ++published["l"+address];
   if(address=="counter-4.reacalc"){localTotal=text;++localCount;}
 }
 '''
@@ -119,6 +128,24 @@ int main(){
   assert(output.sensor() && sentCount==2 && localCount==2 && textConversions==3);
   assert(sentTotal=="12.51" && localTotal==sentTotal);
   std::cout<<"Counter output: one conversion, two decimals, failed conversion suppressed"<<std::endl;
+  CounterModule own(4);
+  own.value_loaded=true;
+  own.addr_counter="lcounter-4.counter";
+  own.addr_reacalc="lcounter-4.reacalc";
+  own.addr_rate="lcounter-4.rate";
+  own.addr_rate_raw="lcounter-4.rate_raw";
+  published.clear();
+  own.loop();
+  own.loop();
+  assert(published.size()==2 && published["lcounter-4.counter"]==1 && published["lcounter-4.reacalc"]==1);
+  published.clear();
+  assert(own.sensor() && published.size()==4);
+  for (auto entry:published) assert(entry.second==1);
+  published.clear();
+  own.url="counter-5";
+  now_ms+=3000;
+  assert(own.sensor() && published.size()==8);
+  for (auto entry:published) assert(entry.second==1);
   CounterModule c(4);
   String path="/values/counter-4.txt";
   FileFS.files[path]="2.00\n";
@@ -382,7 +409,7 @@ with tempfile.TemporaryDirectory() as tmp:
     cpp=Path(tmp)/'counter.cpp'
     cpp.write_text(code+test)
     exe=Path(tmp)/'test'
-    subprocess.run(['g++','-std=c++11','-Wall','-Wextra',str(cpp),'-o',str(exe)], check=True)
+    subprocess.run(['g++','-std=c++11','-Wall','-Wextra','-I',str(include),'-I',str(root/'src/base'),str(cpp),'-o',str(exe)], check=True)
     subprocess.run([str(exe)],cwd=tmp,check=True)
     cpp.write_text(host + """
 #define COUNTER_PINS {0,1,2,3,4,5,6,7,8,9,10}
@@ -418,12 +445,18 @@ int main(){
   std::cout<<"ESP8266 RTC bounds passed"<<std::endl;
 }
 """)
-    subprocess.run(['g++','-std=c++11','-Wall','-Wextra',str(cpp),'-o',str(exe)], check=True)
+    subprocess.run(['g++','-std=c++11','-Wall','-Wextra','-I',str(include),'-I',str(root/'src/base'),str(cpp),'-o',str(exe)], check=True)
     subprocess.run([str(exe)],cwd=tmp,check=True)
     # Check the real HTTP handler and round-trip its settings with ArduinoJson.
     http = r'''
 #define MIN_INTERVAL 1
+#define HTTP_POST 1
 struct {
+  int method() {return verb;}
+  int verb=HTTP_POST;
+  int args(){return fields.size();}
+  String argName(int i){return std::next(fields.begin(),i)->first;}
+  String arg(int i){return fields.at(argName(i));}
   std::map<std::string,String> fields;
   int status;
   String response;
@@ -435,7 +468,7 @@ long StringToInt(String s){return atol(s.c_str());}
 float StringToFloat(String s){return atof(s.c_str());}
 std::string config;
 #define trySave(name,path,root) config.clear();serializeJson(root,config)
-#define tryLoad(name,path,root,size) DynamicJsonDocument root(size); if(deserializeJson(root,config))return false
+#define tryLoad(name,path,root,size) DynamicJsonDocument root(String(path)=="/pages_base/blank.json" ? size * sizeof(void*) / 4 : size); if(deserializeJson(root,String(path)=="/pages_base/blank.json" ? "{\"type\":\"form\",\"data\":[]}" : config))return false; File configFile{nullptr}
 #define loadInt(x,key,r) if(r.containsKey(key))x=r[key].as<int>()
 #define loadFloat(x,key,r) if(r.containsKey(key))x=r[key].as<float>()
 #define loadStr(x,key,r) if(r.containsKey(key))x=r[key].as<std::string>()
@@ -443,6 +476,56 @@ std::string config;
     form = r'''
 int main(){
   CounterModule c(4);
+  assert(c.configJson());
+  assert(FileFS.files["/pages/counter-4.json"]==
+    "{\"type\":\"form\",\"data\":["
+    R"gold({"type":"hidden","title":"","name":"url"},)gold"
+    R"gold({"type":"text","title":"Pulses since boot","name":"count"},)gold"
+    R"gold({"type":"text","title":"Saved total","name":"reacalc"},)gold"
+    R"gold({"type":"input","title":"Set saved total","name":"reculc_set"},)gold"
+    R"gold({"type":"input","title":"Sample interval, s","name":"interval"},)gold"
+    R"gold({"type":"input","title":"Total divider","name":"division"},)gold"
+    R"gold({"type":"input","title":"CPM per output unit","name":"rate_division"},)gold"
+    R"gold({"type":"input","title":"Average samples (window = samples × interval)","name":"average_samples"},)gold"
+    R"gold({"type":"text","title":"Current raw rate, CPM","name":"rate_raw"},)gold"
+    R"gold({"type":"text","title":"Current averaged rate, CPM","name":"rate_average"},)gold"
+    R"gold({"type":"text","title":"Rejected short pulses","name":"rejected_pulses"},)gold"
+    R"gold({"type":"input","title":"Minimum pulses per sample","name":"min_delta"},)gold"
+    R"gold({"type":"input","title":"Maximum pulses per sample","name":"max_delta"},)gold"
+    R"gold({"type":"text","title":"Pulse count address","readonly":true,"name":"addr_counter"},)gold"
+    R"gold({"type":"text","title":"Saved total address","readonly":true,"name":"addr_reacalc"},)gold"
+    R"gold({"type":"input","title":"Save after pulse change","name":"min_delta_to_save"},)gold"
+    R"gold({"type":"input","title":"Save idle timeout, s","name":"min_time_to_save"},)gold"
+    R"gold({"type":"input","title":"Minimum save interval, s","name":"save_min_s"},)gold"
+    R"gold({"type":"input","title":"Maximum unsaved time, s (0 = legacy)","name":"save_max_s"},)gold"
+    R"gold({"type":"input","title":"Maximum unsaved pulses (0 = legacy)","name":"save_max_pulses"})gold"
+    R"gold(],"title":"test","url":"/counter-4"})gold");
+  // Fixed historical JSON order for settings and the four signal rows.
+  CounterModule golden(4);
+  golden.addr_counter="mwater/pulses";
+  golden.addr_reacalc="mwater/total";
+  golden.addr_rate="mwater/rate";
+  golden.addr_rate_raw="mwater/raw";
+  golden._count=42;
+  golden.value_loaded=true;
+  golden.reacalc=3.5;
+  golden.rate=1.25;
+  golden.rate_raw=2.5;
+  golden.rate_average=1.5;
+  golden._rejected_pulses=2;
+  golden.rate_unit="L/min";
+  assert(golden.save());
+  assert(config==R"({"interval":3,"division":1,"rate_division":1,"average_samples":1,"min_delta":0,"max_delta":1000,"min_delta_to_save":1000,"min_time_to_save":10,"save_min_s":0,"save_max_s":0,"save_max_pulses":0,"addr_counter":"mwater/pulses","addr_reacalc":"mwater/total","addr_rate":"mwater/rate","addr_rate_raw":"mwater/raw"})");
+  server.verb=0;
+  assert(golden.config_http("/counter-4") && server.status==200);
+  assert(server.response==R"({"title":"test","url":"/counter-4","interval":3,"division":1,"rate_division":1,"average_samples":1,"min_delta":0,"max_delta":1000,"min_delta_to_save":1000,"min_time_to_save":10,"save_min_s":0,"save_max_s":0,"save_max_pulses":0,"addr_counter":"mwater/pulses","addr_reacalc":"mwater/total","count":42,"reacalc":3.5,"rate_raw":2.5,"rate_average":1.5,"rate":1.25,"rejected_pulses":2})");
+  DynamicJsonDocument catalog(2048);
+  golden.val(catalog);
+  std::string catalogText;
+  serializeJson(catalog,catalogText);
+  assert(catalogText==R"([{"title":"test","href":"/#counter-4","data":[{"code":"counter-4.counter","title":"test pulses since boot","type":"in.analog","val":42,"mqtt":"mwater/pulses"},{"code":"counter-4.reacalc","title":"test saved total","type":"in.analog","val":3.5,"mqtt":"mwater/total"},{"code":"counter-4.rate","title":"test average","type":"in.analog","val":1.25,"unit":"L/min","mqtt":"mwater/rate"},{"code":"counter-4.rate_raw","title":"test raw CPM","type":"in.analog","val":2.5,"unit":"CPM","mqtt":"mwater/raw"}]}])");
+  server.verb=HTTP_POST;
+
   c.init();
   auto request=[&](int status){
     assert(c.config_http("/counter-4") && server.status==status);
@@ -450,6 +533,14 @@ int main(){
   server.fields={{"interval","3"},{"division","1"},{"save_min_s","60"},
                  {"save_max_s","600"},{"save_max_pulses","120"},{"max_delta","1000"}};
   request(200);
+  for(auto bad: {"257","0","31","-1","x","1x"}){
+    server.fields["average_samples"]=bad;
+    request(400);
+  }
+  server.fields["average_samples"]="30";
+  request(200);
+  assert(c.average_samples==30);
+  server.fields.erase("average_samples");
   CounterModule reload(4);
   assert(reload.load() && reload.use_limits && reload.save_min_s==60 &&
          reload.save_max_s==600 && reload.save_max_pulses==120);
@@ -509,6 +600,17 @@ int main(){
   server.fields={{"interval","3"},{"division","2"},{"max_delta","1000"},
                  {"min_delta_to_save","10"},{"addr_reacalc","lwater.total"},
                  {"addr_counter","mwater/pulses"},{"reculc_set","16777216.125"}};
+  c.addr_reacalc="lwater.total";
+  c.addr_counter="mwater/pulses";
+  server.fields["addr_counter"]="lwrong";
+  request(400);
+  assert(c.addr_counter=="mwater/pulses" && c.reacalc!=16777216.125);
+  server.fields.erase("addr_counter");
+  server.fields.erase("addr_reacalc");
+  server.verb=0;
+  request(200);
+  assert(c.reacalc!=16777216.125);
+  server.verb=HTTP_POST;
   request(200);
   assert(c.reacalc==16777216.125 && c.primary==c.reacalc);
   assert(server.response.find("\"reacalc\":16777216.125")!=String::npos);
@@ -526,12 +628,23 @@ int main(){
   assert(values.find("\"val\":16777216.625")!=String::npos);
   assert(values.find("lwater.total")!=String::npos && values.find("mwater/pulses")!=String::npos);
   assert(values.find("counter-4.reacalc")!=String::npos);
+  c.addr_counter="lcounter-4.counter";
+  c.addr_reacalc="lcounter-4.reacalc";
+  c.addr_rate="lcounter-4.rate";
+  c.addr_rate_raw="lcounter-4.rate_raw";
+  assert(c.save() && reload.load());
+  response.clear();
+  reload.val(response);
+  JsonArray items=response[0]["data"].as<JsonArray>();
+  assert(items.size()==4);
+  for (JsonObject item:items)
+    assert(item["mqtt"].as<String>()=="l"+item["code"].as<String>());
   std::cout<<"Counter form passed"<<std::endl;
 }
 '''
-    cpp.write_text(code.replace('struct JsonDocument{};', '#include <ArduinoJson.h>') +
-                   http + section('bool CounterModule::save()', 'static String counter_total_text') +
+    cpp.write_text(code +
+                   http + section('bool CounterModule::configJson()', 'static bool counter_parse_total') +
+                   section('__attribute__((noinline)) void CounterModule::writeSettings', 'static String counter_total_text') +
                    section('static int counter_limit', 'void CounterModule::haDiscovery(') + form)
-    include=root/'.pio/libdeps/industrial_panel_eth01/ArduinoJson/src'
-    subprocess.run(['g++','-std=c++11','-Wall','-Wextra','-I',str(include),str(cpp),'-o',str(exe)],check=True)
+    subprocess.run(['g++','-std=c++11','-Wall','-Wextra','-I',str(include),'-I',str(root/'src/base'),str(cpp),'-o',str(exe)],check=True)
     subprocess.run([str(exe)],cwd=tmp,check=True)

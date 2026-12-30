@@ -16,6 +16,10 @@ HOST = r'''
 #include <string>
 #include <vector>
 using String = std::string;
+using byte = uint8_t;
+#include <ArduinoJson.h>
+#include "signal_address.h"
+#include "address_storage.h"
 using Image = std::vector<uint8_t>;
 static Image disk(32 * 4096, 0xff);
 static std::vector<Image> cuts;
@@ -78,7 +82,7 @@ struct {
 } FileFS;
 struct ReSender {
   String url = "rewriter-0";
-  bool saveRules(const String&);
+  bool saveRules(const String&, bool* = nullptr);
 };
 '''
 
@@ -90,7 +94,9 @@ String readRules() {
   assert(f && f.size() < 5000);
   String data(f.size(), ' ');
   assert(f.readBytes(&data[0], data.size()) == data.size());
-  return data;
+  String decoded;
+  assert(SignalStore::decode(data,decoded));
+  return decoded;
 }
 
 int main() {
@@ -162,7 +168,8 @@ if __name__ == "__main__":
     with TemporaryDirectory() as temp:
         subprocess.run(["gcc", "-std=c99", "-c", LFS / "lfs.c", LFS / "lfs_util.c"],
                        cwd=temp, check=True)
-        subprocess.run(["g++", "-std=c++17", "-I", LFS, "lfs.o", "lfs_util.o",
+        subprocess.run(["g++", "-std=c++17", "-I", LFS, "-I", ROOT / "src/base",
+                        "-I", ROOT / ".pio/libdeps/industrial_panel_eth01/ArduinoJson/src", "lfs.o", "lfs_util.o",
                         "-x", "c++", "-", "-o", "check"], cwd=temp,
                        input=HOST + method + TEST, text=True, check=True)
         subprocess.run(["./check"], cwd=temp, check=True, timeout=10)

@@ -2,9 +2,10 @@
 #define CONF_CPP
 
 #include "storage_stats.h"
+#include "address_storage.h"
 #ifndef MY_JSON_FILE_HELPERS
 #define MY_JSON_FILE_HELPERS
-inline bool loadJsonFile(const String& path, JsonDocument& json)
+inline bool loadJsonFile(const String& path, JsonDocument& json, bool* recovered = nullptr)
 {
   const String candidates[2] = {path, path + ".bak"};
   for (uint8_t i = 0; i < 2; i++)
@@ -15,10 +16,12 @@ inline bool loadJsonFile(const String& path, JsonDocument& json)
     if (!file)
       continue;
     json.clear();
-    DeserializationError error = deserializeJson(json, file);
+    bool error = !strncmp(path.c_str(), "/config/", 8) ? !SignalStore::read(json, file, SignalStore::haConfigPath(path)) : bool(deserializeJson(json, file));
     file.close();
-    if (!error && !json.isNull())
+    if (!error && !json.isNull()) {
+      if (recovered) *recovered = i == 1;
       return true;
+    }
   }
   return false;
 }
@@ -54,11 +57,13 @@ public:
   }
 };
 
-inline bool matchesJsonFile(const String& path, JsonDocument& json, size_t length) {
+inline bool matchesJsonFile(const String& path, JsonDocument& json, size_t length, const String &packed) {
   File file = FileFS.open(path, "r");
   if (!file || file.size() != length)
     return false;
   JsonFileComparison comparison(file, length);
+  if (packed.length())
+    return comparison.write((const uint8_t *)packed.c_str(), length) == length && comparison.equal;
   return serializeJson(json, comparison) == length && comparison.equal;
 }
 
@@ -66,10 +71,12 @@ inline bool saveJsonFileAtomic(const String& path, JsonDocument& json, StorageGr
                                bool preserveBackup = false)
 {
   StorageWrite stats(group);
-  const size_t expected = measureJson(json);
+  String packed;
+  if (!strncmp(path.c_str(), "/config/", 8) && !SignalStore::prepare(json, packed, SignalStore::haConfigPath(path))) return false;
+  const size_t expected = packed.length() ? packed.length() : measureJson(json);
   if (json.overflowed() || expected <= 2 || !path.length())
     return false;
-  if (group == StorageHeating && matchesJsonFile(path, json, expected)) {
+  if (matchesJsonFile(path, json, expected, packed)) {
     stats.skip();
     return true;
   }
@@ -80,11 +87,11 @@ inline bool saveJsonFileAtomic(const String& path, JsonDocument& json, StorageGr
   File file = FileFS.open(temp, "w");
   if (!file)
     return false;
-  const size_t written = serializeJson(json, file);
+  const size_t written = packed.length() ? file.write((const uint8_t *)packed.c_str(), expected) : serializeJson(json, file);
   stats.bytes(written, expected);
   file.flush();
   file.close();
-  if (written != expected || (group == StorageHeating && !matchesJsonFile(temp, json, expected)))
+  if (written != expected || !matchesJsonFile(temp, json, expected, packed))
   {
     FileFS.remove(temp);
     return false;
@@ -92,7 +99,6 @@ inline bool saveJsonFileAtomic(const String& path, JsonDocument& json, StorageGr
   const bool hadPrimary = !preserveBackup && FileFS.exists(path);
   if (hadPrimary)
   {
-    FileFS.remove(backup);
     stats.renameAttempt();
     if (!FileFS.rename(path, backup))
     {
@@ -168,7 +174,7 @@ void defaultConfig()
   config.mqtt_user = "";
   config.mqtt_pass = "";
   config.mqtt_server = MQTT_SERVER_DEFAULT;
-  config.mqtt_topic_on_connect = "myhome/connected";
+  config.mqtt_topic_on_connect.setRaw("myhome/connected");
 #endif
 
   config.name = "ESP";
@@ -241,106 +247,162 @@ void defaultConfig()
 }
 
 #ifndef ETHERNET_ONLY
-void saveConfigWiFi()
+static bool wifiRecovered = false;
+static const char* wifiPath = "/config/wifi.jsonl";
+static const char* wifiBackup = "/config/wifi.jsonl.bak";
+
+#if defined(ESP8266) && defined(WIFI_DIRECT_CONNECT)
+bool loadWifiPhyPreference(WiFiPhyMode_t& mode)
 {
-  File configFile = FileFS.open("/config/wifi.jsonl", "w");
-
-  for (int i = 0; i < wifi_cnt; i++)
-  {
-    DynamicJsonDocument root(128);
-
-    root["ssid"] = wifi_cfg[i].ssid;
-    root["password"] = wifi_cfg[i].password;
-
-    serializeJson(root, configFile);
-    configFile.println();
+  StaticJsonDocument<160> settings;
+  if (!loadJsonFile("/config/wifi-phy.json", settings))
+    return false;
+  const char *ssid = settings["ssid"] | "";
+  const char *saved = settings["phy"] | "";
+  if (!ssid[0] || (strcmp(saved, "g") && strcmp(saved, "n")))
+    return false;
+  for (byte i = 0; i < wifi_cnt; ++i) {
+    if (wifi_cfg[i].ssid == ssid) {
+      mode = saved[0] == 'g' ? WIFI_PHY_MODE_11G : WIFI_PHY_MODE_11N;
+      return true;
+    }
   }
+  return false;
+}
+
+void saveWifiPhyPreference(const String& ssid, WiFiPhyMode_t mode)
+{
+  if (!ssid.length() || (mode != WIFI_PHY_MODE_11G && mode != WIFI_PHY_MODE_11N))
+    return;
+  StaticJsonDocument<160> settings;
+  settings["ssid"] = ssid;
+  settings["phy"] = mode == WIFI_PHY_MODE_11G ? "g" : "n";
+  saveJsonFileAtomic("/config/wifi-phy.json", settings);
 }
 #endif
 
-void saveConfig()
+int saveConfigWiFi()
 {
-  {
-    DynamicJsonDocument configJSON(1024);
-    configJSON["name"] = config.name;
-    configJSON["hostname"] = config.hostname;
-    configJSON["temp_interval"] = config.temp_interval;
-    configJSON["update_dir"] = config.update_dir;
-    configJSON["update_file"] = config.update_file;
-    configJSON["network_priority"] = networkPriorityToString(config.network_priority);
-#ifdef ESP32
-#ifdef ETH_PHY_TYPE
-    configJSON["eth_timeout_no_cable"] = config.eth_timeout_no_cable;
-    configJSON["eth_timeout_no_ip"] = config.eth_timeout_no_ip;
-    // Save IP addresses as strings in JSON
-    configJSON["eth_ip"] = (config.eth_ip[0] == 0) ? "" : IpAddress2String(config.eth_ip);
-    configJSON["eth_gateway"] = (config.eth_gateway[0] == 0) ? "" : IpAddress2String(config.eth_gateway);
-    configJSON["eth_subnet"] = (config.eth_subnet[0] == 0) ? "" : IpAddress2String(config.eth_subnet);
-    configJSON["eth_dns"] = (config.eth_dns[0] == 0) ? "" : IpAddress2String(config.eth_dns);
-#endif
-#endif
-
-    File configFile = FileFS.open("/config/main.json", "w");
-    if (!configFile)
-    {
-      to_debug(3, "Failed to open config file for writing");
-      return;
-    }
-    serializeJson(configJSON, configFile);
+  if (server.method() != HTTP_POST) return 400;
+  int ssids[WIFI_CONFIG_MAX], passwords[WIFI_CONFIG_MAX];
+  int count = 0, passCount = 0;
+  for (int i = 0; i < server.args(); i++) {
+    String key = server.argName(i);
+    if (key == "network" || key == "network[]") {
+      if (count >= WIFI_CONFIG_MAX || server.arg(i).length() > 32) return 400;
+      ssids[count++] = i;
+    } else if (key == "network_pass" || key == "network_pass[]") {
+      if (passCount >= WIFI_CONFIG_MAX || server.arg(i).length() > 64) return 400;
+      passwords[passCount++] = i;
+    } else if (key != "url") return 400;
   }
+  if (!count || count != passCount) return 400;
+  // Таблица добавляет пустые строки в конце.
+  while (count && !server.arg(ssids[count - 1]).length() && !server.arg(passwords[count - 1]).length()) count--;
+  if (!count) return 400;
+  for (int i = 0; i < count; i++)
+    if (!server.arg(ssids[i]).length()) return 400;
+  bool same = count == wifi_cnt;
+  for (int i = 0; same && i < count; i++)
+    same = wifi_cfg[i].ssid == server.arg(ssids[i]) && wifi_cfg[i].password == server.arg(passwords[i]);
+  if (same) return 200;
+
+  const char* temp = "/config/wifi.jsonl.tmp";
+  File file = FileFS.open(temp, "w");
+  if (!file) return 500;
+  DynamicJsonDocument row(256);
+  bool valid = true;
+  for (int i = 0; valid && i < count; i++) {
+    row.clear();
+    row["ssid"] = server.arg(ssids[i]);
+    row["password"] = server.arg(passwords[i]);
+    valid = !row.overflowed() && serializeJson(row, file) == measureJson(row) && file.println() == 2;
+  }
+  file.close();
+  file = FileFS.open(temp, "r");
+  for (int i = 0; valid && i < count; i++) {
+    row.clear();
+    valid = file && !deserializeJson(row, file.readStringUntil('\n')) &&
+        row["ssid"] == server.arg(ssids[i]) && row["password"] == server.arg(passwords[i]);
+  }
+  valid = valid && !file.available();
+  file.close();
+  bool rotate = !wifiRecovered && FileFS.exists(wifiPath);
+  if (valid && rotate) {
+    FileFS.remove(wifiBackup);
+    valid = FileFS.rename(wifiPath, wifiBackup);
+  }
+  if (!valid || !FileFS.rename(temp, wifiPath)) {
+    if (valid && rotate) FileFS.rename(wifiBackup, wifiPath);
+    FileFS.remove(temp);
+    return 500;
+  }
+  wifiRecovered = false;
+  wifi_cnt = count;
+  for (int i = 0; i < count; i++) {
+    wifi_cfg[i].ssid = server.arg(ssids[i]);
+    wifi_cfg[i].password = server.arg(passwords[i]);
+  }
+  return 200;
+}
+#endif
 
 #ifdef MQTT_CLIENT
-  {
-    DynamicJsonDocument configJSON(256);
-    configJSON["mqtt_server"] = config.mqtt_server;
-    configJSON["mqtt_user"] = config.mqtt_user;
-    configJSON["mqtt_pass"] = config.mqtt_pass;
-    configJSON["mqtt_topic_on_connect"] = config.mqtt_topic_on_connect;
+static bool mqttRecovered = false;
 
-    File configFile = FileFS.open("/config/mqtt.json", "w");
-    if (!configFile)
-    {
-      to_debug(3, "Failed to open config file for writing");
-      return;
-    }
-    serializeJson(configJSON, configFile);
-  }
+void mqttSettings(JsonDocument& settings)
+{
+  settings["mqtt_enabled"] = config.mqtt_enabled ? 1 : 0;
+  settings["mqtt_revision"] = config.mqtt_revision;
+  settings["mqtt_server"] = config.mqtt_server;
+  settings["mqtt_user"] = config.mqtt_user;
+  settings["mqtt_pass"] = config.mqtt_pass;
+  settings["mqtt_topic_on_connect"] = config.mqtt_topic_on_connect.text();
+}
+
+bool saveMqttSettings(JsonDocument& settings)
+{
+  if (!saveJsonFileAtomic("/config/mqtt.json", settings, StorageOther, mqttRecovered))
+    return false;
+  mqttRecovered = false;
+  return true;
+}
 #endif
 
-#ifdef ESP_auth_def
-  {
-    DynamicJsonDocument configJSON(256);
-    configJSON["www_login"] = config.www_login;
-    configJSON["www_password"] = config.www_password;
+static bool mainRecovered = false;
 
-    File configFile = FileFS.open("/config/user.json", "w");
-    if (!configFile)
-    {
-      to_debug(3, "Failed to open config file for writing");
-      return;
-    }
-    serializeJson(configJSON, configFile);
-  }
+bool saveConfig()
+{
+  DynamicJsonDocument configJSON(1024);
+  configJSON["name"] = config.name;
+  configJSON["hostname"] = config.hostname;
+  configJSON["temp_interval"] = config.temp_interval;
+  configJSON["update_dir"] = config.update_dir;
+  configJSON["update_file"] = config.update_file;
+  configJSON["network_priority"] = networkPriorityToString(config.network_priority);
+#ifdef ESP32
+#ifdef ETH_PHY_TYPE
+  configJSON["eth_timeout_no_cable"] = config.eth_timeout_no_cable;
+  configJSON["eth_timeout_no_ip"] = config.eth_timeout_no_ip;
+  // Save IP addresses as strings in JSON
+  configJSON["eth_ip"] = (config.eth_ip[0] == 0) ? "" : IpAddress2String(config.eth_ip);
+  configJSON["eth_gateway"] = (config.eth_gateway[0] == 0) ? "" : IpAddress2String(config.eth_gateway);
+  configJSON["eth_subnet"] = (config.eth_subnet[0] == 0) ? "" : IpAddress2String(config.eth_subnet);
+  configJSON["eth_dns"] = (config.eth_dns[0] == 0) ? "" : IpAddress2String(config.eth_dns);
+#endif
 #endif
 
-  to_debug(3, "Save config fo file");
+  if (!saveJsonFileAtomic("/config/main.json", configJSON, StorageOther, mainRecovered))
+    return false;
+  mainRecovered = false;
+  return true;
 }
 
 void loadConfigMain()
 {
-  String path = "/config/main.json";
-  File configFile = FileFS.open(path, "r");
-  if (!configFile)
-  {
-    to_debug(3, "Failed to open config file");
-    return;
-  }
-  DynamicJsonDocument configJSON(1024);
-  DeserializationError error = deserializeJson(configJSON, configFile);
-
-  if (error)
-  {
-    to_debug(3, "Failed to parse config file", error.c_str());
+  DynamicJsonDocument configJSON(1280);
+  if (!loadJsonFile("/config/main.json", configJSON, &mainRecovered)) {
+    to_debug(3, "Failed to load main settings");
     return;
   }
   config.name = clearString(configJSON["name"]);
@@ -479,107 +541,108 @@ void loadConfigMain()
 }
 
 #ifdef MQTT_CLIENT
+void applyMqttSettings(JsonDocument& settings)
+{
+  config.mqtt_enabled = (settings["mqtt_enabled"] | 1) != 0;
+  config.mqtt_revision = settings["mqtt_revision"] | 0UL;
+  config.mqtt_user = clearString(settings["mqtt_user"]);
+  config.mqtt_pass = clearString(settings["mqtt_pass"]);
+  config.mqtt_server = clearString(settings["mqtt_server"]);
+  config.mqtt_topic_on_connect.setRaw(clearString(settings["mqtt_topic_on_connect"]));
+}
+
 void loadConfigMQTT()
 {
-  String path = "/config/mqtt.json";
-  File configFile = FileFS.open(path, "r");
-  if (!configFile)
-  {
-    to_debug(3, "Failed to open mqtt config file");
-  }
-  else
-  {
-    DynamicJsonDocument configJSON(256);
-    DeserializationError error = deserializeJson(configJSON, configFile);
+  // При чтении из файла ArduinoJson копирует и имена шести полей.
+  DynamicJsonDocument settings(608);
+  if (loadJsonFile("/config/mqtt.json", settings, &mqttRecovered))
+    applyMqttSettings(settings);
+}
 
-    if (error)
-    {
-      to_debug(3, "Failed to parse mqtt config file", error.c_str());
+int updateMqttSettings()
+{
+  if (server.method() != HTTP_POST) return 400;
+  DynamicJsonDocument settings(1024);
+  mqttSettings(settings);
+  bool changed = false;
+  for (int i = 0; i < server.args(); i++) {
+    String key = server.argName(i);
+    if (key == "url") continue;
+    if (!settings.containsKey(key)) return 400;
+    for (int j = 0; j < i; j++)
+      if (server.argName(j) == key) return 400;
+    String value = server.arg(i);
+    if (key == "mqtt_revision") {
+      if (value != String(config.mqtt_revision)) return 409;
+      continue;
     }
-    else
-    {
-      config.mqtt_user = clearString(configJSON["mqtt_user"]);
-      config.mqtt_pass = clearString(configJSON["mqtt_pass"]);
-      config.mqtt_server = clearString(configJSON["mqtt_server"]);
-      config.mqtt_topic_on_connect = clearString(configJSON["mqtt_topic_on_connect"]);
+    if (key == "mqtt_enabled") {
+      if (value != "0" && value != "1") return 400;
+      settings[key] = value == "1" ? 1 : 0;
+      changed |= config.mqtt_enabled != (value == "1");
+    } else if (settings[key].as<String>() != value) {
+      settings[key] = value;
+      changed = true;
     }
   }
+  if (!server.hasArg("mqtt_revision") && (config.mqtt_revision || server.hasArg("mqtt_enabled"))) return 409;
+  if (!changed) return 200;
+  settings["mqtt_revision"] = config.mqtt_revision + 1;
+  if (settings.overflowed() || settings.memoryUsage() > 512) return 400;
+  if (!saveMqttSettings(settings)) return 500;
+  const bool reconnect = config.mqtt_server != settings["mqtt_server"].as<String>() ||
+      config.mqtt_user != settings["mqtt_user"].as<String>() ||
+      config.mqtt_pass != settings["mqtt_pass"].as<String>();
+  applyMqttSettings(settings);
+  if (reconnect) mqttReconnect = true;
+  return 200;
 }
 #endif
 
 #ifdef ESP_auth_def
+static bool authRecovered = false;
+
 void loadConfigAuth()
 {
-  String path = "/config/user.json";
-  File configFile = FileFS.open(path, "r");
-  if (!configFile)
-  {
-    to_debug(3, "Failed to open user config file");
-  }
-  else
-  {
-    DynamicJsonDocument configJSON(256);
-    DeserializationError error = deserializeJson(configJSON, configFile);
-
-    if (error)
-    {
-      to_debug(3, "Failed to parse user config file", error.c_str());
-    }
-    else
-    {
-      config.www_login = StringToCharH(configJSON["www_login"].as<String>());
-      config.www_password = StringToCharH(configJSON["www_password"].as<String>());
-
-      if (String(config.www_login).length() < 3)
-        config.www_login = "admin";
-      if (String(config.www_password).length() < 3)
-        config.www_password = "admin";
-
-      to_debug();
-      to_debug(3, "WWW login:");
-      to_debug(3, "user: ", config.www_login);
-      to_debug(3, "password: ", config.www_password);
-    }
-  }
+  DynamicJsonDocument settings(320);
+  if (!loadJsonFile("/config/user.json", settings, &authRecovered)) return;
+  config.www_login = StringToCharH(settings["www_login"].as<String>());
+  config.www_password = StringToCharH(settings["www_password"].as<String>());
+  if (String(config.www_login).length() < 3) config.www_login = "admin";
+  if (String(config.www_password).length() < 3) config.www_password = "admin";
 }
 #endif
 
 #ifndef ETHERNET_ONLY
+bool readWiFi(const char* path)
+{
+  File file = FileFS.open(path, "r");
+  if (!file) return false;
+  DynamicJsonDocument row(256);
+  int count = 0;
+  while (file.available()) {
+    String line = file.readStringUntil('\n');
+    if (count >= WIFI_CONFIG_MAX || deserializeJson(row, line) ||
+        !row["ssid"].is<const char*>() || !row["password"].is<const char*>()) return false;
+    String ssid = row["ssid"].as<String>();
+    String password = row["password"].as<String>();
+    if (!ssid.length() && !password.length()) continue;
+    if (!ssid.length() || ssid.length() > 32 || password.length() > 64) return false;
+    wifi_cfg[count].ssid = ssid;
+    wifi_cfg[count].password = password;
+    count++;
+  }
+  wifi_cnt = count;
+  return count > 0;
+}
+
 void loadConfigWIFI()
 {
   wifi_cnt = 0;
-  String path = "/config/wifi.jsonl";
-  File configFile = FileFS.open(path, "r");
-  if (!configFile)
-  {
-    // wifiMulti.addAP(wifi_ssid, wifi_password);
+  wifiRecovered = !readWiFi(wifiPath);
+  if (wifiRecovered && !readWiFi(wifiBackup)) {
     debug_mode = true;
-    to_debug(3, "Failed to open wifi config file");
-  }
-  else
-  {
-    while (configFile.available())
-    {
-      String line = configFile.readStringUntil('\n');
-      DynamicJsonDocument configJSON(256);
-      deserializeJson(configJSON, line);
-
-      if (configJSON.isNull())
-      {
-        to_debug(3, "Failed to parse wifi config line file");
-      }
-      else
-      {
-        if (wifi_cnt >= WIFI_CONFIG_MAX)
-        {
-          to_debug(2, "Too many WiFi networks in config", String(WIFI_CONFIG_MAX));
-          break;
-        }
-        wifi_cfg[wifi_cnt].ssid = configJSON["ssid"].as<String>();
-        wifi_cfg[wifi_cnt].password = configJSON["password"].as<String>();
-        wifi_cnt++;
-      }
-    }
+    to_debug(3, "Failed to load WiFi settings");
   }
 }
 #endif
@@ -607,48 +670,47 @@ bool loadConfig()
 
 void main_config()
 {
+  // Один запрос может изменить только один файл настроек.
+  int sections = (server.hasArg("mqtt_server") || server.hasArg("mqtt_enabled")) +
+      (server.hasArg("network") || server.hasArg("network[]")) + server.hasArg("name") +
+      (server.hasArg("www_login") || server.hasArg("www_password")) +
+      (server.hasArg("network_priority") || server.hasArg("eth_timeout_no_cable") ||
+       server.hasArg("eth_timeout_no_ip") || server.hasArg("eth_ip") || server.hasArg("eth_gateway") ||
+       server.hasArg("eth_subnet") || server.hasArg("eth_dns"));
+  bool invalid = sections > 1 || (sections && server.method() != HTTP_POST) ||
+      server.hasArg("www_login") != server.hasArg("www_password");
+  for (int i = 0; sections && !invalid && i < server.args(); i++) {
+    String key = server.argName(i);
+    if (key == "network" || key == "network[]" || key == "network_pass" || key == "network_pass[]") continue;
+    for (int j = 0; j < i; j++)
+      if (server.argName(j) == key) invalid = true;
+  }
+  if (invalid) {
+    server.send(400, "application/json", "{\"err\":\"Invalid settings request\"}");
+    return;
+  }
   // Flag to indicate if reboot is needed after sending response (for Ethernet IP changes)
   bool rebootAfterResponse = false;
 
 #ifdef MQTT_CLIENT
-  if (server.hasArg("mqtt_server"))
+  if (server.hasArg("mqtt_server") || server.hasArg("mqtt_enabled"))
   {
-    config.mqtt_server = server.arg("mqtt_server");
-    config.mqtt_user = clearString(server.arg("mqtt_user"));
-    config.mqtt_pass = clearString(server.arg("mqtt_pass"));
-    config.mqtt_topic_on_connect = clearString(server.arg("mqtt_topic_on_connect"));
-    saveConfig();
+    int status = updateMqttSettings();
+    if (status != 200) {
+      server.send(status, "application/json", "{\"err\":\"MQTT settings not saved\"}");
+      return;
+    }
   }
 #endif
 
 #ifndef ETHERNET_ONLY
   if (server.hasArg("network") || server.hasArg("network[]"))
   {
-    byte ssid_cnt = 0;
-    byte pass_cnt = 0;
-    for (uint8_t i = 0; i < server.args(); i++)
-    {
-      if ((server.argName(i) == "network") || (server.argName(i) == "network[]"))
-      {
-        if (ssid_cnt < WIFI_CONFIG_MAX)
-        {
-          wifi_cfg[ssid_cnt].ssid = (String)server.arg(i);
-          ssid_cnt++;
-        }
-      }
-      if ((server.argName(i) == "network_pass") || (server.argName(i) == "network_pass[]"))
-      {
-        if (pass_cnt < WIFI_CONFIG_MAX)
-        {
-          wifi_cfg[pass_cnt].password = (String)server.arg(i);
-          pass_cnt++;
-        }
-      }
+    int status = saveConfigWiFi();
+    if (status != 200) {
+      server.send(status, "application/json", "{\"err\":\"WiFi settings not saved\"}");
+      return;
     }
-
-    wifi_cnt = ssid_cnt;
-    to_debug(3, "add wifi", wifi_cnt);
-    saveConfigWiFi();
   }
 #endif
 
@@ -667,7 +729,11 @@ void main_config()
     config.update_dir = clearString(server.arg("update_dir"));
     config.update_file = clearString(server.arg("update_file"));
 
-    saveConfig();
+    if (!saveConfig()) {
+      loadConfigMain();
+      server.send(500, "application/json", "{\"err\":\"Settings not saved\"}");
+      return;
+    }
   }
 
   // Process network priority and Ethernet settings together
@@ -877,7 +943,11 @@ void main_config()
   
   // Save all Ethernet settings in one operation
   if (ethernetSettingsChanged) {
-    saveConfig();
+    if (!saveConfig()) {
+      loadConfigMain();
+      server.send(500, "application/json", "{\"err\":\"Settings not saved\"}");
+      return;
+    }
     // If network priority changed, log it
     if (oldPriority != config.network_priority) {
       to_debug(2, "Network priority saved", networkPriorityToString(config.network_priority));
@@ -895,9 +965,16 @@ void main_config()
 #ifdef ESP_auth_def
   if (server.hasArg("www_login"))
   {
+    DynamicJsonDocument settings(256);
+    settings["www_login"] = server.arg("www_login");
+    settings["www_password"] = server.arg("www_password");
+    if (!saveJsonFileAtomic("/config/user.json", settings, StorageOther, authRecovered)) {
+      server.send(500, "application/json", "{\"err\":\"Settings not saved\"}");
+      return;
+    }
+    authRecovered = false;
     config.www_login = StringToCharH(server.arg("www_login"));
     config.www_password = StringToCharH(server.arg("www_password"));
-    saveConfig();
   }
 #endif
 
@@ -922,10 +999,7 @@ void main_config()
   configJSON["temp_interval"] = config.temp_interval;
 
 #ifdef MQTT_CLIENT
-  configJSON["mqtt_user"] = config.mqtt_user;
-  configJSON["mqtt_pass"] = config.mqtt_pass;
-  configJSON["mqtt_server"] = config.mqtt_server;
-  configJSON["mqtt_topic_on_connect"] = config.mqtt_topic_on_connect;
+  mqttSettings(configJSON);
 #endif
 
   configJSON["update_dir"] = config.update_dir;

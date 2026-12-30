@@ -1,7 +1,12 @@
 {
   "type": "form",
+  "ports": true,
   "types": {
     "mode": [
+      {
+        "type": "hidden",
+        "name": "slot"
+      },
       {
         "type": "select",
         "name": "mode",
@@ -11,8 +16,9 @@
         }
       },
       {
-        "type": "addr_out",
-        "title": "addr from",
+        "type": "signal",
+        "title": "addr from / to",
+        "empty": "None",
         "name": "@parent"
       },
       {
@@ -38,6 +44,10 @@
       "name": "id"
     },
     {
+      "type": "hidden",
+      "name": "mode_next"
+    },
+    {
       "type": "multiinput",
       "title": "Режимы",
       "name": "mode",
@@ -50,17 +60,22 @@
       "name": "mqtt_next"
     },
     {
-      "type": "addr_all",
+      "type": "signal",
       "title": "Текущий режим",
-      "name": "mqtt_status"
+      "name": "mqtt_status",
+      "empty": "Not selected",
+      "preserve": true
     },
     {
-      "type": "addr_out",
+      "type": "signal",
       "title": "Отправить значение текущего параметра",
-      "name": "mqtt_out"
+      "name": "mqtt_out",
+      "direction": "out",
+      "empty": "Not selected",
+      "preserve": true
     },
     {
-      "type": "addr_out",
+      "type": "addr_in",
       "title": "Отправить значение(команда)",
       "name": "mqtt_send"
     },

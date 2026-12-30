@@ -5,15 +5,17 @@ from tempfile import TemporaryDirectory
 
 root = Path(__file__).resolve().parents[1]
 base = (root / 'src/base/base_module.h').read_text()
+pre = (root / 'src/base/base_module_pre.h').read_text()
+buffer = pre[pre.index('struct ValueCodeBuffer {'):pre.index('bool sendValModelResponse(')]
 dispatch = base[base.index('void sensorModel('):base.index('bool valueTreeHasCode(')]
-archive = base[base.index('void loopInitAddrArhive('):base.index('String localAddrBase')]
+archive = base[base.index('void loopInitAddrArhive('):base.index('LocalRoute localAddrBase')]
 # Map the four Arduino String operations to std::string for this host test.
 dispatch = (dispatch.replace('group.substring(1, group.length() - 1)', 'group.substr(1, group.length() - 2)')
             .replace('legacy.startsWith("[") && legacy.endsWith("]")', "legacy.front() == '[' && legacy.back() == ']'")
             .replace('type.replace(".didgi", ".digital");', '''
               for (size_t i = 0; (i = type.find(".didgi", i)) != String::npos; i += 8)
                 type.replace(i, 6, ".digital");''')
-            .replace('if (knownCodes[i] == code)', 'if ((++comparisons, knownCodes[i] == code))'))
+            )
 code = r'''
 #include <ArduinoJson.h>
 #include <cassert>
@@ -49,6 +51,7 @@ struct BaseModule {
   bool config_http(String path){visits+=id;return path==id;}
   bool json(String path){return config_http(path);}
   void haDiscovery(bool remove){assert(remove);visits+=id;}
+  const String *valueTableTitle(){return nullptr;}
   String valStr(){return legacy;}
   bool socketValuesPage(JsonDocument& doc, size_t page){
     if(page >= pages.size()) return false;
@@ -60,9 +63,9 @@ struct BaseModule {
 String BaseModule::visits;
 BaseModule *_firstModel,*_lastSensor;
 const size_t webValuesCapacity=4096;
-unsigned comparisons;
+BUFFER_CODE
 void normalizeValueTree(JsonVariant);
-void valueTreeRemoveDuplicateCodes(JsonVariant, String*, uint16_t&);
+bool valueTreeRemoveDuplicateCodes(JsonVariant, ValueCodeBuffer&);
 #define TIME_MODULE_CALL(hook, call) call
 DISPATCH
 ARCHIVE
@@ -70,7 +73,7 @@ String response(BaseModule *first,bool filtered=false){
   DynamicJsonDocument root(4096);
   bool emitted=false;
   server.out.clear();
-  String codes[256];
+  ValueCodeBuffer codes;
   assert(sendValModelResponse(first,filtered,emitted,root,codes));
   return "["+server.out+"]";
 }
@@ -127,33 +130,34 @@ int main(){
   b.pages.clear();
   for(unsigned i=0;i<64;i++)
     b.pages.push_back("[{\"code\":\"recalc_"+std::to_string(i)+"\",\"val\":1}]");
-  comparisons=0;
   auto result=response(&a);
   assert(result.substr(1,a.legacy.size())==a.legacy);
-  assert(comparisons==64*63/2);
   DynamicJsonDocument decoded(131072);
   assert(!deserializeJson(decoded, result));
   assert(decoded.size()==65 && decoded[0]["data"].size()==380);
   for(unsigned n: {255u,256u,257u,380u,444u,840u}){
-    String keys[256];
-    uint16_t count=0;
-    comparisons=0;
-    auto add=[&](unsigned j){
+    ValueCodeBuffer keys;
+      auto add=[&](unsigned j){
       root.clear();
       root["code"]=j<380 ? "tac11xx."+std::to_string(j/19)+"."+std::to_string(j%19)
                          : "recalc_"+std::to_string(j-380);
-      valueTreeRemoveDuplicateCodes(root.as<JsonVariant>(),keys,count);
+      assert(valueTreeRemoveDuplicateCodes(root.as<JsonVariant>(),keys));
       return root.containsKey("code");
     };
     for(unsigned i=0;i<n;i++)assert(add(i));
-    assert(count==min(n,256u));
-    assert(comparisons==count*(count-1)/2+(n-count)*256);
-    printf("%u codes, %u comparisons, %u stored\n",n,comparisons,count);
-    assert(!add(0));
-    assert(add(n-1)==(n>256));
+    printf("%u codes, %u bytes stored\n",n,keys.used);
+    for(unsigned j=0;j<n;j++)assert(!add(j));
   }
+  ValueCodeBuffer dictionary;
+  for (auto key: {"ab","a","abcdef","abc","abd","b","beta","xyz","xy","x"}) {
+    assert(dictionary.add(key));
+    assert(!dictionary.add(key));
+  }
+  for (int i=0;i<4096 && !dictionary.full;i++)
+    dictionary.add(("long.test.code."+std::to_string(i)).c_str());
+  assert(dictionary.full);
 }
-'''.replace('DISPATCH', dispatch).replace('ARCHIVE', archive)
+'''.replace('BUFFER_CODE',buffer).replace('DISPATCH', dispatch).replace('ARCHIVE', archive)
 with TemporaryDirectory() as tmp:
     run(['g++', '-std=c++17', '-O2', '-I', root / '.pio/libdeps/industrial_panel_eth01/ArduinoJson/src',
          '-x', 'c++', '-', '-o', tmp+'/test'], input=code, text=True, check=True)

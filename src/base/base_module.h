@@ -1,3 +1,19 @@
+#if defined(RESENDER) || (defined(ENABLE_LOCAL_ADDRESS) && !defined(ESP8266))
+#define LOCAL_ADDRESS_ID
+#endif
+#include "local_route.h"
+#include "signal_address.h"
+#ifdef LOCAL_ADDRESS_ID
+#if defined(ESP32) && defined(RESENDER) && defined(TEST_RULE_SNAPSHOT)
+#if TEST_RULE_SNAPSHOT == 2
+#include "rule_snapshot.h"
+#elif TEST_RULE_SNAPSHOT != 1
+#error Invalid TEST_RULE_SNAPSHOT
+#endif
+#define RULE_SNAPSHOT_TEST
+#endif
+#endif
+
 class BaseModule
 {
 public:
@@ -5,6 +21,9 @@ public:
   virtual void loopFast() {};
   virtual void loopSecond() {};
   virtual void haDiscovery(bool remove) {};
+#ifdef MQTT_CLIENT
+  virtual void collectMqtt(MqttTopicSet &) {}
+#endif
   virtual boolean sensor() { return false; }; // для сентсоров если не нужна сверх опреративность
   virtual void render() {};                   // только для отрисовки. выполлняется после всех data и loop
   virtual void menuItem(JsonDocument &root)
@@ -22,11 +41,32 @@ public:
     val(root);
     return true;
   }
+#ifdef RULE_SNAPSHOT_TEST
+  virtual bool uniqueRuleValues() { return false; }
+#endif
+  virtual const String *valueTableTitle() { return nullptr; }
   virtual String valStr() { return ""; };
   virtual void mqttIn(String, String, byte, String){};
 
-  virtual void dataIn(String, String){};
-  virtual void dataIn(String, String, String, byte){};
+  virtual void dataIn(const String&, const String&){};
+  virtual void dataIn(const String&, const String&, const String&, byte){};
+#ifdef LOCAL_ADDRESS_ID
+  virtual void dataInSignal(const String &addr, const String &value, uint32_t) {
+    dataIn(addr, value);
+  }
+#endif
+
+#ifdef RS485_SHARED_BUS
+  virtual bool ownsBusAddress(byte address) { return false; }
+  bool otherBusOwner(byte address) {
+    if (!address) return false;
+    for (BaseModule *model = _firstModel; model; model = model->next())
+      if (model != this && model->ownsBusAddress(address)) return true;
+    return false;
+  }
+#else
+  bool otherBusOwner(byte) { return false; }
+#endif
 
   virtual void initAddrArhive() {};
 
@@ -62,7 +102,9 @@ void addModel(BaseModule *model)
   _lastModel->next(nullptr);
 }
 
-#if defined(ESP32) && defined(SYSTEM_STATUS) && defined(ENABLE_MODULE_TIMING)
+#if defined(ESP32) && defined(SYSTEM_STATUS) && defined(ENABLE_MODULE_TIMING) || \
+    defined(ESP8266) && defined(SYSTEM_STATUS)
+#define SYSTEM_MODULE_TIMING
 #include "module_timing.h"
 #define TIME_MODULE_CALL(hook, call) do { ModuleCallTimer timer(model, hook); call; } while (0)
 #else
@@ -174,8 +216,8 @@ public:
   size_t write(uint8_t byte) override
   {
     if (!open) return 0;
-    buffer[used++] = byte;
-    if (used == sizeof(buffer)) flush();
+    payload()[used++] = byte;
+    if (used == capacity) flush();
     return 1;
   }
 
@@ -186,12 +228,12 @@ public:
     size_t remaining = size;
     while (remaining && open)
     {
-      const size_t count = min(remaining, sizeof(buffer) - used);
-      memcpy(buffer + used, data, count);
+      const size_t count = min(remaining, capacity - used);
+      memcpy(payload() + used, data, count);
       used += count;
       data += count;
       remaining -= count;
-      if (used == sizeof(buffer)) flush();
+      if (used == capacity) flush();
     }
     return size - remaining;
   }
@@ -209,31 +251,150 @@ public:
         return;
       }
 #endif
-      server.sendContent(reinterpret_cast<const char *>(buffer), used);
+#if defined(ESP32) && ESP_ARDUINO_VERSION_MAJOR >= 3
+      if (!server.sendValuesChunk(payload(), used)) {
+        open = false;
+        return;
+      }
+#else
+      server.sendContent(reinterpret_cast<const char *>(payload()), used);
+#endif
       used = 0;
     }
   }
 
 private:
-#ifdef ESP32
-  uint8_t buffer[1024];
+#if defined(ESP32) && ESP_ARDUINO_VERSION_MAJOR >= 3
+  static constexpr size_t capacity = MyHomeWebServer::valuesChunkCapacity;
+  uint8_t buffer[capacity + MyHomeWebServer::valuesChunkPrefix + MyHomeWebServer::valuesChunkSuffix];
+  uint8_t *payload() { return buffer + MyHomeWebServer::valuesChunkPrefix; }
 #else
-  uint8_t buffer[128];
+#ifdef ESP32
+  static constexpr size_t capacity = 1024;
+#else
+  static constexpr size_t capacity = 128;
+#endif
+  uint8_t buffer[capacity];
+  uint8_t *payload() { return buffer; }
 #endif
   size_t used = 0;
   bool open = true;
 };
 
-bool sendValModelResponse(BaseModule *model, bool hasArg, bool &hasValue, JsonDocument &root, String *knownCodes)
+// ArduinoJson skips numeric validation when a filter excludes the entire table.
+template <class Visitor>
+static bool validLegacyValues(const String &json, Visitor visit)
 {
-  uint16_t knownCodeCount = 0;
+  const char *p = json.c_str();
+  const char *end = p + json.length();
+  char closing[ARDUINOJSON_DEFAULT_NESTING_LIMIT];
+  const char *row = nullptr;
+  size_t rowDepth = 0;
+  size_t depth = 0;
+  auto spaces = [&]() {
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') ++p;
+  };
+  auto quoted = [&]() {
+    if (*p != '"') return false;
+    ++p;
+    while (*p != '"') {
+      if ((unsigned char)*p < 32) return false;
+      if (*p++ != '\\') continue;
+      if (*p == 'u') {
+        ++p;
+        for (uint8_t i = 0; i < 4; ++i) {
+          if (!isxdigit((unsigned char)*p)) return false;
+          ++p;
+        }
+      } else {
+        if (!*p || !strchr("\"\\/bfnrt", *p)) return false;
+        ++p;
+      }
+    }
+    ++p;
+    return true;
+  };
+  auto digits = [&]() {
+    const char *start = p;
+    while (*p >= '0' && *p <= '9') ++p;
+    return p != start;
+  };
+
+  if (*p != '[' && *p != '{') return false;
+  while (true) {
+    spaces();
+    if (depth && closing[depth - 1] == '}') {
+      if (!quoted()) return false;
+      spaces();
+      if (*p != ':') return false;
+      ++p;
+      spaces();
+    }
+    if (*p == '{' || *p == '[') {
+      if (depth == sizeof(closing)) return false;
+      if (!row && *p == '{' && depth && closing[depth - 1] == ']') {
+        row = p;
+        rowDepth = depth;
+      }
+      closing[depth++] = *p++ == '{' ? '}' : ']';
+      spaces();
+      if (*p != closing[depth - 1]) continue;
+    } else if (*p == '"') {
+      if (!quoted()) return false;
+    } else if (!strncmp(p, "null", 4) || !strncmp(p, "true", 4)) {
+      p += 4;
+    } else if (!strncmp(p, "false", 5)) {
+      p += 5;
+    } else {
+      if (*p == '-') ++p;
+      if (*p == '0') ++p;
+      else if (!digits()) return false;
+      if (*p == '.') {
+        ++p;
+        if (!digits()) return false;
+      }
+      if (*p == 'e' || *p == 'E') {
+        ++p;
+        if (*p == '+' || *p == '-') ++p;
+        if (!digits()) return false;
+      }
+    }
+    spaces();
+    while (depth && *p == closing[depth - 1]) {
+      --depth;
+      ++p;
+      if (row && depth == rowDepth) {
+        if (!visit(row, size_t(p - row))) return false;
+        row = nullptr;
+      }
+      spaces();
+    }
+    if (!depth) return p == end;
+    if (*p != ',') return false;
+    ++p;
+  }
+}
+
+bool sendValModelResponse(BaseModule *model, bool hasArg, bool &hasValue, JsonDocument &root, ValueCodeBuffer &knownCodes)
+{
   ValueResponseWriter writer;
+#if defined(RULE_SNAPSHOT_TEST) && TEST_RULE_SNAPSHOT == 2
+  RuleSnapshot snapshot;
+#endif
 
   auto emitValue = [&](JsonVariant value) {
-    normalizeValueTree(value);
-    valueTreeRemoveDuplicateCodes(value, knownCodes, knownCodeCount);
+    if (!root.overflowed()) normalizeValueTree(value);
+    if (root.overflowed()) return false;
+#ifdef RULE_SNAPSHOT_TEST
+    if (model->uniqueRuleValues()) {
+#if TEST_RULE_SNAPSHOT == 2
+      if (!snapshot.check(value)) return false;
+#endif
+    } else
+#endif
+      if (!valueTreeRemoveDuplicateCodes(value, knownCodes)) return false;
     if (value.isNull())
-      return;
+      return true;
 
     auto emitGroup = [&](JsonVariant group) {
       if (group.isNull() || (group.is<JsonObject>() && group.as<JsonObject>().size() == 0))
@@ -250,6 +411,7 @@ bool sendValModelResponse(BaseModule *model, bool hasArg, bool &hasValue, JsonDo
     } else {
       emitGroup(value);
     }
+    return writer.good();
   };
 
   for (; model && writer.good(); model = model->next())
@@ -257,23 +419,67 @@ bool sendValModelResponse(BaseModule *model, bool hasArg, bool &hasValue, JsonDo
     if (hasArg && !server.hasArg(model->get_url()))
       continue;
 
+    // Meter slots and parameters generate distinct codes. Keep one HTTP table.
+    if (const String *title = model->valueTableTitle()) {
+      root.clear();
+      root["title"] = *title;
+      root["href"] = "/#" + model->get_url();
+      root["tpl"] = "table";
+      if (root.overflowed()) return false;
+      String header;
+      serializeJson(root, header);
+      if (header.length() != measureJson(root)) return false;
+      if (hasValue) writer.write(',');
+      writer.write(reinterpret_cast<const uint8_t *>(header.c_str()), header.length() - 1);
+      const char start[] = ",\"data\":[";
+      writer.write(reinterpret_cast<const uint8_t *>(start), sizeof(start)-1);
+      bool first = true;
+      for (size_t page = 0; writer.good(); ++page) {
+        root.clear();
+        if (!model->socketValuesPage(root, page)) break;
+        if (root.overflowed()) return false;
+        if (root.isNull()) continue;
+        if (!first) writer.write(',');
+        serializeJson(root, writer);
+        first = false;
+      }
+      writer.write(']');
+      writer.write('}');
+      hasValue = true;
+      continue;
+    }
+
     String legacy = model->valStr();
     if (legacy != "")
     {
       root.clear();
-      if (deserializeJson(root, legacy))
-      {
-        // Preserve the legacy response if its JSON cannot be normalized.
+      DeserializationError error = deserializeJson(root, legacy);
+      if (error == DeserializationError::NoMemory) {
+        // A legacy table can exceed the page buffer. Process one row at a time.
         const bool array = legacy.startsWith("[") && legacy.endsWith("]");
         const char *data = legacy.c_str() + (array ? 1 : 0);
-        const size_t length = legacy.length() - (array ? 2 : 0);
-        if (length && !(length == 4 && memcmp(data, "null", 4) == 0)) {
-          if (hasValue) writer.write(',');
-          writer.write(reinterpret_cast<const uint8_t *>(data), length);
-          hasValue = true;
-        }
-      } else {
-        emitValue(root.as<JsonVariant>());
+        const char *end = legacy.c_str() + legacy.length() - (array ? 1 : 0);
+        bool comma = hasValue;
+        auto copyTo = [&](const char *stop) {
+          if (comma) writer.write(',');
+          comma = false;
+          if (stop == data) return;
+          writer.write(reinterpret_cast<const uint8_t *>(data), stop - data);
+        };
+        if (!validLegacyValues(legacy, [&](const char *row, size_t size) {
+          if (deserializeJson(root, row, size)) return false;
+          normalizeValueTree(root.as<JsonVariant>());
+          if (root.overflowed()) return false;
+          if (!valueTreeRemoveDuplicateCodes(root.as<JsonVariant>(), knownCodes)) return false;
+          copyTo(row);
+          serializeJson(root, writer);
+          data = row + size;
+          return writer.good();
+        })) return false;
+        copyTo(end);
+        if (end > legacy.c_str() + (array ? 1 : 0)) hasValue = true;
+      } else if (error || !emitValue(root.as<JsonVariant>())) {
+        return false;
       }
       continue;
     }
@@ -284,37 +490,32 @@ bool sendValModelResponse(BaseModule *model, bool hasArg, bool &hasValue, JsonDo
       root.clear();
       if (!model->socketValuesPage(root, page))
         break;
-      emitValue(root.as<JsonVariant>());
+      if (!emitValue(root.as<JsonVariant>())) return false;
     }
   }
   writer.flush();
   return writer.good();
 }
 
-void valueTreeRemoveDuplicateCodes(JsonVariant value, String *knownCodes,
-                                   uint16_t &knownCodeCount)
+bool valueTreeRemoveDuplicateCodes(JsonVariant value, ValueCodeBuffer &knownCodes)
 {
   if (value.is<JsonObject>())
   {
     JsonObject object = value.as<JsonObject>();
-    if (object.containsKey("code"))
-    {
-      String code = object["code"].as<String>();
-      for (uint16_t i = 0; i < knownCodeCount; i++)
-        if (knownCodes[i] == code) {
-          object.remove("code");
-          object.remove("val");
-          return;
-        }
-      if (knownCodeCount < 256)
-        knownCodes[knownCodeCount++] = code;
+    if (object.containsKey("code") && !knownCodes.add(object["code"].as<const char*>())) {
+      if (knownCodes.full) return false;
+      object.remove("code");
+      object.remove("val");
     }
     for (JsonPair item : object)
-      valueTreeRemoveDuplicateCodes(item.value(), knownCodes, knownCodeCount);
+      if (!valueTreeRemoveDuplicateCodes(item.value(), knownCodes)) return false;
   }
   else if (value.is<JsonArray>())
+  {
     for (JsonVariant item : value.as<JsonArray>())
-      valueTreeRemoveDuplicateCodes(item, knownCodes, knownCodeCount);
+      if (!valueTreeRemoveDuplicateCodes(item, knownCodes)) return false;
+  }
+  return true;
 }
 
 // Keep the public values schema canonical even for legacy modules.  The
@@ -384,57 +585,69 @@ bool valueCodeRegistered(BaseModule *model, const String &code)
   return false;
 }
 
-void DataSet(BaseModule *model, const String &addr, const String &val_s, const String &addr08, byte j)
+void DataSet(BaseModule *model, const String &addr, const String &val_s, const String &addr08, byte j, uint32_t key)
 {
   for (; model; model = model->next())
   {
     if (j != 255)
       model->dataIn(addr, val_s, addr08, j);
+#ifdef LOCAL_ADDRESS_ID
+    model->dataInSignal(addr, val_s, key);
+#else
     model->dataIn(addr, val_s);
+#endif
     wdtFeed();
   }
 }
 
-void DataSetStart(const String &addr, const String &val_s, const String &addr_str08, byte j)
+void DataSet(BaseModule *model, const String &addr, const String &val_s, const String &addr08, byte j)
+{
+  DataSet(model, addr, val_s, addr08, j, localRouteId(addr));
+}
+
+void DataSetStart(const String &addr, const String &val_s, const String &addr_str08, byte j, uint32_t key)
 {
   if (!addr.length())
     return;
-  updateLocalStore(addr, val_s);
-  DataSet(_firstModel, addr, val_s, addr_str08, j);
+  updateLocalStore(addr, val_s, key);
+  DataSet(_firstModel, addr, val_s, addr_str08, j, key);
 }
 
-void pub_value(String addr, byte j, String val)
+void DataSetStart(const String &addr, const String &val_s, const String &addr_str08, byte j)
 {
-  String type = addr.substring(0, 1);
-  addr = addr.substring(1);
-  if (addr == "")
-    return;
+  DataSetStart(addr, val_s, addr_str08, j, localRouteId(addr));
+}
 
-  String addrF = (j == 255) ? addr : addr + "/" + String(j);
+void pub_value(String addr, byte j, String val, uint32_t key)
+{
+  const auto type = SignalAddress::route(addr);
+  if (type == SignalAddress::Route::Unknown) return;
+  addr = addr.substring(1);
 
 #ifdef MQTT_CLIENT
-  if (type == "m")
+  if (type == SignalAddress::Route::Mqtt)
   {
-    mqtt_pub(addrF, val);
+    mqtt_pub(j == 255 ? addr : addr + "/" + String(j), val);
     return;
   }
 #endif
 
 #ifdef NARODMON_CLIENT
-  if (type == "n")
+  if (type == SignalAddress::Route::Narodmon)
   {
-    narodmon_pub(addrF, val);
+    narodmon_pub(j == 255 ? addr : addr + "/" + String(j), val);
     return;
   }
 #endif
 
 #ifdef MODULE2MODULE
-  if (type == "e")
+  if (type == SignalAddress::Route::Module)
   {
-    byte i = addr.indexOf(":");
-    if (i < 5)
+    int i = addr.indexOf(":");
+    if (i <= 0 || (size_t)i + 1 >= addr.length())
       return;
-    String name = addr.substring(1, i);
+    String name = addr.substring(addr[0] == '/' ? 1 : 0, i);
+    if (!name.length()) return;
     addr = 'l' + addr.substring(i + 1);
     BaseModule *model = _firstModel;
     while (model)
@@ -444,13 +657,7 @@ void pub_value(String addr, byte j, String val)
         String addr08 = "";
         if (j == 255)
         {
-          j = addr.lastIndexOf(".");
-
-          if (j > 0 && addr.length() - 4 < j)
-          { // что б ограничить 2-мя знаками
-            addr08 = addr.substring(0, j);
-            j = StringToInt(addr.substring(j + 1));
-          }
+          j = splitChannel(addr, '.', addr08);
         }
         else
         {
@@ -473,24 +680,30 @@ void pub_value(String addr, byte j, String val)
   }
 #endif
 
-  if (type == "l")
+  if (type == SignalAddress::Route::Local)
   {
     if (j != 255)
     {
       String str_p08 = addr + "." + String(j);
-      ModelSetLocalStart(addr, val, str_p08, j);
+      ModelSetLocalStart(str_p08, val, addr, j);
     }
     else
     {
-      ModelSetLocalStart(addr, val);
+      if (key) ModelSetLocalStart(std::move(addr), std::move(val), key);
+      else ModelSetLocalStart(std::move(addr), std::move(val));
     }
     return;
   }
 }
 
+void pub_value(String addr, byte j, String val)
+{
+  pub_value(std::move(addr), j, std::move(val), 0);
+}
+
 void pub_value(String addr, unsigned int val)
 {
-  pub_value(addr, 255, String(val));
+  pub_value(std::move(addr), 255, String(val));
   /*Serial.print("pub_value ");
   Serial.print(addr);
   Serial.print(" ");
@@ -499,7 +712,7 @@ void pub_value(String addr, unsigned int val)
 
 void pub_value(String addr, String val)
 {
-  pub_value(addr, 255, val);
+  pub_value(std::move(addr), 255, std::move(val));
 }
 
 // Retained MQTT variant: for MQTT (m-prefix) addresses publishes with retain=true so
@@ -510,24 +723,24 @@ void pub_value_retained(String addr, String val)
 #ifdef MQTT_CLIENT
   if (addr.length() > 1 && addr.charAt(0) == 'm')
   {
-    mqtt_pub_retained(addr.substring(1), val);
+    mqtt_pub_retained(addr.substring(1), std::move(val));
     return;
   }
 #endif
-  pub_value(addr, 255, val);
+  pub_value(std::move(addr), 255, std::move(val));
 }
-void pub_value_retained(String addr, double val) { pub_value_retained(addr, String(val)); }
-void pub_value_retained(String addr, int val)    { pub_value_retained(addr, String(val)); }
-void pub_value_retained(String addr, unsigned int val) { pub_value_retained(addr, String(val)); }
-void pub_value_retained(String addr, unsigned char val) { pub_value_retained(addr, String(val)); }
+void pub_value_retained(String addr, double val) { pub_value_retained(std::move(addr), String(val)); }
+void pub_value_retained(String addr, int val)    { pub_value_retained(std::move(addr), String(val)); }
+void pub_value_retained(String addr, unsigned int val) { pub_value_retained(std::move(addr), String(val)); }
+void pub_value_retained(String addr, unsigned char val) { pub_value_retained(std::move(addr), String(val)); }
 
 void pub_value_t(String addr, unsigned int val)
 {
-  pub_value_t(addr, 255, String(val));
+  pub_value_t(std::move(addr), 255, String(val));
 }
 void pub_value_t(String addr, String val)
 {
-  pub_value_t(addr, 255, val);
+  pub_value_t(std::move(addr), 255, std::move(val));
 }
 
 #if defined(ESP32) && defined(TWO_CORE)
@@ -547,7 +760,7 @@ class PublicationLock {};
 
 #define PUB_VALUE_T_MAX 64
 struct DeferredPublication {
-  String address;
+  LocalRoute address;
   byte index;
   String value;
 };
@@ -556,25 +769,41 @@ unsigned int deferredFirst = 0;
 unsigned int deferredCount = 0;
 #ifdef SYSTEM_STATUS
 static uint32_t publicationQueueFull;
+static uint32_t publicationAddressErrors;
+
+static void recordPublicationAddressError() {
+#ifdef ESP8266
+  // The single-core local publication path already owns the state.
+  ++publicationAddressErrors;
+#else
+  __atomic_add_fetch(&publicationAddressErrors, 1U, __ATOMIC_RELAXED);
+#endif
+}
 #endif
 
 void pub_value_t_send();
 
-void pub_value_t(String addr, byte j, String val)
+static void enqueuePublication(const String &addr, byte j, String val, uint32_t key, const SignalAddress *signal)
 {
+  if (signal ? signal->empty() : !addr.length()) return;
   for (;;) {
     {
       PublicationLock lock;
       for (unsigned int i = 0; i < deferredCount; i++) {
         auto &item = deferredPublications[(deferredFirst + i) % PUB_VALUE_T_MAX];
-        if (item.index == j && item.address == addr) {
+        if (item.index == j && (signal ? item.address.matches(*signal) : item.address.matches(key, addr))) {
           item.value = std::move(val);
           return;
         }
       }
       if (deferredCount < PUB_VALUE_T_MAX) {
         auto &item = deferredPublications[(deferredFirst + deferredCount) % PUB_VALUE_T_MAX];
-        item.address = std::move(addr);
+        if (!(signal ? item.address.set(*signal) : item.address.set(key, addr))) {
+#ifdef SYSTEM_STATUS
+          recordPublicationAddressError();
+#endif
+          return;
+        }
         item.index = j;
         item.value = std::move(val);
         deferredCount++;
@@ -587,6 +816,36 @@ void pub_value_t(String addr, byte j, String val)
     }
     pub_value_t_send();
   }
+}
+
+void pub_value_t(String addr, byte j, String val)
+{
+  const uint32_t key = localRouteId(addr);
+  enqueuePublication(addr, j, std::move(val), key, nullptr);
+}
+
+void pub_value_t(String addr, byte j, String val, uint32_t key)
+{
+  enqueuePublication(addr, j, std::move(val), key, nullptr);
+}
+
+void pub_signal_t(const SignalAddress &addr, String val)
+{
+  if (addr.route() == SignalAddress::Route::Unknown) return;
+  if (!addr.localId()) {
+    String text = addr.text();
+    if (!text.length()) {
+#ifdef SYSTEM_STATUS
+      recordPublicationAddressError();
+#endif
+      return;
+    }
+    pub_value_t(std::move(text), 255, std::move(val));
+    return;
+  }
+  // Полная очередь может вызвать другой модуль: сохраняем ID до вызова.
+  const SignalAddress target(addr);
+  enqueuePublication(String(), 255, std::move(val), target.localId(), &target);
 }
 
 void pub_value_t_send()
@@ -604,30 +863,45 @@ void pub_value_t_send()
 
     // Publication can call other modules or queue another value.
     wdtFeed();
-    pub_value(std::move(item.address), item.index, std::move(item.value));
+#ifdef LOCAL_ADDRESS_ID
+    const uint32_t key = item.address.localId();
+#ifndef COMPARE_LOCAL_ADDRESS
+    if (key && item.index == 255) {
+      ModelSetLocalStart(key, std::move(item.value));
+      continue;
+    }
+#endif
+    pub_value(item.address.take(), item.index, std::move(item.value), key);
+#else
+    pub_value(item.address.take(), item.index, std::move(item.value));
+#endif
   }
 }
-
-void subscribe_value(String addr)
-{
-  String type = addr.substring(0, 1);
-  addr = addr.substring(1);
-  if (addr == "")
-    return;
 
 #ifdef MQTT_CLIENT
-  if (type == "m")
-  {
-    mqtt_add_out(addr);
-    return;
+void mqttRefreshTopics()
+{
+  static bool retry = false;
+  static uint32_t failedAt;
+  if (retry && millis() - failedAt < 1000) return;
+  if (!mqttTakeTopicsRequest()) return;
+  MqttTopicSet *topics = new (std::nothrow) MqttTopicSet;
+  if (topics) {
+    for (BaseModule *model = _firstModel; model && topics->good(); model = model->next())
+      model->collectMqtt(*topics);
+    if (topics->good()) {
+      mqttSubmitTopics(topics);
+      retry = false;
+      return;
+    }
   }
-#endif
-
-  if (type == "l")
-  {
-    return;
-  }
+  delete topics;
+  retry = true;
+  failedAt = millis();
+  mqttRequestTopics();
+  to_debug(2, "MQTT topic collection failed");
 }
+#endif
 
 void loopInitAddrArhive(BaseModule *model)
 {
@@ -635,7 +909,7 @@ void loopInitAddrArhive(BaseModule *model)
     model->initAddrArhive();
 }
 
-String localAddrBase[localAddrMaxCnt];
+LocalRoute localAddrBase[localAddrMaxCnt];
 String localValueBase[localAddrMaxCnt];
 int localValueCnt = 0;
 
@@ -644,11 +918,11 @@ void startInitAddrArhive()
   loopInitAddrArhive(_firstModel);
 }
 
-int arhiveGetId(String addr)
+int arhiveGetId(const String &addr, uint32_t key)
 {
   for (int i = 0; i < localValueCnt; i++)
   {
-    if (localAddrBase[i] == addr)
+    if (localAddrBase[i].matches(key, addr))
     {
       return i;
     }
@@ -656,12 +930,17 @@ int arhiveGetId(String addr)
   return -1;
 }
 
+int arhiveGetId(const String &addr) {
+  return arhiveGetId(addr, localRouteId(addr));
+}
+
 void addAddrArhive(String addr, bool onLoad, String value)
 {
   PublicationLock lock;
   // Serial.print("-- addAddrArhive ");
   // Serial.println(addr);
-  if (arhiveGetId(addr) == -1)
+  const uint32_t key = localRouteId(addr);
+  if (arhiveGetId(addr, key) == -1)
   {
     if (localValueCnt == localAddrMaxCnt)
     {
@@ -669,7 +948,7 @@ void addAddrArhive(String addr, bool onLoad, String value)
       return;
     } // Serial.print("-- add ");
     // Serial.println(addr);
-    localAddrBase[localValueCnt] = addr;
+    if (!localAddrBase[localValueCnt].set(key, addr)) return;
     localValueBase[localValueCnt] = value;
     localValueCnt++;
   }
@@ -686,14 +965,17 @@ String getAddrArhive(String addr)
   return localValueBase[i];
 }
 
-void updateLocalStore(String addr, String val)
+void updateLocalStore(const String &addr, const String &val, uint32_t key)
 {
   PublicationLock lock;
-  int i = arhiveGetId(addr);
+  int i = arhiveGetId(addr, key);
   if (i >= 0)
-  {
     localValueBase[i] = val;
-  }
+}
+
+void updateLocalStore(String addr, String val)
+{
+  updateLocalStore(addr, val, localRouteId(addr));
 }
 
 /*

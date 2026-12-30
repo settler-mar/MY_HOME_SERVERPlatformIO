@@ -24,9 +24,7 @@ int subsribe = 0;
 boolean debug_mode = false;
 
 #ifdef MQTT_CLIENT
-//mqtt output
-String mqtt_output[30];
-byte mqtt_count = 0;
+#include "signal_address.h"
 #endif
 
 byte start_init = 3 * T_PERIOD; //Что б первые 3 секунды после запуска не отправлять в MQTT данных

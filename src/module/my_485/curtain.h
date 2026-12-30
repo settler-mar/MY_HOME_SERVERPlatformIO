@@ -20,30 +20,37 @@ String MY_485_Model::curtainState(RS485Device* dev) {
 
 bool MY_485_Model::parseCurtainState(RS485Device* dev, const String& response) {
   String position_value, target_value, state_value, moving_value;
+  auto invalid = [&]() {
+    if (dev->error != "INVALID_STATE") {
+      dev->error = "INVALID_STATE";
+      publishCurtainState(dev);
+    }
+    return false;
+  };
 
   if (!getResponseField(response, "POS", position_value) ||
       !getResponseField(response, "TARGET", target_value) ||
       !getResponseField(response, "STATE", state_value) ||
       !getResponseField(response, "MOVING", moving_value))
-    return false;
+    return invalid();
 
   int position, target_position, moving;
   if (!parseUInt(position_value, 0, 100, position) ||
       !parseUInt(target_value, 0, 100, target_position) ||
       !parseUInt(moving_value, 0, 1, moving))
-    return false;
+    return invalid();
 
   const bool known_state = state_value == "open" || state_value == "closed" ||
                            state_value == "opening" || state_value == "closing" ||
                            state_value == "stopped" || state_value == "unknown";
-  if (!known_state) return false;
+  if (!known_state) return invalid();
 
   const bool state_consistent =
       !((moving == 1 && state_value != "opening" && state_value != "closing") ||
         (moving == 0 && (state_value == "opening" || state_value == "closing")) ||
         (state_value == "open"   && position != 100) ||
         (state_value == "closed" && position != 0));
-  if (!state_consistent) return false;
+  if (!state_consistent) return invalid();
 
   if (!moving || !dev->moving || position != dev->position ||
       target_position != dev->target_position || state_value != dev->state)
@@ -55,6 +62,7 @@ bool MY_485_Model::parseCurtainState(RS485Device* dev, const String& response) {
   dev->state = state_value;
   dev->moving = moving == 1;
   dev->error = "";
+  updateDeviceLastSeen(dev->address);
   publishCurtainState(dev);
   progressCurtainCalibration(dev);
   return true;
@@ -87,15 +95,9 @@ void MY_485_Model::progressCurtainCalibration(RS485Device* dev) {
   }
 }
 
-void MY_485_Model::subscribeCurtainCommands(RS485Device* dev) {
-  if (!dev || dev->device_type != RS485_DEVICE_CURTAIN || dev->mqtt_prefix.length() == 0) return;
-  subscribe_value("m" + dev->mqtt_prefix + "/set");
-  subscribe_value("m" + dev->mqtt_prefix + "/set_position");
-}
-
 void MY_485_Model::publishCurtainAvailability(RS485Device* dev) {
   if (!dev || dev->device_type != RS485_DEVICE_CURTAIN) return;
-  ModelSendSocket(url + ".dev" + String(dev->address) + ".online",
+  ModelSendSocket(url + ".dev" + String(localNumber(dev)) + ".online",
                   dev->online ? "255" : "0");
   if (dev->mqtt_prefix.length() == 0) return;
   pub_value("m" + dev->mqtt_prefix + "/availability", dev->online ? "online" : "offline");
@@ -104,7 +106,7 @@ void MY_485_Model::publishCurtainAvailability(RS485Device* dev) {
 void MY_485_Model::publishCurtainState(RS485Device* dev) {
   if (!dev || dev->device_type != RS485_DEVICE_CURTAIN) return;
 
-  const String socket_base = url + ".dev" + String(dev->address);
+  const String socket_base = url + ".dev" + String(localNumber(dev));
   if (dev->position >= 0)
     ModelSendSocket(socket_base + ".position",
                     String(curtainPosition(dev, dev->position)));
@@ -269,7 +271,7 @@ void MY_485_Model::processCurtainButtonFeedback() {
           now - dev->curtain_button_since[button] < 1000UL)
         continue;
       dev->curtain_button_since[button] = 0;
-      ModelSendSocket(url + ".dev" + String(dev->address) + suffixes[button], "0", true);
+      ModelSendSocket(url + ".dev" + String(localNumber(dev)) + suffixes[button], "0", true);
     }
   }
 }

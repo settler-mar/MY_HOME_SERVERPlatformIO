@@ -25,11 +25,11 @@ void MY_485_Model::publishCurtainDiscovery(RS485Device* dev) {
   discovery["payload_stop"] = "STOP";
   discovery["position_open"] = 100;
   discovery["position_closed"] = 0;
-  discovery["my_home_code"] = url + ".dev" + String(dev->address) + ".position";
-  discovery["my_home_parent"] = url + ".dev" + String(dev->address);
-  haDiscoveryRemoveLegacy("cover", "my_home_curtain_" + String(dev->address));
-  haDiscoveryPublish("cover", "rs485_curtain_" + String(dev->address), discovery,
-                     "rs485_" + String(dev->address), dev->name);
+  discovery["my_home_code"] = url + ".dev" + String(localNumber(dev)) + ".position";
+  discovery["my_home_parent"] = url + ".dev" + String(localNumber(dev));
+  haDiscoveryRemoveLegacy("cover", "my_home_curtain_" + String(localNumber(dev)));
+  haDiscoveryPublish("cover", "rs485_curtain_" + String(localNumber(dev)), discovery,
+                     "rs485_" + String(localNumber(dev)), dev->name);
 #endif
 }
 
@@ -52,7 +52,7 @@ void MY_485_Model::publishAirControlDiscovery(RS485Device* dev) {
   };
 
   for (byte i = 0; i < COUNT(variables); i++) {
-    String objectId = "rs485_air_" + String(dev->address) + "_" + variables[i];
+    String objectId = "rs485_air_" + String(localNumber(dev)) + "_" + variables[i];
     DynamicJsonDocument discovery(768);
     discovery["name"] = dev->name + " " + names[i];
     discovery["state_topic"] = dev->mqtt_prefix + "/" + variables[i];
@@ -61,10 +61,10 @@ void MY_485_Model::publishAirControlDiscovery(RS485Device* dev) {
       discovery["unit_of_measurement"] = units[i];
     if (deviceClasses[i].length() > 0)
       discovery["device_class"] = deviceClasses[i];
-    discovery["my_home_code"] = url + ".dev" + String(dev->address) + "." + variables[i];
-    discovery["my_home_parent"] = url + ".dev" + String(dev->address);
+    discovery["my_home_code"] = url + ".dev" + String(localNumber(dev)) + "." + variables[i];
+    discovery["my_home_parent"] = url + ".dev" + String(localNumber(dev));
     haDiscoveryPublish("sensor", objectId, discovery,
-                       "rs485_" + String(dev->address), dev->name);
+                       "rs485_" + String(localNumber(dev)), dev->name);
   }
 #endif
 }
@@ -76,7 +76,7 @@ void MY_485_Model::removeAirControlDiscovery(RS485Device* dev) {
     "temperature", "humidity", "pressure", "angle", "valve_angle", "valve_state"
   };
   for (byte i = 0; i < COUNT(variables); i++)
-    haDiscoveryRemove("sensor", "rs485_air_" + String(dev->address) + "_" + variables[i]);
+    haDiscoveryRemove("sensor", "rs485_air_" + String(localNumber(dev)) + "_" + variables[i]);
 #endif
 }
 
@@ -93,10 +93,10 @@ void MY_485_Model::publishNT18B07Discovery(RS485Device* dev) {
     discovery["device_class"] = "temperature";
     discovery["state_class"] = "measurement";
     discovery["unit_of_measurement"] = "°C";
-    discovery["my_home_code"] = url + ".dev" + String(dev->address) + ".temperature" + String(channel);
-    discovery["my_home_parent"] = url + ".dev" + String(dev->address);
-    haDiscoveryPublish("sensor", "rs485_nt18b07_" + String(dev->address) + "_" + String(channel), discovery,
-                       "rs485_" + String(dev->address), dev->name);
+    discovery["my_home_code"] = url + ".dev" + String(localNumber(dev)) + ".temperature" + String(channel);
+    discovery["my_home_parent"] = url + ".dev" + String(localNumber(dev));
+    haDiscoveryPublish("sensor", "rs485_nt18b07_" + String(localNumber(dev)) + "_" + String(channel), discovery,
+                       "rs485_" + String(localNumber(dev)), dev->name);
   }
 #endif
 }
@@ -106,7 +106,7 @@ void MY_485_Model::removeNT18B07Discovery(RS485Device* dev) {
   if (!dev || (dev->device_type != RS485_DEVICE_NT18B07 && dev->device_type != RS485_DEVICE_NT38D01)) return;
   uint8_t channel_count = dev->device_type == RS485_DEVICE_NT38D01 ? 1 : NT18B07_CHANNEL_COUNT;
   for (uint8_t channel = 1; channel <= channel_count; channel++)
-    haDiscoveryRemove("sensor", "rs485_nt18b07_" + String(dev->address) + "_" + String(channel));
+    haDiscoveryRemove("sensor", "rs485_nt18b07_" + String(localNumber(dev)) + "_" + String(channel));
 #endif
 }
 #endif
@@ -114,8 +114,8 @@ void MY_485_Model::removeNT18B07Discovery(RS485Device* dev) {
 void MY_485_Model::removeCurtainDiscovery(RS485Device* dev) {
 #if defined(HA_DISCOVERY) && defined(MQTT_CLIENT)
   if (!dev || dev->device_type != RS485_DEVICE_CURTAIN) return;
-  haDiscoveryRemove("cover", "rs485_curtain_" + String(dev->address));
-  haDiscoveryRemoveLegacy("cover", "my_home_curtain_" + String(dev->address));
+  haDiscoveryRemove("cover", "rs485_curtain_" + String(localNumber(dev)));
+  haDiscoveryRemoveLegacy("cover", "my_home_curtain_" + String(localNumber(dev)));
 #endif
 }
 

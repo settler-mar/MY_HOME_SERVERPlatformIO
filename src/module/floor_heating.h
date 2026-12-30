@@ -95,7 +95,8 @@ enum FloorHeatingBlock : uint8_t {
   FH_BLK_BACKUP_FLOOR,
   FH_BLK_SAFE,
   FH_BLK_MANUAL,
-  FH_BLK_EXERCISE
+  FH_BLK_EXERCISE,
+  FH_BLK_BOILER_INTERLOCK
 };
 
 #ifdef OPENTHERM
@@ -158,19 +159,20 @@ struct FloorHeatingZoneDiagnostics {
   uint8_t floorQuality = 0;
   bool enabled = false;
   const char* valveState = nullptr;
+  const char* controlMode = nullptr;
   int32_t valveMotionSeconds = -1;
   bool valid = false;
 };
 
 struct FloorHeatingZone {
   String   name;
-  String   air_addrs[FLOOR_HEATING_AIRS_PER_ZONE];
+  SignalAddress air_addrs[FLOOR_HEATING_AIRS_PER_ZONE];
   uint8_t  air_sensor_count;
-  String   floor_addrs[FLOOR_HEATING_FLOORS_PER_ZONE];
+  SignalAddress floor_addrs[FLOOR_HEATING_FLOORS_PER_ZONE];
   uint8_t  floor_sensor_count;
   uint8_t  air_aggregate;
   uint8_t  floor_aggregate;
-  String   valve_addr;
+  SignalAddress valve_addr;
   float    load_coefficient;
   float    supply_error_span_c;
   float    setpoint_c;
@@ -204,15 +206,15 @@ struct FloorHeatingZone {
 
 struct FloorHeatingConfig {
   String   floor_name;
-  String   pump_addr;
+  SignalAddress pump_addr;
   bool     boiler_feedback_enabled;
   // Optional interlock from BOILER_CTRL.  When configured, a
   // missing or false feedback is fail-safe: logical heating demand is
   // suppressed and valves are driven to their closed state.
-  String   boiler_feedback_addr;
+  SignalAddress boiler_feedback_addr;
   uint16_t boiler_feedback_stale_s;
   bool     with_master;
-  String   master_result_addr;
+  SignalAddress master_result_addr;
   bool     summer_mode;
   bool     maintenance_mode;
   uint16_t maintenance_delay_s;
@@ -234,10 +236,13 @@ struct FloorHeatingConfig {
 
 class FloorHeatingModel : public BaseModule {
 public:
+#ifdef MQTT_CLIENT
+  void collectMqtt(MqttTopicSet &out) override;
+#endif
   FloorHeatingModel();
   void loop();
   void loopSecond();
-  void dataIn(String addr, String val);
+  void dataIn(const String &addr, const String &val);
   bool config_http(String url);
   void val(JsonDocument& root);
   bool socketValuesPage(JsonDocument &root, size_t page) override;
@@ -262,7 +267,6 @@ private:
   void parseConfig(JsonDocument& root, FloorHeatingConfig& out) const;
   void applyConfig();
   void resetRuntime();
-  void subscribeAll();
   bool parseTemp(const String& s, float lo, float hi, float& out) const;
   const char* boilerFeedbackState(uint32_t now_ms) const;
   bool masterResultFresh(uint32_t now_ms) const;
@@ -270,9 +274,14 @@ private:
   const char* heatingControl() const;
   const char* maintenanceStatus() const;
   void publishAggregates();
+  bool estimatedValveOpen(const FloorHeatingZone& z, const FloorHeatingZoneRuntime& r) const;
+  bool zoneCritical(const FloorHeatingZoneRuntime& r) const;
+  const char* controlModeState(const FloorHeatingZone& z, const FloorHeatingZoneRuntime& r, uint32_t now_s) const;
   const char* valveState(const FloorHeatingZoneRuntime& r) const;
   int32_t valveMotionSeconds(const FloorHeatingZoneRuntime& r) const;
   void publishZoneDiagnostics(const String &localBase);
+  bool parseResetToken(const String& value, uint8_t (&token)[16]) const;
+  String resetReceipt(uint8_t zone) const;
   void writeValues(JsonDocument &root, bool aggregates, uint8_t firstZone, uint8_t endZone);
   void ingestSample(FloorHeatingSensorRuntime& s, uint32_t now_ms, float v) const;
   void tickSensor(FloorHeatingSensorRuntime& s, uint32_t now_ms,
@@ -297,6 +306,9 @@ private:
   FloorHeatingConfig cfg;
   FloorHeatingZoneRuntime rt[FLOOR_HEATING_MAX_ZONES];
   FloorHeatingZoneDiagnostics publishedZone[FLOOR_HEATING_MAX_ZONES];
+  // Last accepted action per zone, RAM only. Reject immediate replays.
+  uint8_t reset_tokens[FLOOR_HEATING_MAX_ZONES][16] = {};
+  bool reset_token_seen[FLOOR_HEATING_MAX_ZONES] = {};
   bool config_ok;
   uint32_t last_tick_s;
   uint32_t last_uptime_pub_ms = 0;
@@ -315,6 +327,11 @@ private:
   bool     agg_valid;
   float    agg_heat_load;
   uint8_t  agg_demand_percent;
+  uint8_t  agg_open_valves = 0;
+  uint8_t  agg_fault_zones = 0;
+  uint8_t  agg_active_zones = 0;
+  const char* agg_feedback_status = nullptr;
+  bool     agg_feedback_seen = false;
   uint8_t  agg_quality;
   uint8_t  agg_error_level; // 0 = ok, 1 = warning, 2 = critical
   String   agg_error_code;
@@ -498,32 +515,39 @@ void FloorHeatingModel::applyConfig() {
     rt[i].air.quality = FH_Q_UNKNOWN;
     rt[i].floor.quality = FH_Q_UNKNOWN;
   }
-  subscribeAll();
+  mqttRequestTopics();
 }
 
-void FloorHeatingModel::subscribeAll() {
-  subscribe_value("lfloor_heating.summer_command");
-  subscribe_value("floor_heating.summer_command");
-  subscribe_value("lboiler_ctrl.maintenance_mode");
-  subscribe_value("boiler_ctrl.maintenance_mode");
-  if (cfg.with_master && cfg.master_result_addr.length())
-    subscribe_value(cfg.master_result_addr);
-  if (cfg.with_master && cfg.boiler_feedback_enabled && cfg.boiler_feedback_addr.length())
-    subscribe_value(cfg.boiler_feedback_addr);
+#ifdef MQTT_CLIENT
+void FloorHeatingModel::collectMqtt(MqttTopicSet &out) {
+  if (cfg.with_master)
+    out.add(cfg.master_result_addr);
+  if (cfg.with_master && cfg.boiler_feedback_enabled)
+    out.add(cfg.boiler_feedback_addr);
   for (uint8_t i = 0; i < cfg.zone_count; i++) {
     const FloorHeatingZone& z = cfg.zones[i];
     if (cfg.ha_mqtt_prefix.length()) {
-      subscribe_value("m" + cfg.ha_mqtt_prefix + "/zone/" + String(i) + "/setpoint_command");
-      subscribe_value("m" + cfg.ha_mqtt_prefix + "/zone/" + String(i) + "/enable_command");
+      char suffix[32];
+      int length = snprintf(suffix, sizeof(suffix), "/zone/%u/setpoint_command", (unsigned)i);
+      if (length < 0 || length >= (int)sizeof(suffix)) {
+        out.fail();
+        return;
+      }
+      out.addRaw(cfg.ha_mqtt_prefix, suffix);
+      length = snprintf(suffix, sizeof(suffix), "/zone/%u/enable_command", (unsigned)i);
+      if (length < 0 || length >= (int)sizeof(suffix)) {
+        out.fail();
+        return;
+      }
+      out.addRaw(cfg.ha_mqtt_prefix, suffix);
     }
     for (uint8_t k = 0; k < z.air_sensor_count; k++)
-      if (z.air_addrs[k].length())
-        subscribe_value(z.air_addrs[k]);
+      out.add(z.air_addrs[k]);
     for (uint8_t k = 0; k < z.floor_sensor_count; k++)
-      if (z.floor_addrs[k].length())
-        subscribe_value(z.floor_addrs[k]);
+      out.add(z.floor_addrs[k]);
   }
 }
+#endif
 
 void FloorHeatingModel::setDefaults(FloorHeatingConfig& c) const {
   c.version = FLOOR_HEATING_CONFIG_VERSION;
@@ -778,7 +802,7 @@ bool FloorHeatingModel::validate(const FloorHeatingConfig& c, String& err) const
     err = "boiler feedback timeout invalid";
     return false;
   }
-  if (c.master_result_addr.length() && !c.master_result_addr.startsWith("l")) {
+  if (c.master_result_addr.length() && !c.master_result_addr.text().startsWith("l")) {
     err = "master result requires a local input address";
     return false;
   }
@@ -911,10 +935,10 @@ bool FloorHeatingModel::readConfig(const String& path, JsonDocument& root, Floor
   if (!f)
     return false;
 
-  DeserializationError err = deserializeJson(root, f);
+  bool loaded = SignalStore::read(root, f);
   f.close();
-  if (err) {
-    to_debug(3, "FLOOR_HEATING json parse err", err.c_str());
+  if (!loaded) {
+    to_debug(3, "FLOOR_HEATING config read failed", path);
     return false;
   }
   if (!root["zones"].is<JsonArray>() || root["zones"].size() > FLOOR_HEATING_MAX_ZONES) {
@@ -1041,7 +1065,7 @@ void FloorHeatingModel::serializeConfig(JsonDocument& root) const {
 bool FloorHeatingModel::readState(const String& path, JsonDocument& root) const {
   File f = FileFS.open(path, "r");
   if (!f) return false;
-  if (deserializeJson(root, f)) { f.close(); return false; }
+  if (!SignalStore::read(root, f)) { f.close(); return false; }
   f.close();
   JsonArray zones = root["zones"].as<JsonArray>();
   auto validFlag = [](JsonVariant value) {
@@ -1357,11 +1381,42 @@ bool FloorHeatingModel::sensorUsable(const FloorHeatingSensorRuntime& s) const {
   return s.quality == FH_Q_VALID || s.quality == FH_Q_STALE;
 }
 
-void FloorHeatingModel::dataIn(String addr, String v) {
-  if (!config_ok)
+bool FloorHeatingModel::parseResetToken(const String& value, uint8_t (&token)[16]) const {
+  if (value.length() != 44 || !value.startsWith("reset_fault:")) return false;
+  for (uint8_t i = 0; i < 32; i++) {
+    const char c = value[12 + i];
+    uint8_t hex;
+    if (c >= '0' && c <= '9') hex = c - '0';
+    else if (c >= 'a' && c <= 'f') hex = c - 'a' + 10;
+    else return false;
+    if (i % 2) token[i / 2] |= hex;
+    else token[i / 2] = hex << 4;
+  }
+  return true;
+}
+
+String FloorHeatingModel::resetReceipt(uint8_t zone) const {
+  if (!reset_token_seen[zone]) return String();
+  const char* digits = "0123456789abcdef";
+  char token[33];
+  for (uint8_t i = 0; i < 16; i++) {
+    token[2 * i] = digits[reset_tokens[zone][i] >> 4];
+    token[2 * i + 1] = digits[reset_tokens[zone][i] & 15];
+  }
+  token[32] = 0;
+  return String(token);
+}
+
+void FloorHeatingModel::dataIn(const String &addr, const String &v) {
+  if (!config_ok || !addr.length())
     return;
-  String local_addr = addr;
-  if (local_addr.startsWith("l")) local_addr.remove(0, 1);
+  String local_addr;
+  const bool prefixed = addr[0] == 'l';
+  const char *source = addr.c_str() + prefixed;
+  if (!strncmp(source, "boiler_ctrl.", 12) || !strncmp(source, "floor_heating.", 14)) {
+    local_addr = addr;
+    if (prefixed) local_addr.remove(0, 1);
+  }
   if (local_addr == "boiler_ctrl.maintenance_mode") {
     if (v != "0" && v != "1" && v != "255") return;
     const bool command = v != "0";
@@ -1421,6 +1476,23 @@ void FloorHeatingModel::dataIn(String addr, String v) {
           cfg.zones[zone].setpoint_c = setpoint;
           requestSave();
         }
+        return;
+      }
+      if (command == "reset_fault_command") {
+        if (zone < 0 || zone >= (int)cfg.zone_count ||
+            local_addr.substring(15, dot) != String(zone) || !cfg.zones[zone].enabled)
+          return;
+        uint8_t token[16];
+        if (!parseResetToken(v, token) ||
+            (reset_token_seen[zone] && !memcmp(reset_tokens[zone], token, sizeof(token))))
+          return;
+        rt[zone].state = FH_ZS_IDLE;
+        rt[zone].state_since_s = millis() / 1000UL;
+        rt[zone].fallback_entered_s = 0;
+        memcpy(reset_tokens[zone], token, sizeof(token));
+        reset_token_seen[zone] = true;
+        // Receipt confirms acceptance, not that the fault is gone.
+        pub_value_t("l" + local_addr.substring(0, dot + 1) + "reset_fault_receipt", v.substring(12));
         return;
       }
       if (zone >= 0 && zone < (int)cfg.zone_count && command == "control_mode") {
@@ -2110,13 +2182,17 @@ void FloorHeatingModel::loopSecond() {
       r.state_since_s = now_s;
       r.block = FH_BLK_DISABLED;
     }
+    if (r.block == FH_BLK_BOILER_INTERLOCK &&
+        (boiler_allows_heat || r.state != FH_ZS_WAIT_CLOSE))
+      r.block = FH_BLK_NONE;
     if (!boiler_allows_heat && r.valve_cmd) {
       r.valve_cmd = false;
       if (r.state != FH_ZS_DISABLED && r.state != FH_ZS_IDLE) {
         r.state = FH_ZS_WAIT_CLOSE;
         r.state_since_s = now_s;
       }
-      r.block = FH_BLK_SAFE;
+      if (r.block != FH_BLK_SAFE)
+        r.block = FH_BLK_BOILER_INTERLOCK;
     }
     if (!r.valve_cmd)
       r.maintenance_valve = false;
@@ -2245,8 +2321,30 @@ void FloorHeatingModel::loopSecond() {
   publishAggregates();
 }
 
+bool FloorHeatingModel::estimatedValveOpen(const FloorHeatingZone& z, const FloorHeatingZoneRuntime& r) const {
+  // Actuator position is estimated from the last relay command and travel time.
+  return z.valve_addr.length() && r.last_pub_valid && r.valve_motion_known &&
+         r.valve_motion_open && !r.valve_motion_left_ms;
+}
+
+bool FloorHeatingModel::zoneCritical(const FloorHeatingZoneRuntime& r) const {
+  return r.state == FH_ZS_FAULT || r.block == FH_BLK_NO_VALVE ||
+         r.block == FH_BLK_FLOOR_OVERHEAT || r.block == FH_BLK_FLOOR_EMERGENCY ||
+         r.block == FH_BLK_SAFE || r.block == FH_BLK_BOILER_INTERLOCK;
+}
+
+const char* FloorHeatingModel::controlModeState(const FloorHeatingZone& z,
+                                               const FloorHeatingZoneRuntime& r, uint32_t now_s) const {
+  if (!config_ok || !z.enabled) return nullptr;
+  if (!r.manual_until_s || now_s >= r.manual_until_s) return "auto";
+  if (r.exercise_active) return "exercise";
+  return r.manual_cmd ? "open" : "close";
+}
+
 void FloorHeatingModel::publishAggregates() {
   uint8_t active_zones = 0;
+  uint8_t open_valves = 0;
+  uint8_t fault_zones = 0;
   bool    normal_request = false;
   uint8_t worst_q = FH_Q_UNKNOWN;
   bool    turbo_req = false;
@@ -2266,6 +2364,8 @@ void FloorHeatingModel::publishAggregates() {
   for (uint8_t i = 0; i < cfg.zone_count; i++) {
     const FloorHeatingZone& z = cfg.zones[i];
     const FloorHeatingZoneRuntime& r = rt[i];
+    if (estimatedValveOpen(z, r))
+      open_valves++;
     if (!z.enabled)
       continue;
     total_enabled++;
@@ -2283,11 +2383,9 @@ void FloorHeatingModel::publishAggregates() {
       float fraction = constrain(error / z.supply_error_span_c, 0.0f, 1.0f);
       if (fraction > heat_fraction) heat_fraction = fraction;
     }
-    const bool critical = r.state == FH_ZS_FAULT ||
-                          r.block == FH_BLK_NO_VALVE ||
-                          r.block == FH_BLK_FLOOR_OVERHEAT ||
-                          r.block == FH_BLK_FLOOR_EMERGENCY ||
-                          r.block == FH_BLK_SAFE;
+    const bool critical = zoneCritical(r);
+    if (critical)
+      fault_zones++;
     const bool warning = !critical &&
                          (r.state == FH_ZS_DEGRADED ||
                           r.air.quality >= FH_Q_STALE ||
@@ -2391,6 +2489,23 @@ void FloorHeatingModel::publishAggregates() {
     pub_both("ok", config_ok ? 1 : 0);
   if (!agg_valid || demand_percent != agg_demand_percent)
     pub_both("demand_percent", demand_percent);
+  if (!agg_valid || open_valves != agg_open_valves)
+    pub_value_t(base + "open_valves", open_valves);
+  if (!agg_valid || fault_zones != agg_fault_zones)
+    pub_value_t(base + "fault_zones", fault_zones);
+  if (!agg_valid || active_zones != agg_active_zones)
+    pub_value_t(base + "active_zones", active_zones);
+  // The local consumer already receives refreshed requests below.
+  // Only the changed values need an additional WS update.
+  if (!agg_valid || boiler_enable != agg_boiler_enable)
+    ModelSendSocket(url + ".boiler_enable", boiler_enable ? "1" : "0");
+  if (!agg_valid || turbo_req != agg_turbo_req)
+    ModelSendSocket(url + ".turbo", turbo_req ? "1" : "0");
+  const char* feedback_status = boilerFeedbackState(millis());
+  if (!agg_valid || feedback_status != agg_feedback_status)
+    pub_value_t(base + "boiler_feedback_status", feedback_status);
+  if (!agg_valid || boiler_feedback_seen != agg_feedback_seen)
+    pub_value_t(base + "boiler_feedback_seen", boiler_feedback_seen ? 1 : 0);
   if (!agg_valid || normal_request != agg_normal_request)
     pub_both("normal_request", normal_request ? 1 : 0);
   if (!agg_valid || heat_load != agg_heat_load)
@@ -2538,6 +2653,11 @@ void FloorHeatingModel::publishAggregates() {
   agg_pump_state = pump_state;
   agg_heat_load = heat_load;
   agg_demand_percent = demand_percent;
+  agg_open_valves = open_valves;
+  agg_fault_zones = fault_zones;
+  agg_active_zones = active_zones;
+  agg_feedback_status = feedback_status;
+  agg_feedback_seen = boiler_feedback_seen;
   agg_quality = worst_q;
   agg_error_level = error_level;
   agg_error_code = error_code;
@@ -2603,6 +2723,11 @@ void FloorHeatingModel::publishZoneDiagnostics(const String &localBase) {
       pub_value_t(base + "floor_target", target);
     if (first || zone.enabled != previous.enabled)
       pub_value_t(base + "enabled", zone.enabled ? 1 : 0);
+    const char* control_mode = controlModeState(zone, runtime, millis() / 1000UL);
+    // State and commands use different addresses. Never replay a command from the local bus.
+    if (first || control_mode != previous.controlMode)
+      pub_value_t(base + "control_mode_state", control_mode ? control_mode : "null");
+    previous.controlMode = control_mode;
     const char* valve_state = valveState(runtime);
     const int32_t motion_s = valveMotionSeconds(runtime);
     if (first || valve_state != previous.valveState)
@@ -2675,6 +2800,7 @@ const char* FloorHeatingModel::blockName(uint8_t b) const {
     case FH_BLK_SAFE:            return "safe";
     case FH_BLK_MANUAL:          return "manual";
     case FH_BLK_EXERCISE:        return "exercise";
+    case FH_BLK_BOILER_INTERLOCK: return "boiler_interlock";
   }
   return "?";
 }
@@ -2771,6 +2897,63 @@ bool FloorHeatingModel::config_http(String url_) {
   }
 #endif
 
+  bool seen_prefix = false, seen_pump = false, seen_valve = false;
+  bool write = false;
+  const bool edit_zone = server.hasArg("save_zone") || server.hasArg("delete_zone");
+  bool seen_index = false, seen_id = false;
+  byte zone_index = 0;
+  for (int i = 0; i < server.args(); i++) {
+    String key = server.argName(i);
+    if (key == "save_general" || key == "reset_boiler_feedback" || key == "add_zone" ||
+        key == "delete_zone" || key == "save_zone" || key == "cmd" || key == "raw_json") {
+      if (write || server.method() != HTTP_POST || server.hasArg("export")) {
+        server.send(400, "application/json", "{\"err\":\"Submit one heating operation by POST.\"}");
+        return true;
+      }
+      write = true;
+    }
+    if (edit_zone && (key == "zone_index" || key == "id")) {
+      String text = server.arg(i);
+      byte index;
+      if ((key == "zone_index" ? seen_index : seen_id) ||
+          !parseByteField(text, 0, text.length(), 255, index) || index >= cfg.zone_count ||
+          ((seen_index || seen_id) && index != zone_index)) {
+        server.send(400, "application/json", "{\"err\":\"Invalid zone index.\"}");
+        return true;
+      }
+      if (key == "zone_index") seen_index = true;
+      else seen_id = true;
+      zone_index = index;
+    }
+    if (key == "pump_addr[]" || key == "valve_addr[]" ||
+        (key == "pump_addr" && (seen_pump || (cfg.pump_addr.length() && server.arg(i) != cfg.pump_addr))) ||
+        (key == "valve_addr" && seen_valve)) {
+      server.send(400, "application/json", "{\"err\":\"Invalid output address.\"}");
+      return true;
+    }
+    if (key == "pump_addr") seen_pump = true;
+    if (key == "valve_addr") seen_valve = true;
+    if (key == "ha_mqtt_prefix[]" ||
+        (key == "ha_mqtt_prefix" && (seen_prefix || server.arg(i) != cfg.ha_mqtt_prefix))) {
+      server.send(400, "application/json", "{\"err\":\"MQTT prefix is read-only.\"}");
+      return true;
+    }
+    if (key == "ha_mqtt_prefix") seen_prefix = true;
+  }
+  if (edit_zone && !seen_index && (!seen_id || server.hasArg("delete_zone"))) {
+    server.send(400, "application/json", "{\"err\":\"Invalid zone request.\"}");
+    return true;
+  }
+  if (server.hasArg("save_zone") && seen_valve && cfg.zones[zone_index].valve_addr.length() &&
+      server.arg("valve_addr") != cfg.zones[zone_index].valve_addr) {
+    server.send(400, "application/json", "{\"err\":\"Valve address is read-only.\"}");
+    return true;
+  }
+  if (server.hasArg("raw_json") && server.args() != 1) {
+    server.send(400, "application/json", "{\"err\":\"Submit one configuration.\"}");
+    return true;
+  }
+
   if (server.hasArg("export")) {
     if (server.hasArg("state")) {
       reply["summer_mode"] = cfg.summer_mode;
@@ -2817,7 +3000,6 @@ bool FloorHeatingModel::config_http(String url_) {
       next.master_result_addr = server.arg("master_result_addr");
     if (server.hasArg("maintenance_delay_s"))
       next.maintenance_delay_s = server.arg("maintenance_delay_s").toInt();
-    if (server.hasArg("ha_mqtt_prefix")) next.ha_mqtt_prefix = server.arg("ha_mqtt_prefix");
     if (server.hasArg("supply_min_c")) next.supply_min_c = server.arg("supply_min_c").toFloat();
     if (server.hasArg("supply_max_c")) next.supply_max_c = server.arg("supply_max_c").toFloat();
     if (server.hasArg("supply_max_turbo_c")) next.supply_max_turbo_c = server.arg("supply_max_turbo_c").toFloat();
@@ -2875,7 +3057,7 @@ bool FloorHeatingModel::config_http(String url_) {
   }
 
   if (server.hasArg("delete_zone")) {
-    int zi = server.arg("zone_index").toInt();
+    int zi = zone_index;
     if (zi < 0 || zi >= cfg.zone_count) {
       reply["err"] = "bad zone";
     } else {
@@ -2907,8 +3089,7 @@ bool FloorHeatingModel::config_http(String url_) {
   }
 
   if (server.hasArg("save_zone")) {
-    int zi = server.hasArg("zone_index") ? server.arg("zone_index").toInt()
-                                         : server.arg("id").toInt();
+    int zi = zone_index;
     if (zi < 0 || zi >= cfg.zone_count) {
       reply["err"] = "bad zone";
     } else {
@@ -3031,7 +3212,26 @@ bool FloorHeatingModel::config_http(String url_) {
     } else {
       FloorHeatingConfig tmp;
       setDefaults(tmp);
+      tmp.ha_mqtt_prefix = cfg.ha_mqtt_prefix;
+      tmp.pump_addr = cfg.pump_addr;
+      for (uint8_t i = 0; i < cfg.zone_count; i++)
+        tmp.zones[i].valve_addr = cfg.zones[i].valve_addr;
       parseConfig(incoming, tmp);
+      bool changed = cfg.pump_addr.length() && tmp.pump_addr != cfg.pump_addr;
+      for (uint8_t i = 0; i < cfg.zone_count; i++) {
+        const String& valve = cfg.zones[i].valve_addr;
+        if (valve.length() && (i >= tmp.zone_count || tmp.zones[i].valve_addr != valve))
+          changed = true;
+      }
+      if (changed || incoming["zones"].size() > FLOOR_HEATING_MAX_ZONES) {
+        server.send(400, "application/json", "{\"err\":\"Invalid heating outputs.\"}");
+        return true;
+      }
+      if (tmp.ha_mqtt_prefix != cfg.ha_mqtt_prefix ||
+          (incoming.containsKey("ha_mqtt_prefix") && !incoming["ha_mqtt_prefix"].is<const char*>())) {
+        server.send(400, "application/json", "{\"err\":\"MQTT prefix is read-only.\"}");
+        return true;
+      }
       String verr;
       if (!validate(tmp, verr)) {
         reply["err"] = verr;
@@ -3206,16 +3406,16 @@ void FloorHeatingModel::writeValues(JsonDocument &root, bool aggregates, uint8_t
     group["href"] = "#floor_heating_zone:id=" + String(firstZone);
   }
   JsonArray values = group.createNestedArray("data");
-  const String mqtt_prefix = cfg.ha_mqtt_prefix;
-  auto add_text = [&](const String& code, const String& value) {
+  const String mqtt_prefix = cfg.ha_mqtt_prefix.length() ? ("m" + cfg.ha_mqtt_prefix) : String();
+  auto add_text = [&](const String& code, const String& value, bool mqtt = true) {
     JsonObject item = values.createNestedObject();
     item["code"] = code;
     item["local"] = "l" + code;
     item["type"] = "in.text";
     item["val"] = value;
-    if (mqtt_prefix.length()) item["mqtt"] = mqtt_prefix + "/" + code.substring(url.length() + 1);
+    if (mqtt && mqtt_prefix.length()) item["mqtt"] = mqtt_prefix + "/" + code.substring(url.length() + 1);
   };
-  auto add_int = [&](const String& code, int value, bool available = true) {
+  auto add_int = [&](const String& code, int value, bool available = true, bool mqtt = true) {
     JsonObject item = values.createNestedObject();
     item["code"] = code;
     item["local"] = "l" + code;
@@ -3224,7 +3424,7 @@ void FloorHeatingModel::writeValues(JsonDocument &root, bool aggregates, uint8_t
       item["val"] = value;
     else
       item["val"] = nullptr;
-    if (mqtt_prefix.length()) item["mqtt"] = mqtt_prefix + "/" + code.substring(url.length() + 1);
+    if (mqtt && mqtt_prefix.length()) item["mqtt"] = mqtt_prefix + "/" + code.substring(url.length() + 1);
   };
   auto add_digital = [&](const String& code, int value) {
     JsonObject item = values.createNestedObject();
@@ -3275,6 +3475,17 @@ void FloorHeatingModel::writeValues(JsonDocument &root, bool aggregates, uint8_t
       add_analog(url + ".boiler_temperature", agg_boiler_temp_dc == INT16_MIN ? 0.0f : (float)agg_boiler_temp_dc / 10.0f, "°C");
     }
     add_int(url + ".demand_percent", agg_demand_percent);
+    add_int(url + ".open_valves", agg_open_valves, agg_valid && config_ok, false);
+    add_int(url + ".fault_zones", agg_fault_zones, agg_valid && config_ok, false);
+    add_int(url + ".ok", config_ok ? 1 : 0, true, false);
+    add_int(url + ".active_zones", agg_active_zones, agg_valid && config_ok, false);
+    add_int(url + ".boiler_enable", agg_boiler_enable, agg_valid && config_ok, false);
+    add_int(url + ".turbo", agg_turbo_req, agg_valid && config_ok, false);
+    const uint32_t feedback_now_ms = millis();
+    add_text(url + ".boiler_feedback_status", boilerFeedbackState(feedback_now_ms), false);
+    add_int(url + ".boiler_feedback_seen", boiler_feedback_seen ? 1 : 0, true, false);
+    add_int(url + ".boiler_feedback_age_s", (feedback_now_ms - boiler_feedback_ms) / 1000UL,
+            boiler_feedback_seen, false);
     add_text(url + ".quality", qualityName(agg_quality));
     add_analog(url + ".max_floor_t", agg_max_floor_dc == INT16_MIN ? 0.0f : (float)agg_max_floor_dc / 10.0f, "°C");
     add_analog(url + ".max_air_err", agg_max_air_err_dc == INT16_MIN ? 0.0f : (float)agg_max_air_err_dc / 10.0f, "°C");
@@ -3305,10 +3516,33 @@ void FloorHeatingModel::writeValues(JsonDocument &root, bool aggregates, uint8_t
       air["age_s"] = (millis() - r.air.last_ms) / 1000UL;
     }
     if (z.air_sensor_count == 1)
-      air["source"] = z.air_addrs[0].startsWith("l") ? z.air_addrs[0].substring(1) : z.air_addrs[0];
+      air["source"] = z.air_addrs[0][0] == 'l' ? z.air_addrs[0].text().substring(1) : z.air_addrs[0].text();
     add_output_analog(base + "setpoint_c", z.setpoint_c, "°C", 5.0f, 45.0f, 0.1f);
     add_analog(base + "floor_target", r.floor_target_c > 0.0f ? r.floor_target_c : 0.0f, "°C");
     add_digital(base + "enabled", z.enabled ? 1 : 0);
+    JsonObject command = values.createNestedObject();
+    command["code"] = base + "control_mode";
+    command["local"] = "l" + base + "control_mode";
+    command["type"] = "out.text";
+    command["val"] = nullptr;
+    JsonObject mode = values.createNestedObject();
+    mode["code"] = base + "control_mode_state";
+    mode["local"] = "l" + base + "control_mode_state";
+    mode["type"] = "in.text";
+    const char* mode_state = controlModeState(z, r, now_s);
+    if (mode_state) mode["val"] = mode_state;
+    else mode["val"] = nullptr;
+    JsonObject reset = values.createNestedObject();
+    reset["code"] = base + "reset_fault_command";
+    reset["local"] = "l" + base + "reset_fault_command";
+    reset["type"] = "out.text";
+    reset["val"] = nullptr;
+    JsonObject receipt = values.createNestedObject();
+    receipt["code"] = base + "reset_fault_receipt";
+    receipt["local"] = "l" + base + "reset_fault_receipt";
+    receipt["type"] = "in.text";
+    if (reset_token_seen[i]) receipt["val"] = resetReceipt(i);
+    else receipt["val"] = nullptr;
     if (!aggregates) {
       add_text(base + "quality_air", qualityName(r.air.quality));
       add_text(base + "quality_floor", qualityName(r.floor.quality));

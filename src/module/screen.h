@@ -33,16 +33,20 @@ public:
   void loop();
   bool config_http(String url);
   void val(JsonDocument& root);
-  void dataIn(String, String);
+  void dataIn(const String &, const String &);
   void initAddrArhive();
 
 private:
+  bool recovered = false;
+  bool settingsInvalid = false;
   SCREEN_TYPE u8g2 = SCREEN_DISPLAY;
 
   void configJson();
   void load();
   void init();
-  boolean save();
+  int applySettings(JsonDocument& root, bool save, const String* selected = nullptr, String* out = nullptr);
+  bool settingsResponse(const SignalAddress* buttons, const String& standby, int time,
+                        const String& selected, bool update, String& out);
 
   void loadScreen(String name = "index");
   void renderJson(JsonVariant&);
@@ -71,11 +75,14 @@ private:
   int titleH = 16;
 
   String lastScreen = "";
+  String pendingScreen;
+  bool screenChangePending = false;
+  bool screenReady = false;
   String standby_screen = "index";
   int standby_time = 0;
   int standby_timer = 0;
 
-  String btn[SCREEN_BTN];
+  SignalAddress btn[SCREEN_BTN];
   String cmd[SCREEN_BTN];
   int pageI = 0;
   int pageI_last = 0;
@@ -83,14 +90,14 @@ private:
 
   byte neadRedraw = 0;
 
-  String screen_addr[30];
+  SignalAddress screen_addr[30];
   byte addr_count = 0;
 
   int cmdHere[SCREEN_BTN];
   float min[SCREEN_BTN];
   float max[SCREEN_BTN];
   float step[SCREEN_BTN];
-  String cmdStr[SCREEN_BTN];
+  SignalAddress cmdStr[SCREEN_BTN];
   String cmdVal[SCREEN_BTN];
   //DynamicJsonDocument addrInScreen(1024);
 };
@@ -130,25 +137,17 @@ void SCREEN::addAddr(String addr) {
     if (screen_addr[i] == addr) {
       return;
     }
-  }screen_addr[addr_count] = addr;
+  }
+  if (addr_count >= sizeof(screen_addr) / sizeof(screen_addr[0])) return;
+  screen_addr[addr_count] = addr;
   addr_count++;
   return;
 }
 
 void SCREEN::configJson() {
-  File configFile = FileFS.open("/pages_base/screen.json", "r");
-  if (!configFile) {
-    to_debug(3, "Failed to open json file");
-    return;
-  }
-
-  size_t size = configFile.size();
-  std::unique_ptr<char[]> buf(new char[size]);
-  configFile.readBytes(buf.get(), size);
-
   DynamicJsonDocument JSON(3069);
-  deserializeJson(JSON, buf.get());
-
+  if (!loadJsonFile("/pages_base/screen.json", JSON) || !JSON.is<JsonObject>())
+    return;
   JSON["title"] = name;
   JSON["url"] = "/" + url;
 
@@ -176,15 +175,7 @@ void SCREEN::configJson() {
     }
   }
 
-  configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile) {
-    to_debug(3, "Failed to open JSON file for writing");
-    return;
-  }
-
-  serializeJson(JSON, configFile);
-  configFile.close();
-  return;
+  saveJsonFileAtomic("/pages/" + url + ".json", JSON, StoragePages);
 }
 
 void SCREEN::load() {
@@ -192,46 +183,78 @@ void SCREEN::load() {
     btn[i] = "lbtn." + String(i);
   }
 
-  File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile) {
-    to_debug(3, "Failed to open SCREEN config file for reding");
-    return;
-  }
-
   DynamicJsonDocument root(1024);
-
-  String line = configFile.readStringUntil('\n');
-  deserializeJson(root, line);
-  if (root.isNull()) {
-    to_debug(3, "WS didgi read cofig", "parseObject() failed");
+  const String path = "/config/" + url + ".json";
+  if (loadJsonFile(path, root, &recovered) && applySettings(root, false) == 200)
     return;
-  }
-
-  for (byte i = 0; i < SCREEN_BTN; i++) {
-    btn[i] = root["btn_" + String(i)].as<String>();
-  }standby_screen = root["standby_screen"].as<String>();
-  standby_time = StringToInt(root["standby_time"].as<String>());
+  settingsInvalid = FileFS.exists(path) || FileFS.exists(path + ".bak");
+  if (settingsInvalid)
+    to_debug(3, "Invalid SCREEN settings", "Button commands disabled");
 }
 
-bool SCREEN::save() {
-  DynamicJsonDocument root(1024);
-
+int SCREEN::applySettings(JsonDocument& root, bool save, const String* selected, String* out) {
+  if (!root.is<JsonObject>()) return 400;
+  std::unique_ptr<SignalAddress[]> nextBtn(new (std::nothrow) SignalAddress[SCREEN_BTN]);
+  if (!nextBtn) return 500;
+  bool changed = false;
   for (byte i = 0; i < SCREEN_BTN; i++) {
-    root["btn_" + String(i)] = btn[i];
-  }root["standby_screen"] = standby_screen;
-  root["standby_time"] = standby_time;
-
-  File configFile = FileFS.open("/config/" + url + ".json", "w");
-  if (!configFile) {
-    to_debug(3, "Failed to open config file for writing");
-    return false;
-  }
-  else {
-    serializeJson(root, configFile);
-    configFile.close();
+    String key = "btn_" + String(i);
+    if (root.containsKey(key)) {
+      JsonString text = root[key].as<JsonString>();
+      if (text.isNull() || strlen(text.c_str()) != text.size()) return 400;
+      if (!nextBtn[i].set(text.c_str())) return 500;
+    } else if (save && !nextBtn[i].tryCopy(btn[i])) return 500;
+    changed = changed || nextBtn[i] != btn[i];
   }
 
-  return true;
+  String nextStandby = standby_screen;
+  if (nextStandby.length() != standby_screen.length()) return 500;
+  if (root.containsKey("standby_screen")) {
+    JsonString text = root["standby_screen"].as<JsonString>();
+    if (text.isNull() || strlen(text.c_str()) != text.size()) return 400;
+    nextStandby = text.c_str();
+    if (nextStandby.length() != text.size()) return 500;
+  }
+  int nextTime = standby_time;
+  if (root.containsKey("standby_time")) {
+    JsonString raw = root["standby_time"].as<JsonString>();
+    if (!raw.isNull() && strlen(raw.c_str()) != raw.size()) return 400;
+    String text = root["standby_time"].as<String>();
+    char *end;
+    long n = strtol(text.c_str(), &end, 10);
+    if (end == text.c_str() || end != text.c_str() + text.length() ||
+        n < 0 || n > INT_MAX / T_PERIOD)
+      return 400;
+    nextTime = n;
+  }
+  changed = changed || nextStandby != standby_screen || nextTime != standby_time;
+
+  if (save && (changed || recovered)) {
+    root.clear();
+    for (byte i = 0; i < SCREEN_BTN; i++) {
+      String text = nextBtn[i].text();
+      if (text.length() != nextBtn[i].length() || !root["btn_" + String(i)].set(text))
+        return 500;
+    }
+    if (!root["standby_screen"].set(nextStandby)) return 500;
+    root["standby_time"] = nextTime;
+  }
+  if (save) {
+    if (!selected || !out || !settingsResponse(nextBtn.get(), nextStandby, nextTime, *selected, true, *out))
+      return 500;
+    if ((changed || recovered) &&
+        !saveJsonFileAtomic("/config/" + url + ".json", root, StorageOther, recovered))
+      return 500;
+    recovered = false;
+  }
+
+  if (changed) {
+    for (byte i = 0; i < SCREEN_BTN; i++) btn[i] = std::move(nextBtn[i]);
+    standby_screen = std::move(nextStandby);
+    if (standby_time != nextTime) standby_timer = nextTime * T_PERIOD;
+    standby_time = nextTime;
+  }
+  return 200;
 }
 
 void SCREEN::runCMD(String cmd, byte i) {
@@ -267,8 +290,7 @@ void SCREEN::runCMD(String cmd, byte i) {
       // Serial.println(cmdStr[i]+" "+cmdVal[i]);
       pub_value_t(cmdStr[i], cmdVal[i]);
     }  if (cmdHere[i] == 3) {
-      // Serial.println(cmdStr[i]);
-      loadScreen(cmdStr[i]);
+      loadScreen(cmdVal[i]);
     }  if (cmdHere[i] == 4) {
       float val = getAddrArhiveF(cmdStr[i]);
       // Serial.println(cmdStr[i]+" "+String(val));
@@ -281,27 +303,13 @@ void SCREEN::runCMD(String cmd, byte i) {
 }
 
 void SCREEN::loadScreen(String name) {
-  if (name == "") {
-    name = standby_screen;
-  }boolean inNewScreen = false;
-  if (lastScreen != name) {
-    to_debug(3, "loadScreen", name);
-    pageI = 0;
-    pageI_last = -1;
-    lastScreen = name;
-    inNewScreen = true;
-    isMenu = 0;
-
-    for (byte j = 0; j < SCREEN_BTN; j++) {
-      cmdHere[j] = -1;
-      min[j] = 0;
-      max[j] = 100;
-      step[j] = 10;
-      cmdStr[j] = "";
-      cmdVal[j] = "";
-    }
-  }//StaticJsonBuffer<200> jsonBuffer;
-  //addrInScreen = jsonBuffer.createNestedArray();
+  if (name == "") name = standby_screen;
+  bool inNewScreen = !screenReady || lastScreen != name;
+  screenReady = false;
+  neadRedraw = 0;
+  addr_count = 0;
+  int previousTimer = standby_timer;
+  standby_timer = 0;
 
   File configFile = FileFS.open("/screen/" + name + ".json", "r");
   if (!configFile) {
@@ -309,15 +317,28 @@ void SCREEN::loadScreen(String name) {
     return;
   }
 
-  size_t size = configFile.size();
-  std::unique_ptr<char[]> buf(new char[size]);
-  configFile.readBytes(buf.get(), size);
+  DynamicJsonDocument JSON(2048);
+  if (!SignalStore::read(JSON, configFile) || !JSON.is<JsonObject>()) {
+    to_debug(3, "Failed to read screen", name);
+    return;
+  }
 
-  DynamicJsonDocument JSON(1024);
-  deserializeJson(JSON, buf.get());
-
+  if (inNewScreen) {
+    to_debug(3, "loadScreen", name);
+    pageI = 0;
+    pageI_last = -1;
+    isMenu = 0;
+    for (byte j = 0; j < SCREEN_BTN; j++) {
+      cmd[j] = "";
+      cmdHere[j] = -1;
+      min[j] = 0;
+      max[j] = 100;
+      step[j] = 10;
+      cmdStr[j] = "";
+      cmdVal[j] = "";
+    }
+  }
   u8g2.clearBuffer();
-  addr_count = 0;
 
   if (inNewScreen) {
     for (byte i = 0; i < SCREEN_BTN; i++) {
@@ -339,12 +360,11 @@ void SCREEN::loadScreen(String name) {
   if (!JSON.containsKey("fullscreen") || !JSON["fullscreen"]) {
     File configFile = FileFS.open("/screen/global.json", "r");
     if (configFile) {
-      size_t size = configFile.size();
-      std::unique_ptr<char[]> buf(new char[size]);
-      configFile.readBytes(buf.get(), size);
-
       DynamicJsonDocument JSON(1024);
-      deserializeJson(JSON, buf.get());
+      if (!SignalStore::read(JSON, configFile) || !JSON.is<JsonObject>()) {
+        to_debug(3, "Failed to read global screen");
+        return;
+      }
 
       if (inNewScreen) {
         titleH = JSON.containsKey("titleH") ? StringToInt(JSON["titleH"]) : 16;
@@ -371,6 +391,9 @@ void SCREEN::loadScreen(String name) {
   }
 
   u8g2.sendBuffer();
+  lastScreen = std::move(name);
+  screenReady = true;
+  standby_timer = inNewScreen ? standby_time * T_PERIOD : previousTimer;
 }
 
 void SCREEN::switch_(int x, int y, int w, int h, boolean val) {
@@ -883,7 +906,7 @@ void SCREEN::drowMenu(JsonVariant& menu, bool isMenu) {
     }
 
     if (isMenu) {
-      if (item.containsKey("addres")) {
+      if (item.containsKey("command_addr") || item.containsKey("addres")) {
         selEl = 2;
       }
 
@@ -933,44 +956,44 @@ void SCREEN::setParamBtn(byte i, byte selEl, JsonObject& item) {
     step[i] = item.containsKey("step") ? StringToFloat(item["step"]) : 10;
     cmdStr[i] = item.containsKey("addr") ? item["addr"].as<String>() : "";
   }if (selEl == 2) {
-    cmdStr[i] = item.containsKey("addres") ? item["addres"].as<String>() : "";
+    cmdStr[i] = item["command_addr"] | (item["addres"] | "");
     cmdVal[i] = item.containsKey("val") ? item["val"].as<String>() : "";
   }if (selEl == 3) {
-    cmdStr[i] = item.containsKey("screen") ? item["screen"].as<String>() : "";
+    cmdStr[i] = "";
+    cmdVal[i] = item.containsKey("screen") ? item["screen"].as<String>() : "";
   }if (selEl == 4) {
     cmdStr[i] = item.containsKey("addr") ? item["addr"].as<String>() : "";
   }
 }
 
+static void registerScreenAddresses(JsonVariantConst node) {
+  if (node.is<JsonArrayConst>()) {
+    for (JsonVariantConst item : node.as<JsonArrayConst>())
+      registerScreenAddresses(item);
+  } else if (node.is<JsonObjectConst>()) {
+    for (JsonPairConst field : node.as<JsonObjectConst>()) {
+      if (!strcmp(field.key().c_str(), "addr") && field.value().is<const char*>())
+        addAddrArhive(field.value().as<String>());
+      else
+        registerScreenAddresses(field.value());
+    }
+  }
+}
+
 void SCREEN::initAddrArhive() {
-//Serial.println("--Start init screan--");
+  DynamicJsonDocument screen(2048);
 #ifdef ESP32
   File dir = FileFS.open("/screen");
 #else
   Dir dir = FileFS.openDir("/screen");
 #endif
   while_dir() {
-    String data;
-
-#ifdef ESP32
-    File f = FileFS.open(file.name(), "r");
-#else
-    File f = FileFS.open(dir.fileName(), "r");
+#ifndef ESP32
+    File file = dir.openFile("r");
 #endif
-
-    while (f.available()) {
-      data += char(f.read());
-    }  f.close();
-
-    int addrPos = data.indexOf("\"addr\"");
-    while (addrPos >= 0) {
-      addrPos = data.indexOf("\"", addrPos + 7);
-      int endAddrPos = data.indexOf("\"", addrPos + 1);
-      String addr = data.substring(addrPos + 1, endAddrPos);
-
-      addAddrArhive(addr);
-      addrPos = data.indexOf("\"addr\"", endAddrPos + 1);
-    }
+    if (file && SignalStore::read(screen, file))
+      registerScreenAddresses(screen.as<JsonVariantConst>());
+    file.close();
 #ifdef ESP32
     file = dir.openNextFile();
 #endif
@@ -982,6 +1005,12 @@ void SCREEN::init() {
 }
 
 void SCREEN::loop() {
+  if (screenChangePending) {
+    screenChangePending = false;
+    neadRedraw = 0;
+    loadScreen(std::move(pendingScreen));
+    return;
+  }
   if (neadRedraw > 0) {
     neadRedraw--;
     if (neadRedraw == 0) {
@@ -989,7 +1018,7 @@ void SCREEN::loop() {
     }
   }
 
-  if (standby_time > 0 and lastScreen != standby_screen) {
+  if (!settingsInvalid && standby_timer > 0 and lastScreen != standby_screen) {
     standby_timer--;
     if (standby_timer == 0) {
       Serial.println("load standby_screen");
@@ -998,53 +1027,88 @@ void SCREEN::loop() {
   }
 }
 
+bool SCREEN::settingsResponse(const SignalAddress* buttons, const String& standby, int time,
+                              const String& selected, bool update, String& out) {
+  DynamicJsonDocument response(1536);
+  JsonArray btns = response.createNestedArray("btn");
+  for (byte i = 0; i < SCREEN_BTN; i++) {
+    String text = buttons[i].text();
+    if (text.length() != buttons[i].length() || !btns.add(text)) return false;
+  }
+  if (!response["lastScreen"].set(selected) || !response["standby_screen"].set(standby)) return false;
+  response["standby_time"] = time;
+  if (update) response["msg"] = "Data updated.";
+  size_t expected = response.overflowed() ? 0 : measureJson(response);
+  return expected && serializeJson(response, out) == expected && out.length() == expected;
+}
+
 bool SCREEN::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
 
-  DynamicJsonDocument root(1024);
-
-  if (server.hasArg("standby_screen")) {
-    for (byte i = 0; i < SCREEN_BTN; i++) {
-      btn[i] = "";
-    }  int btn_cnt = 0;
-    for (byte i = 0; i < server.args(); i++) {
-      String name_t = server.argName(i);
-
-      if (name_t == "btn" || name_t == "btn[]") {
-        btn[btn_cnt] = server.arg(i);
-        btn_cnt++;
-        if (btn_cnt >= SCREEN_BTN)
-          break;
-        continue;
-      }
-    }
-
-    lastScreen = server.arg("lastScreen");
-    standby_screen = server.arg("standby_screen");
-    standby_time = StringToInt(server.arg("standby_time"));
-  }
-
-  JsonArray btns = root.createNestedArray("btn");
-  for (byte i = 0; i < SCREEN_BTN; i++) {
-    btns.add(btn[i]);
-  }root["lastScreen"] = lastScreen;
-  root["standby_screen"] = standby_screen;
-  root["standby_time"] = standby_time;
-
-  //задаем параметры с хначениями в массив
-
-  if (server.hasArg("standby_screen")) {
-    if (save()) {
-      root["msg"] = "Data updated.";
-    }
-    else {
-      root["err"] = "Data updated error.";
-    }
+  if (settingsInvalid) {
+    server.send(409, "application/json", "{\"err\":\"Invalid stored SCREEN settings\"}");
+    return true;
   }
 
   String out;
-  serializeJson(root, out);
+  bool update = server.method() == HTTP_POST &&
+    (server.hasArg("standby_screen") || server.hasArg("standby_time") ||
+     server.hasArg("btn") || server.hasArg("btn[]") || server.hasArg("lastScreen"));
+  if (update) {
+    DynamicJsonDocument root(1024);
+    root.to<JsonObject>();
+    int btn_cnt = 0;
+    bool screenSeen = false;
+    String nextScreen;
+    for (int i = 0; i < server.args(); i++) {
+      String key = server.argName(i);
+      bool button = key == "btn" || key == "btn[]";
+      if (!button && key != "standby_screen" && key != "standby_time" && key != "lastScreen")
+        continue;
+      String text = server.arg(i);
+      if (text.length() != strlen(text.c_str()) || (button && btn_cnt >= SCREEN_BTN) ||
+          (key == "lastScreen" && screenSeen)) {
+        server.send(400, "application/json", "{\"err\":\"Invalid field\"}");
+        return true;
+      }
+      if (key == "lastScreen") {
+        screenSeen = true;
+        nextScreen = std::move(text);
+        continue;
+      }
+      if (button) key = "btn_" + String(btn_cnt++);
+      if (root.containsKey(key)) {
+        server.send(400, "application/json", "{\"err\":\"Duplicate field\"}");
+        return true;
+      }
+      if (!root[key].set(text)) {
+        server.send(500, "application/json", "{\"err\":\"Data update failed\"}");
+        return true;
+      }
+    }
+    if (btn_cnt)
+      for (int i = btn_cnt; i < SCREEN_BTN; i++) root["btn_" + String(i)] = "";
+    const String& selected = screenSeen ? nextScreen : screenChangePending ? pendingScreen : lastScreen;
+    int status = 500;
+    if (!root.overflowed()) {
+      if (root.size()) status = applySettings(root, true, &selected, &out);
+      else if (settingsResponse(btn, standby_screen, standby_time, selected, true, out)) status = 200;
+    }
+    if (status != 200) {
+      server.send(status, "application/json", "{\"err\":\"Data update failed\"}");
+      return true;
+    }
+    if (screenSeen && (screenChangePending || !screenReady || nextScreen != lastScreen)) {
+      pendingScreen = std::move(nextScreen);
+      screenChangePending = true;
+    }
+  } else if (!settingsResponse(btn, standby_screen, standby_time,
+                               screenChangePending ? pendingScreen : lastScreen, false, out)) {
+    server.send(500, "application/json", "{\"err\":\"Data read failed\"}");
+    return true;
+  }
+
   server.send(200, "text/html", out);
   return true;
 }
@@ -1060,9 +1124,10 @@ void SCREEN::val(JsonDocument& root) {
   //data["mqtt"]=addr;
 }
 
-void SCREEN::dataIn(String addr, String val) {
+void SCREEN::dataIn(const String &addr, const String &val) {
+  if (screenChangePending || !screenReady) return;
   for (byte i = 0; i < SCREEN_BTN; i++) {
-    if (btn[i] == addr) {
+    if (!settingsInvalid && !btn[i].empty() && btn[i] == addr) {
       int v = StringToInt(val);
       if (v != 0 and cmd[i] != "") {
         if (cmdHere[i] < 1 && isMenu) {
@@ -1076,7 +1141,7 @@ void SCREEN::dataIn(String addr, String val) {
     };
   }
 
-  if (addr.length() < 3)
+  if (!screenReady || addr.length() < 3)
     return;
   for (int i = 0; i < addr_count; i++) {
     if (screen_addr[i] == addr) {

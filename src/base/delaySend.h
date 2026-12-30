@@ -3,12 +3,14 @@
 
 class delaySend {
 public:
-  delaySend(int delay, String _addr, String _val, const void *rule) : owner(rule) {
-    addr = _addr;
+  delaySend(int delay, String _addr, String _val, const void *rule, bool own) : owner(rule), localOutput(own) {
+    const uint32_t key = localRouteId(_addr);
+    if (!addr.set(key, _addr)) cancelled = true;
     val = _val;
     delay_time = millis() + delay;
   };
 
+  bool valid() const { return !cancelled; }
   delaySend* next() { return _next; };
   delaySend* prev() { return _prev; };
   void next(delaySend* r) { _next = r; };
@@ -24,7 +26,10 @@ public:
       if (cancelled) return true;
     }
     if (int32_t(millis() - delay_time) > 0) {
-      pub_value_t(addr, val);
+      String target = addr.take();
+      // The publication queue merges two transitions on the same output.
+      if (localOutput) pub_value(target, val);
+      else pub_value_t(target, val);
       return true;
     }
     return false;
@@ -32,10 +37,11 @@ public:
 
 private:
   const void *owner;
+  bool localOutput;
   bool cancelled = false;
   delaySend* _next = nullptr;
   delaySend* _prev = nullptr;
-  String addr = "";
+  LocalRoute addr;
   String val = "";
   uint32_t delay_time;
 };
@@ -43,9 +49,13 @@ private:
 delaySend* delaySendFirst = nullptr;
 delaySend* delaySendLast = nullptr;
 
-void delaySendAdd(int delay, String addr, String val, const void *owner = nullptr) {
-  delaySend* d = new (std::nothrow) delaySend(delay, addr, val, owner);
+void delaySendAdd(int delay, String addr, String val, const void *owner = nullptr, bool own = false) {
+  delaySend* d = new (std::nothrow) delaySend(delay, addr, val, owner, own && addr.length() && addr[0] == 'l');
   if (!d) return;
+  if (!d->valid()) {
+    delete d;
+    return;
+  }
   PublicationLock lock;
   if (not delaySendFirst) {
     delaySendFirst = d;

@@ -38,14 +38,18 @@ struct BaseModule {
   void haDiscovery(bool){}
 };
 BaseModule *_firstModel, *_lastSensor;
+struct {
+  unsigned heap=20000, largest=16000;
+  unsigned getFreeHeap(){return heap;}
+  unsigned getMaxFreeBlockSize(){return largest;}
+} ESP;
 DISPATCH
-#ifdef ENABLE_MODULE_TIMING
+#ifdef SYSTEM_MODULE_TIMING
 enum {HTTP_POST=2};
-struct {unsigned heap=20000;unsigned getFreeHeap(){return heap;}} ESP;
 struct {
   int verb=HTTP_POST,result=0;
   String action;
-  DynamicJsonDocument doc{8192};
+  DynamicJsonDocument doc{16384};
   int method(){return verb;}
   String arg(const char*){return action;}
   void send(int code,const char*,const String& data){
@@ -65,9 +69,19 @@ int main(){
   _firstModel=models;
   loopModel(models);sensorModel(models);
   assert(models[2].calls==1 && _lastSensor==models && !clocks);
-#ifdef ENABLE_MODULE_TIMING
+#ifdef SYSTEM_MODULE_TIMING
   request(""); assert(server.doc["state"]=="idle");
   ESP.heap=4000;request("start",503);ESP.heap=20000;
+#ifdef ESP8266
+  ESP.heap=12288; request("start",503); ESP.heap=20000;
+  ESP.largest=sizeof(ModuleTiming)-1; request("start",503); ESP.largest=16000;
+  request("start"); ESP.heap=10000; ms+=1000; timingTick(ms);
+  assert(!moduleTimings && !timingActive); ESP.heap=20000;
+  request("",503); assert(!timingLowMemory);
+  request(""); assert(server.doc["state"]=="idle");
+  request("start"); ESP.heap=10000; ms+=1000; timingTick(ms);
+  ESP.heap=20000; request("clear"); request(""); assert(server.doc["state"]=="idle");
+#endif
   server.verb=1;request("start",405);server.verb=HTTP_POST;
   request("bad",400);request("stop",409);
   ms=UINT32_MAX-5000;us=UINT32_MAX-1;
@@ -78,7 +92,14 @@ int main(){
   ms+=29999;request("");assert(server.doc["remaining_ms"]==1);
   ++ms;loopModel(models);request("");assert(server.doc["state"]=="done");
   assert(moduleTimings[0].samples[0].count==1);
-  assert(server.doc["rows"].size()==12 && server.doc["rows"][0]["max_us"]==15);
+  assert(server.doc["total_count"]==15 && server.doc["rows"][0]["max_us"]==15);
+#ifdef ESP8266
+  assert(server.doc["rows"].size()==8);
+  ESP.heap=11240; request("",503); ESP.heap=20000;
+  request(""); assert(server.doc["rows"].size()==8);
+#else
+  assert(server.doc["rows"].size()==15);
+#endif
   assert(server.doc["rows"][0]["module"]=="same #3");
   request("clear");assert(!moduleTimings);
   request("start");
@@ -92,14 +113,25 @@ int main(){
   ms+=299999;timingTick(ms);assert(moduleTimings);timingTick(ms+1);assert(!moduleTimings);
   for(unsigned i=0;i<32;i++)models[i].link=models+i+1;
   request("start",503);models[31].link=nullptr;request("start");
-  loopModel(models);request("stop");request("clear");
+  loopModel(models);loopModelFast(models);loopSecondModel(models);sensorModel(models);renderModel(models);
+  request("stop");
+  const unsigned limit =
+#ifdef ESP8266
+    8;
+#else
+    40;
+#endif
+  assert(server.doc["total_count"]==160 && server.doc["rows"].size()==limit);
+  for(unsigned i=1;i<limit;i++)
+    assert(server.doc["rows"][i-1]["max_us"].as<unsigned>() >= server.doc["rows"][i]["max_us"].as<unsigned>());
+  request("clear");
   assert(!moduleTimings);
 #endif
 }
 '''.replace('DISPATCH', dispatch).replace('REPLY', reply.replace('!out.reserve(length + 1)', '(out.reserve(length + 1), false)'))
 with TemporaryDirectory() as tmp:
-    for flags in (['-DESP8266'], ['-DESP32','-DSYSTEM_STATUS'], ['-DESP32','-DSYSTEM_STATUS','-DENABLE_MODULE_TIMING']):
+    for flags in (['-DESP8266'], ['-DESP8266','-DSYSTEM_STATUS'], ['-DESP32','-DSYSTEM_STATUS'], ['-DESP32','-DSYSTEM_STATUS','-DENABLE_MODULE_TIMING']):
         run(['g++','-std=c++17','-O0','-iquote',base,'-I',root/'.pio/libdeps/industrial_panel_eth01/ArduinoJson/src',
              *flags,'-x','c++','-','-o',tmp+'/test'], input=code, text=True,check=True)
         run([tmp+'/test'],check=True,cwd=tmp)
-print('PASS: dispatch, clocks, session isolation, HTTP, top 12, expiry and disabled builds')
+print('PASS: dispatch, clocks, session isolation, HTTP, top 8/40, expiry, low memory and disabled builds')

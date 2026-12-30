@@ -1,10 +1,7 @@
 import { arrayToQueryString } from './utils';
 
 const DEFAULT_TIMEOUT = 10000;
-// ESP32 WebServer handles one HTTP request at a time. Bursts of parallel
-// XHR from the SPA (nav, pages, values, tpls, …) occasionally lose TCP
-// connects with net::ERR_ADDRESS_UNREACHABLE. One silent retry with a tiny
-// back-off hides this without noisy user-facing errors.
+// Only retry reads. A lost reply can follow a completed command.
 const RETRIES_ON_NETWORK = 2;
 const RETRY_BACKOFF_MS = 400;
 
@@ -18,6 +15,8 @@ export function getPost(url, data, callback, type, errCb, retries = RETRIES_ON_N
     } : undefined);
     return require('./dev/device').request(url, body, callback, onError);
   }
+  if (body && type !== 'GET' && /^\/?(?:rewriter-|gpio|my_485|my_home_link|config$)/.test(url.replace(location.origin, '')))
+    require('./form-ports.mjs').resetPorts();
   let normalized = url;
   if (normalized[0] === '/') normalized = normalized.substring(1);
   if (normalized.indexOf('http') !== 0) normalized = '/' + normalized;
@@ -27,23 +26,22 @@ export function getPost(url, data, callback, type, errCb, retries = RETRIES_ON_N
     x.open(type || 'POST', normalized, true);
     x.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
     x.timeout = DEFAULT_TIMEOUT;
-    x.onreadystatechange = () => {
-      if (x.readyState !== 4) return;
-      if (x.status === 200) callback(x.responseText);
-      else if (x.status === 0 && left > 0)
+    let finished = false;
+    const finish = (status, response) => {
+      if (finished) return;
+      finished = true;
+      if (status === 200) callback(response);
+      else if (status === 0 && left > 0)
         setTimeout(() => attempt(left - 1), RETRY_BACKOFF_MS);
-      else errCb && errCb(x.status, x.responseText);
+      else if (errCb) errCb(status, response);
     };
-    x.ontimeout = () => {
-      if (left > 0) setTimeout(() => attempt(left - 1), RETRY_BACKOFF_MS);
-      else errCb && errCb(0, 'timeout');
+    x.onreadystatechange = () => {
+      if (x.readyState === 4) finish(x.status, x.responseText);
     };
-    x.onerror = () => {
-      if (left > 0) setTimeout(() => attempt(left - 1), RETRY_BACKOFF_MS);
-      else errCb && errCb(0, 'network');
-    };
+    x.ontimeout = () => finish(0, 'timeout');
+    x.onerror = () => finish(0, 'network');
     x.send(body);
     return x;
   };
-  return attempt(retries);
+  return attempt(type === 'GET' ? retries : 0);
 }

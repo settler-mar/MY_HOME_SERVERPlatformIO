@@ -1,4 +1,4 @@
-#define VERSION "3.10.1-16"
+#define VERSION "3.10.2"
 #define FR_NAME "MHOME"
 
 //период кратности для опроса датчиков (раз в секунду)
@@ -17,6 +17,10 @@
 
 #ifndef CONF_H
 #define CONF_H
+
+#ifdef MQTT_CLIENT
+#include "signal_address.h"
+#endif
 
 // Network priority enumeration
 enum NetworkPriority {
@@ -70,10 +74,12 @@ struct Config_srtuct {
 #endif
 
 #ifdef MQTT_CLIENT
+  bool mqtt_enabled = true;
+  uint32_t mqtt_revision = 0;
   String mqtt_server;
   String mqtt_user;
   String mqtt_pass;
-  String mqtt_topic_on_connect;
+  SignalAddress mqtt_topic_on_connect;
 #endif
   String name;
   String update_dir;

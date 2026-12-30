@@ -1,4 +1,4 @@
-import { checkGroup } from './editor.mjs'
+import { checkGroup, ruleSlot } from './editor.mjs'
 import { checkRewrite } from './rule-json.mjs'
 
 const json = JSON.stringify;
@@ -64,10 +64,13 @@ function verifyParams(type, saved, live) {
   }
 }
 
-function verify(live, expected) {
+function verify(live, expected, changed = false) {
   checkGroup(live);
   if (live.id !== expected.id || json(live.mode) !== json(expected.mode) ||
       json(live.mode_type) !== json(expected.mode_type)) throw Error(conflict);
+  if (live.rs_next !== expected.rs_next || ('rs_next' in expected &&
+      (json(live.mode_href) !== json(expected.mode_href) || json(live.rs_channels) !== json(expected.rs_channels) ||
+       (live.rs_revision !== expected.rs_revision) !== changed))) throw Error(conflict);
   live.mode_param.forEach((raw, i) =>
     verifyParams(live.mode_type[i], params(expected.mode_param[i]), params(raw)));
 }
@@ -90,7 +93,7 @@ function file(raw, group) {
     else if ([6,7,8,10,11].includes(row.type)) usage += 64;
     if (usage > 3000) throw Error(limit);
     if (row.type === 8 && ['codes','codes_in','codes_count','codes_pause'].some(key => saved[key]?.length > 10))
-      throw Error('Блок #'+i+' содержит больше 10 кодов');
+      throw Error('Блок #' + ruleSlot(group, i) + ' содержит больше 10 кодов');
     verifyParams(row.type, saved, params(group.mode_param[i]));
   });
   return { data, rows };
@@ -98,14 +101,16 @@ function file(raw, group) {
 
 function merge(raw, before, next, origins) {
   const { data, rows } = file(raw, before);
+  const stable = 'rs_next' in before;
+  const retained = new Set(next.mode.map((_, i) => ruleSlot(next, i)));
   // The graph cannot remap references hidden by the firmware's form.
   function protect(fields, visible) {
     for (const [key, value] of Object.entries(fields)) {
       if (Object.hasOwn(visible, key)) continue;
       for (const match of json(value).matchAll(/l(rewriter-\d+)-\d+:id=(\d+)/g)) {
         const index = Number(match[2]);
-        if (match[1] === before.id && origins.indexOf(index) !== index)
-          throw Error('Скрытая ссылка на блок #' + index + '. Перенумерация недоступна');
+        if (match[1] === before.id && (stable ? !retained.has(index) : origins.indexOf(index) !== index))
+          throw Error('Скрытая ссылка на блок #' + index + ' · ' + match[0] + '. Изменение недоступно');
       }
     }
   }
@@ -123,6 +128,8 @@ function merge(raw, before, next, origins) {
     let changed = false;
     const edited = params(next.mode_param[i]);
     if (type === 9) {
+      if (stable && ['values','values_out'].some(key => json(original[key]) !== json(edited[key])))
+        throw Error('Для изменения каналов используйте обычную форму');
       const oldOut = original.values_out || [];
       const newOut = edited.values_out || [];
       for (let i = 0; i < Math.max(oldOut.length, newOut.length); i++) {
@@ -150,7 +157,9 @@ function merge(raw, before, next, origins) {
 export async function openStore(group, request = fetch) {
   checkGroup(group);
   const url = '/' + group.id;
-  const marker = 'RS1\n';
+  const stable = 'rs_next' in group;
+  const editor = stable ? '2' : '1';
+  const marker = 'RS' + editor + '\n';
   async function read(path) {
     const response = await request(path, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10000) });
     if (response.status === 413) throw Error(limit);
@@ -159,7 +168,7 @@ export async function openStore(group, request = fetch) {
     return response.text();
   }
   async function snapshot() {
-    const text = await read(url + '?editor=1');
+    const text = await read(url + '?editor=' + editor);
     if (!text.startsWith(marker)) throw Error('Прошивка не поддерживает безопасную запись');
     return text.slice(marker.length);
   }
@@ -168,13 +177,34 @@ export async function openStore(group, request = fetch) {
   const initial = JSON.parse(await read(url));
   verify(initial, group);
   file(raw, initial);
-  let previous, blocked;
+  let previous, blocked, current = initial;
   return async (before, next, origins) => {
     if (blocked) throw Error(blocked);
     if (before.id !== group.id || next.id !== group.id) throw Error(conflict);
     const after = origins ? merge(raw, before, next, origins) : previous;
     if (!after) throw Error('Нет сохранённой копии');
-    const body = new URLSearchParams({ editor: '1', editor_before: raw, editor_after: after });
+    const body = new URLSearchParams({ editor, editor_before: raw, editor_after: after });
+    if (stable) {
+      verify(current, before);
+      checkGroup(next);
+      if (next.rs_revision !== before.rs_revision ||
+          (raw === after && json(next.mode_href) !== json(before.mode_href))) throw Error(conflict);
+      let available = before.rs_next;
+      const slots = next.mode.map((_, i) => {
+        const slot = ruleSlot(next, i);
+        if (origins && origins[i] === null) {
+          if (slot !== available++) throw Error(conflict);
+        } else {
+          const old = origins ? origins[i] : before.mode_href.indexOf(next.mode_href[i]);
+          if (before.mode_href[old] !== next.mode_href[i] ||
+              json(before.rs_channels[slot]) !== json(next.rs_channels[slot])) throw Error(conflict);
+        }
+        return slot;
+      });
+      if (available !== next.rs_next) throw Error(conflict);
+      body.set('rs_revision', before.rs_revision);
+      body.set('editor_slots', slots.join(','));
+    }
     // Never send id. Older controllers would treat it as an unconditional write.
     blocked = uncertain;
     try {
@@ -189,8 +219,9 @@ export async function openStore(group, request = fetch) {
       if (response.status !== 200 || await response.text() !== marker + after || await snapshot() !== after)
         throw Error(blocked);
       const live = JSON.parse(await read(url));
-      verify(live, next);
+      verify(live, next, after !== raw);
       file(after, live);
+      current = live;
       previous = origins ? raw || '[]' : null;
       raw = after;
       blocked = null;

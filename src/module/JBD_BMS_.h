@@ -62,18 +62,25 @@ static const char *const ERRORS[JBD_ERRORS_SIZE] = {
     {                                            \
       val = new_val;                             \
       ModelSetLocalStart(url + "." + name, val); \
-      pub_value(out_addr + "." + name, val);     \
+      if (!out_addr.empty() && out_addr != "ljdbbms")  \
+        pub_value(out_addr.text() + "." + name, val);  \
     }                                            \
   }
 
 class JBD_BMSModel : public BaseModule
 {
 public:
+#ifdef MQTT_CLIENT
+  void collectMqtt(MqttTopicSet &out) override
+  {
+    out.add(pwr_addr);
+  }
+#endif
   JBD_BMSModel();
   void loop();
   bool config_http(String url);
-  String valStr();
-  void dataIn(String, String);
+  void val(JsonDocument &root);
+  void dataIn(const String &, const String &);
 
 private:
   boolean configJson();
@@ -161,14 +168,14 @@ private:
   byte input_buffer[JBD_INPUT_BUFFER_SIZE];
   byte input_buffer_pos = 0;
 
-  float cells_voltage[16];
+  float cells_voltage[16] = {};
 
-  String out_addr = "m/JBD_BMSModel";
-  String pwr_addr = "";
+  SignalAddress out_addr;
+  SignalAddress pwr_addr = "";
   byte power_state = 0;
 
   byte changer_start = 90;
-  String changer_addr = "m/changer";
+  SignalAddress changer_addr;
   int changer_state = 0;
   byte changer = 0;
   int changer_timer = 0;
@@ -287,8 +294,8 @@ boolean JBD_BMSModel::configJson()
   }
   {
     JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "addr_out";
-    data["title"] = "out addr";
+    data["type"] = "input";
+    data["title"] = "Additional output address prefix";
     data["name"] = "out_addr";
   }
   {
@@ -315,9 +322,11 @@ boolean JBD_BMSModel::load()
   loadInt(CELLINFO_read_period, "CELLINFO_read_period", root);
   loadStr(out_addr, "out_addr", root);
   loadStr(changer_addr, "changer_addr", root);
+  if (out_addr == "m/JBD_BMSModel") out_addr.clear();
+  if (changer_addr == "m/changer") changer_addr.clear();
   loadInt(changer_start, "changer_start", root);
   loadStr(pwr_addr, "pwr_addr", root);
-  if (pwr_addr.length()) subscribe_value(pwr_addr);
+  mqttRequestTopics();
   return true;
 }
 
@@ -332,7 +341,7 @@ bool JBD_BMSModel::save()
   root["pwr_addr"] = pwr_addr;
 
   trySave("JBD_BMS save config", "/config/" + url + ".json", root);
-  if (pwr_addr.length()) subscribe_value(pwr_addr);
+  mqttRequestTopics();
   return true;
 }
 
@@ -411,19 +420,25 @@ bool JBD_BMSModel::get_data(uint8_t command)
   // Serial.print("input_buffer: ");
   while (JBD_BMS.available())
   {
+    if (input_buffer_pos == sizeof(input_buffer))
+    {
+      to_debug(2, "JBD response too long");
+      return false;
+    }
     JBD_BMS.readBytes(&input_buffer[input_buffer_pos], 1);
     // Serial.print(input_buffer[input_buffer_pos], HEX);
     input_buffer_pos++;
   }
   // Serial.println();
 
-  if (input_buffer_pos < 5)
+  if (input_buffer_pos < 7)
   {
     to_debug(2, "Received too short response");
     return false;
   }
 
-  if (input_buffer[0] != JBD_PKT_START || input_buffer[input_buffer_pos - 1] != JBD_PKT_END || input_buffer[1] != command)
+  if (input_buffer[0] != JBD_PKT_START || input_buffer[input_buffer_pos - 1] != JBD_PKT_END ||
+      input_buffer[1] != command || input_buffer[2] || input_buffer[3] + 7 != input_buffer_pos)
   {
     to_debug(2, "Invalid response frame");
     return false;
@@ -449,6 +464,13 @@ void JBD_BMSModel::get_hwinfo()
   if (!get_data(JBD_CMD_HWINFO))
   {
     to_debug(3, "Failed to get HWINFO");
+    return;
+  }
+
+  if (input_buffer[3] < 23 || jbd_get_8bit(21) > sizeof(cells_voltage) / sizeof(cells_voltage[0]) ||
+      input_buffer[3] < 23 + 2 * min(jbd_get_8bit(22), (uint8_t)6))
+  {
+    to_debug(2, "Invalid JBD HWINFO data size");
     return;
   }
 
@@ -522,6 +544,12 @@ void JBD_BMSModel::get_cellinfo()
   if (!get_data(JBD_CMD_CELLINFO))
   {
     to_debug(2, "Failed to get CELLINFO");
+    return;
+  }
+
+  if (cell_count > sizeof(cells_voltage) / sizeof(cells_voltage[0]) || input_buffer[3] < cell_count * 2)
+  {
+    to_debug(2, "Invalid JBD CELLINFO data size");
     return;
   }
 
@@ -705,40 +733,95 @@ bool JBD_BMSModel::config_http(String url_)
   return true;
 }
 
-String JBD_BMSModel::valStr()
+void JBD_BMSModel::val(JsonDocument &root)
 {
-  String out = "{\"title\":\"" + name + "\",\"href\":\"/#" + url + "\",\"tpl\":\"bmc\",\"data\":[";
+  JsonObject group = root.createNestedObject();
+  group["title"] = name;
+  group["href"] = "/#" + url;
+  group["tpl"] = "bmc";
+  JsonArray data = group.createNestedArray("data");
+  const String prefix = out_addr == "ljdbbms" ? String() : out_addr.text();
+  auto reading = [&](const String &suffix, const char *type, const String &value, const char *unit, bool routed) {
+    JsonObject item = data.createNestedObject();
+    item["code"] = url + "." + suffix;
+    item["type"] = type;
+    item["val"] = value;
+    if (unit[0]) item["unit"] = unit;
+    if (routed && prefix.length()) item["mqtt"] = prefix + "." + suffix;
+    return item;
+  };
 
-  out += "{\"code\":\"" + url + ".count\",\"type\":\"in.analog\",\"val\":\"" + cell_count + "\"}";
-
-  out += ",{\"code\":\"" + url + ".need_change\",\"type\":\"out.analog\",\"val\":\"\"}";
-
-  out += ",{\"code\":\"" + url + ".date\",\"type\":\"in.text\",\"val\":\"" + production_date + "\"}";
-  out += ",{\"code\":\"" + url + ".changer_state\",\"type\":\"out.analog\",\"val\":\"" + changer_state + "\"}";
-  out += ",{\"code\":\"" + url + ".changer\",\"type\":\"out.didgi\",\"val\":\"" + changer + "\"}";
+  reading("cells", "in.analog", String(cell_count), "", true);
+  reading("date", "in.text", production_date, "", true);
+  reading("changer_state", "in.analog", String(changer_state), "", false);
+  JsonObject control = reading("changer", "out.digital", String(changer), "", false);
+  if (!changer_addr.empty() && changer_addr != "ljdbbms.changer") control["mqtt"] = changer_addr;
   if (pwr_addr.length() > 3)
-  {
-    out += ",{\"code\":\"" + url + ".power_state\",\"type\":\"in.didgi\",\"val\":\"" + power_state + "\"}";
-  }
+    reading("power_state", "in.digital", String(power_state), "", false);
 
-  out += ",{\"code\":\"" + url + ".voltage\",\"type\":\"in.analog\",\"val\":\"" + total_voltage + "\",\"group\": \"block_0\",\"ch\": \"ch0\",\"unit_name\": \"Voltage\",\"unit\": \"V\",\"min\":" + String(cell_count * 2.5) + ",\"max\":" + String(cell_count * 3.45) + "}";
-  out += ",{\"code\":\"" + url + ".level\",\"type\":\"in.analog\",\"val\":\"" + capacity_remaining_sensor + "\",\"group\": \"block_0\",\"ch\": \"ch0\",\"max\":\"" + nominal_capacity_sensor + "\",\"unit_name\": \"cap\",\"unit\": \"Ah\",\"min\":0}";
-  out += ",{\"code\":\"" + url + ".power\",\"type\":\"in.analog\",\"val\":\"" + power + "\",\"group\": \"block_0\",\"ch\": \"ch0\",\"unit_name\": \"Power\",\"unit\": \"W\",\"min\":-2000,\"max\":2000}";
-  out += ",{\"code\":\"" + url + ".current\",\"type\":\"in.analog\",\"val\":\"" + current + "\",\"group\": \"block_0\",\"ch\": \"ch0\",\"unit_name\": \"Current\",\"unit\": \"A\",\"min\":-100,\"max\":100}";
+  JsonObject voltage = reading("voltage", "in.analog", String(total_voltage), "V", true);
+  voltage["group"] = "block_0";
+  voltage["ch"] = "ch0";
+  voltage["unit_name"] = "Voltage";
+  voltage["min"] = cell_count * 2.5;
+  voltage["max"] = cell_count * 3.45;
+  JsonObject capacity = reading("capacity", "in.analog", String(capacity_remaining_sensor), "Ah", true);
+  capacity["group"] = "block_0";
+  capacity["ch"] = "ch0";
+  capacity["unit_name"] = "cap";
+  capacity["min"] = 0;
+  capacity["max"] = nominal_capacity_sensor;
+  JsonObject power_value = reading("power", "in.analog", String(power), "W", true);
+  power_value["group"] = "block_0";
+  power_value["ch"] = "ch0";
+  power_value["unit_name"] = "Power";
+  power_value["min"] = -2000;
+  power_value["max"] = 2000;
+  JsonObject current_value = reading("current", "in.analog", String(current), "A", true);
+  current_value["group"] = "block_0";
+  current_value["ch"] = "ch0";
+  current_value["unit_name"] = "Current";
+  current_value["min"] = -100;
+  current_value["max"] = 100;
 
   for (uint8_t i = 0; i < cell_count; i++)
   {
-    out += ",{\"code\":\"" + url + ".cell_" + i + "\",\"type\":\"in.analog\",\"val\":\"" + cells_voltage[i] + "\",\"group\": \"block_1\",\"ch\": \"ch" + i + "\",\"max\":3.4,\"unit_name\": \"Voltage\",\"unit\": \"V\",\"min\":2.5}";
+    JsonObject item = reading("cell_" + String(i + 1), "in.analog", String(cells_voltage[i]), "V", true);
+    item["group"] = "block_1";
+    item["ch"] = "ch" + String(i);
+    item["unit_name"] = "Voltage";
+    item["min"] = 2.5;
+    item["max"] = 3.4;
   }
 
   for (uint8_t i = 0; i < temperature_sensors; i++)
   {
-    out += ",{\"code\":\"" + url + ".t_" + i + "\",\"type\":\"in.analog\",\"val\":\"" + temperatures[i] + "\",\"group\": \"block_2\",\"ch\": \"ch" + i + "\",\"class\":\"temp\",\"unit_name\": \"Temperature\",\"unit\": \"°C\",\"max\":100,\"min\":0}";
+    JsonObject item = reading("t_" + String(i + 1), "in.analog", String(temperatures[i]), "°C", true);
+    item["group"] = "block_2";
+    item["ch"] = "ch" + String(i);
+    item["class"] = "temp";
+    item["unit_name"] = "Temperature";
+    item["min"] = 0;
+    item["max"] = 100;
   }
-  return out + "]}";
+
+  reading("max_capacity", "in.analog", String(nominal_capacity_sensor), "Ah", true);
+  reading("cycles", "in.analog", String(charging_cycles_sensor), "", true);
+  reading("balancer", "in.analog", String(balancer_status_bitmask_sensor), "", true);
+  reading("balancing", "in.digital", String(balancing_binary_sensor), "", true);
+  reading("error", "in.analog", String(errors_bitmask_sensor), "", true);
+  reading("version", "in.analog", String(software_version_sensor), "", true);
+  reading("on_charge", "in.analog", String(state_of_charge_sensor), "%", true);
+  reading("mosfets", "in.analog", String(mosfet_status), "", true);
+  reading("os_bit", "in.analog", String(operation_status_bitmask_sensor), "", true);
+  reading("charg_bin_sensor", "in.digital", String(charging_binary_sensor), "", true);
+  reading("charg", "in.digital", String(charging_switch), "", true);
+  reading("d_bin_sensor", "in.digital", String(discharging_binary_sensor), "", true);
+  reading("d_switch", "in.digital", String(discharging_switch), "", true);
+  reading("t_cnt", "in.analog", String(temperature_sensors), "", true);
 }
 
-void JBD_BMSModel::dataIn(String addr, String val)
+void JBD_BMSModel::dataIn(const String &addr, const String &val)
 {
   if (addr == pwr_addr)
   {

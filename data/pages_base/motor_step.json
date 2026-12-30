@@ -2,49 +2,62 @@
   "type": "form",
   "data": [
     {
-      "type": "addr_out",
-      "title": "addr pos",
+      "type": "text",
+      "title": "Legacy position publication address",
       "name": "addr_pos"
     },
     {
-      "type": "addr_in",
-      "title": "addr status",
+      "type": "text",
+      "title": "Legacy status publication address",
       "name": "addr_status"
     },
     {
-      "type": "addr_in",
-      "title": "addr setpos",
-      "name": "addr_setpos"
+      "type": "signal",
+      "title": "Set position address (input/output)",
+      "name": "addr_setpos",
+      "empty": "Not selected",
+      "preserve": true
     },
     {
-      "type": "addr_in",
-      "title": "addr param",
+      "type": "input",
+      "title": "Legacy command prefix (.speed/.axel/.up/.down)",
       "name": "addr_param"
     },
     {
-      "type": "addr_in",
-      "title": "addr gcode",
+      "type": "text",
+      "title": "Legacy G-code address (not implemented)",
       "name": "addr_gcode"
     },
     {
-      "type": "addr_in",
-      "title": "addr move to",
-      "name": "addr_move_to"
+      "type": "signal",
+      "title": "Target position address (input/output)",
+      "name": "addr_move_to",
+      "empty": "Not selected",
+      "preserve": true
     },
     {
-      "type": "addr_in",
-      "title": "addr move",
-      "name": "addr_move"
+      "type": "signal",
+      "title": "Move command source",
+      "name": "addr_move",
+      "direction": "in",
+      "empty": "Not selected",
+      "preserve": true
     },
     {
-      "type": "addr_in",
-      "title": "addr stop",
-      "name": "addr_stop"
+      "type": "signal",
+      "title": "Stop command source",
+      "name": "addr_stop",
+      "direction": "in",
+      "empty": "Not selected",
+      "preserve": true
     },
     {
-      "type": "addr_in",
-      "title": "addr brake",
-      "name": "addr_brake"
+      "type": "signal",
+      "title": "Brake command source",
+      "name": "addr_brake",
+      "direction": "in",
+      "empty": "Not selected",
+      "preserve": true
     },
     {
       "type": "input",
@@ -86,12 +99,13 @@
     },
     {
       "type": "select",
-      "title": "mode of enable",
+      "title": "Motor enable mode",
       "variant": {
         "0": "ON MOVE",
         "1": "always"
       },
-      "name": "en_mode"
+      "name": "mode_en"
     }
-  ]
+  ],
+  "ports": true
 }

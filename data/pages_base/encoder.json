@@ -1,19 +1,16 @@
 {
   "type": "form",
+  "submit": false,
   "data": [
     {
-      "type": "hidden",
-      "name": "id"
-    },
-    {
-      "type": "addr_out",
+      "type": "text",
       "title": "Step left",
-      "name": "mqtt_left"
+      "name": "left"
     },
     {
-      "type": "addr_out",
+      "type": "text",
       "title": "Step right",
-      "name": "mqtt_right"
+      "name": "right"
     }
   ]
 }

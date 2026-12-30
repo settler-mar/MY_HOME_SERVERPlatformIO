@@ -1,1 +1,186 @@
-{"type":"form","data":[{"type":"input","title":"Value","name":"value"},{"type":"addr_in","title":"value addres","name":"val_addr"},{"type":"addr_in","title":"value addres (on time)","name":"msg_addr"},{"type":"input","title":"message time","name":"msg_time"},{"type":"select","title":"Точки","name":"dot","variant":{"0":"OFF","1":"UP","2":"DOWN","3":"All","4":"2 dot 0.25s","5":"1(up) dot 0.25s","6":"1(down) dot 0.25s","7":"1 jump dot 0.25s","8":"2 dot 0.5s","9":"1(up) dot 0.5s","10":"1(down) dot 0.5s","11":"1 jump dot 0.5s","12":"2 dot 1s","13":"1(up) dot 1s","14":"1(down) dot 1s","15":"1 jump dot 1s"}},{"type":"addr_in","title":"Dot type addr","name":"dot_addr"},{"type":"addr_in","title":"Установка стиля цвета","name":"addr_color_mode"},{"type":"select","title":"Стиль цвета","name":"color_mode","variant":{"0":"1 цвет","1":"5 столбцов","2":"5 строк","3":"кратный индексу"}},{"type":"color","title":"Color 0","name":"color"},{"type":"color","title":"Color 1","name":"color1"},{"type":"color","title":"Color 2","name":"color2"},{"type":"color","title":"Color 3","name":"color3"},{"type":"color","title":"Color 4","name":"color4"},{"type":"addr_in","title":"Color addres","name":"color_addr"},{"name":"br","title":"Яркость","type":"input"},{"name":"addr_br","title":"Удаленная установка яркости","type":"addr_in"},{"type":"select","title":"Положения","name":"pos","variant":{"0":"0 deg","1":"180 deg"}}],"title":"ws-Clock","url":"/ws-didgi"}
+{
+  "type": "form",
+  "data": [
+    {
+      "type": "input",
+      "title": "Display text",
+      "name": "value"
+    },
+    {
+      "type": "signal",
+      "title": "Display text source",
+      "name": "val_addr",
+      "kinds": [
+        "temperature",
+        "numeric",
+        "event",
+        "command",
+        "text"
+      ],
+      "empty": "Default",
+      "preserve": true
+    },
+    {
+      "type": "signal",
+      "title": "Temporary message source",
+      "name": "msg_addr",
+      "kinds": [
+        "temperature",
+        "numeric",
+        "event",
+        "command",
+        "text"
+      ],
+      "empty": "Default",
+      "preserve": true
+    },
+    {
+      "type": "input",
+      "title": "Message duration, s",
+      "name": "msg_time"
+    },
+    {
+      "type": "select",
+      "title": "Separator dots",
+      "name": "dot",
+      "variant": {
+        "0": "Off",
+        "1": "Lower dot on",
+        "2": "Upper dot on",
+        "3": "Both dots on",
+        "4": "Blink both dots (fast)",
+        "5": "Blink upper dot (fast)",
+        "6": "Blink lower dot (fast)",
+        "7": "Alternate dots (fast)",
+        "8": "Blink both dots (medium)",
+        "9": "Blink upper dot (medium)",
+        "10": "Blink lower dot (medium)",
+        "11": "Alternate dots (medium)",
+        "12": "Blink both dots (slow)",
+        "13": "Blink upper dot (slow)",
+        "14": "Blink lower dot (slow)",
+        "15": "Alternate dots (slow)"
+      }
+    },
+    {
+      "type": "signal",
+      "title": "Dot mode source",
+      "name": "dot_addr",
+      "kinds": [
+        "temperature",
+        "numeric",
+        "event",
+        "command",
+        "text"
+      ],
+      "empty": "Default",
+      "preserve": true
+    },
+    {
+      "type": "signal",
+      "title": "Color mode source",
+      "name": "addr_color_mode",
+      "kinds": [
+        "temperature",
+        "numeric",
+        "event",
+        "command",
+        "text"
+      ],
+      "empty": "Default",
+      "preserve": true
+    },
+    {
+      "type": "select",
+      "title": "Color mode",
+      "name": "color_mode",
+      "variant": {
+        "0": "Single color",
+        "1": "By column",
+        "2": "By row",
+        "3": "Repeat five colors",
+        "4": "Repeat seven colors"
+      }
+    },
+    {
+      "type": "color",
+      "title": "Color 1",
+      "name": "color"
+    },
+    {
+      "type": "color",
+      "title": "Color 2",
+      "name": "color1"
+    },
+    {
+      "type": "color",
+      "title": "Color 3",
+      "name": "color2"
+    },
+    {
+      "type": "color",
+      "title": "Color 4",
+      "name": "color3"
+    },
+    {
+      "type": "color",
+      "title": "Color 5",
+      "name": "color4"
+    },
+    {
+      "type": "color",
+      "name": "color5",
+      "title": "Color 5"
+    },
+    {
+      "type": "color",
+      "name": "color6",
+      "title": "Color 6"
+    },
+    {
+      "type": "signal",
+      "title": "Color source",
+      "name": "color_addr",
+      "kinds": [
+        "temperature",
+        "numeric",
+        "event",
+        "command",
+        "text"
+      ],
+      "empty": "Default",
+      "preserve": true
+    },
+    {
+      "name": "br",
+      "title": "Brightness (0–255)",
+      "type": "input"
+    },
+    {
+      "name": "addr_br",
+      "title": "Brightness source",
+      "type": "signal",
+      "kinds": [
+        "temperature",
+        "numeric",
+        "event",
+        "command",
+        "text"
+      ],
+      "empty": "Default",
+      "preserve": true
+    },
+    {
+      "type": "select",
+      "title": "Display rotation",
+      "name": "pos",
+      "variant": {
+        "0": "0°",
+        "1": "180°"
+      }
+    }
+  ],
+  "title": "WS digital display",
+  "url": "/ws-didgi",
+  "ports": true
+}

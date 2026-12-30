@@ -4,9 +4,12 @@
   "types": {
     "input": [
       {
-        "type": "addr_out",
-        "title": "addr",
-        "name": "@parent"
+        "type": "signal",
+        "title": "Button source",
+        "name": "@parent",
+        "direction": "in",
+        "empty": "Not selected",
+        "preserve": true
       },
       {
         "type": "input",
@@ -17,8 +20,8 @@
   },
   "data": [
     {
-      "type": "addr_out",
-      "title": "addr out state",
+      "type": "text",
+      "title": "Legacy publication address or prefix",
       "name": "addr_out"
     },
     {
@@ -56,5 +59,6 @@
       "title": "period on long press",
       "name": "long_period"
     }
-  ]
+  ],
+  "ports": true
 }

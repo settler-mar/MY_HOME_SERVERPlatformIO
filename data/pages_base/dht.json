@@ -22,18 +22,8 @@
       "name": "local_name_hum"
     },
     {
-      "type": "addr_out",
-      "title": "MQTT for tem",
-      "name": "mqtt_temp"
-    },
-    {
-      "type": "addr_out",
-      "title": "MQTT fot humidity",
-      "name": "mqtt_hum"
-    },
-    {
       "type": "input",
-      "title": "Интервал обновления (в секундах. Минимум 3.)",
+      "title": "Update interval (s)",
       "name": "interval"
     }
   ]

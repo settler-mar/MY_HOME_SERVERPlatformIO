@@ -15,16 +15,23 @@
 
 class WATCH_DOG_Model : public BaseModule {
 public:
+#ifdef MQTT_CLIENT
+  void collectMqtt(MqttTopicSet &out) override {
+    for (byte j = 0; j < task_cnt; j++)
+      if (task_method[j] == 3)
+        out.add(task[j]);
+  }
+#endif
   WATCH_DOG_Model(String _name = "WatchDog", byte j = 0);
   boolean sensor();
   void loop();
   bool config_http(String url);
   void val(JsonDocument& root);
-  void dataIn(String, String);
+  void dataIn(const String &, const String &);
   void initAddrArhive();
 
 private:
-  unsigned long prev_period;
+  unsigned long prev_period = 0;
 
   boolean configJson();
   boolean load();
@@ -33,14 +40,15 @@ private:
 
   String baseJson = "/pages_base/watch_dog.json";
 
-  String addr_out = "off_btn";
+  SignalAddress addr_out;
   unsigned int off_time = 5;
   unsigned int stop_time = 120;
   byte log_mode = 0;
   byte task_cnt = 0;
-  String task[maxLineCount];
-  String task_addr[maxLineCount];
-  byte task_method[maxLineCount];
+  SignalAddress task[maxLineCount];
+  String host[maxLineCount];
+  SignalAddress task_addr[maxLineCount];
+  byte task_method[maxLineCount] = {};
   byte task_todo[maxLineCount];
 
   int task_params[maxLineCount];
@@ -84,18 +92,25 @@ boolean WATCH_DOG_Model::configJson() {
 }
 
 boolean WATCH_DOG_Model::load() {
-  tryLoad("WatchDog load config", "/config/" + url + ".json", root, 1024);
+  tryLoad("WatchDog load config", "/config/" + url + ".json", root, 2048);
 
   loadStr(addr_out, "addr_out", root);
+  if (addr_out == "off_btn" || addr_out == "loff_btn") addr_out.clear();
   loadIntMin(off_time, "off_time", root, 1);
   loadIntMin(stop_time, "stop_time", root, off_time * 10);
   loadIntMin(log_mode, "log", root, 0);
 
+  if (root["tasks"].size() > maxLineCount) return false;
   task_cnt = root["tasks"].size();
   for (byte i = 0; i < task_cnt; i++) {
     JsonObject taskEl = root["tasks"][i];
-    loadStr(task[i], "name", taskEl);
     loadInt(task_method[i], "method", taskEl);
+    if (task_method[i] == 3) {
+      const char *key = taskEl.containsKey("source_addr") ? "source_addr" : "name";
+      loadStr(task[i], key, taskEl);
+    } else {
+      loadStr(host[i], "name", taskEl);
+    }
     loadInt(task_todo[i], "todo", taskEl);
     loadStr(task_addr[i], "addr", taskEl);
     loadInt(task_params[i], "param", taskEl);
@@ -104,7 +119,7 @@ boolean WATCH_DOG_Model::load() {
 }
 
 bool WATCH_DOG_Model::save() {
-  DynamicJsonDocument root(1024);
+  DynamicJsonDocument root(2048);
 
   varToDict(addr_out, "addr_out", root);
   varToDict(off_time, "off_time", root);
@@ -115,7 +130,10 @@ bool WATCH_DOG_Model::save() {
   for (byte i = 0; i < task_cnt; i++) {
     JsonObject taskEl = tasks.createNestedObject();
 
-    varToDict(task[i], "name", taskEl);
+    if (task_method[i] == 3)
+      taskEl["source_addr"] = task[i];
+    else
+      taskEl["name"] = host[i];
     varToDict(task_method[i], "method", taskEl);
     varToDict(task_todo[i], "todo", taskEl);
     varToDict(task_addr[i], "addr", taskEl);
@@ -132,15 +150,16 @@ void WATCH_DOG_Model::init() {
     task_st[j] = 3;
   }
 
-  ModelSetLocalStart(addr_out, 255);
+  if (!addr_out.empty()) ModelSetLocalStart(addr_out, 255);
   ModelSetLocalStart(url + ".out", 255);
+  ModelSetLocalStart(url + ".cnt", reset_cnt);
   task_out = 1;
   task_timer = millis() + stop_time * 1000;
+  mqttRequestTopics();
 
   for (byte j = 0; j < task_cnt; j++) {
     if (task_method[j] == 3) {
       task_timer_wd[j] = millis() + task_params[j] * 1000;
-      subscribe_value(task[j]);
     }
   }
 }
@@ -149,13 +168,13 @@ void WATCH_DOG_Model::loop() {
   if (start_init && task_out) {
     start_init--;
     if (start_init % 3) {
-      ModelSetLocalStart(addr_out, 255);
+      if (!addr_out.empty()) ModelSetLocalStart(addr_out, 255);
     }
   }
 
   if (task_out or millis() < task_timer)
     return;
-  ModelSetLocalStart(addr_out, 255);
+  if (!addr_out.empty()) ModelSetLocalStart(addr_out, 255);
   ModelSetLocalStart(url + ".out", 255);
   task_out = 1;
   start_init = 6;
@@ -171,9 +190,9 @@ boolean WATCH_DOG_Model::sensor() {
     if (task_method[j] == 0) {
       new_st = wifiIsConnected ? 1 : 0;
     } elif(task_method[j] == 1) {
-      new_st = wifiIsConnected && Ping.ping(StringToIp(task[j]), 2);
+      new_st = wifiIsConnected && Ping.ping(StringToIp(host[j]), 2);
     } elif(task_method[j] == 2) {
-      new_st = wifiIsConnected && Ping.ping(StringToChar(task[j]), 2);
+      new_st = wifiIsConnected && Ping.ping(StringToChar(host[j]), 2);
     } elif(task_method[j] == 3) {
       new_st = task_timer_wd[j] > millis();
     } elif(task_method[j] == 4) {
@@ -214,10 +233,11 @@ boolean WATCH_DOG_Model::sensor() {
   }
 
   if (task_out && !result_on && millis() > task_timer) {
-    ModelSetLocalStart(addr_out, 0);
+    if (!addr_out.empty()) ModelSetLocalStart(addr_out, 0);
     ModelSetLocalStart(url + ".out", 0);
     task_out = 0;
     reset_cnt++;
+    ModelSetLocalStart(url + ".cnt", reset_cnt);
     task_timer = millis() + off_time * 1000;
 
     String st = "";
@@ -241,19 +261,48 @@ bool WATCH_DOG_Model::config_http(String url_) {
   DynamicJsonDocument root(2048);
 
   if (server.hasArg("id")) {
+    const char *keys[] = {"task", "task_method", "task_todo", "task_addr", "task_params"};
+    byte counts[5] = {};
+    for (int i = 0; i < server.args(); i++) {
+      String key = server.argName(i);
+      if (key.endsWith("[]")) key.remove(key.length() - 2);
+      for (byte j = 0; j < 5; j++) {
+        if (key != keys[j]) continue;
+        if (++counts[j] > maxLineCount) {
+          server.send(400, "application/json", "{\"err\":\"Too many tasks.\"}");
+          return true;
+        }
+      }
+    }
+    for (byte j = 1; j < 5; j++) {
+      if (counts[j] != counts[0] || server.args() > 255) {
+        server.send(400, "application/json", "{\"err\":\"Invalid task list.\"}");
+        return true;
+      }
+    }
+
     serverGetStr(addr_out, "addr_out");
     serverGetIntMin(off_time, "off_time", 2);
     serverGetIntMin(stop_time, "stop_time", off_time * 10);
     serverGetIntMin(log_mode, "log", 0);
 
-    serverGetArrStr(task, "task", "task[]", task_cnt);
+    serverGetArrStr(host, "task", "task[]", task_cnt);
     byte serverGetArrInt(task_method, "task_method", "task_method[]", task_cnt_t);
     serverGetArrInt(task_todo, "task_todo", "task_todo[]", task_cnt_t);
     serverGetArrStr(task_addr, "task_addr", "task_addr[]", task_cnt_t);
     serverGetArrInt(task_params, "task_params", "task_params[]", task_cnt_t);
+    for (byte j = 0; j < task_cnt; ++j) {
+      if (task_method[j] == 3) {
+        task[j] = host[j];
+        host[j] = "";
+      } else {
+        task[j] = "";
+      }
+    }
   }
 
   if (server.hasArg("id")) {
+    mqttRequestTopics();
     if (!save()) {
       init();
       to_debug(3, "Failed to open config file for writing");
@@ -270,7 +319,11 @@ bool WATCH_DOG_Model::config_http(String url_) {
   varToDict(stop_time, "stop_time", root);
   varToDict(log_mode, "log", root);
 
-  varToDictArr(task, "task", task_cnt, root);
+  JsonArray tasks = root.createNestedArray("task");
+  for (byte j = 0; j < task_cnt; ++j) {
+    if (task_method[j] == 3) tasks.add(task[j]);
+    else tasks.add(host[j]);
+  }
   varToDictArr(task_method, "task_method", task_cnt, root);
   varToDictArr(task_todo, "task_todo", task_cnt, root);
   varToDictArr(task_addr, "task_addr", task_cnt, root);
@@ -292,7 +345,7 @@ void WATCH_DOG_Model::val(JsonDocument& root) {
     data["code"] = url + ".out";
     data["type"] = "in.didgi";
     data["val"] = task_out ? 255 : 0;
-    data["mqtt"] = "l" + addr_out;
+    if (!addr_out.empty()) data["mqtt"] = addr_out.route() == SignalAddress::Route::Local ? addr_out.text() : "l" + addr_out;
   }
   {
     JsonObject data = array2.createNestedObject();
@@ -306,13 +359,13 @@ void WATCH_DOG_Model::val(JsonDocument& root) {
     data["code"] = url + ".st_" + String(j);
     data["type"] = "in.didgi";
     data["val"] = task_st[j] ? 255 : 0;
-    data["mqtt"] = "l" + task_addr[j];
+    if (!task_addr[j].empty()) data["mqtt"] = task_addr[j].route() == SignalAddress::Route::Local ? task_addr[j].text() : "l" + task_addr[j];
   }
 }
 
-void WATCH_DOG_Model::dataIn(String addr, String val) {
+void WATCH_DOG_Model::dataIn(const String &addr, const String &val) {
   for (byte j = 0; j < task_cnt; j++) {
-    if (task_method[j] == 3 && addr == task[j]) {
+    if (task_method[j] == 3 && task[j].matches(addr)) {
       task_timer_wd[j] = millis() + task_params[j] * 1000;
     }
   }

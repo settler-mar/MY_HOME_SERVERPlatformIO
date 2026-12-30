@@ -7,7 +7,9 @@
  * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
  */
 
-#define btn_max_list 3
+#include "button_settings.h"
+
+#define btn_max_list ButtonSettings::maxButtons
 #ifndef BTN_MIN_INTERVAL
 #define BTN_MIN_INTERVAL 2
 #endif
@@ -18,20 +20,21 @@ public:
   void loop();
   bool config_http(String url);
   void val(JsonDocument& root);
-  void dataIn(String, String);
+  void dataIn(const String &, const String &);
 
 private:
   boolean configJson();
   boolean load();
   void init();
-  boolean save();
   void print();
 
   String baseJson = "/pages_base/buttons.json";
 
+  bool settingsInvalid = false;
+  bool recovered = false;
   byte btn_cnt = 0;
   String off_str[btn_max_list];
-  String btn_addr[btn_max_list];
+  SignalAddress btn_addr[btn_max_list];
   byte long_after = 10;
   byte long_period = 5;
   byte max_pause = 5;
@@ -50,7 +53,7 @@ private:
   byte wait_pause = 0;
   bool isDouble = false;
 
-  String addr_out = "m/button/st";
+  SignalAddress addr_out;
   String out = "";
 };
 
@@ -63,8 +66,9 @@ BUTTON_Model::BUTTON_Model(String _name, byte i) {
 }
 
 void BUTTON_Model::print() {
+  if (!processed_i || processed_i > btn_max_list) return;
   out = "";
-  if (isDouble) {
+  if (isDouble && processed_i >= 2) {
     out += "W";
     if (isLong && method_long != 2)
       out += "L";
@@ -82,6 +86,7 @@ void BUTTON_Model::print() {
       }    out += key_map[i];
     }
   }ModelSetLocalStart(url, out);
+  if (addr_out.empty()) return;
   if (method_send == 0) {
     pub_value(addr_out + out, 255);
   }
@@ -91,63 +96,23 @@ void BUTTON_Model::print() {
 }
 
 boolean BUTTON_Model::configJson() {
-  tryLoad("BUTTON page", baseJson, JSON, 3042);
-
-  JSON["title"] = name;
-  JSON["url"] = "/" + url;
-
-  configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile) {
-    to_debug(3, "Failed to open JSON file for writing", url);
-    return false;
-  }serializeJson(JSON, configFile);
-  return true;
+  return ButtonSettings::page(baseJson, url, name);
 }
 
 boolean BUTTON_Model::load() {
-  btn_cnt = 0;
-  tryLoad("BUTTONS load config", "/config/" + url + ".json", root, 1024);
-
-  loadStr(addr_out, "addr_out", root);
-  loadInt(long_after, "long_after", root);
-  loadInt(long_period, "long_period", root);
-  loadInt(max_pause, "max_pause", root);
-  loadInt(method_send, "method_send", root);
-  loadInt(method_long, "method_long", root);
-
-  btn_cnt = root["buttons"].size();
-  for (byte i = 0; i < btn_cnt; i++) {
-    JsonObject btn = root["buttons"][i];
-    loadStr(btn_addr[i], "addr", btn);
-    loadStr(off_str[i], "off", btn);
-  }
-}
-
-bool BUTTON_Model::save() {
-  DynamicJsonDocument root(1024);
-
-  varToDict(addr_out, "addr_out", root);
-  varToDict(long_after, "long_after", root);
-  varToDict(long_period, "long_period", root);
-  varToDict(max_pause, "max_pause", root);
-  varToDict(method_send, "method_send", root);
-  varToDict(method_long, "method_long", root);
-
-  JsonArray tasks = root.createNestedArray("buttons");
-
-  for (int j = 0; j < btn_cnt; j++) {
-    JsonObject data = tasks.createNestedObject();
-    data["addr"] = btn_addr[j];
-    data["off"] = off_str[j];
-  }
-
-  trySave("BUTTONS save config", "/config/" + url + ".json", root);
-  return true;
+  ButtonSettings::Field fields[] = {{"long_after", long_after, 255}, {"long_period", long_period, 255},
+                                    {"method_send", method_send, 1},
+                                    {"max_pause", max_pause, 255}, {"method_long", method_long, 2}};
+  settingsInvalid = !ButtonSettings::load("/config/" + url + ".json", addr_out, btn_addr,
+                                          off_str, btn_cnt, fields, sizeof(fields) / sizeof(fields[0]), recovered);
+  if (addr_out == "m/button/st") addr_out.clear();
+  return !settingsInvalid;
 }
 
 void BUTTON_Model::init() {
   processed_i = 0;
   has_pressed = 0;
+  wait_pause = 0;
   time_click = 0;
   isLong = false;
   isPress = false;
@@ -158,6 +123,7 @@ void BUTTON_Model::init() {
 }
 
 void BUTTON_Model::loop() {
+  if (settingsInvalid) return;
   if (wait_pause > 0) {
     wait_pause--;
     if (wait_pause == 0) {
@@ -180,8 +146,8 @@ void BUTTON_Model::loop() {
   }if (has_pressed == 0)
     return;
 
-  if (is_pressed[last_key] != -1) {
-    time_click++;
+  if (processed_i && processed_i <= btn_max_list && last_key < btn_cnt && is_pressed[last_key] != -1) {
+    if (time_click <= long_after) time_click++;
     if (time_click > long_after) {
       time_click -= long_period;
       long_map[processed_i - 1] = true;
@@ -196,70 +162,20 @@ bool BUTTON_Model::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
 
-  DynamicJsonDocument root(1024);
-
-  if (server.hasArg("addr_out")) {
-    addr_out = server.arg("addr_out");
-    serverGetInt(long_after, "long_after");
-    serverGetInt(long_period, "long_period");
-    serverGetInt(max_pause, "max_pause");
-    serverGetInt(method_send, "method_send");
-    serverGetInt(method_long, "method_long");
-
-    btn_cnt = 0;
-    byte cnt_a = 0;
-    String value_t;
-    String name_t;
-
-    for (byte i = 0; i < server.args(); i++) {
-      value_t = server.arg(i);
-      name_t = server.argName(i);
-
-      if (name_t == "input" || name_t == "input[]") {
-        if (btn_cnt == btn_max_list)
-          continue;
-        btn_addr[btn_cnt] = value_t;
-        btn_cnt++;
-        continue;
-      }    if (name_t == "input_off_st" || name_t == "input_off_st[]") {
-        if (cnt_a == btn_max_list)
-          continue;
-        off_str[cnt_a] = value_t;
-        cnt_a++;
-        continue;
-      }
-    }
-  }
-
-  varToDict(addr_out, "addr_out", root);
-  varToDict(long_after, "long_after", root);
-  varToDict(long_period, "long_period", root);
-  varToDict(max_pause, "max_pause", root);
-  varToDict(method_send, "method_send", root);
-  varToDict(method_long, "method_long", root);
-
-  JsonArray input_ = root.createNestedArray("input");
-  JsonArray input_off_ = root.createNestedArray("input_off_st");
-
-  for (byte i = 0; i < btn_cnt; i++) {
-    input_.add(btn_addr[i]);
-    input_off_.add(off_str[i]);
-  }
-
-  if (server.hasArg("addr_out")) {
-    if (!save()) {
-      to_debug(3, "Failed to open config file for writing");
-      root["err"] = "Data updated error.";
-    }
-    else {
-      init();
-      root["msg"] = "Data updated.";
-    }
-  }
-
+  ButtonSettings::Field fields[] = {{"long_after", long_after, 255}, {"long_period", long_period, 255},
+                                    {"method_send", method_send, 1},
+                                    {"max_pause", max_pause, 255}, {"method_long", method_long, 2}};
   String out;
-  serializeJson(root, out);
-  server.send(200, "text/html", out);
+  bool changed = false;
+  int status = ButtonSettings::request("/config/" + url + ".json", addr_out, btn_addr,
+                                       off_str, btn_cnt, fields, sizeof(fields) / sizeof(fields[0]),
+                                       recovered, settingsInvalid, out, changed);
+  if (status == 200) {
+    if (changed) init();
+    server.send(200, "text/html", out);
+  } else {
+    server.send(status, "application/json", "{\"err\":\"Button settings unavailable or invalid\"}");
+  }
   return true;
 }
 
@@ -270,12 +186,13 @@ void BUTTON_Model::val(JsonDocument& root) {
   data["code"] = url;
   data["type"] = "in.analog";
   data["val"] = out;
-  data["mqtt"] = addr_out;
+  if (!settingsInvalid) data["mqtt"] = addr_out;
 }
 
-void BUTTON_Model::dataIn(String addr, String val) {
+void BUTTON_Model::dataIn(const String &addr, const String &val) {
+  if (settingsInvalid) return;
   for (byte i = 0; i < btn_cnt; i++) {
-    if (addr == btn_addr[i]) {
+    if (!btn_addr[i].empty() && addr == btn_addr[i]) {
       if (val == off_str[i]) {
         // Serial.print("up:");
         // Serial.print(is_pressed[i]!=-1?"+":"-");
@@ -297,11 +214,10 @@ void BUTTON_Model::dataIn(String addr, String val) {
         }
       }
       else {
-        if (is_pressed[i] == -1 && processed_i < BTN_MIN_INTERVAL) {
-          if (isPress) {
-            processed_i--;
-          }        if (isDouble)
-            return;
+        if (is_pressed[i] == -1 && processed_i < BTN_MIN_INTERVAL &&
+            processed_i < btn_max_list && has_pressed < btn_max_list) {
+          if (isDouble) return;
+          if (isPress && processed_i) processed_i--;
           // Serial.print("down:");
           // Serial.println(i);
           last_key = i;

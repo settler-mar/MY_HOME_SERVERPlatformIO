@@ -23,15 +23,16 @@ class Assets extends ResourceLoader {
 
 async function test() {
   await new Promise((resolve, reject) => webpack({
-    ...config, mode: 'development', devtool: false, output: { ...config.output, path: output }
+    ...config, context: path.resolve(__dirname,'..'), mode: 'development', devtool: false, output: { ...config.output, path: output }
   }, (err, stats) => {
     if (err) reject(err);
     else if (stats.hasErrors()) reject(Error(stats.toString('errors-only')));
     else resolve();
   }));
-  const { window } = new JSDOM(readFileSync('public/index.html'), {
+  const { window } = new JSDOM(readFileSync(path.join(__dirname,'../public/index.html')), {
     url: origin + '/#diagrams', runScripts: 'dangerously', resources: new Assets(),
     beforeParse(w) {
+      w.structuredClone = structuredClone;
       w.addEventListener('error', e => errors.push(e.message));
       w.HTMLElement.prototype.scrollIntoView = () => {};
       w.WebSocket = class { static CONNECTING = 0; static OPEN = 1; static CLOSED = 3;
@@ -44,7 +45,7 @@ async function test() {
           throw Error('Unexpected request');
         }
         requests.push(target.pathname);
-        return new Response(readFileSync('public' + target.pathname));
+        return new Response(readFileSync(path.join(__dirname,'../public',target.pathname)));
       };
     }
   });

@@ -1,11 +1,15 @@
 {
   "type": "form",
+  "ports": true,
   "types": {
     "addr_list": [
       {
-        "type": "addr_in",
-        "title": "addr from",
-        "name": "@parent"
+        "type": "signal",
+        "title": "Button source",
+        "name": "@parent",
+        "direction": "in",
+        "empty": "Not selected",
+        "preserve": true
       }
     ]
   },

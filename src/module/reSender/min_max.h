@@ -79,16 +79,12 @@ void RSMinMaxModel::_dataIn(String val_s)
       v_out = out_min;
   }
   send(addr_out, String(v_out));
-  ModelSetLocalStart(url, String(v_out));
 }
 
 void RSMinMaxModel::getVal(JsonDocument &root)
 {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name + " " + String(index);
-  data["href"] = "/#" + url;
+  JsonObject data = valueGroup(root);
   data["type"] = "in.analog";
   data["val"] = v_out;
-  data["code"] = url;
-  data["mqtt"] = addr_out;
+  valueRoute(data, url, addr_out);
 }

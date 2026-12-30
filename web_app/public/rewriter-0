@@ -34,5 +34,6 @@
     "config",
     "config"
   ],
+  "rs_revision": 1,
   "id": "rewriter-0"
 }

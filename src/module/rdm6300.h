@@ -16,13 +16,14 @@ public:
   void val(JsonDocument& root);
 
 private:
+  bool recovered = false;
   void configJson();
   String baseJson = "/pages_base/rdm6300.json";
   String value = "";
   String buff;
   float interval = 0.5;
   int time = 0;
-  String mqtt;
+  SignalAddress mqtt;
 };
 
 void RDM6300Model::configJson() {
@@ -58,27 +59,17 @@ RDM6300Model::RDM6300Model(String name_) {
     debug_lavel = 2;
   }RDM6300_.begin(9600);
 
-  mqtt = "/RDM6300";
   configJson();
 
   DynamicJsonDocument root(1024);
 
-  File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile) {
-    File configFile = FileFS.open("/rdm6300.json", "r");
-    if (!configFile) {
-      to_debug(3, "Failed to open RDM6300 config file for reding");
-      return;
-    }  
-}
-
-  String line = configFile.readStringUntil('\n');
-  deserializeJson(root, line);
-  if (root.isNull()) {
+  const String path = "/config/" + url + ".json";
+  if (!loadJsonFile(path, root, &recovered) && (FileFS.exists(path) || !loadJsonFile("/rdm6300.json", root))) {
     to_debug(3, "RDM6300 read cofig", "parseObject() failed");
   }
   else {
-    mqtt = root["mqtt"].as<String>();
+    loadStr(mqtt, "mqtt", root);
+    if (mqtt == "/RDM6300") mqtt.clear();
     interval = StringToFloat(root["interval"].as<String>());
   }
 
@@ -95,7 +86,10 @@ bool RDM6300Model::config_http(String url_) {
   DynamicJsonDocument root(1024);
 
   if (server.hasArg("id")) {
-    mqtt = server.arg("mqtt");
+    if (server.hasArg("mqtt")) {
+      mqtt = server.arg("mqtt");
+      if (mqtt == "/RDM6300") mqtt.clear();
+    }
     interval = StringToFloat(server.arg("interval"));
   }
 
@@ -103,17 +97,12 @@ bool RDM6300Model::config_http(String url_) {
   root["interval"] = interval;
 
   if (server.hasArg("id")) {
-    File configFile = FileFS.open("/config/" + url + ".json", "w");
-    if (!configFile) {
-      to_debug(3, "Failed to open config file for writing");
-      root["err"] = "Data updated error.";
-    }
-    else {
-      serializeJson(root, configFile);
-      configFile.close();
+    if (saveJsonFileAtomic("/config/" + url + ".json", root, StorageOther, recovered)) {
+      recovered = false;
       root["msg"] = "Data updated.";
-    }  
-}
+    } else
+      root["err"] = "Data updated error.";
+  }
 
   root["val"] = value;
   root["id"] = url;
@@ -165,7 +154,7 @@ void RDM6300Model::val(JsonDocument& root) {
   data["code"] = url;
   data["type"] = "in.analog";
   data["val"] = value;
-  data["mqtt"] = mqtt;
+  if (mqtt.route() != SignalAddress::Route::Unknown) data["mqtt"] = mqtt;
 }
 
 void RDM6300Model_init() {

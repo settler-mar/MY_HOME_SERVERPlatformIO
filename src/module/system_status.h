@@ -8,6 +8,8 @@
 #include <esp_system.h>
 #include <esp_chip_info.h>
 #include <esp_efuse.h>
+#include <esp_ota_ops.h>
+#include <esp_image_format.h>
 #endif
 
 class SystemStatusModel : public BaseModule {
@@ -25,11 +27,19 @@ public:
     char mac_text[17];
     snprintf(mac_text, sizeof(mac_text), "%llX", (unsigned long long)mac);
     efuse_mac = mac_text;
+    // Размер работающего образа не меняется до перезагрузки. Читаем метаданные один раз.
+    const esp_partition_t *running = esp_ota_get_running_partition();
+    if (running) {
+      const esp_partition_pos_t pos = {running->address, running->size};
+      esp_image_metadata_t image = {};
+      if (esp_image_get_metadata(&pos, &image) == ESP_OK && image.image_len <= running->size)
+        sketch_size_bytes = image.image_len;
+    }
 #endif
   }
 
-  boolean sensor() override {
 #ifdef ESP32
+  boolean sensor() override {
     sensor_test(30);
     chip_temperature = temperatureRead();
     ModelSetLocalStart(url + ".chip_temperature", chip_temperature);
@@ -38,18 +48,27 @@ public:
     pub_value(mqtt_base + "chip_temperature", chip_temperature);
     pub_value(mqtt_base + "uptime", (unsigned int)(millis() / 1000UL));
 #endif
-#endif
     return true;
   }
+#endif
 
-#if defined(ESP32) && defined(ENABLE_MODULE_TIMING)
+#ifdef ESP8266
+  void loopSecond() override {
+    const uint32_t now = millis();
+    if (now - heapSampleMs < 1000) return;
+    heapSampleMs = now;
+    sampleHeap(ESP.getFreeHeap());
+  }
+#endif
+
+#ifdef SYSTEM_MODULE_TIMING
   void loop() override {
     if (moduleTimings) timingTick(millis());
   }
 #endif
 
   bool config_http(String url_) override {
-#if defined(ESP32) && defined(ENABLE_MODULE_TIMING)
+#ifdef SYSTEM_MODULE_TIMING
     if (url_ == "/module_timing") {
       timingReply();
       return true;
@@ -57,7 +76,17 @@ public:
 #endif
     if (url_ != "/" + url)
       return false;
+#ifdef ESP8266
+    if (server.method() != HTTP_POST) return false;
+    uint32_t freeHeap;
+    uint16_t largestBlock;
+    ESP.getHeapStats(&freeHeap, &largestBlock);
+    sampleHeap(freeHeap);
+    const uint32_t stackMin = ESP.getFreeContStack();
+    DynamicJsonDocument reply(1536);
+#else
     DynamicJsonDocument reply(2048);
+#endif
     reply["network"] = networkManager_connected ? "connected" : "offline";
 #ifdef ESP32
 #ifdef ETH_PHY_TYPE
@@ -69,8 +98,13 @@ public:
 #else
     reply["mqtt"] = "disabled";
 #endif
+#ifdef ESP8266
+    reply["uptime"] = String((uint32_t)(micros64() / 1000000ULL)) + " s";
+    reply["heap"] = String(freeHeap);
+#else
     reply["uptime"] = String(millis() / 1000UL) + " s";
     reply["heap"] = String(ESP.getFreeHeap());
+#endif
     addDuration(reply, "loop_processing_us", processing_us);
     addDuration(reply, "loop_main_us", main_us);
 #ifdef ESP32
@@ -104,19 +138,26 @@ public:
     }
 #else
     reply["reset_reason"] = ESP.getResetReason();
-#ifdef UMM_INFO
-    reply["internal_heap_largest"] = ESP.getMaxFreeBlockSize();
+    reply["chip_model"] = "ESP8266";
+    reply["chip_cores"] = 1;
+    reply["internal_heap_free"] = freeHeap;
+    reply["internal_heap_min"] = heapMin;
+    reply["internal_heap_min_sampled"] = true;
+    reply["internal_heap_largest"] = largestBlock;
+    reply["loop_stack_min"] = stackMin;
 #endif
-#endif
-#if defined(ESP32) && defined(ENABLE_MODULE_TIMING)
+#ifdef SYSTEM_MODULE_TIMING
     reply["module_timing"] = true;
 #endif
+#ifndef ESP8266
     addStorageStatus(reply);
+#endif
     // Сначала резервируем место для штатной диагностики.
-    if (reply.capacity() - reply.memoryUsage() >= JSON_OBJECT_SIZE(8) + 2 * JSON_ARRAY_SIZE(4)) {
+    if (reply.capacity() - reply.memoryUsage() >= JSON_OBJECT_SIZE(9) + 2 * JSON_ARRAY_SIZE(4)) {
       addWindow(reply, "processing_60s", processingWindow);
       addWindow(reply, "main_60s", mainWindow);
       reply["publication_queue_full"] = __atomic_load_n(&publicationQueueFull, __ATOMIC_RELAXED);
+      reply["publication_address_errors"] = __atomic_load_n(&publicationAddressErrors, __ATOMIC_RELAXED);
       reply["http_requests"] = httpRequests;
       reply["http_last_us"] = httpLastUs;
       reply["http_peak_us"] = httpPeakUs;
@@ -127,8 +168,89 @@ public:
       reply["socket_queue_full"] = __atomic_load_n(&socketQueueFull, __ATOMIC_RELAXED);
 #endif
     }
+#ifdef ESP8266
+    addStorageStatus(reply);
+    // These optional fields must not displace the storage or error counters.
+    if (reply.capacity() - reply.memoryUsage() >= JSON_OBJECT_SIZE(6)) {
+      reply["cpu_freq_mhz"] = ESP.getCpuFreqMHz();
+      const uint32_t sketch = ESP.getSketchSize();
+      if (sketch) {
+        reply["sketch_size_bytes"] = sketch;
+        reply["sketch_free_bytes"] = ESP.getFreeSketchSpace();
+      }
+      static const uint32_t flashSize = ESP.getFlashChipRealSize();
+      if (flashSize) reply["flash_size_bytes"] = flashSize;
+      if (WiFi.status() == WL_CONNECTED) reply["rssi_dbm"] = WiFi.RSSI();
+      reply["web_socket_clients"] = webSocket.connectedClients(false);
+    }
+    if (appBusy.percent >= 0 && reply.capacity() - reply.memoryUsage() >= JSON_OBJECT_SIZE(1))
+      reply["app_busy_percent"] = appBusy.percent;
+#else
+    // Hardware fields are optional. Keep the existing counters and storage first.
+    if (reply.capacity() - reply.memoryUsage() >= JSON_OBJECT_SIZE(8)) {
+      const uint32_t cpu = ESP.getCpuFreqMHz();
+      if (cpu) reply["cpu_freq_mhz"] = cpu;
+      const uint32_t flash = ESP.getFlashChipSize();
+      if (flash) reply["flash_size_bytes"] = flash;
+      if (sketch_size_bytes) reply["sketch_size_bytes"] = sketch_size_bytes;
+      const esp_partition_t *running = esp_ota_get_running_partition();
+      if (running && running->size) {
+        reply["ota_running_size_bytes"] = running->size;
+        reply["ota_running_label"] = (const char *)running->label;
+        const esp_partition_t *next = esp_ota_get_next_update_partition(running);
+        if (next && next->address != running->address && next->size && !next->readonly) {
+          reply["ota_next_size_bytes"] = next->size;
+          reply["ota_next_label"] = (const char *)next->label;
+          reply["sketch_free_bytes"] = next->size;
+        }
+      }
+    }
+#endif
+    if (reply.capacity() - reply.memoryUsage() >= JSON_OBJECT_SIZE(1)) {
+      const char *sdk = ESP.getSdkVersion();
+      if (sdk && sdk[0]) reply["sdk_version"] = sdk;
+    }
+#if defined(ESP8266) && !defined(ETHERNET_ONLY)
+    if (WiFi.status() == WL_CONNECTED &&
+        reply.capacity() - reply.memoryUsage() >= JSON_OBJECT_SIZE(4) + 24) {
+      const char *phy = nullptr;
+      const int channel = WiFi.channel();
+      if (channel > 0) reply["wifi_channel"] = channel;
+      switch (WiFi.getPhyMode()) {
+        case WIFI_PHY_MODE_11B: phy = "802.11b"; break;
+        case WIFI_PHY_MODE_11G: phy = "802.11g"; break;
+        case WIFI_PHY_MODE_11N: phy = "802.11n"; break;
+        default: break;
+      }
+      if (phy) reply["wifi_phy_source"] = "configured";
+      if (phy) reply["wifi_phy_mode"] = phy;
+    }
+#endif
     String out;
     size_t length = measureJson(reply);
+    if (!out.reserve(length + 1)) {
+#ifdef ESP8266
+      reply.remove("app_busy_percent");
+      reply.remove("rssi_dbm");
+      reply.remove("web_socket_clients");
+#else
+      reply.remove("ota_running_size_bytes");
+      reply.remove("ota_running_label");
+      reply.remove("ota_next_size_bytes");
+      reply.remove("ota_next_label");
+#endif
+      reply.remove("cpu_freq_mhz");
+      reply.remove("sketch_size_bytes");
+      reply.remove("sketch_free_bytes");
+      reply.remove("flash_size_bytes");
+      reply.remove("sdk_version");
+#ifdef ESP8266
+      reply.remove("wifi_channel");
+      reply.remove("wifi_phy_mode");
+      reply.remove("wifi_phy_source");
+#endif
+      length = measureJson(reply);
+    }
     if (reply.containsKey("storage") && !out.reserve(length + 1)) {
       reply.remove("storage");
       length = measureJson(reply);
@@ -152,6 +274,7 @@ public:
     return true;
   }
 
+#ifdef ESP32
   void val(JsonDocument &root) override {
     JsonObject data = root.createNestedObject();
     data["href"] = "/#" + url;
@@ -188,9 +311,18 @@ public:
     add(values, "efuse_mac", "eFuse MAC", efuse_mac);
 #endif
   }
+#endif
 
 private:
-#if defined(ESP32) && defined(ENABLE_MODULE_TIMING)
+#ifdef ESP8266
+  uint32_t heapSampleMs = 0;
+  uint32_t heapMin = UINT32_MAX;
+
+  void sampleHeap(uint32_t bytes) {
+    if (bytes < heapMin) heapMin = bytes;
+  }
+#endif
+#ifdef SYSTEM_MODULE_TIMING
   void timingReply() {
     if (server.method() != HTTP_POST) {
       server.send(405, "application/json", "{}");
@@ -200,12 +332,23 @@ private:
     timingTick(now);
     const String action = server.arg("action");
     bool running = __atomic_load_n(&timingActive, __ATOMIC_RELAXED);
+#ifdef ESP8266
+    if (timingLowMemory && (!action.length() || action == "stop")) {
+      timingLowMemory = false;
+      server.send(503, "application/json", "{}");
+      return;
+    }
+#endif
     if ((running && (action == "start" || action == "clear")) || (!running && action == "stop")) {
       server.send(409, "application/json", "{}");
       return;
     }
     if (action == "start") {
+#ifdef ESP8266
+      if (!timingStart(_firstModel, now)) {
+#else
       if (ESP.getFreeHeap() < 16384 || !timingStart(_firstModel, now)) {
+#endif
         server.send(503, "application/json", "{}");
         return;
       }
@@ -219,9 +362,22 @@ private:
       server.send(400, "application/json", "{}");
       return;
     }
+#ifdef ESP8266
+    static const uint8_t kMaxRows = 8;
+#else
     static const uint8_t kMaxRows = 40;
+#endif
     const size_t capacity = JSON_OBJECT_SIZE(6) + JSON_ARRAY_SIZE(kMaxRows) + kMaxRows * (JSON_OBJECT_SIZE(5) + 64);
+#ifdef ESP8266
+    const size_t replyCapacity = running || !moduleTimings ? 256 : capacity;
+    if (ESP.getFreeHeap() < 10240 + replyCapacity || ESP.getMaxFreeBlockSize() < replyCapacity) {
+      server.send(503, "application/json", "{}");
+      return;
+    }
+    DynamicJsonDocument reply(replyCapacity);
+#else
     DynamicJsonDocument reply(running || !moduleTimings ? 256 : capacity);
+#endif
     reply["state"] = running ? "running" : moduleTimings ? "done" : "idle";
     reply["remaining_ms"] = running ? 30000 - (now - timingStarted) : 0;
     if (!running && moduleTimings)
@@ -264,6 +420,12 @@ private:
     }
     String out;
     const size_t length = measureJson(reply);
+#ifdef ESP8266
+    if (ESP.getFreeHeap() < 10240 + length + 1 || ESP.getMaxFreeBlockSize() < length + 1) {
+      server.send(503, "application/json", "{}");
+      return;
+    }
+#endif
     if (!reply.capacity() || reply.overflowed() || !out.reserve(length + 1) ||
         serializeJson(reply, out) != length) {
       server.send(503, "application/json", "{}");
@@ -308,6 +470,7 @@ private:
 #ifdef ESP32
   unsigned long prev_period = 0;
   float chip_temperature = 0;
+  uint32_t sketch_size_bytes = 0;
   int chip_revision = 0;
   int chip_cores = 0;
   String chip_model;

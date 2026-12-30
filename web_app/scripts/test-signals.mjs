@@ -48,9 +48,9 @@ assert.equal(second.receivedAt - second.measuredAt, 2000);
 for (const a of ['ltac.1.v', 'lb', 'lx']) assert.ok(at(a, 'B').cycle);
 for (const a of ['eout', 'm/topic', 'lcheck']) assert.equal(at(a, 'B').cycle, false);
 assert.ok(at('lmissing', 'B').unknown);
-assert.deepEqual(destinations('lmissing', 'B'), ['nvalue']);
-assert.deepEqual(destinations('m/topic', 'B'), ['lx']);
-assert.deepEqual(destinations('lcheck', 'B'), ['lb']);
+assert.deepEqual(destinations('lmissing', 'B'), ['lrewriter-2-1:id=3','nvalue']);
+assert.deepEqual(destinations('m/topic', 'B'), ['lrewriter-2-1:id=4','lx']);
+assert.deepEqual(destinations('lcheck', 'B'), ['lrewriter-2-1:id=0','lb']);
 const fixed = buildSignals([{ id: 'C', rules: [{ id: 'rewriter-0', mode: ['lstart'], mode_type: [9],
   mode_param: [{ values: ['lfixed'], values_out: ['lfixed'], values_method: [3], values_method_fix_value: [42] }]
 }] }]).find(n => n.address === 'lfixed');

@@ -51,11 +51,6 @@
       },
       "width": "40px",
       "name": "mode"
-    },
-    {
-      "type": "addr_all",
-      "title": "adress",
-      "name": "mqtt"
     }
   ]
 }

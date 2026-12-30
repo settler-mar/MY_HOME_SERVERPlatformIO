@@ -48,7 +48,9 @@ function render_group(pageName, data, values, url, level = 0) {
   let out = []
   for (let el of data['data']) {
     el.types = data.types
-    out.push(render_blk(pageName, el, values, url, level + 1))
+    const block = render_blk(pageName, el, values, url, level + 1);
+    if (el.type === 'form' && !block.childElementCount) continue;
+    out.push(block);
   }
 
   if (data.url === '/opentherm' && values.burner_stats) {

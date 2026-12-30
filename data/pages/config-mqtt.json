@@ -4,6 +4,8 @@
   "url": "/config",
   "sub-menu": "/nav_config.json",
   "data": [
+    {"type": "hidden", "name": "mqtt_revision"},
+    {"type": "select", "name": "mqtt_enabled", "title": "MQTT", "variant": {"0": "Off", "1": "On"}},
     {
       "type": "input",
       "title": "MQTT server",

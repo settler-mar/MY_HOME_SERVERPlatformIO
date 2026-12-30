@@ -80,13 +80,21 @@ int main() {
   edit(HTTP_POST,post("",first),500);
   assert(stored.empty() && !group.model && !writes);
   failInitTest = false;
-  edit(HTTP_POST, post("",first), 200, first);
+  stored=first;
   edit(HTTP_GET, snapshot, 200, first);
+  const String oldRevision=ruleRevision(group.url);
+  edit(HTTP_POST, post(first,first), 200, first);
+  assert(!writes && stored==first);
+  stored.clear();
+  edit(HTTP_POST, post("",first), 200, first);
+  assert(stored!=first && ruleRevision(group.url)!=oldRevision);
+  edit(HTTP_GET, snapshot, 200, first);
+  edit(HTTP_POST, post(first,R"([{"type":1,"addr":"la","param":{"addr_out":"la"}}])"),400);
   auto old = group.model;
-  assert(stored == first && writes == 1);
+  assert(decodedRules(stored) == first && writes == 1);
   failInitTest = true;
   edit(HTTP_POST,post(first,second),500);
-  assert(stored == first && writes == 1 && group.model == old);
+  assert(decodedRules(stored) == first && writes == 1 && group.model == old);
   group.dataIn("la","8");
   expect({"lb=8"});
   failInitTest = false;
@@ -138,36 +146,40 @@ int main() {
   temporary = first;
   edit(HTTP_POST, post(first,second),409);
   temporary.clear();
-  assert(group.model == old && stored == first && writes == 1);
+  assert(group.model == old && decodedRules(stored) == first && writes == 1);
   for (Fault failure : {OPEN, SHORT_WRITE, TRUNCATE, CORRUPT, READ, RENAME}) {
     fault = failure;
     edit(HTTP_POST, post(first,second),500);
-    assert(group.model == old && stored == first && temporary.empty());
+    assert(group.model == old && decodedRules(stored) == first && temporary.empty());
   }
   fault = OK;
   edit(HTTP_POST, post(first,second),200,second);
-  assert(stored == second);
+  assert(decodedRules(stored) == second);
   group.dataIn("la","5");
   expect({"lc=5"});
   DynamicJsonDocument verify(10000);
-  assert(!deserializeJson(verify,stored));
+  assert(readStored(verify));
   JsonArray restored = verify["configs"].as<JsonArray>();
   group.init(restored);
   group.dataIn("la","6");
   expect({"lc=6"});
   edit(HTTP_POST, post(second,first),200,first);
-  assert(stored == first);
+  assert(decodedRules(stored) == first);
   group.dataIn("la","7");
   expect({"lb=7"});
   eight.back() = ']';
   edit(HTTP_POST, post(first,eight),200,eight);
-  String atLimit = "[]" + String(2046,' ');
+  String atLimit = first + String(2048-first.length(),' ');
   edit(HTTP_POST, post(eight,atLimit),200,atLimit);
+  assert(stored.length()>2048);
+  edit(HTTP_GET, snapshot,200,atLimit);
   edit(HTTP_POST, post(atLimit,"[]"),200,"[]");
   assert(!group.model && stored == "[]");
 #endif
   DynamicJsonDocument reply(8192);
-  auto request = [&](Fields fields, int expected) {
+  auto request = [&](Fields fields, int expected, bool addRevision=true) {
+    server.verb = fields.empty() ? HTTP_GET : HTTP_POST;
+    if (!fields.empty() && addRevision) fields.push_back({"rs_revision",ruleRevision(group.url)});
     server.fields = fields;
     server.status = 0;
     assert(group.config_http_root());
@@ -175,6 +187,7 @@ int main() {
       std::cerr << "HTTP " << server.status << " expected " << expected << std::endl;
     assert(server.status == expected);
     assert(!deserializeJson(reply, server.response));
+    if (expected == 200) assert(reply["rs_revision"] == ruleRevision(group.url));
     if (expected != 200) {
       assert(reply.containsKey("err"));
       assert(!reply.containsKey("mode"));
@@ -183,18 +196,51 @@ int main() {
   Fields rows = {{"id","rewriter-0"}, {"mode_type[]","1"}, {"mode_type[]","1"},
                  {"mode[]","la"}, {"mode[]","lb"}, {"mode_param[]",R"({"addr_out":"lx"})"},
                  {"mode_param[]",R"({"addr_out":"ly"})"}};
+  stored = "[]garbage";
+  request(rows,409);
+  assert(stored=="[]garbage");
   stored = R"({"configs":[]})";
   request(rows,200);
   DynamicJsonDocument wrapped(4096);
-  assert(!deserializeJson(wrapped,stored) && wrapped.size()==1 && wrapped["configs"].size()==2);
+  assert(readStored(wrapped) && wrapped.size()==1 && wrapped["configs"].size()==2);
   assert(reply["configs"].size()==2 && reply["mode"].size()==2);
   auto savedRows=wrapped["configs"].as<JsonArray>();
   group.init(savedRows);
   group.dataIn("lb","2");
   expect({"ly=2"});
   request(rows,200);
-  request({{"id","rewriter-0"}},200);
-  assert(stored == R"({"configs":[]})" && !group.model);
+  {
+    const auto snapshot = stored;
+    auto active = group.model;
+    Fields wrong = rows;
+    wrong.front().second="rewriter-1";
+    request(wrong,400);
+    wrong=rows;
+    wrong.push_back({"id","rewriter-1"});
+    request(wrong,400);
+    wrong=rows;
+    wrong.back().second=R"({"if_v1":["lsensor"]})";
+    request(wrong,400);
+    wrong=rows;
+    wrong.back().second=R"({"rs_revision":"test"})";
+    request(wrong,400);
+    request({{"id","rewriter-0"}},400);
+    request(rows,409,false);
+    Fields stale=rows;
+    request({},200);
+    stale.push_back({"rs_revision",reply["rs_revision"].as<String>()});
+    Fields changed=rows;
+    changed.back().second=R"({"addr_out":"lz"})";
+    request(changed,200);
+    String latest=stored;
+    active=group.model;
+    request(stale,409,false);
+    assert(latest==stored && active==group.model);
+    request(rows,200);
+    assert(snapshot==stored);
+  }
+  request({{"id","rewriter-0"}},400);
+  assert(!stored.empty() && group.model);
   for (String extended : {
       R"({"configs":[{"type":1,"addr":"la","param":{"addr_out":"lb","extra":7}}]})",
       R"({"configs":[{"type":1,"addr":"la","param":{"addr_out":"lb"}}],"version":12})",
@@ -204,7 +250,7 @@ int main() {
       R"([{"type":1,"addr":"la","param":"{\"addr_out\":\"lb\",\"extra\":7}"}])"}) {
     DynamicJsonDocument doc(4096);
     stored = extended;
-    assert(!deserializeJson(doc,stored));
+    assert(readStored(doc));
     JsonArray entries = doc.is<JsonArray>() ? doc.as<JsonArray>() : doc["configs"].as<JsonArray>();
     group.init(entries);
     auto running = group.model;
@@ -213,7 +259,7 @@ int main() {
     unsigned count = writes;
     request({{"id","rewriter-0"},{"mode_type[]","1"},{"mode[]","la"},{"mode_param[]",returned}},409);
     request(rows,409);
-    request({{"id","rewriter-0"}},409);
+    request({{"id","rewriter-0"}},400);
     assert(writes == count && stored == extended && group.model == running);
     group.dataIn("la","3");
     expect({"lb=3"});
@@ -240,7 +286,28 @@ int main() {
   fault = OK;
   unsigned priorWrites = writes;
   request(rows, 200);
-  assert(writes == priorWrites);
+  assert(writes == priorWrites && group.model == initial);
+  Fields cycle = rows;
+  cycle[5].second = R"({"addr_out":"lb","delay":25})";
+  cycle[6].second = R"({"addr_out":"la"})";
+  request(cycle, 400);
+  assert(stored == before && writes == priorWrites && group.model == initial);
+  cycle = rows;
+  cycle[2].second = "16";
+  cycle[5].second = R"({"addr_out":"lx"})";
+  cycle[6].second = R"({"input2":"lx","addr_out":"la","operation":1})";
+  request(cycle, 400);
+  assert(stored == before && writes == priorWrites && group.model == initial);
+  cycle = rows;
+  cycle[4].second = "lrewriter-0-1:id=0";
+  cycle[5].second = R"({"addr_out":"lx","publish_value":1})";
+  cycle[6].second = R"({"addr_out":"la"})";
+  request(cycle, 400);
+  assert(stored == before && writes == priorWrites && group.model == initial);
+  Fields badDelay = rows;
+  badDelay.back().second = R"({"addr_out":"ly","delay":-1})";
+  request(badDelay, 400);
+  assert(stored == before && group.model == initial);
   initial = group.model;
   for (int i : {6,4,2}) {
     Fields bad = rows;
@@ -284,7 +351,7 @@ int main() {
   stored = before;
   // After a reset, load the saved array via the same init path.
   DynamicJsonDocument disk(10000);
-  assert(!deserializeJson(disk, stored));
+  assert(readStored(disk));
   JsonArray reloaded = disk.as<JsonArray>();
   ReSender restarted{nullptr};
   restarted.init(reloaded);
@@ -293,7 +360,7 @@ int main() {
   expect({"ly=9"});
   delete restarted.model;
   fault = RENAME;
-  request({{"id","rewriter-0"}}, 500);
+  request(changed, 500);
   assert(stored == before && temporary.empty());
   group.dataIn("lb", "9");
   expect({"ly=9"});
@@ -311,43 +378,48 @@ int main() {
   assert(reply["mode"].size() == 2 && stored == before);
   request({{"id","rewriter-0"},{"mode","la"},{"mode_type","1"},{"mode_param",""}}, 200);
   assert(reply["mode"].size() == 1 && reply["mode"][0] == "la");
-  request({{"id","rewriter-0"}}, 200);
-  assert(!group.model && reply["mode"].size() == 0 && stored == "[]");
+  request({{"id","rewriter-0"}}, 400);
+  assert(group.model && stored != "[]");
+  delete group.model;
+  group.model=nullptr;
+  stored="[]";
   Fields logic = {{"id","rewriter-0"}, {"mode_type[]","16"}, {"mode[]","ma"},
                   {"mode_param[]",R"({"addr_out":"lc","input2":"mb","check":"","delay":0,"val":"","unit":"","publish_value":0,"is_or":0})"}};
   Fields pair = logic;
   pair.insert(pair.end(),{{"mode_type[]","1"},{"mode[]","md"},{"mode_param[]",""}});
-  subscriptions.clear();
+  topicRequests=0;
   failIndex = 1;
   request(pair,500);
   failIndex = -1;
-  assert(subscriptions.empty() && stored == "[]" && !group.model);
+  assert(!topicRequests && stored == "[]" && !group.model);
   fault = RENAME;
   request(logic,500);
   fault = OK;
-  assert(subscriptions.empty() && stored == "[]" && !group.model);
+  assert(!topicRequests && stored == "[]" && !group.model);
   request(logic,200);
-  assert((subscriptions == std::vector<String>{"ma","mb"}));
+  assert(topicRequests==1);
+  MqttTopicSet collected; group.model->collectMqtt(collected);
+  assert((collected.sources == std::vector<String>{"ma","mb"}));
   request({},200);
   logic.back().second = reply["mode_param"][0].as<String>();
   request(logic,200);
   auto previous = group.model;
   auto persisted = stored;
   unsigned previousWrites = writes;
-  subscriptions.clear();
+  topicRequests=0;
   for (String fail : {"input2","addr_out"}) {
     failPort = fail;
     request(logic,500);
 #ifdef ESP32
-    edit(HTTP_POST,post(persisted,R"([{"type":16,"addr":"ma","param":{"addr_out":"ld","input2":"me"}}])"),500);
+    edit(HTTP_POST,post(decodedRules(persisted),R"([{"type":16,"addr":"ma","param":{"addr_out":"ld","input2":"me"}}])"),500);
 #endif
-    assert(previous == group.model && stored == persisted && writes == previousWrites && subscriptions.empty());
+    assert(previous == group.model && stored == persisted && writes == previousWrites && !topicRequests);
   }
   failPort = "";
   group.dataIn("ma","1");
   group.dataIn("mb","1");
   expect({"lc=255"});
-  request({{"id","rewriter-0"}},200);
+  request({{"id","rewriter-0"}},400);
 
   Fields many = {{"id","rewriter-0"}};
   for (int i = 0; i < 10; i++) {
@@ -390,7 +462,8 @@ int main() {
   assert(reply["configs"].size() == 16 && reply["configs"][0]["type"] == 1);
   assert(!reply.containsKey("mode") && !reply.containsKey("mode_param"));
   request({}, 500);
-  request({{"id","rewriter-0"}}, 200);
+  request({{"id","rewriter-0"}}, 400);
+  delete group.model;
   group.model = new ReSenderMod("la", 0, 1);
   assert(group.model->setParams(String("{\"addr_out\":\"") + String(4200,'a') + "\"}"));
   assert(group.model->getParams() == "");
@@ -409,6 +482,7 @@ if __name__ == "__main__":
     host = program(src).split("int main()")[0]
     host = host.replace("bool saveRules(", "bool config_http_root(); bool config_http_editor(); bool saveRules(")
     host = host.replace("struct String :", "bool failReserve = false; struct String :")
+    host = host.replace("  bool reserve(size_t n) { std::string::reserve(n); return true; }", "")
     host = host.replace("  int toInt()", """
   bool invalid = false;
   const char* c_str() const { return invalid ? nullptr : std::string::c_str(); }
@@ -440,16 +514,21 @@ struct Server {
     return "";
   }
 """)
-    host = host.replace("void subscribe_value(String) {}", """
-std::vector<String> subscriptions;
-void subscribe_value(String source) { subscriptions.push_back(source); }
+    host = host.replace("void mqttRequestTopics() {}", """
+#define MQTT_CLIENT
+unsigned topicRequests;
+void mqttRequestTopics() { ++topicRequests; }
+// Observe configuration sources before transport filtering.
+struct MqttTopicSet { std::vector<String> sources; void add(const String &source) {
+  if(!source.empty()) sources.push_back(source);
+}};
 """)
     host = host.replace("#define CaseReSenderModule res =", "using std::isfinite;\n" +
                         (src/"module/reSender/logic.h").read_text() +
                         '\n#define CaseReSenderModule if (param["type"] == 16) res = new RSLogicModel(addr, i, 16); else res =')
     host = host.replace("void ReSenderMod::applyParams", "String failPort;\nvoid ReSenderMod::applyParams")
-    host = host.replace('loadStr(addr_out, "addr_out", r);', 'loadStr(addr_out, "addr_out", r); if (failPort == "addr_out") addr_out = "";')
-    host = host.replace('input2 = std::move(second);', 'input2 = std::move(second); if (failPort == "input2") input2 = "";')
+    host = host.replace('addr_out.load(r, "addr_out");', 'addr_out.load(r, "addr_out"); if (failPort == "addr_out") addr_out.set("");')
+    host = host.replace('input2.set(std::move(second));', 'input2.set(std::move(second)); if (failPort == "input2") input2.set("");')
     host = "bool failInitTest=false; int failIndex=-1;\n"+host.replace(
         "DynamicJsonDocument r(5060);","DynamicJsonDocument r(failInitTest || index == failIndex ? 0 : 5060);")
     handler = part(src / "module/resender.h", "bool ReSender::canReplaceGroup(bool& wrapped)", "void ReSender::configJson()")

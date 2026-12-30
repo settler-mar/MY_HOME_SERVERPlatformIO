@@ -16,23 +16,27 @@ public:
       send(addr_out, "0");
     }
   }
-  bool _acceptInput(const String &source, const String &) override;
+  bool _acceptInput(const String &source, const String &, bool primary) override;
   void _applyInput(const String &source, const String &value) override;
   void _loadParams(const String &, JsonDocument &r) override;
   String _getParams() override;
   bool _isIntParam(String key) override { return key == "operation"; }
 
 private:
+  bool secondTrigger(String &source) const override {
+    source = input2.text();
+    return input2.matches(source);
+  }
   bool portsReady(JsonVariantConst r) const {
-    JsonString second = r["input2"].as<JsonString>();
-    return !second.c_str() || (input2.length() == second.size() && input2 == second.c_str());
+    return input2.copied(r["input2"]);
   }
-  void subscribeSecond() {
-    if (input2 != addr && input2.length() && input2[0] == 'm')
-      subscribe_value(input2);
+#ifdef MQTT_CLIENT
+  void collectSecondMqtt(MqttTopicSet &out) override {
+    out.add(input2);
   }
+#endif
   uint32_t fresh = 0, seenA = 0, seenB = 0;
-  String input2;
+  SignalAddress input2;
   float a = 0;
   float b = 0;
   byte operation = 0;
@@ -44,9 +48,7 @@ private:
 void RSLogicModel::_loadParams(const String &, JsonDocument &r)
 {
   String second = r["input2"] | "";
-  if (second != input2 && second != addr && second.length() && second[0] == 'm')
-    subscribe_value(second);
-  input2 = std::move(second);
+  input2.set(std::move(second));
   fresh = r["fresh_ms"] | 0;
   operation = r["operation"] | 0;
   known_a = known_b = output = false;
@@ -57,15 +59,15 @@ String RSLogicModel::_getParams()
   DynamicJsonDocument r(JSON_OBJECT_SIZE(3) + input2.length() + 1);
   if (fresh) r["fresh_ms"] = fresh;
   varToDict(operation, "operation", r);
-  varToDict(input2, "input2", r);
+  varToDict(input2.text(), "input2", r);
   String out;
   serializeJson(r, out);
   return out;
 }
 
-bool RSLogicModel::_acceptInput(const String &source, const String &)
+bool RSLogicModel::_acceptInput(const String &source, const String &, bool primary)
 {
-  return input2 != "" && addr != "" && (source == addr || source == input2);
+  return !input2.empty() && !addr.empty() && (primary || input2.matches(source));
 }
 
 void RSLogicModel::_applyInput(const String &source, const String &value)
@@ -75,13 +77,13 @@ void RSLogicModel::_applyInput(const String &source, const String &value)
   float number = strtof(value.c_str(), &end);
   if (end == value.c_str() || *end || !isfinite(number))
     return;
-  if (source == addr)
+  if (addr.matches(source))
   {
     if (fresh) seenA = millis();
     a = number;
     known_a = true;
   }
-  if (source == input2)
+  if (input2.matches(source))
   {
     if (fresh) seenB = millis();
     b = number;

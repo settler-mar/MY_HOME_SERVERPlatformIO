@@ -17,12 +17,15 @@ source = r'''
 #include <cstdint>
 #include <string>
 #include <utility>
+#include <deque>
 #define ESP32
 #define TWO_CORE
 #define SYSTEM_STATUS
 using byte = uint8_t;
 struct String : std::string {
   using std::string::string;
+  bool concat(char c) { push_back(c); return true; }
+  bool concat(const String &s) { append(s); return true; }
   bool concat(const char *s, size_t n) { append(s, n); return true; }
   void setCharAt(size_t i, char c) { at(i) = c; }
   void toCharArray(char *out, size_t size) const { strncpy(out, c_str(), size); }
@@ -33,14 +36,57 @@ void wdtFeed() {}
 void pub_value(String, byte, String) { ++sent; }
 static uint32_t now;
 uint32_t micros() { return now; }
-struct SocketBroadcast {char text[512];};
-static int socketQueue, socketQueueFull;
-bool xQueueSend(int, SocketBroadcast*, int) {return socketQueue++ < 16;}
-''' + section('local_tasks.h', 'void queueSocketBroadcast(', 'void loopSocketBroadcast(') + section(
+using configMESSAGE_BUFFER_LENGTH_TYPE = uint32_t;
+using portMUX_TYPE = bool;
+#define portMUX_INITIALIZER_UNLOCKED false
+void portENTER_CRITICAL(bool *lock) { assert(!*lock); *lock = true; }
+void portEXIT_CRITICAL(bool *lock) { assert(*lock); *lock = false; }
+struct StaticMessageBuffer_t {
+  std::deque<std::string> items;
+  size_t available;
+};
+using MessageBufferHandle_t = StaticMessageBuffer_t *;
+MessageBufferHandle_t xMessageBufferCreateStatic(size_t n, uint8_t *, MessageBufferHandle_t q) {
+  q->available = n - 1;
+  return q;
+}
+size_t xMessageBufferSend(MessageBufferHandle_t q, const char *data, size_t n, int wait) {
+  assert(!wait);
+  if (q->available < n + 4) return 0;
+  q->items.emplace_back(data, n);
+  q->available -= n + 4;
+  return n;
+}
+bool xMessageBufferIsEmpty(MessageBufferHandle_t q) { return q->items.empty(); }
+size_t xMessageBufferSpacesAvailable(MessageBufferHandle_t q) { return q->available; }
+size_t xMessageBufferReceive(MessageBufferHandle_t q, char *data, size_t n, int wait) {
+  assert(!wait);
+  if (q->items.empty() || q->items.front().size() > n) return 0;
+  size_t length = q->items.front().size();
+  memcpy(data, q->items.front().data(), length);
+  q->items.pop_front();
+  q->available += length + 4;
+  return length;
+}
+constexpr size_t WEBSOCKETS_MAX_HEADER_SIZE = 14;
+struct {
+  bool ready = true, success = true;
+  std::string last;
+  bool broadcastReady() { return ready; }
+  bool sendQueuedBroadcast(char *frame, size_t length, uint8_t, uint8_t) {
+    last.assign(frame + WEBSOCKETS_MAX_HEADER_SIZE, length);
+    memset(frame, 0, length);
+    return success;
+  }
+} webSocket;
+#include "local_route.h"
+#if defined(ESP32) && defined(TWO_CORE)
+''' + section('local_tasks.h', '#ifdef SYSTEM_STATUS\nstatic uint32_t socketQueueFull;', 'void ModelSetLocalStart(') + section(
+    'local_tasks.h', '#define SOCKET_VALUE_CACHE_MAX', 'bool initialSocketCodeSeen(') + section(
     'web_server.h', 'static uint32_t httpLastUs', '#endif') + section(
-    'base_module.h', '#define PUB_VALUE_T_MAX', 'void subscribe_value(') + r'''
+    'base_module.h', '#define PUB_VALUE_T_MAX', '#ifdef MQTT_CLIENT\nvoid mqttRefreshTopics(') + r'''
 static uint32_t mqttAttempts;
-struct {String mqtt_user, mqtt_pass;} config;
+struct {String mqtt_user, mqtt_pass; bool mqtt_enabled = true;} config;
 struct {
   int calls = 0;
   int published = 0;
@@ -57,7 +103,7 @@ bool mqtt_connect = false, start_init = false;
 uint32_t millis() { return now; }
 void updateMQTT(String, String) {}
 ''' + section('mqtt_client.h', 'struct MqttStats {', 'void updateMQTT(') + section(
-    'mqtt_client.h', 'void mqtt_pub(', 'void mqtt_subscribe(') + r'''
+    'mqtt_client.h', 'void mqtt_pub(', 'static MqttTopicSet *mqttPendingTopics') + r'''
 const char *StringToChar(const String &s) { return s.c_str(); }
 void connectBroker() {
   const char *n = "test";
@@ -74,6 +120,12 @@ int main() {
   mqtt_pub(topic, payload);
   assert(!mqtt.published && !mqttStats.errors);
   mqtt_connect = true;
+  config.mqtt_enabled = false;
+  mqtt_pub(topic, payload);
+  mqtt_pub_retained(topic, payload);
+  messageReceived(topic, payload);
+  assert(!mqtt.published && !mqttStats.received);
+  config.mqtt_enabled = true;
   mqtt_pub(topic, payload);
   assert(!mqtt.lastRetained);
   now = 999;
@@ -104,13 +156,63 @@ int main() {
   { HttpRouteTimer timer; now = 5; }
   { HttpRouteTimer timer; now = 7; }
   assert(httpLastUs == 2 && httpPeakUs == 15 && httpRequests == 2);
-  for (int i = 0; i < 16; ++i) queueSocketBroadcast("v");
-  assert(!socketQueueFull);
+  assert(sizeof(socketQueueStorage) == 8241);
+  assert(queuedSocketMessages() == 0);
+  for (int i = 0; i < 19; ++i) queueSocketBroadcast("v");
+  assert(queuedSocketMessages() == 19);
+  assert(!socketQueueFull && socketQueue->items.size() == 19);
+  while (!xMessageBufferIsEmpty(socketQueue)) loopSocketBroadcast();
+  assert(queuedSocketMessages() == 0);
+  for (uint32_t i = 0; i <= UINT16_MAX; ++i) {
+    queueSocketBroadcast("v");
+    assert(queuedSocketMessages() == 1);
+    loopSocketBroadcast();
+    assert(queuedSocketMessages() == 0);
+  }
   queueSocketBroadcast("");
   queueSocketBroadcast(String(512, 'v'));
-  assert(!socketQueueFull);
-  queueSocketBroadcast("v");
-  assert(socketQueueFull == 1);
+  assert(!socketQueueFull && xMessageBufferIsEmpty(socketQueue));
+  ModelSendSocket("a", "old");
+  loopSocketBroadcast();
+  for (int i = 0; i < 16; ++i) queueSocketBroadcast(String(511, 'a' + i));
+  assert(!socketQueueFull && !socketQueue->available);
+  ModelSendSocket("b", "new");
+  ModelSendSocket("a", "changed");
+  assert(socketQueueFull == 2 && socket_value_cache_count == 1);
+  webSocket.ready = false;
+  loopSocketBroadcast();
+  assert(!socketQueue->available);
+  webSocket.ready = true;
+  webSocket.success = false;
+  for (int i = 0; i < 4; ++i) {
+    loopSocketBroadcast();
+    assert(webSocket.last == String(511, 'a') && socketQueue->available == 515);
+    assert(queuedSocketMessages() == 15);
+  }
+  webSocket.success = true;
+  for (int i = 0; i < 2; ++i) {
+    ModelSendSocket("b", "new");
+    ModelSendSocket("a", "changed");
+  }
+  for (int i = 1; i < 16; ++i) {
+    loopSocketBroadcast();
+    assert(webSocket.last == String(511, 'a' + i));
+  }
+  loopSocketBroadcast();
+  assert(webSocket.last == "b#new");
+  loopSocketBroadcast();
+  assert(webSocket.last == "a#changed" && xMessageBufferIsEmpty(socketQueue));
+  ModelSendSocket("a", "changed", true);
+  assert(socketQueue->items.size() == 1 && !socketWriter);
+  loopSocketBroadcast();
+  for (int i = 0; i < 12; ++i) queueSocketBroadcast(String(511, 'x'));
+  assert(socketQueue->available == 4 * socketMessageBytes);
+  assert(trySendSocket("ot", "1", false, 4));
+  assert(!trySendSocket("ot", "2", false, 4));
+  assert(socketQueueFull == 2 && !socketWriter);
+  loopSocketBroadcast();
+  assert(trySendSocket("ot", "2", false, 4));
+  assert(socketQueue->items.back() == "ot#2");
   for (int i = 0; i < PUB_VALUE_T_MAX; ++i) pub_value_t("a", i, "v");
   pub_value_t("a", 1, "update");
   assert(!publicationQueueFull && !sent);
@@ -123,6 +225,6 @@ int main() {
 with TemporaryDirectory() as tmp:
     program = Path(tmp) / 'counters'
     for flags in ([], ['-DOPENTHERM_HA']):
-        run(['g++', '-std=c++11', *flags, '-x', 'c++', '-', '-o', program], input=source, text=True, check=True)
+        run(['g++', '-std=c++11', '-I', base, *flags, '-x', 'c++', '-', '-o', program], input=source, text=True, check=True)
         run([program], check=True)
 print('HTTP timing, rollover, WebSocket overflow, publication flush and MQTT counters passed')

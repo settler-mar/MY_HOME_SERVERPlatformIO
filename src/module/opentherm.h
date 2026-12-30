@@ -25,11 +25,6 @@ public:
   OpenThermModel() : bus(OPENTHERM_IN_PIN, OPENTHERM_OUT_PIN) {
     name = "OpenTherm";
     url = "opentherm";
-    const char* commands[] = {"ch_enable", "supply_set", "dhw_enable", "dhw_set", "max_modulation"};
-    for (const char* command : commands) {
-      subscribe_value("lopentherm." + String(command));
-      subscribe_value("opentherm." + String(command));
-    }
     DynamicJsonDocument stored(512);
     if (loadJsonFile(settings_path, stored)) {
       Settings next;
@@ -148,10 +143,11 @@ public:
     published_fresh = fresh;
   }
 
-  void dataIn(String addr, String val) override {
-    if (addr.startsWith("l")) addr.remove(0, 1);
-    if (!addr.startsWith("opentherm.")) return;
-    addr.remove(0, 10);
+  void dataIn(const String &source, const String &val) override {
+    if (!source.length() || !val.length()) return;
+    const bool prefixed = source[0] == 'l';
+    if (strncmp(source.c_str() + prefixed, "opentherm.", 10)) return;
+    const String addr = source.substring(prefixed ? 11 : 10);
     if (addr == "ch_enable" || addr == "dhw_enable") {
       if (val != "0" && val != "1") return;
       if (addr == "ch_enable") {
@@ -422,11 +418,8 @@ private:
     for (uint8_t i = 0; i < statsCount; ++i) {
       const uint32_t value = statsValue(i, now);
       if (sentStats[i] == value) continue;
-#ifdef TWO_CORE
-      if (uxQueueSpacesAvailable(socketQueue) < 4) return;
-#endif
-      ModelSendSocket(url + "." + statsKey[i], String(value));
-      sentStats[i] = value;
+      if (trySendSocket(url + "." + statsKey[i], String(value), false, 4))
+        sentStats[i] = value;
       return;
     }
   }

@@ -102,7 +102,13 @@ export function openSettings(panel, route, view, signals) {
   function field(name, value, i) {
     const label = document.createElement('label');
     const text = (labels[name] || name) + (i == null ? '' : ' [' + i + ']');
-    label.textContent = text;
+    const own = i == null ? route.localOutputs?.[name] : route.localOutputs?.[name]?.[i];
+    if (own) {
+      const fixed = document.createElement('code');
+      fixed.className = 'fixed-output';
+      fixed.textContent = own;
+      label.append(fixed,document.createTextNode('Дополнительный маршрут'));
+    } else label.textContent = text;
     const choices = variants[name];
     const input = document.createElement(choices ? 'select' : 'input');
     if (choices) {
@@ -124,18 +130,18 @@ export function openSettings(panel, route, view, signals) {
       input.max = name === 'starts_hour' ? 16 : 2147483647;
     }
     if (addresses.includes(name)) input.setAttribute('list', suggestions.id);
-    if (name === 'values_out' && value) input.required = true;
+    if (name === 'values_out' && value && !own) input.required = true;
     if (name.startsWith('trim_') || name === 'values_method_fix_value') input.min = 0;
     if (name === 'values_method_fix_value') input.max = 255;
     if (name === 'if_mode' || (name === 'mode' && !choices) ||
         (route.type === 9 && i != null && !original.values_out?.[i])) input.disabled = true;
     input.name = name + (i == null ? '' : '[]');
-    input.value = value;
+    input.value = own === value ? '' : value;
     label.appendChild(input);
     fields.appendChild(label);
     if (!input.disabled && addresses.includes(name) && !choices)
       picker(fields, input, signals, ['feedback','temp_addr','input2','values'].includes(name));
-    controls.push({ name, value, i, input, text });
+    controls.push({ name, value, i, input, text, own });
   }
   for (const [name, value] of Object.entries(values)) {
     const items = Array.isArray(value) ? value : [value];
@@ -153,12 +159,16 @@ export function openSettings(panel, route, view, signals) {
     return;
   }
 
+  let revision;
   async function current() {
     // Reading the group without id also checks the input address.
     const block = await request('/' + group);
-    if (block.id !== group || block.mode?.[index] !== route.address ||
-        Number(block.mode_type?.[index]) !== route.type) throw new Error('Правило изменилось');
-    const raw = block.mode_param?.[index];
+    const row = block.rs_next == null ? index :
+      block.mode_href?.findIndex(href => href.replace(/^\/?#/, '') === route.id);
+    if (block.id !== group || block.mode?.[row] !== route.address ||
+        Number(block.mode_type?.[row]) !== route.type) throw new Error('Правило изменилось');
+    revision = block.rs_revision;
+    const raw = block.mode_param?.[row];
     return typeof raw === 'string' ? JSON.parse(raw) : raw;
   }
 
@@ -204,7 +214,9 @@ export function openSettings(panel, route, view, signals) {
       busy = apply.disabled = close.disabled = submit.disabled = true;
       try {
         if (!equal(await current(), original)) throw Error('Правило изменилось. Обновите схему.');
-        const data = await request(path, new URLSearchParams({ id: index, pause_s: pause.value }).toString());
+        const body = new URLSearchParams({ id: index, pause_s: pause.value });
+        if (revision != null) body.set('rs_revision', revision);
+        const data = await request(path, body.toString());
         if (!Number.isInteger(data.pause_s)) throw Error('Устройство не подтвердило паузу.');
         show(data);
       } catch (error) {
@@ -217,7 +229,8 @@ export function openSettings(panel, route, view, signals) {
     };
   }
 
-  const changed = () => controls.filter(c => String(c.value) !== c.input.value);
+  const destination = c => c.input.value || (c.value && c.own) || '';
+  const changed = () => controls.filter(c => String(c.value) !== destination(c));
   form.oninput = () => {
     submit.disabled = !changed().length;
     status.textContent = submit.disabled ? '' : 'Есть несохранённые изменения';
@@ -236,7 +249,7 @@ export function openSettings(panel, route, view, signals) {
     if (!fields.disabled) {
       const number = key => Number(fields.elements.namedItem(key)?.value);
       if (route.type === 1 && fields.elements.namedItem('starts_hour')) {
-        const text = key => fields.elements.namedItem(key).value;
+        const text = key => fields.elements.namedItem(key).value || route.localOutputs?.[key] || '';
         const guard = ['min_on_ms','min_off_ms','max_on_ms','starts_hour'].some(key => number(key));
         const step = text('next_addr') || text('feedback') || text('error_addr') || number('timeout_ms') || number('wait_ms');
         if ((guard && step) || ((guard || step) && (number('delay') || !text('addr_out')))) {
@@ -303,7 +316,7 @@ export function openSettings(panel, route, view, signals) {
         return;
       }
       status.textContent = changes.map(c => c.text + '   ' + JSON.stringify(c.value) + ' → ' +
-        JSON.stringify(c.input.value)).join('\n') + (process.env.NODE_ENV === 'development' ?
+        JSON.stringify(destination(c))).join('\n') + (process.env.NODE_ENV === 'development' ?
         '\nЗапись только в этой вкладке.' : '\nИзменения сразу повлияют на устройство.');
       fields.disabled = true;
       edit.hidden = false;
@@ -319,9 +332,10 @@ export function openSettings(panel, route, view, signals) {
       if (!dialog.isConnected) return;
       if (!equal(before, original)) throw new Error('Настройки изменились. Обновите схему');
       const body = new URLSearchParams({ id: index, type });
+      if (revision != null) body.set('rs_revision', revision);
       for (const c of controls) {
         if (Object.hasOwn(original, c.name) || changes.includes(c))
-          body.append(c.input.name, c.input.value);
+          body.append(c.input.name, destination(c));
       }
       if (route.type === 11) body.set('preset', '0');
       sent = true;
@@ -331,7 +345,7 @@ export function openSettings(panel, route, view, signals) {
       const after = await current();
       for (const c of controls) {
         const actual = c.i == null ? after[c.name] ?? defaults[c.name] : after[c.name]?.[c.i];
-        if (String(actual) === c.input.value) continue;
+        if (String(actual) === destination(c)) continue;
         if (floats.includes(c.name) && Math.fround(actual) === Math.fround(c.input.value)) continue;
         if (limits.includes(c.name) && Number(actual) === Number(Math.fround(c.input.value).toFixed(6))) continue;
         if (!(typeof actual === 'number' && actual === Number(c.input.value)))

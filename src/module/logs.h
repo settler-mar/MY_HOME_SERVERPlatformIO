@@ -7,6 +7,13 @@
  * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
  */
 
+#ifdef ESP8266
+#include <WiFiClientSecureBearSSL.h>
+#include <CertStoreBearSSL.h>
+#endif
+#include <limits.h>
+#include <memory>
+
 HTTPClient http;
 #ifndef GS_LINE_IN_BATCH
 #define GS_LINE_IN_BATCH 10
@@ -18,18 +25,20 @@ public:
   void loopSecond();
   bool config_http(String url);
   String valStr();
-  void dataIn(String, String, String, byte);
-  void dataIn(String, String);
+  void dataIn(const String &, const String &, const String &, byte);
+  void dataIn(const String &, const String &);
 
 private:
   boolean configJson();
   boolean load();
   void init();
-  boolean save();
+  int applySettings(JsonDocument &root, bool persist);
+  int updateSettings();
   void save_log(byte, String, String);
-  void sendLog();
+  bool sendLog();
   void send_file();
   void httpStart();
+  bool httpBegin(const String &request);
   void httpEnd();
   String addFileList();
 
@@ -38,10 +47,10 @@ private:
   String t_time = "";
 
   int count_out = 0;
-  String time_addr = "lclock.datetime";
+  SignalAddress time_addr = "lclock.datetime";
   String apps_script = "";
-  String send_addr = "llog_send";
-  String logs_addr[MAX_LOGS_TASK];
+  SignalAddress send_addr = "llogs.send";
+  SignalAddress logs_addr[MAX_LOGS_TASK];
   String logs_val[MAX_LOGS_TASK];
   String logs_prev_val[MAX_LOGS_TASK];
   bool logs_prev_val_is_set[MAX_LOGS_TASK];
@@ -50,6 +59,13 @@ private:
   String logs_file_name[MAX_LOGS_TASK];
   byte log_type[MAX_LOGS_TASK];
   byte log_send_gs[MAX_LOGS_TASK];
+
+  static constexpr size_t settingsTextCapacity = 4096;
+  static size_t settingsCapacity(size_t count, size_t text = settingsTextCapacity) {
+    return JSON_OBJECT_SIZE(5) + JSON_ARRAY_SIZE(count) + count * JSON_OBJECT_SIZE(7) + text;
+  }
+  bool recovered = false;
+  bool settingsInvalid = false;
 
   byte is_loading = 5;
 };
@@ -71,6 +87,7 @@ boolean LOGSModel::configJson()
 
   JSON["title"] = name;
   JSON["url"] = "/" + url;
+  JSON["ports"] = true;
 
   JsonObject types = JSON.createNestedObject("types");
   {
@@ -78,8 +95,11 @@ boolean LOGSModel::configJson()
     {
       {
         JsonObject item = item_type.createNestedObject();
-        item["type"] = "input";
-        item["title"] = "local_addr";
+        item["type"] = "signal";
+        item["title"] = "Log source";
+        item["direction"] = "in";
+        item["empty"] = "Not selected";
+        item["preserve"] = true;
         item["name"] = "@parent";
       }
       {
@@ -142,8 +162,16 @@ boolean LOGSModel::configJson()
   }
   {
     JsonObject item = JSON["data"].createNestedObject();
-    item["type"] = "addr_in";
-    item["title"] = "time_addr";
+    item["type"] = "hidden";
+    item["name"] = "local_addresses";
+  }
+  {
+    JsonObject item = JSON["data"].createNestedObject();
+    item["type"] = "signal";
+    item["title"] = "Time source";
+    item["direction"] = "in";
+    item["empty"] = "Not selected";
+    item["preserve"] = true;
     item["name"] = "time_addr";
   }
   {
@@ -162,66 +190,138 @@ boolean LOGSModel::configJson()
   }
   {
     JsonObject item = JSON["data"].createNestedObject();
-    item["type"] = "addr_in";
+    item["type"] = "signal";
     item["title"] = "addr to start save logs to google sheet";
+    item["direction"] = "in";
+    item["empty"] = "Not selected";
+    item["preserve"] = true;
     item["name"] = "send_addr";
   }
 
-  configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile)
-  {
-    to_debug(3, "Failed to open JSON file for writing");
-    return false;
-  }
-  serializeJson(JSON, configFile);
-  return true;
+  return saveJsonFileAtomic("/pages/" + url + ".json", JSON);
 }
 
 boolean LOGSModel::load()
 {
-  tryLoad("LOGS load config", "/config/" + url + ".json", root, 3064);
-
-  loadStr(time_addr, "time_addr", root);
-  loadStr(apps_script, "apps_script", root);
-  loadStr(send_addr, "send_addr", root);
-  count_out = root["logs"].size();
-  for (byte k = 0; k < count_out; k++)
-  {
-    loadStr(logs_addr[k], "addr", root["logs"][k]);
-    loadStr(logs_val[k], "val", root["logs"][k]);
-    loadInt(logs_time_type[k], "time_type", root["logs"][k]);
-    loadInt(logs_save_type[k], "save_type", root["logs"][k]);
-    loadStr(logs_file_name[k], "file", root["logs"][k]);
-    loadInt(log_type[k], "type", root["logs"][k]);
-    loadInt(log_send_gs[k], "gs", root["logs"][k]);
+  const String path = "/config/" + url + ".json";
+  const bool stored = FileFS.exists(path) || FileFS.exists(path + ".bak");
+  if (!stored) { settingsInvalid = false; return false; }
+  size_t length = 0;
+  const String candidates[] = {path, path + ".bak"};
+  for (const String &candidate : candidates) {
+    File file = FileFS.open(candidate, "r");
+    if (file && file.size() > length) length = file.size();
   }
-  return true;
+  const size_t maximum = settingsCapacity(MAX_LOGS_TASK);
+  const size_t overhead = JSON_OBJECT_SIZE(5) + JSON_ARRAY_SIZE(MAX_LOGS_TASK) + 512;
+  const size_t capacity = length > (maximum - overhead) / 4 ? maximum : overhead + length * 4;
+  DynamicJsonDocument root(capacity);
+  if (!loadJsonFile(path, root, &recovered)) {
+    settingsInvalid = true;
+    return false;
+  }
+  settingsInvalid = applySettings(root, false) != 200;
+  return !settingsInvalid;
 }
 
-bool LOGSModel::save()
+int LOGSModel::applySettings(JsonDocument &root, bool persist)
 {
-  DynamicJsonDocument root(2048);
+  if (root.overflowed()) return 500;
+  if (!root.is<JsonObject>() || (root.containsKey("logs") && !root["logs"].is<JsonArray>()) ||
+      root["logs"].size() > MAX_LOGS_TASK)
+    return 400;
+  const bool canonical = root.containsKey("local_addresses");
+  if (canonical && root["local_addresses"] != 1) return 400;
+  if (persist && !canonical) return 409;
 
-  varToDict(time_addr, "time_addr", root);
-  varToDict(apps_script, "apps_script", root);
-  varToDict(send_addr, "send_addr", root);
+  SignalAddress nextTime, nextSend;
+  String nextScript;
+  if (!root.containsKey("apps_script")) {
+    nextScript = apps_script;
+    if (nextScript.length() != apps_script.length()) return 500;
+  }
+  const auto readText = [](JsonVariantConst field, String &text) {
+    if (field.isNull()) return true;
+    JsonString value = field.as<JsonString>();
+    if (value.isNull() || value.size() != strlen(value.c_str())) return false;
+    text = value.c_str();
+    return text.length() == value.size();
+  };
+  const auto readAddress = [&](const char *key, const SignalAddress &old, SignalAddress &next) {
+    if (!root.containsKey(key)) return next.tryCopy(old);
+    String value;
+    return readText(root[key], value) && next.set(value);
+  };
+  if (!readAddress("time_addr", time_addr, nextTime) || !readAddress("send_addr", send_addr, nextSend) ||
+      !readText(root["apps_script"], nextScript)) return 400;
+  if (nextSend == "llog_send") nextSend = "llogs.send";
 
-  JsonArray out_var = root.createNestedArray("logs");
-  for (byte i = 0; i < count_out; i++)
+  struct Row {
+    SignalAddress addr;
+    String val, file;
+    byte time_type, save_type, type, gs;
+  };
+  const size_t count = root["logs"].size();
+  std::unique_ptr<Row[]> next(count ? new (std::nothrow) Row[count] : nullptr);
+  if (count && !next) return 500;
+  String source;
+  for (size_t i = 0; i < count; i++)
   {
-    JsonObject vals = out_var.createNestedObject();
-
-    varToDict(logs_addr[i], "addr", vals);
-    varToDict(logs_val[i], "val", vals);
-    varToDict(logs_time_type[i], "time_type", vals);
-    varToDict(logs_save_type[i], "save_type", vals);
-    varToDict(logs_file_name[i], "file", vals);
-    varToDict(log_type[i], "type", vals);
-    varToDict(log_send_gs[i] ? 1 : 0, "gs", vals);
+    JsonObject row = root["logs"][i].as<JsonObject>();
+    if (row.isNull()) return 400;
+    Row &setting = next[i];
+    source = "";
+    if (!readText(row["addr"], source) || !readText(row["val"], setting.val) ||
+        !readText(row["file"], setting.file)) return 400;
+    if (!canonical && source.length()) {
+      // Старый файл содержит код без префикса l, даже если код начинается с l.
+      String local = "l" + source;
+      if (local.length() != source.length() + 1) return 500;
+      source = std::move(local);
+    }
+    if (source.length() && (SignalAddress::route(source) != SignalAddress::Route::Local ||
+        !SignalAddress::valid(source, 192))) return 400;
+    if (!setting.addr.set(source)) return 500;
+    const char *keys[] = {"time_type", "save_type", "type", "gs"};
+    byte *values[] = {&setting.time_type, &setting.save_type, &setting.type, &setting.gs};
+    const byte limits[] = {2, 1, 2, 1};
+    for (byte k = 0; k < 4; k++) {
+      if (!row.containsKey(keys[k])) { *values[k] = 0; continue; }
+      if (!row[keys[k]].is<byte>() || row[keys[k]].as<byte>() > limits[k]) return 400;
+      *values[k] = row[keys[k]].as<byte>();
+    }
   }
 
-  trySave("LOGS save config", "/config/" + url + ".json", root);
-  return true;
+  // Старый файл остаётся без изменений до следующего успешного сохранения.
+  if (persist && !saveJsonFileAtomic("/config/" + url + ".json", root, StorageOther, recovered))
+    return 500;
+  if (persist) recovered = false;
+  time_addr = std::move(nextTime);
+  send_addr = std::move(nextSend);
+  apps_script = std::move(nextScript);
+  for (size_t i = 0; i < count; i++) {
+    Row &setting = next[i];
+    if (i >= count_out || logs_addr[i] != setting.addr || logs_val[i] != setting.val ||
+        logs_file_name[i] != setting.file || logs_time_type[i] != setting.time_type ||
+        logs_save_type[i] != setting.save_type || log_type[i] != setting.type || log_send_gs[i] != setting.gs)
+      logs_prev_val_is_set[i] = false;
+    logs_addr[i] = std::move(setting.addr);
+    logs_val[i] = std::move(setting.val);
+    logs_file_name[i] = std::move(setting.file);
+    logs_time_type[i] = setting.time_type;
+    logs_save_type[i] = setting.save_type;
+    log_type[i] = setting.type;
+    log_send_gs[i] = setting.gs;
+  }
+  for (size_t i = count; i < (size_t)count_out; i++) {
+    logs_addr[i].clear();
+    logs_val[i] = "";
+    logs_file_name[i] = "";
+    logs_prev_val[i] = "";
+    logs_prev_val_is_set[i] = false;
+  }
+  count_out = count;
+  return 200;
 }
 
 void LOGSModel::init()
@@ -294,20 +394,44 @@ String urlencode(String str)
 void LOGSModel::httpStart()
 {
   http.setReuse(true);
+#ifdef ESP32
   http.clearAllCookies();
+#endif
+}
+
+bool LOGSModel::httpBegin(const String &request)
+{
+#ifdef ESP8266
+  // Создаём индекс только при первой отправке после запуска.
+  static BearSSL::CertStore certs;
+  static const int count = FileFS.exists("/certs.ar") ?
+      certs.initCertStore(FileFS, "/certs.idx", "/certs.ar") : 0;
+  if (count <= 0)
+  {
+    to_debug(2, "Cannot send logs: no trusted certificates in /certs.ar");
+    return false;
+  }
+  static BearSSL::WiFiClientSecure client;
+  client.setCertStore(&certs);
+  return http.begin(client, request);
+#else
+  return http.begin(request);
+#endif
 }
 
 void LOGSModel::httpEnd()
 {
+#ifdef ESP32
   http.clearAllCookies();
+#endif
   http.end();
   http.setReuse(false);
 }
 
-void LOGSModel::sendLog()
+bool LOGSModel::sendLog()
 {
   if (!wifiIsConnected)
-    return;
+    return false;
   for (byte i = 0; i < count_out; i++)
   {
     if (log_send_gs[i] == 0)
@@ -325,12 +449,13 @@ void LOGSModel::sendLog()
                       "&transaction=" + GetMacAddress();
 
     // send file to GS
-    File tempLog = FileFS.open("/logs/" + (logs_file_name[i] == "" ? url : logs_file_name[i]) + ".txt", "r");
+    String path = "/logs/" + (logs_file_name[i] == "" ? url : logs_file_name[i]) + ".txt";
+    File tempLog = FileFS.open(path, "r");
     if (!tempLog)
     {
       to_debug(3, "Failed to open file for reading: " + (logs_file_name[i] == "" ? url : logs_file_name[i]) + ".txt");
-      // Serial.print("Failed to open file for reading: ");
-      // Serial.println("/logs/" + (logs_file_name[i] == "" ? url : logs_file_name[i]) + ".txt");
+      httpEnd();
+      if (FileFS.exists(path)) return false;
       continue;
     }
 
@@ -341,7 +466,7 @@ void LOGSModel::sendLog()
         to_debug(3, url_base + "&function=transaction_start");
         http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
         int httpCode = http.GET();
-        if (httpCode > 0)
+        if (httpCode == 200)
         {
           String payload = http.getString();
           Serial.println(httpCode);
@@ -351,13 +476,17 @@ void LOGSModel::sendLog()
         {
           // Serial.println("Failed");
           to_debug(2, "Failed save log to GS -0");
-          return;
+          return false;
         }*/
     //
     // send get count transaction to GS
     int skip_lines = 0;
     int tot_cnt = 0;
-    http.begin(url_base + "&function=transaction_status");
+    if (!httpBegin(url_base + "&function=transaction_status"))
+    {
+      httpEnd();
+      return false;
+    }
     // Serial.println(url_base + "&function=transaction_status");
     to_debug(3, url_base + "&function=transaction_status");
     http.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
@@ -365,7 +494,22 @@ void LOGSModel::sendLog()
     if (httpCode == 200)
     {
       String payload = http.getString();
-      skip_lines = StringToInt(payload);
+      payload.trim();
+      if (!payload.length())
+      {
+        httpEnd();
+        return false;
+      }
+      for (size_t k = 0; k < payload.length(); k++)
+      {
+        int digit = payload[k] - '0';
+        if (digit < 0 || digit > 9 || skip_lines > (INT_MAX - digit) / 10)
+        {
+          httpEnd();
+          return false;
+        }
+        skip_lines = skip_lines * 10 + digit;
+      }
       tot_cnt = skip_lines;
       if (skip_lines > 0)
       {
@@ -376,9 +520,13 @@ void LOGSModel::sendLog()
     {
       to_debug(2, "Failed save log to GS(-4). Response code: " + String(httpCode));
       httpEnd();
-      return;
+      return false;
     }
+#ifdef ESP32
     Serial.println("[APP] Free memory: " + String(esp_get_free_heap_size()) + " bytes");
+#else
+    Serial.println("[APP] Free memory: " + String(ESP.getFreeHeap()) + " bytes");
+#endif
     String lines = "";
     byte n = 0; // send file by 10 lines
     while (tempLog.available())
@@ -397,14 +545,18 @@ void LOGSModel::sendLog()
         lines += "\n";
       lines += line;
       tot_cnt++;
-      if (n >= GS_LINE_IN_BATCH or !tempLog.available())
+      if (++n >= GS_LINE_IN_BATCH or !tempLog.available())
       {
         // Serial.println("URL: " + url_base + "&data=" + urlencode(lines));
         to_debug(3, "URL: " + url_base + "&data=" + urlencode(lines));
-        http.begin((url_base + "&data=" + urlencode(lines)).c_str());
+        if (!httpBegin(url_base + "&data=" + urlencode(lines)))
+        {
+          httpEnd();
+          return false;
+        }
         http.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
         int httpCode = http.GET();
-        if (httpCode > 0)
+        if (httpCode == 200)
         {
           String payload = http.getString();
           // Serial.println(httpCode);
@@ -418,34 +570,39 @@ void LOGSModel::sendLog()
           {
             to_debug(2, "Failed save log to GS(-2). Response: " + String(payload));
             httpEnd();
-            return;
+            return false;
           }
         }
         else
         {
           to_debug(2, "Failed save log to GS(-1): " + String(httpCode));
           httpEnd();
-          return;
+          return false;
         }
         httpEnd();
         lines = "";
         n = 0;
       }
-      else
-      {
-        n++;
-      }
     }
     tempLog.close();
+    if (skip_lines || n)
+    {
+      httpEnd();
+      return false;
+    }
 
     {
       // close transaction
-      http.begin(url_base + "&function=transaction_end&count=" + String(tot_cnt));
+      if (!httpBegin(url_base + "&function=transaction_end&count=" + String(tot_cnt)))
+      {
+        httpEnd();
+        return false;
+      }
       // Serial.println(url_base + "&function=transaction_end&count=" + String(tot_cnt));
       to_debug(3, url_base + "&function=transaction_end&count=" + String(tot_cnt));
       http.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
       int httpCode = http.GET();
-      if (httpCode > 0)
+      if (httpCode == 200)
       {
         String payload = http.getString();
         to_debug(2, "send log to GS - " + payload);
@@ -453,110 +610,127 @@ void LOGSModel::sendLog()
         if (payload == "ok")
         {
           to_debug(2, "remove file: " + (logs_file_name[i] == "" ? url : logs_file_name[i]) + ".txt");
-          FileFS.remove("/logs/" + (logs_file_name[i] == "" ? url : logs_file_name[i]) + ".txt");
+          if (!FileFS.remove(path))
+          {
+            httpEnd();
+            return false;
+          }
+        }
+        else
+        {
+          httpEnd();
+          return false;
         }
       }
       else
       {
         to_debug(2, "Failed save log to GS -1");
         httpEnd();
-        return;
+        return false;
       }
       httpEnd();
     }
   }
+  return true;
+}
+
+int LOGSModel::updateSettings()
+{
+  const char *headers[] = {"url", "local_addresses", "time_addr", "apps_script", "send_addr"};
+  const char *columns[] = {"out", "out_val", "out_time_type", "out_save_type", "out_file_name", "out_type", "out_gs"};
+  const char *arrayColumns[] = {"out[]", "out_val[]", "out_time_type[]", "out_save_type[]", "out_file_name[]", "out_type[]", "out_gs[]"};
+  const char *keys[] = {"addr", "val", "time_type", "save_type", "file", "type", "gs"};
+  const byte limits[] = {0, 0, 2, 1, 0, 2, 1};
+  const auto columnIndex = [&](const String &key) -> int {
+    if (key == "out_send_gs[]") return 6;
+    for (byte j = 0; j < 7; j++)
+      if (key == columns[j] || key == arrayColumns[j]) return j;
+    return -1;
+  };
+
+  byte seen = 0;
+  size_t counts[7] = {};
+  size_t textSize = 0;
+  for (int i = 0; i < server.args(); i++) {
+    String key = server.argName(i);
+    String value = server.arg(i);
+    const int column = columnIndex(key);
+    if (column >= 0) {
+      if (++counts[column] > MAX_LOGS_TASK) return 400;
+      if (column == 2 || column == 3 || column == 5 || column == 6) {
+        byte number;
+        if (!parseByteField(value, 0, value.length(), limits[column], number)) return 400;
+        continue;
+      }
+    } else {
+      byte header = 0;
+      for (; header < 5; header++) if (key == headers[header]) break;
+      if (header == 5 || (seen & (1 << header))) return 400;
+      seen |= 1 << header;
+      if (header == 0 && value != url) return 400;
+      if (header == 1 && value != "1") return 409;
+    }
+    if (value.length() >= settingsTextCapacity - textSize) return 400;
+    textSize += value.length() + 1;
+  }
+  if (!(seen & 2)) return 409;
+  if (seen != 31) return 400;
+  for (byte j = 1; j < 7; j++) if (counts[j] != counts[0]) return 400;
+
+  DynamicJsonDocument root(settingsCapacity(counts[0], textSize + 128));
+  root["local_addresses"] = 1;
+  for (byte j = 2; j < 5; j++)
+    if (!root[headers[j]].set(server.arg(headers[j]))) return 500;
+  JsonArray rows = root.createNestedArray("logs");
+  for (size_t i = 0; i < counts[0]; i++) rows.createNestedObject();
+  size_t index[7] = {};
+  for (int i = 0; i < server.args(); i++) {
+    const int column = columnIndex(server.argName(i));
+    if (column < 0) continue;
+    String value = server.arg(i);
+    JsonObject row = rows[index[column]++].as<JsonObject>();
+    if (column == 2 || column == 3 || column == 5 || column == 6) {
+      byte number;
+      if (!parseByteField(value, 0, value.length(), limits[column], number)) return 400;
+      if (!row[keys[column]].set(number)) return 500;
+    } else if (!row[keys[column]].set(value)) return 500;
+  }
+  if (root.overflowed()) return 500;
+  return applySettings(root, true);
 }
 
 bool LOGSModel::config_http(String url_)
 {
   if (url_ == "/" + url + "/send_gs")
   {
-    sendLog();
-    server.send(200, "text/html", "ok");
+    if (server.method() != HTTP_POST) server.send(405, "text/plain", "POST required");
+    else if (sendLog()) server.send(200, "text/html", "ok");
+    else server.send(503, "text/plain", "Log delivery failed");
     return true;
   }
 
   if (url_ != "/" + url)
     return false;
-
-  DynamicJsonDocument root(4096);
-
-  if (server.hasArg("url"))
-  {
-    time_addr = server.arg("time_addr");
-    apps_script = server.arg("apps_script");
-    send_addr = server.arg("send_addr");
-    String value_t;
-    String name_t;
-
-    count_out = 0;
-    byte ch_i0 = 0;
-    byte ch_i1 = 0;
-    byte ch_i2 = 0;
-    byte ch_i3 = 0;
-    byte ch_i4 = 0;
-    byte ch_i5 = 0;
-
-    for (byte i = 0; i < server.args(); i++)
-    {
-      value_t = server.arg(i);
-      name_t = server.argName(i);
-
-      if (name_t == "out" || name_t == "out[]")
-      {
-        logs_addr[count_out] = value_t;
-        count_out++;
-        continue;
-      }
-      if (name_t == "out_val" || name_t == "out_val[]")
-      {
-        logs_val[ch_i0] = value_t;
-        ch_i0++;
-        continue;
-      }
-      if (name_t == "out_time_type" || name_t == "out_time_type[]")
-      {
-        logs_time_type[ch_i1] = StringToInt(value_t);
-        ch_i1++;
-        continue;
-      }
-      if (name_t == "out_save_type" || name_t == "out_save_type[]")
-      {
-        logs_save_type[ch_i5] = StringToInt(value_t);
-        ch_i5++;
-        continue;
-      }
-      if (name_t == "out_file_name" || name_t == "out_file_name[]")
-      {
-        logs_file_name[ch_i2] = value_t;
-        ch_i2++;
-        continue;
-      }
-      if (name_t == "out_type" || name_t == "out_type[]")
-      {
-        log_type[ch_i3] = StringToInt(value_t);
-        ch_i3++;
-        continue;
-      }
-      if (name_t == "out_gs" || name_t == "out_send_gs[]")
-      {
-        log_send_gs[ch_i4] = StringToInt(value_t);
-        ch_i4++;
-        continue;
-      }
-    }
-
-    if (!save())
-    {
-      to_debug(3, "Failed to open config file for writing");
-      root["err"] = "Data updated error.";
-      init();
-    }
-    else
-    {
-      root["msg"] = "Data updated.";
-    }
+  if (settingsInvalid) {
+    server.send(409, "application/json", "{\"err\":\"Invalid stored LOGS settings.\"}");
+    return true;
   }
+  const bool post = server.method() == HTTP_POST;
+  if (post) {
+    const int status = updateSettings();
+    if (status != 200) {
+      server.send(status, "application/json", status == 409 ?
+          "{\"err\":\"Reload LOGS form.\"}" : "{\"err\":\"Data updated error.\"}");
+      return true;
+    }
+  } else if (server.method() != HTTP_GET) {
+    server.send(405, "text/plain", "GET or POST required");
+    return true;
+  }
+
+  DynamicJsonDocument root(JSON_OBJECT_SIZE(16) + 7 * JSON_ARRAY_SIZE(count_out) + settingsTextCapacity);
+  if (post) root["msg"] = "Data updated.";
+  root["local_addresses"] = 1;
 
   JsonArray out_files = root.createNestedArray("files");
 #ifdef ESP32
@@ -572,7 +746,9 @@ bool LOGSModel::config_http(String url_)
     file = dir.openNextFile();
 #endif
   }
+#ifdef ESP32
   dir.close();
+#endif
 
   root["time_addr"] = time_addr;
   root["apps_script"] = apps_script;
@@ -598,9 +774,14 @@ bool LOGSModel::config_http(String url_)
   }
 
   root["url"] = url;
-
   String out;
-  serializeJson(root, out);
+  if (root.overflowed() || serializeJson(root, out) != measureJson(root)) {
+    // POST already saved the settings. Do not report that the write failed.
+    if (post) server.send(200, "application/json", "{\"msg\":\"Data updated. Reload LOGS form for readback.\"}");
+    else server.send(507, "application/json", "{\"err\":\"LOGS settings response too large.\"}");
+    return true;
+  }
+
   server.send(200, "text/html", out);
   return true;
 }
@@ -638,7 +819,9 @@ String LOGSModel::addFileList()
     file = dir.openNextFile();
 #endif
   }
+#ifdef ESP32
   dir.close();
+#endif
   out += "]";
   return out;
 }
@@ -655,10 +838,8 @@ void LOGSModel::save_log(byte i, String addr, String val)
 
     if (logs_save_type[i] == 1 and logs_prev_val_is_set[i] and logs_prev_val[i] == val)
       return;
-    logs_prev_val[i] = val;
-    logs_prev_val_is_set[i] = true;
-
     File tempLog = FileFS.open("/logs/" + (logs_file_name[i] == "" ? url : logs_file_name[i]) + ".txt", "a");
+    if (!tempLog) return;
     byte n = 0;
     if (logs_time_type[i] == 1 or logs_time_type[i] == 2)
     {
@@ -680,30 +861,34 @@ void LOGSModel::save_log(byte i, String addr, String val)
         tempLog.print(",\t");
       tempLog.print(addr);
     }
-    if (log_type[i] == 0 or log_type[i] == 2)
+    if (log_type[i] == 0 or log_type[i] == 1)
     {
       n++;
       if (n > 1)
         tempLog.print(",\t");
       tempLog.print(val);
     }
-    tempLog.println();
+    if (tempLog.println() && !tempLog.getWriteError())
+    {
+      logs_prev_val[i] = val;
+      logs_prev_val_is_set[i] = true;
+    }
     tempLog.close();
   }
 }
 
-void LOGSModel::dataIn(String addr, String val, String addr08, byte j)
+void LOGSModel::dataIn(const String &addr, const String &val, const String &addr08, byte j)
 {
   for (byte i = 0; i < count_out; i++)
   {
-    if ("l" + logs_addr[i] == addr08)
+    if (!logs_addr[i].empty() && logs_addr[i].matches(addr08))
     {
       save_log(i, addr, val);
     }
   }
 }
 
-void LOGSModel::dataIn(String addr, String val)
+void LOGSModel::dataIn(const String &addr, const String &val)
 {
   if (addr == time_addr)
   {
@@ -719,7 +904,7 @@ void LOGSModel::dataIn(String addr, String val)
 
   for (byte i = 0; i < count_out; i++)
   {
-    if ("l" + logs_addr[i] == addr)
+    if (!logs_addr[i].empty() && logs_addr[i].matches(addr))
     {
       save_log(i, addr, val);
     }

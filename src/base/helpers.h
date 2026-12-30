@@ -180,7 +180,7 @@ byte doWeekCalc(int year, byte month, byte day) {
   return (day + f_div(31 * month, 12) + year + f_div(year, 4) - f_div(year, 100) + f_div(year, 400)) % 7;
 }
 
-boolean comparison(float v1, String symbol, float v2) {
+boolean comparison(float v1, const String &symbol, float v2) {
   if (symbol == "=") {
     return abs(v1 - v2) < 0.1;
   }if (symbol == "!=" or symbol == "<>") {

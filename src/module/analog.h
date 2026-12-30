@@ -29,7 +29,7 @@ public:
   void val(JsonDocument& root);
 
 private:
-  unsigned long prev_period;
+  unsigned long prev_period = 0;
   bool load();
   bool save();
   bool configJson();
@@ -37,7 +37,7 @@ private:
   float adc = 0;
   float val_u = 0;
 
-  String mqtt;
+  SignalAddress mqtt;
   boolean active;
   int interval = 10;
 };
@@ -77,11 +77,6 @@ bool AnalogModel::configJson() {
     data["name"] = "local_name";
   }{
     JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "addr_out";
-    data["title"] = "addr";
-    data["name"] = "mqtt";
-  }{
-    JsonObject data = JSON["data"].createNestedObject();
     data["type"] = "input";
     data["title"] = "Интервал обновления (в секундах. Минимум 3.)";
     data["name"] = "interval";
@@ -99,6 +94,7 @@ bool AnalogModel::load() {
   tryLoad("ANALOG load config", "/config/" + url + ".json", root, 1024);
 
   loadStr(mqtt, "mqtt", root);
+  if (mqtt.matches("m/home/room1/analog_test")) mqtt.clear();
   loadInt(interval, "interval", root);
 
   if (interval < MIN_INTERVAL)
@@ -122,7 +118,6 @@ AnalogModel::AnalogModel(uint8_t p, String name_) {
   pin = p;
   url = "analog-" + String(pin);
   interval = 3;
-  mqtt = "m/home/room1/analog_test";
 
   configJson();
 
@@ -136,21 +131,32 @@ bool AnalogModel::config_http(String url_) {
     return false;
 
   DynamicJsonDocument root(1024);
+  const bool post = server.method() == HTTP_POST;
+  const bool update = post && server.hasArg("interval");
 
-  if (server.hasArg("interval")) {
-    mqtt = server.arg("mqtt");
+  if (post) {
+    bool seen_mqtt = false;
+    for (int i = 0; i < server.args(); ++i) {
+      String key = server.argName(i);
+      if (key == "mqtt[]" || (key == "mqtt" && (seen_mqtt || !mqtt.matches(server.arg(i))))) {
+        server.send(400, "application/json", "{\"err\":\"MQTT address is read-only.\"}");
+        return true;
+      }
+      if (key == "mqtt") seen_mqtt = true;
+    }
+  }
+  if (update) {
     interval = StringToInt(server.arg("interval"));
     if (interval < MIN_INTERVAL)
       interval = 3;
     active = true;
   }
 
-  root["mqtt"] = mqtt;
   root["interval"] = interval;
   root["resolution"] = ANALOG_RESOLUTION;
   root["max"] = ANALOG_MAX;
 
-  if (server.hasArg("interval")) {
+  if (update) {
     if (!save()) {
       to_debug(3, "Failed to open config file for writing");
       root["err"] = "Data updated error.";
@@ -197,7 +203,8 @@ void AnalogModel::val(JsonDocument& root) {
     JsonObject data = array2.createNestedObject();
     data["type"] = "in.analog";
     data["val"] = val_u;
-    data["mqtt"] = mqtt;
+    if (mqtt.route() != SignalAddress::Route::Unknown)
+      data["mqtt"] = mqtt;
     data["code"] = url;
   }
 }

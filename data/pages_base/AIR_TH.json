@@ -3,16 +3,6 @@
   "data": [
     {
       "type": "text",
-      "title": "MODEL",
-      "name": "model"
-    },
-    {
-      "type": "text",
-      "title": "REV",
-      "name": "rev"
-    },
-    {
-      "type": "text",
       "title": "Value temp",
       "name": "val_temp"
     },
@@ -32,20 +22,9 @@
       "name": "local_name_hum"
     },
     {
-      "type": "addr_out",
-      "title": "addr for tem",
-      "name": "mqtt_temp"
-    },
-    {
-      "type": "addr_out",
-      "title": "addr fot humssure",
-      "name": "mqtt_hum"
-    },
-    {
       "type": "input",
-      "title": "Интервал обновления (в секундах. Минимум 3.)",
+      "title": "Update interval (s)",
       "name": "interval"
     }
   ]
-  
 }

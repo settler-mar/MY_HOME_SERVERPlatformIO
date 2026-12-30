@@ -11,7 +11,7 @@ public:
   void loop();
   bool config_http(String url);
   void val(JsonDocument& root);
-  void dataIn(String, String);
+  void dataIn(const String &, const String &);
 
 private:
   boolean configJson();
@@ -25,8 +25,8 @@ private:
   String value = "0000";
   byte dot = 0;
 
-  String addr_val = "m/FPM_Model/val";
-  String addr_color = "m/FPM_Model/color";
+  SignalAddress addr_val;
+  SignalAddress addr_color;
 };
 
 FPM_Model::FPM_Model(String _name) {
@@ -56,6 +56,7 @@ boolean FPM_Model::load() {
   tryLoad("FPM load config", "/config/" + url + ".json", root, 1024);
 
   loadStr(addr_val, "mqtt", root);
+  if (addr_val == "m/FPM_Model/val") addr_val.clear();
   loadInt(dot, "dot", root);
 }
 
@@ -118,7 +119,7 @@ void FPM_Model::val(JsonDocument& root) {
   //data["mqtt"]=addr;
 }
 
-void FPM_Model::dataIn(String addr, String val) {
+void FPM_Model::dataIn(const String &addr, const String &val) {
 }
 
 void FPM_Model_init() {

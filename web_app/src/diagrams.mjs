@@ -6,7 +6,7 @@ export const handlers = [
   'Выбор значения', 'Морзе', 'Прерывания', 'Два входа', 'NTC', 'TDS', 'Среднее', 'Усечённое среднее', 'Событие', 'Логика'
 ];
 
-function describe(rule, type, params, address) {
+function describe(rule, type, params, address, localOutputs) {
   const { conditions, transforms, delays } = rule;
   const list = key => Array.isArray(params[key]) ? params[key] : [];
   const present = value => value != null && value !== '';
@@ -63,12 +63,12 @@ function describe(rule, type, params, address) {
       if (Number(params.mehod))
         transforms.push(method((address || '?'), params.mehod, params.mehod_fix_value ?? 255) + ' → ' +
           (rule.outputs.includes(params.addr_out) ? params.addr_out : '.val') + ' · mode = ' + (params.mode ?? 0));
-      let channel = 0;
       list('values').forEach((value, i) => {
         const out = list('values_out')[i];
         if (!out) return;
         const data = method(value, params.values_method?.[i], params.values_method_fix_value?.[i]);
-        transforms.push('ch_' + channel++ + ' · ' + data + ' → ' + out + ' · mode = ' + (params.values_mode?.[i] ?? 0));
+        const channel = localOutputs?.values_out[i]?.split('.').pop() || 'ch_?';
+        transforms.push(channel + ' · ' + data + ' → ' + out + ' · mode = ' + (params.values_mode?.[i] ?? 0));
       });
       break;
     }
@@ -108,7 +108,7 @@ function returnsTo(nodes, start, end) {
 
 export function buildDiagrams({ routes, nodes }) {
   const byAddress = new Map(nodes.map(node => [node.address, node]));
-  return routes.map(({ id, type, params, address, inputs, outputs, edges }) => {
+  return routes.map(({ id, type, params, address, inputs, outputs, edges, localOutputs }) => {
     const feedback = new Set();
     for (const [from, to] of edges) {
       if (!feedback.has(to) && returnsTo(byAddress, to, from)) feedback.add(to);
@@ -119,7 +119,7 @@ export function buildDiagrams({ routes, nodes }) {
       unknown: !handlers[type], inputs: [...inputs], outputs: [...outputs],
       conditions: [], transforms: [], delays: [], feedback: [...feedback]
     };
-    describe(rule, type, params, address);
+    describe(rule, type, params, address, localOutputs);
     return rule;
   });
 }

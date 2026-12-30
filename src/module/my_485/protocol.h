@@ -39,22 +39,36 @@ bool my485ExtractField(const String& response, const String& key,
 
 // --------------------------- Входящие сообщения из UI/MQTT ---------------------------
 
-void MY_485_Model::dataIn(String addr, String val) {
-  val.trim();
+// Канал 0 обозначает позицию шторы. Номера выходов реле начинаются с 1.
+void MY_485_Model::publishControlState(uint8_t address, uint8_t output,
+                                       const String& name, const String& value) {
+  const uint16_t previous = publishing_state;
+  publishing_state = (address << 8) | output;
+  ModelSetLocalStart(name, value);
+  publishing_state = previous;
+}
+
+void MY_485_Model::dataIn(const String &addr, const String &val) {
+  auto trimmed = [&]() {
+    String result = val;
+    result.trim();
+    return result;
+  };
 
   for (RS485Device* dev = devices; dev; dev = dev->next) {
     if (dev->device_type == RS485_DEVICE_RELAY) {
 #ifdef MY_485_NT18B07
-      const String local_base = "l" + url + ".dev" + String(dev->address);
-      const String reset_base = url + ".dev" + String(dev->address);
+      const String local_base = "l" + url + ".dev" + String(localNumber(dev));
+      const String reset_base = url + ".dev" + String(localNumber(dev));
       for (uint8_t channel = 0; channel < dev->relay_channel_count; channel++) {
         const String suffix = ".output" + String(channel + 1);
         if (addr == local_base + suffix) {
+          if (publishing_state == ((dev->address << 8) | (channel + 1))) return;
           int state;
-          if (parseUInt(val, 0, 1, state) && nt18b07_request == NT18B07_REQUEST_NONE && mode == 0)
+          if (parseUInt(trimmed(), 0, 1, state) && nt18b07_request == NT18B07_REQUEST_NONE && mode == 0)
             relayStartWrite(dev->address, channel, state != 0);
-          ModelSetLocalStart(reset_base + suffix,
-                             (dev->relay_output_mask & (1U << channel)) ? "255" : "0");
+          publishControlState(dev->address, channel + 1, reset_base + suffix,
+                              (dev->relay_output_mask & (1U << channel)) ? "255" : "0");
           return;
         }
       }
@@ -63,7 +77,7 @@ void MY_485_Model::dataIn(String addr, String val) {
         for (uint8_t channel = 0; channel < dev->relay_channel_count; channel++) {
           if (addr != topic_base + "/output/" + String(channel + 1)) continue;
           int state;
-          if (parseUInt(val, 0, 1, state) && nt18b07_request == NT18B07_REQUEST_NONE && mode == 0)
+          if (parseUInt(trimmed(), 0, 1, state) && nt18b07_request == NT18B07_REQUEST_NONE && mode == 0)
             relayStartWrite(dev->address, channel, state != 0);
           return;
         }
@@ -75,12 +89,12 @@ void MY_485_Model::dataIn(String addr, String val) {
 
     // Локальные адреса кнопок стартового экрана (виджет пишет сюда с префиксом "l").
     // Через секунду возвращаем виджет в 0 по WebSocket, чтобы нажатие было видно.
-    const String local_base = "l" + url + ".dev" + String(dev->address);
-    const String reset_base = url + ".dev" + String(dev->address);
+    const String local_base = "l" + url + ".dev" + String(localNumber(dev));
+    const String reset_base = url + ".dev" + String(localNumber(dev));
 
     auto trigger = [&](const String& suffix, const char* action, uint8_t button) -> bool {
       if (addr != local_base + suffix) return false;
-      if (val == "1") {
+      if (trimmed() == "1") {
         queueCurtainCommand(dev->address, action);
         dev->curtain_button_since[button] = millis();
         if (dev->curtain_button_since[button] == 0)
@@ -94,28 +108,31 @@ void MY_485_Model::dataIn(String addr, String val) {
 
     // Поле ввода позиции на стартовом экране (0..100 → SET_POS).
     if (addr == local_base + ".position") {
+      if (publishing_state == (dev->address << 8)) return;
       int target;
-      if (parseUInt(val, 0, 100, target))
+      if (parseUInt(trimmed(), 0, 100, target))
         queueCurtainCommand(dev->address, "SET_POS", target);
       else
-        ModelSetLocalStart(reset_base + ".position",
-                           String(curtainPosition(dev, dev->position)));
+        publishControlState(dev->address, 0, reset_base + ".position",
+                            String(curtainPosition(dev, dev->position)));
       return;
     }
 
     if (dev->mqtt_prefix.length() > 0) {
       const String topic_base = "m" + dev->mqtt_prefix;
       if (addr == topic_base + "/set") {
-        val.toUpperCase();
-        if (!queueCurtainCommand(dev->address, val))
-          to_debug(2, "MY_485: Invalid curtain MQTT command", val);
+        String command = trimmed();
+        command.toUpperCase();
+        if (!queueCurtainCommand(dev->address, command))
+          to_debug(2, "MY_485: Invalid curtain MQTT command", command);
         return;
       }
       if (addr == topic_base + "/set_position") {
+        String positionValue = trimmed();
         int position;
-        if (!parseUInt(val, 0, 100, position) ||
+        if (!parseUInt(positionValue, 0, 100, position) ||
             !queueCurtainCommand(dev->address, "SET_POS", position))
-          to_debug(2, "MY_485: Invalid curtain MQTT position", val);
+          to_debug(2, "MY_485: Invalid curtain MQTT position", positionValue);
         return;
       }
     }
@@ -186,13 +203,12 @@ void MY_485_Model::processCommand(String cmd) {
 }
 
 void MY_485_Model::handleDeviceResponse(String response, uint8_t device_addr) {
-  updateDeviceLastSeen(device_addr);
-
   RS485Device* dev = findDevice(device_addr);
   if (dev && dev->device_type == RS485_DEVICE_CURTAIN) {
     parseCurtainState(dev, response);
     return;
   }
+  updateDeviceLastSeen(device_addr);
 
   // Таблица полей air_control-ответа: ключ, имя переменной, список end-markers,
   // кроме пробела/конца строки. Проходим через один my485ExtractField вместо
@@ -237,7 +253,7 @@ void MY_485_Model::handleDeviceResponse(String response, uint8_t device_addr) {
 void MY_485_Model::publishDeviceData(uint8_t device_addr, String variable, String value) {
   RS485Device* dev = findDevice(device_addr);
   if (!dev) return;
-  ModelSetLocalStart(url + ".dev" + String(device_addr) + "." + variable, value);
+  ModelSetLocalStart(url + ".dev" + String(localNumber(dev)) + "." + variable, value);
   if (dev->mqtt_prefix.length() > 0)
     pub_value("m" + dev->mqtt_prefix + "/" + variable, value);
 }

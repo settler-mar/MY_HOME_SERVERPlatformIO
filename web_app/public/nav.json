@@ -4,33 +4,133 @@
     "url": "/"
   },
   {
-    "title": "Configuration",
+    "title": "Система",
+    "url": "/#system"
+  },
+  {
+    "title": "Board settings",
     "url": "/#config",
     "items": [
       {
-        "title": "wifi",
+        "title": "MQTT",
+        "url": "/#config-mqtt"
+      },
+      {
+        "title": "Wi-Fi",
         "url": "/#config-wifi"
+      },
+      {
+        "title": "Ethernet",
+        "url": "/#config-ethernet"
       }
     ]
   },
   {
-    "title": "didgi pin",
+    "title": "BME280",
+    "url": "/#bme280"
+  },
+  {
+    "title": "Термостат · Кухня",
+    "url": "/#termost"
+  },
+  {
+    "title": "GPIO",
     "url": "/#gpio"
   },
   {
-    "title": "Resender",
+    "title": "ReSender",
     "url": "/#rewriter-0"
   },
   {
-    "title": "fpm",
+    "title": "FPM · Fingerprint reader",
     "url": "/#fpm"
   },
   {
-    "title": "ws-didgi",
+    "title": "WS digital display",
     "url": "/#ws-didgi"
   },
   {
-    "title": "ina3221",
+    "title": "INA3221",
     "url": "/#ina3221"
+  },
+  {
+    "title": "Home Assistant Discovery",
+    "url": "/#ha_discovery"
+  },
+  {
+    "title": "Clock",
+    "url": "/#clock"
+  },
+  {
+    "title": "Logs",
+    "url": "/#logs"
+  },
+  {
+    "title": "MY_HOME Link",
+    "url": "/#my_home_link"
+  },
+  {
+    "title": "MY485",
+    "url": "/#my_485"
+  },
+  {
+    "title": "DS18B20 · Пол кухни",
+    "url": "/#ds1820-1"
+  },
+  {
+    "title": "DS18B20 · Улица",
+    "url": "/#ds1820-2"
+  },
+  {
+    "title": "BH1750",
+    "url": "/#bh1750-23"
+  },
+  {
+    "title": "Analog input 33 · TDS на входе",
+    "url": "/#analog-33"
+  },
+  {
+    "title": "Analog input 34 · Температура",
+    "url": "/#analog-34"
+  },
+  {
+    "title": "Analog input 35 · TDS на выходе",
+    "url": "/#analog-35"
+  },
+  {
+    "title": "Pulse counter · GPIO 18",
+    "url": "/#counter-18"
+  },
+  {
+    "title": "Pulse counter · GPIO 23",
+    "url": "/#counter-23"
+  },
+  {
+    "title": "TAC11xx",
+    "url": "/#tac"
+  },
+  {
+    "title": "KWS-306L",
+    "url": "/#kws"
+  },
+  {
+    "title": "ADS1115",
+    "url": "/#ads1115-48"
+  },
+  {
+    "title": "Internal sensors",
+    "url": "/#sensors"
+  },
+  {
+    "title": "Boiler control",
+    "url": "/#boiler_ctrl"
+  },
+  {
+    "title": "Floor heating",
+    "url": "/#floor_heating"
+  },
+  {
+    "title": "OpenTherm",
+    "url": "/#opentherm"
   }
 ]

@@ -1,7 +1,7 @@
 // Run from web_app with Node 18+. No network or real storage.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { project, checkGroup, addressOK } from '../src/editor.mjs';
+import { project, checkGroup, addressOK, ruleTypeAvailable } from '../src/editor.mjs';
 import { buildCatalog } from '../src/signals.mjs';
 import { buildDiagrams } from '../src/diagrams.mjs';
 import { layout } from '../src/layout.mjs';
@@ -34,6 +34,17 @@ function roundTrip(group) {
   assert.equal(JSON.stringify(group), raw);
 }
 roundTrip(original);
+const available = { id:'rewriter-0', mode:[], mode_type:[], mode_param:[], rs_types:0x2f01 };
+assert.deepEqual(Array.from({length:16}, (_, i) => i + 1).filter(type => ruleTypeAvailable(available, type)),
+  [1,9,10,11,12,14]);
+const limited = open(available);
+for (const type of [2,15,16]) assert.throws(() => limited.create(type), /отключён/);
+assert.equal(limited.create(1),'rewriter-0-1:id=0');
+assert.deepEqual(limited.snapshot().mode_type,[1]);
+assert.equal(limited.snapshot().rs_types,available.rs_types);
+for (const rs_types of [0,65536,'12033',null]) assert.throws(() => checkGroup({...available, rs_types}));
+assert.throws(() => checkGroup({...available, mode:['la'], mode_type:[2], mode_param:[{}]}), /Недоступный/);
+
 for (const count of [1, 10, 100, 1000]) {
   const mode = Array.from({length: count}, (_, i) => 'l' + i);
   const group = { id: 'rewriter-0', mode, mode_type: mode.map(() => 1),
@@ -104,7 +115,7 @@ empty.update(0,'la',{addr_out:'lc'});
 assert.ok(empty.preview().errors.length);
 empty.update(0,'la',{input2:'lb'});
 assert.deepEqual(empty.graph().diagrams[0].inputs,['la','lb']);
-assert.match(empty.preview().chains[0],/la, lb → XOR → lc/);
+assert.match(empty.preview().chains[0],/la, lb → XOR → lrewriter-0-16:id=0, lc/);
 assert.deepEqual(empty.preview().errors,[]);
 empty.update(0,'la',{input2:'lc'});
 assert.ok(empty.preview().errors.some(e=>e.includes('Цикл')));

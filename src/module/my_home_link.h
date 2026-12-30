@@ -3,6 +3,10 @@
 
 #include <WiFiUdp.h>
 #include <ArduinoJson.h>
+#include <errno.h>
+#ifdef ESP32
+#include <mutex>
+#endif
 
 #ifndef MY_HOME_LINK_MAX_PEERS
 #define MY_HOME_LINK_MAX_PEERS 12
@@ -21,7 +25,11 @@
 #endif
 
 #ifndef MY_HOME_LINK_MQTT_ONLY_CHANNELS
+#ifdef DISABLE_MQTT
+#define MY_HOME_LINK_MQTT_ONLY_CHANNELS 0
+#else
 #define MY_HOME_LINK_MQTT_ONLY_CHANNELS 1
+#endif
 #endif
 
 #ifndef MY_HOME_LINK_PORT
@@ -102,13 +110,14 @@ struct MyHomeLinkPeer {
 
 struct MyHomeLinkChannel {
   bool used;
+  uint8_t code_suffix = 0;
   uint32_t peer_id;
   uint8_t channel_id;
   uint8_t direction; // 0 = receive, 1 = transmit, 2 = mqtt-only bidirectional
   uint8_t value_type;
-  char address[40];
-  char bridge_address[64];
-  char command_address[64];
+  SignalAddress address;
+  SignalAddress bridge_address;
+  SignalAddress command_address;
   int32_t value;
   bool has_value;
   uint8_t quality;
@@ -117,11 +126,7 @@ struct MyHomeLinkChannel {
 
   MyHomeLinkChannel()
       : used(false), peer_id(0), channel_id(0), direction(0), value_type(LINK_VALUE_INT32),
-        value(0), has_value(false), quality(0), last_update(0), last_dispatch(0) {
-    address[0] = 0;
-    bridge_address[0] = 0;
-    command_address[0] = 0;
-  }
+        value(0), has_value(false), quality(0), last_update(0), last_dispatch(0) {}
 };
 
 struct MyHomeLinkDiscovered {
@@ -204,9 +209,12 @@ struct __attribute__((packed)) MyHomeLinkStoredChannelV2 {
 class MY_HOME_LINK_Model : public BaseModule {
 public:
   MY_HOME_LINK_Model();
+#ifdef MQTT_CLIENT
+  void collectMqtt(MqttTopicSet &out) override;
+#endif
   void loopFast();
   void loopSecond();
-  void dataIn(String addr, String val);
+  void dataIn(const String &addr, const String &val);
   bool config_http(String url);
   void val(JsonDocument &root);
   bool isBoilerOwner() const { return node_role == LINK_ROLE_BOILER_OWNER; }
@@ -252,10 +260,19 @@ private:
   void configJson();
   bool load();
   bool loadPath(const String& path);
-  bool save();
-  bool saveChannelFromHttp();
-  bool saveChannelsFromHttp();
-  bool removeChannelFromHttp();
+  uint32_t revision = 1;
+  bool backup_loaded = false;
+#ifdef ESP32
+  mutable std::recursive_mutex channel_mutex;
+#endif
+  bool save(const MyHomeLinkChannel *table = nullptr, uint32_t omit_peer = 0,
+            const MyHomeLinkStoredHeader *settings = nullptr,
+            const MyHomeLinkPeer *pending = nullptr, int slot = -1);
+  bool prepareChannels(MyHomeLinkChannel *table, bool legacy);
+  String channelCode(const MyHomeLinkChannel &channel, uint8_t slot);
+  String revisionToken();
+  bool linkRevision();
+  bool editChannels(uint8_t command, int *error = nullptr);
   bool hasAnyChannel();
   bool hasOppositeLocalChannel(const MyHomeLinkChannel &channel);
   bool hasLegacyBoilerChannels();
@@ -265,7 +282,6 @@ private:
                            const char *local_address, const char *mqtt_address,
                            const char *command_address = nullptr);
   void seedDefaultChannels();
-  void subscribeChannel(MyHomeLinkChannel &channel);
   void resetRuntime();
   void ensureUdp();
   IPAddress localIp();
@@ -304,7 +320,7 @@ private:
 
   MyHomeLinkPeer *findPeer(uint32_t id);
   MyHomeLinkPeer *addPeer(uint32_t id, const uint8_t *peer_uid, const char *peer_name,
-                          uint8_t role, const IPAddress &ip);
+                          uint8_t role, const IPAddress &ip, const uint8_t *key);
   void removePeer(uint32_t id);
   MyHomeLinkDiscovered *findDiscovered(uint32_t id);
   void rememberDiscovered(uint32_t id, const uint8_t *peer_uid, const char *peer_name,
@@ -335,7 +351,6 @@ private:
   String transportName(uint8_t transport);
 
 #if defined(MQTT_CLIENT) && defined(MY_HOME_LINK_MQTT_BACKUP)
-  void subscribeMqtt();
   void publishMqtt(uint32_t receiver, const uint8_t *data, size_t length);
   size_t base64Encode(const uint8_t *input, size_t length, char *output, size_t output_size);
   size_t base64Decode(const String &input, uint8_t *output, size_t output_size);
@@ -566,12 +581,7 @@ MY_HOME_LINK_Model::MY_HOME_LINK_Model()
   configJson();
   load();
   seedDefaultChannels();
-  for (uint8_t i = 0; i < MY_HOME_LINK_MAX_CHANNELS; i++)
-    if (channels[i].used)
-      subscribeChannel(channels[i]);
-#if defined(MQTT_CLIENT) && defined(MY_HOME_LINK_MQTT_BACKUP)
-  subscribeMqtt();
-#endif
+  mqttRequestTopics();
 }
 
 void MY_HOME_LINK_Model::configJson() {
@@ -587,6 +597,7 @@ void MY_HOME_LINK_Model::configJson() {
   JsonArray channel_type = json["types"]["channel"].as<JsonArray>();
   for (int i = (int)channel_type.size() - 1; i >= 0; i--) {
     String field = channel_type[i]["name"].as<String>();
+    if (field == "direction") channel_type[i]["variant"].remove("2");
     if (field == "bridge_address" || field == "command_address")
       channel_type.remove(i);
   }
@@ -619,266 +630,7 @@ void MY_HOME_LINK_Model::resetRuntime() {
   }
 }
 
-bool MY_HOME_LINK_Model::load() {
-  if (loadPath("/config/" + url + ".bin"))
-    return true;
-  if (loadPath("/config/" + url + ".bak")) {
-    status_message = "Link config restored from backup";
-    return true;
-  }
-  return false;
-}
-
-bool MY_HOME_LINK_Model::loadPath(const String& path) {
-  for (uint8_t i = 0; i < MY_HOME_LINK_MAX_PEERS; i++) peers[i] = MyHomeLinkPeer();
-  for (uint8_t i = 0; i < MY_HOME_LINK_MAX_CHANNELS; i++) channels[i] = MyHomeLinkChannel();
-  File file = FileFS.open(path, "r");
-  if (!file) return false;
-  MyHomeLinkStoredHeader header;
-  if (file.read((uint8_t *)&header, sizeof(header)) != sizeof(header) ||
-      header.magic != 0x4D484C43UL ||
-      (header.version != 2 && header.version != 3 && header.version != 4 && header.version != 5) ||
-      header.peer_count > MY_HOME_LINK_MAX_PEERS ||
-      header.channel_count > MY_HOME_LINK_MAX_CHANNELS) {
-    file.close();
-    status_message = "Link config requires re-pairing";
-    return false;
-  }
-  uint16_t stored_crc;
-  if (file.read((uint8_t *)&stored_crc, sizeof(stored_crc)) != sizeof(stored_crc)) {
-    file.close();
-    return false;
-  }
-  uint16_t config_crc = crc16Update(0xFFFF, (const uint8_t *)&header, sizeof(header));
-  copyText(node_name, sizeof(node_name), header.node_name);
-  node_role = header.node_role <= LINK_ROLE_ROOM_SENSOR ? header.node_role : LINK_ROLE_GENERIC;
-  mqtt_backup = header.mqtt_backup != 0;
-#ifdef DISABLE_MQTT
-  mqtt_backup = false;
-#endif
-  udp_port = constrain(header.udp_port, 1024, 65535);
-  state_interval = constrain(header.state_interval, 1, 3600);
-  mqtt_interval = constrain(header.mqtt_interval, 1, 3600);
-  udp_failover_timeout = constrain(header.udp_failover_timeout, 3, 3600);
-  offline_timeout = constrain(header.offline_timeout, udp_failover_timeout, 7200);
-
-  for (uint8_t i = 0; i < header.peer_count; i++) {
-    MyHomeLinkStoredPeer stored;
-    if (file.read((uint8_t *)&stored, sizeof(stored)) != sizeof(stored)) {
-      file.close();
-      return false;
-    }
-    config_crc = crc16Update(config_crc, (const uint8_t *)&stored, sizeof(stored));
-    MyHomeLinkPeer &peer = peers[i];
-    peer.used = stored.node_id != 0 && stored.node_id != node_id;
-    peer.node_id = stored.node_id;
-    memcpy(peer.uid, stored.uid, sizeof(peer.uid));
-    memcpy(peer.key, stored.key, sizeof(peer.key));
-    copyText(peer.name, sizeof(peer.name), stored.name);
-    peer.role = stored.role <= LINK_ROLE_ROOM_SENSOR ? stored.role : LINK_ROLE_GENERIC;
-    peer.udp_enabled = (stored.flags & 1) != 0;
-    peer.mqtt_enabled = (stored.flags & 2) != 0;
-    peer.ip = ipToU32(IPAddress(stored.ip[0], stored.ip[1], stored.ip[2], stored.ip[3]));
-  }
-  for (uint8_t i = 0; i < header.channel_count; i++) {
-    MyHomeLinkStoredChannel stored = {};
-    if (header.version == 2) {
-      MyHomeLinkStoredChannelV2 stored_v2;
-      if (file.read((uint8_t *)&stored_v2, sizeof(stored_v2)) != sizeof(stored_v2)) {
-        file.close();
-        return false;
-      }
-      config_crc = crc16Update(config_crc, (const uint8_t *)&stored_v2, sizeof(stored_v2));
-      stored.peer_id = stored_v2.peer_id;
-      stored.channel_id = stored_v2.channel_id;
-      stored.direction = stored_v2.direction;
-      stored.value_type = stored_v2.value_type;
-      copyText(stored.address, sizeof(stored.address), stored_v2.address);
-    } else if (header.version == 3) {
-      MyHomeLinkStoredChannelV3 stored_v3;
-      if (file.read((uint8_t *)&stored_v3, sizeof(stored_v3)) != sizeof(stored_v3)) {
-        file.close();
-        return false;
-      }
-      config_crc = crc16Update(config_crc, (const uint8_t *)&stored_v3, sizeof(stored_v3));
-      stored.peer_id = stored_v3.peer_id;
-      stored.channel_id = stored_v3.channel_id;
-      stored.direction = stored_v3.direction;
-      stored.value_type = stored_v3.value_type;
-      copyText(stored.address, sizeof(stored.address), stored_v3.address);
-      copyText(stored.bridge_address, sizeof(stored.bridge_address), stored_v3.bridge_address);
-    } else if (header.version == 4) {
-      MyHomeLinkStoredChannelV4 stored_v4;
-      if (file.read((uint8_t *)&stored_v4, sizeof(stored_v4)) != sizeof(stored_v4)) {
-        file.close();
-        return false;
-      }
-      config_crc = crc16Update(config_crc, (const uint8_t *)&stored_v4, sizeof(stored_v4));
-      stored.peer_id = stored_v4.peer_id;
-      stored.channel_id = stored_v4.channel_id;
-      stored.direction = stored_v4.direction;
-      stored.value_type = stored_v4.value_type;
-      copyText(stored.address, sizeof(stored.address), stored_v4.address);
-      copyText(stored.bridge_address, sizeof(stored.bridge_address), stored_v4.bridge_address);
-    } else {
-      if (file.read((uint8_t *)&stored, sizeof(stored)) != sizeof(stored)) {
-        file.close();
-        return false;
-      }
-      config_crc = crc16Update(config_crc, (const uint8_t *)&stored, sizeof(stored));
-    }
-    MyHomeLinkChannel &channel = channels[i];
-    bool address_ok = stored.address[0] == 'l' || stored.address[0] == 'm';
-    bool bridge_ok = stored.bridge_address[0] == 0 || stored.bridge_address[0] == 'm';
-    bool command_ok = stored.command_address[0] == 0 || stored.command_address[0] == 'm';
-#if MY_HOME_LINK_MQTT_ONLY_CHANNELS
-    bool peer_ok = stored.peer_id == 0 || findPeer(stored.peer_id);
-#else
-    bool peer_ok = stored.peer_id != 0 && findPeer(stored.peer_id);
-    bridge_ok = stored.bridge_address[0] == 0;
-    command_ok = stored.command_address[0] == 0;
-#endif
-    channel.used = peer_ok && stored.channel_id > 0 && stored.direction <= 2 &&
-                   stored.value_type <= LINK_VALUE_BOOL && address_ok && bridge_ok && command_ok;
-    if (channel.used && stored.direction == 2)
-      channel.used = stored.peer_id == 0 && stored.address[0] == 'l' &&
-                     stored.bridge_address[0] == 'm' && stored.command_address[0] == 'm';
-    channel.peer_id = stored.peer_id;
-    channel.channel_id = stored.channel_id;
-    channel.direction = stored.direction;
-    channel.value_type = stored.value_type;
-    copyText(channel.address, sizeof(channel.address), stored.address);
-#if MY_HOME_LINK_MQTT_ONLY_CHANNELS
-    copyText(channel.bridge_address, sizeof(channel.bridge_address), stored.bridge_address);
-    copyText(channel.command_address, sizeof(channel.command_address), stored.command_address);
-#endif
-  }
-  file.close();
-  if (config_crc != stored_crc) {
-    for (uint8_t i = 0; i < MY_HOME_LINK_MAX_PEERS; i++) peers[i] = MyHomeLinkPeer();
-    for (uint8_t i = 0; i < MY_HOME_LINK_MAX_CHANNELS; i++) channels[i] = MyHomeLinkChannel();
-    status_message = "Link config CRC error";
-    return false;
-  }
-  for (uint8_t i = 0; i < MY_HOME_LINK_MAX_PEERS; i++) {
-    if (!peers[i].used) continue;
-    if (!hasKey(peers[i].key) || !stateFits(peers[i].node_id, 0) ||
-        !stateFits(peers[i].node_id, 1)) {
-      status_message = "Link config requires re-pairing";
-      for (uint8_t j = 0; j < MY_HOME_LINK_MAX_PEERS; j++) peers[j] = MyHomeLinkPeer();
-      for (uint8_t j = 0; j < MY_HOME_LINK_MAX_CHANNELS; j++) channels[j] = MyHomeLinkChannel();
-      return false;
-    }
-  }
-  resetRuntime();
-  return true;
-}
-
-bool MY_HOME_LINK_Model::save() {
-  MyHomeLinkStoredHeader header = {};
-  header.magic = 0x4D484C43UL;
-  header.version = 5;
-  header.node_role = node_role;
-  header.mqtt_backup = mqtt_backup ? 1 : 0;
-  header.udp_port = udp_port;
-  header.state_interval = state_interval;
-  header.mqtt_interval = mqtt_interval;
-  header.udp_failover_timeout = udp_failover_timeout;
-  header.offline_timeout = offline_timeout;
-  copyText(header.node_name, sizeof(header.node_name), node_name);
-  for (uint8_t i = 0; i < MY_HOME_LINK_MAX_PEERS; i++) if (peers[i].used) header.peer_count++;
-  for (uint8_t i = 0; i < MY_HOME_LINK_MAX_CHANNELS; i++) if (channels[i].used) header.channel_count++;
-
-  uint16_t config_crc = crc16Update(0xFFFF, (const uint8_t *)&header, sizeof(header));
-  for (uint8_t i = 0; i < MY_HOME_LINK_MAX_PEERS; i++) {
-    if (!peers[i].used) continue;
-    MyHomeLinkStoredPeer stored = {};
-    stored.node_id = peers[i].node_id;
-    memcpy(stored.uid, peers[i].uid, sizeof(stored.uid));
-    memcpy(stored.key, peers[i].key, sizeof(stored.key));
-    copyText(stored.name, sizeof(stored.name), peers[i].name);
-    stored.role = peers[i].role;
-    stored.flags = (peers[i].udp_enabled ? 1 : 0) | (peers[i].mqtt_enabled ? 2 : 0);
-    IPAddress peer_ip = u32ToIp(peers[i].ip);
-    for (uint8_t j = 0; j < 4; j++) stored.ip[j] = peer_ip[j];
-    config_crc = crc16Update(config_crc, (const uint8_t *)&stored, sizeof(stored));
-  }
-  for (uint8_t i = 0; i < MY_HOME_LINK_MAX_CHANNELS; i++) {
-    if (!channels[i].used) continue;
-    MyHomeLinkStoredChannel stored = {};
-    stored.peer_id = channels[i].peer_id;
-    stored.channel_id = channels[i].channel_id;
-    stored.direction = channels[i].direction;
-    stored.value_type = channels[i].value_type;
-    copyText(stored.address, sizeof(stored.address), channels[i].address);
-#if MY_HOME_LINK_MQTT_ONLY_CHANNELS
-    copyText(stored.bridge_address, sizeof(stored.bridge_address), channels[i].bridge_address);
-    copyText(stored.command_address, sizeof(stored.command_address), channels[i].command_address);
-#endif
-    config_crc = crc16Update(config_crc, (const uint8_t *)&stored, sizeof(stored));
-  }
-
-  String path = "/config/" + url + ".bin";
-  String temporary = "/config/" + url + ".tmp";
-  String backup = "/config/" + url + ".bak";
-  FileFS.remove(temporary);
-  File file = FileFS.open(temporary, "w");
-  if (!file) return false;
-  if (file.write((const uint8_t *)&header, sizeof(header)) != sizeof(header) ||
-      file.write((const uint8_t *)&config_crc, sizeof(config_crc)) != sizeof(config_crc)) {
-    file.close();
-    FileFS.remove(temporary);
-    return false;
-  }
-  for (uint8_t i = 0; i < MY_HOME_LINK_MAX_PEERS; i++) {
-    if (!peers[i].used) continue;
-    MyHomeLinkStoredPeer stored = {};
-    stored.node_id = peers[i].node_id;
-    memcpy(stored.uid, peers[i].uid, sizeof(stored.uid));
-    memcpy(stored.key, peers[i].key, sizeof(stored.key));
-    copyText(stored.name, sizeof(stored.name), peers[i].name);
-    stored.role = peers[i].role;
-    stored.flags = (peers[i].udp_enabled ? 1 : 0) | (peers[i].mqtt_enabled ? 2 : 0);
-    IPAddress peer_ip = u32ToIp(peers[i].ip);
-    for (uint8_t j = 0; j < 4; j++) stored.ip[j] = peer_ip[j];
-    if (file.write((const uint8_t *)&stored, sizeof(stored)) != sizeof(stored)) {
-      file.close();
-      FileFS.remove(temporary);
-      return false;
-    }
-  }
-  for (uint8_t i = 0; i < MY_HOME_LINK_MAX_CHANNELS; i++) {
-    if (!channels[i].used) continue;
-    MyHomeLinkStoredChannel stored = {};
-    stored.peer_id = channels[i].peer_id;
-    stored.channel_id = channels[i].channel_id;
-    stored.direction = channels[i].direction;
-    stored.value_type = channels[i].value_type;
-    copyText(stored.address, sizeof(stored.address), channels[i].address);
-#if MY_HOME_LINK_MQTT_ONLY_CHANNELS
-    copyText(stored.bridge_address, sizeof(stored.bridge_address), channels[i].bridge_address);
-    copyText(stored.command_address, sizeof(stored.command_address), channels[i].command_address);
-#endif
-    if (file.write((const uint8_t *)&stored, sizeof(stored)) != sizeof(stored)) {
-      file.close();
-      FileFS.remove(temporary);
-      return false;
-    }
-  }
-  file.flush();
-  file.close();
-  FileFS.remove(backup);
-  if (FileFS.exists(path) && !FileFS.rename(path, backup)) {
-    FileFS.remove(temporary);
-    return false;
-  }
-  if (!FileFS.rename(temporary, path)) {
-    if (FileFS.exists(backup)) FileFS.rename(backup, path);
-    FileFS.remove(temporary);
-    return false;
-  }
-  return true;
-}
+#include "my_home_link_storage.h"
 
 IPAddress MY_HOME_LINK_Model::localIp() {
 #if defined(ESP32) && defined(ETH_PHY_TYPE)
@@ -892,6 +644,9 @@ IPAddress MY_HOME_LINK_Model::localIp() {
 }
 
 void MY_HOME_LINK_Model::ensureUdp() {
+#ifdef ESP32
+  std::lock_guard<std::recursive_mutex> lock(channel_mutex);
+#endif
   if (!networkManager_connected) {
     if (udp_started) {
       udp.stop();
@@ -961,6 +716,9 @@ void MY_HOME_LINK_Model::sendUdp(const IPAddress &ip, const uint8_t *data, size_
 }
 
 void MY_HOME_LINK_Model::sendDiscovery(uint8_t type, const IPAddress &ip, uint32_t receiver) {
+#ifdef ESP32
+  std::lock_guard<std::recursive_mutex> lock(channel_mutex);
+#endif
   uint8_t payload[32];
   memcpy(payload, uid, 6);
   payload[6] = node_role;
@@ -972,6 +730,9 @@ void MY_HOME_LINK_Model::sendDiscovery(uint8_t type, const IPAddress &ip, uint32
 }
 
 void MY_HOME_LINK_Model::sendPairRequest(MyHomeLinkPeer &peer) {
+#ifdef ESP32
+  std::lock_guard<std::recursive_mutex> lock(channel_mutex);
+#endif
   uint8_t payload[38];
   memcpy(payload, uid, 6);
   payload[6] = node_role;
@@ -993,24 +754,24 @@ MyHomeLinkPeer *MY_HOME_LINK_Model::findPeer(uint32_t id) {
 
 MyHomeLinkPeer *MY_HOME_LINK_Model::addPeer(uint32_t id, const uint8_t *peer_uid,
                                             const char *peer_name, uint8_t role,
-                                            const IPAddress &ip) {
-  MyHomeLinkPeer *existing = findPeer(id);
-  if (existing) {
-    existing->ip = ipToU32(ip);
-    copyText(existing->name, sizeof(existing->name), peer_name);
-    memcpy(existing->uid, peer_uid, 6);
-    existing->role = role;
-    return existing;
-  }
+                                            const IPAddress &ip, const uint8_t *key) {
+  if (!id || id == node_id || findPeer(id)) return nullptr;
   for (uint8_t i = 0; i < MY_HOME_LINK_MAX_PEERS; i++) {
     if (peers[i].used) continue;
-    peers[i] = MyHomeLinkPeer();
-    peers[i].used = true;
-    peers[i].node_id = id;
-    peers[i].ip = ipToU32(ip);
-    peers[i].role = role;
-    memcpy(peers[i].uid, peer_uid, 6);
-    copyText(peers[i].name, sizeof(peers[i].name), peer_name);
+    MyHomeLinkPeer peer;
+    peer.used = true;
+    peer.node_id = id;
+    peer.ip = ipToU32(ip);
+    peer.role = role;
+    memcpy(peer.uid, peer_uid, sizeof(peer.uid));
+    copyText(peer.name, sizeof(peer.name), peer_name);
+    if (key) memcpy(peer.key, key, sizeof(peer.key));
+    else makePairKey(peer.key);
+    if (!hasKey(peer.key) || !save(nullptr, 0, nullptr, &peer, i)) return nullptr;
+#ifdef ESP32
+    std::lock_guard<std::recursive_mutex> lock(channel_mutex);
+#endif
+    peers[i] = peer;
     return &peers[i];
   }
   return nullptr;
@@ -1056,11 +817,11 @@ void MY_HOME_LINK_Model::rememberDiscovered(uint32_t id, const uint8_t *peer_uid
 
 bool MY_HOME_LINK_Model::pairDiscovered(uint32_t id) {
   MyHomeLinkDiscovered *item = findDiscovered(id);
-  if (!item) return false;
-  MyHomeLinkPeer *peer = addPeer(item->node_id, item->uid, item->name, item->role, item->ip);
+  if (!pairing_open || !item || server.arg("uid") != uidToString(item->uid)) return false;
+  MyHomeLinkPeer *peer = findPeer(id);
+  if (peer && memcmp(peer->uid, item->uid, sizeof(peer->uid))) return false;
+  if (!peer) peer = addPeer(id, item->uid, item->name, item->role, item->ip, nullptr);
   if (!peer) return false;
-  makePairKey(peer->key);
-  save();
   sendPairRequest(*peer);
   status_message = "Pair request sent";
   return true;
@@ -1077,6 +838,9 @@ void MY_HOME_LINK_Model::handleIdentity(uint8_t type, uint32_t sender, const uin
   uint8_t role = payload[6] <= LINK_ROLE_ROOM_SENSOR ? payload[6] : LINK_ROLE_GENERIC;
 
   if (type == LINK_PACKET_DISCOVER || type == LINK_PACKET_DISCOVER_REPLY) {
+#ifdef ESP32
+    std::lock_guard<std::recursive_mutex> lock(channel_mutex);
+#endif
     if (pairing_open) rememberDiscovered(sender, payload, remote_name, role, remote_ip);
     MyHomeLinkPeer *peer = findPeer(sender);
     if (peer && memcmp(peer->uid, payload, sizeof(peer->uid)) != 0) return;
@@ -1091,11 +855,14 @@ void MY_HOME_LINK_Model::handleIdentity(uint8_t type, uint32_t sender, const uin
     if (!pairing_open) return;
     if (payload_length != (size_t)8 + name_length + 16) return;
     MyHomeLinkPeer *existing = findPeer(sender);
-    if (existing && memcmp(existing->uid, payload, sizeof(existing->uid)) != 0) return;
-    MyHomeLinkPeer *peer = addPeer(sender, payload, remote_name, role, remote_ip);
+    if (existing) {
+      if (!memcmp(existing->uid, payload, sizeof(existing->uid)) &&
+          !memcmp(existing->key, payload + 8 + name_length, sizeof(existing->key)))
+        sendDiscovery(LINK_PACKET_PAIR_ACK, remote_ip, sender);
+      return;
+    }
+    MyHomeLinkPeer *peer = addPeer(sender, payload, remote_name, role, remote_ip, payload + 8 + name_length);
     if (!peer) return;
-    memcpy(peer->key, payload + 8 + name_length, sizeof(peer->key));
-    save();
     sendDiscovery(LINK_PACKET_PAIR_ACK, remote_ip, sender);
     status_message = "Device paired";
     return;
@@ -1105,11 +872,26 @@ void MY_HOME_LINK_Model::handleIdentity(uint8_t type, uint32_t sender, const uin
     MyHomeLinkPeer *peer = findPeer(sender);
     if (!peer) return;
     if (memcmp(peer->uid, payload, sizeof(peer->uid)) != 0) return;
-    peer->ip = ipToU32(remote_ip);
-    memcpy(peer->uid, payload, 6);
-    copyText(peer->name, sizeof(peer->name), remote_name);
+    MyHomeLinkPeer next;
+    {
+#ifdef ESP32
+    std::lock_guard<std::recursive_mutex> lock(channel_mutex);
+#endif
+      next = *peer;
+    }
+    next.ip = ipToU32(remote_ip);
+    copyText(next.name, sizeof(next.name), remote_name);
+    next.role = role;
+    if (!save(nullptr, 0, nullptr, &next, peer - peers)) {
+      status_message = "Pair save failed";
+      return;
+    }
+#ifdef ESP32
+    std::lock_guard<std::recursive_mutex> lock(channel_mutex);
+#endif
+    peer->ip = next.ip;
+    strcpy(peer->name, next.name);
     peer->role = role;
-    save();
     status_message = "Pair completed";
   }
 }
@@ -1125,28 +907,28 @@ MyHomeLinkChannel *MY_HOME_LINK_Model::findChannel(uint32_t peer_id, uint8_t cha
 
 bool MY_HOME_LINK_Model::parseChannelValue(uint8_t value_type, const String &text,
                                            int32_t &value) {
+  if (!text.length() || strlen(text.c_str()) != text.length()) return false;
+  String normalized = text;
+  normalized.trim();
+  if (!normalized.length()) return false;
   if (value_type == LINK_VALUE_BOOL) {
-    String normalized = text;
-    normalized.trim();
     normalized.toLowerCase();
-    value = (StringToInt(normalized) != 0 || normalized == "on" ||
-             normalized == "true" || normalized == "heat") ? 1 : 0;
-    return true;
+    if (normalized == "on" || normalized == "true" || normalized == "heat") { value = 1; return true; }
+    if (normalized == "off" || normalized == "false") { value = 0; return true; }
   }
+  char *end = nullptr;
+  errno = 0;
   if (value_type == LINK_VALUE_CENTI) {
-    float parsed = StringToFloat(text);
-    if (!isfinite(parsed) || parsed < -327.68f || parsed > 327.67f) return false;
+    float parsed = strtof(normalized.c_str(), &end);
+    if (errno || *end || !isfinite(parsed) || parsed < -327.68f || parsed > 327.67f) return false;
     value = (int32_t)roundf(parsed * 100.0f);
     return true;
   }
-  if (value_type == LINK_VALUE_INT32) {
-    char *end = nullptr;
-    long parsed = strtol(text.c_str(), &end, 10);
-    if (!end || end == text.c_str() || *end != 0) return false;
-    value = (int32_t)parsed;
-    return true;
-  }
-  return false;
+  if (value_type != LINK_VALUE_BOOL && value_type != LINK_VALUE_INT32) return false;
+  long parsed = strtol(normalized.c_str(), &end, 10);
+  if (errno || *end || parsed < INT32_MIN || parsed > INT32_MAX) return false;
+  value = value_type == LINK_VALUE_BOOL ? parsed != 0 : (int32_t)parsed;
+  return true;
 }
 
 String MY_HOME_LINK_Model::formatChannelValue(uint8_t value_type, int32_t value) {
@@ -1200,7 +982,7 @@ bool MY_HOME_LINK_Model::hasOppositeLocalChannel(const MyHomeLinkChannel &channe
     if (!other.used || other.peer_id != channel.peer_id ||
         other.direction == channel.direction ||
         other.value_type != channel.value_type ||
-        strcmp(other.address, channel.address) != 0)
+        other.address != channel.address)
       continue;
 #if MY_HOME_LINK_MQTT_ONLY_CHANNELS
     if (channel.peer_id == 0 && (channel.bridge_address[0] == 0 || other.bridge_address[0] == 0))
@@ -1220,13 +1002,13 @@ bool MY_HOME_LINK_Model::hasLegacyBoilerChannels() {
     count++;
     if (c.peer_id != 0) return false;
     if (c.direction == 0 && c.value_type == LINK_VALUE_BOOL &&
-        strcmp(c.address, "lBOILER_TRANSPORT.state_enable") == 0) enable_state = true;
+        c.address.matches("lboiler_transport.state_enable")) enable_state = true;
     else if (c.direction == 1 && c.value_type == LINK_VALUE_BOOL &&
-             strcmp(c.address, "lBOILER_TRANSPORT.cmd_enable") == 0) enable_cmd = true;
+             c.address.matches("lboiler_transport.cmd_enable")) enable_cmd = true;
     else if (c.direction == 0 && c.value_type == LINK_VALUE_CENTI &&
-             strcmp(c.address, "lBOILER_TRANSPORT.state_temperature") == 0) temp_state = true;
+             c.address.matches("lboiler_transport.state_temperature")) temp_state = true;
     else if (c.direction == 1 && c.value_type == LINK_VALUE_CENTI &&
-             strcmp(c.address, "lBOILER_TRANSPORT.cmd_temperature") == 0) temp_cmd = true;
+             c.address.matches("lboiler_transport.cmd_temperature")) temp_cmd = true;
     else return false;
   }
   return count == 4 && enable_state && enable_cmd && temp_state && temp_cmd;
@@ -1237,7 +1019,7 @@ bool MY_HOME_LINK_Model::hasLocalMqttAddress(const char *address) {
   for (uint8_t i = 0; i < MY_HOME_LINK_MAX_CHANNELS; i++) {
     MyHomeLinkChannel &channel = channels[i];
     if (channel.used && channel.peer_id == 0 && channel.direction == 2 &&
-        strcmp(channel.address, address) == 0)
+        channel.address.matches(address))
       return true;
   }
   return false;
@@ -1257,9 +1039,9 @@ bool MY_HOME_LINK_Model::addLocalMqttChannel(uint8_t channel_id, uint8_t directi
   String mqtt = mqtt_address;
   String command = command_address ? String(command_address) : String();
   if (!local.startsWith("l") || !mqtt.startsWith("m") ||
-      local.length() >= sizeof(channels[0].address) ||
-      mqtt.length() >= sizeof(channels[0].bridge_address) ||
-      command.length() >= sizeof(channels[0].command_address))
+      local.length() >= sizeof(MyHomeLinkStoredChannel::address) ||
+      mqtt.length() >= sizeof(MyHomeLinkStoredChannel::bridge_address) ||
+      command.length() >= sizeof(MyHomeLinkStoredChannel::command_address))
     return false;
   if (direction == 2 && !command.startsWith("m"))
     return false;
@@ -1270,9 +1052,11 @@ bool MY_HOME_LINK_Model::addLocalMqttChannel(uint8_t channel_id, uint8_t directi
     channels[i].channel_id = channel_id;
     channels[i].direction = direction;
     channels[i].value_type = value_type;
-    copyText(channels[i].address, sizeof(channels[i].address), local);
-    copyText(channels[i].bridge_address, sizeof(channels[i].bridge_address), mqtt);
-    copyText(channels[i].command_address, sizeof(channels[i].command_address), command);
+    if (!channels[i].address.set(local) || !channels[i].bridge_address.set(mqtt) ||
+        !channels[i].command_address.set(command)) {
+      channels[i] = MyHomeLinkChannel();
+      return false;
+    }
     return true;
   }
 #endif
@@ -1285,22 +1069,22 @@ void MY_HOME_LINK_Model::seedDefaultChannels() {
   if (hasLegacyBoilerChannels()) clearChannels();
   bool added = false;
 #if defined(MY_HOME_LINK_HA_BOILER_ENABLE_STATE_TOPIC) && defined(MY_HOME_LINK_HA_BOILER_ENABLE_CMD_TOPIC)
-  if (!hasLocalMqttAddress("lBOILER_TRANSPORT.enable"))
+  if (!hasLocalMqttAddress("lboiler_transport.enable"))
     added |= addLocalMqttChannel(1, 2, LINK_VALUE_BOOL,
-                                 "lBOILER_TRANSPORT.enable",
+                                 "lboiler_transport.enable",
                                  MY_HOME_LINK_HA_BOILER_ENABLE_STATE_TOPIC,
                                  MY_HOME_LINK_HA_BOILER_ENABLE_CMD_TOPIC);
 #endif
 #if defined(MY_HOME_LINK_HA_BOILER_TEMP_STATE_TOPIC) && defined(MY_HOME_LINK_HA_BOILER_TEMP_CMD_TOPIC)
-  if (!hasLocalMqttAddress("lBOILER_TRANSPORT.temperature"))
+  if (!hasLocalMqttAddress("lboiler_transport.temperature"))
     added |= addLocalMqttChannel(2, 2, LINK_VALUE_CENTI,
-                                 "lBOILER_TRANSPORT.temperature",
+                                 "lboiler_transport.temperature",
                                  MY_HOME_LINK_HA_BOILER_TEMP_STATE_TOPIC,
                                  MY_HOME_LINK_HA_BOILER_TEMP_CMD_TOPIC);
 #endif
   if (added) {
     status_message = "Default HA boiler channels loaded";
-    save();
+    if (!prepareChannels(channels, true) || !save()) status_message = "Default channel save failed";
   }
 #endif
 }
@@ -1389,9 +1173,9 @@ void MY_HOME_LINK_Model::applyStatePayload(uint32_t peer_id, const uint8_t *payl
     channel->last_update = now;
     bool quality_changed = channel->quality != quality;
     channel->quality = quality;
-    String address = String(channel->address);
+    String address = channel->address.text();
     if (isBoilerOwner() &&
-        (address.startsWith("lBOILER_TRANSPORT.") ||
+        (address.startsWith("lboiler_transport.") ||
          address.startsWith("lboiler_ctrl.") ||
          address.startsWith("eboiler_ctrl.") ||
          address == "lfloor_heating.summer_command")) {
@@ -1423,7 +1207,7 @@ void MY_HOME_LINK_Model::applyStatePayload(uint32_t peer_id, const uint8_t *payl
     else if (address.startsWith("m") && address.length() > 1)
       pub_value_t(address, formatMqttValue(value_type, value));
     if (channel->bridge_address[0] == 'm')
-      pub_value_t(String(channel->bridge_address), formatMqttValue(value_type, value));
+      pub_value_t(channel->bridge_address.text(), formatMqttValue(value_type, value));
     publishing_remote = false;
   }
 }
@@ -1476,7 +1260,8 @@ void MY_HOME_LINK_Model::invalidatePeerChannels(uint32_t peer_id) {
     channel.quality = 0;
     channel.has_value = false;
     if (!changed || channel.address[0] != 'l' || channel.address[1] == 0) continue;
-    ModelSetLocalStart(String(channel.address + 1) + ".quality", "0");
+    String address = channel.address.text();
+    if (address.length() > 1) ModelSetLocalStart(address.substring(1) + ".quality", "0");
   }
 }
 
@@ -1558,6 +1343,9 @@ void MY_HOME_LINK_Model::processFrame(const uint8_t *data, size_t length,
     return;
   }
   if (type != LINK_PACKET_STATE || receiver != node_id) return;
+#ifdef ESP32
+  std::lock_guard<std::recursive_mutex> lock(channel_mutex);
+#endif
   MyHomeLinkPeer *peer = findPeer(sender);
   if (!peer) return;
   if (!hasKey(peer->key)) {
@@ -1576,18 +1364,23 @@ void MY_HOME_LINK_Model::processFrame(const uint8_t *data, size_t length,
 }
 
 void MY_HOME_LINK_Model::processUdp() {
-  if (!udp_started) return;
-  uint8_t processed = 0;
-  int length;
-  while (processed < 4 && (length = udp.parsePacket()) > 0) {
-    IPAddress remote = udp.remoteIP();
-    if (length <= MY_HOME_LINK_PACKET_SIZE) {
-      int read = udp.read(packet, length);
-      if (read == length) processFrame(packet, length, remote, LINK_TRANSPORT_UDP);
-    } else {
-      while (udp.available()) udp.read();
+  uint8_t incoming[MY_HOME_LINK_PACKET_SIZE];
+  for (uint8_t processed = 0; processed < 4; processed++) {
+    IPAddress remote;
+    int length;
+    {
+#ifdef ESP32
+      std::lock_guard<std::recursive_mutex> lock(channel_mutex);
+#endif
+      if (!udp_started || (length = udp.parsePacket()) <= 0) return;
+      remote = udp.remoteIP();
+      if (length > MY_HOME_LINK_PACKET_SIZE) {
+        while (udp.available()) udp.read();
+        continue;
+      }
+      if (udp.read(incoming, length) != length) continue;
     }
-    processed++;
+    processFrame(incoming, length, remote, LINK_TRANSPORT_UDP);
   }
 }
 
@@ -1668,17 +1461,23 @@ void MY_HOME_LINK_Model::maintainPeers() {
 
 void MY_HOME_LINK_Model::loopFast() {
   ensureUdp();
+  if (pairing_open && (int32_t)(millis() - pairing_until) >= 0) {
+#ifdef ESP32
+    std::lock_guard<std::recursive_mutex> lock(channel_mutex);
+#endif
+    pairing_open = false;
+    status_message = "Pairing closed";
+  }
   processUdp();
 }
 
 void MY_HOME_LINK_Model::loopSecond() {
-  ensureUdp();
+#ifdef ESP32
+  std::lock_guard<std::recursive_mutex> lock(channel_mutex);
+#endif
   uint32_t now = millis();
   if (pairing_open) {
-    if ((int32_t)(now - pairing_until) >= 0) {
-      pairing_open = false;
-      status_message = "Pairing closed";
-    } else if (now - last_discovery >= 2000UL) {
+    if (now - last_discovery >= 2000UL) {
       sendDiscovery(LINK_PACKET_DISCOVER, IPAddress(255, 255, 255, 255));
       last_discovery = now;
     }
@@ -1694,7 +1493,10 @@ void MY_HOME_LINK_Model::loopSecond() {
   maintainPeers();
 }
 
-void MY_HOME_LINK_Model::dataIn(String addr, String val) {
+void MY_HOME_LINK_Model::dataIn(const String &addr, const String &val) {
+#ifdef ESP32
+  std::lock_guard<std::recursive_mutex> lock(channel_mutex);
+#endif
 #if defined(MQTT_CLIENT) && defined(MY_HOME_LINK_MQTT_BACKUP)
   String mqtt_prefix = "mmh/link/";
   if (addr.startsWith(mqtt_prefix)) {
@@ -1708,11 +1510,8 @@ void MY_HOME_LINK_Model::dataIn(String addr, String val) {
     MyHomeLinkChannel &channel = channels[i];
 #if MY_HOME_LINK_MQTT_ONLY_CHANNELS
     if (channel.used && channel.peer_id == 0) {
-      String source = channel.direction == 0 ? String(channel.bridge_address)
-                    : channel.direction == 1 ? String(channel.address)
-                    : (addr == String(channel.bridge_address) ? String(channel.bridge_address) :
-                       addr == String(channel.address) ? String(channel.address) : String());
-      if (addr != source) continue;
+      bool fromBridge = channel.direction != 1 && channel.bridge_address.matches(addr);
+      if (!fromBridge && (!channel.direction || !channel.address.matches(addr))) continue;
       int32_t parsed;
       if (!parseChannelValue(channel.value_type, val, parsed)) {
         channel.quality = 0;
@@ -1724,10 +1523,8 @@ void MY_HOME_LINK_Model::dataIn(String addr, String val) {
       channel.has_value = true;
       channel.quality = 1;
       channel.last_update = millis();
-      String target = channel.direction == 0 ? String(channel.address)
-                    : channel.direction == 1 ? String(channel.bridge_address)
-                    : (addr == String(channel.bridge_address) ? String(channel.address) :
-                       String(channel.command_address));
+      String target = fromBridge ? channel.address.text() :
+                      channel.direction == 1 ? channel.bridge_address.text() : channel.command_address.text();
       if (target.length() < 2) continue;
       publishing_remote = true;
       if (target.startsWith("l"))
@@ -1738,7 +1535,7 @@ void MY_HOME_LINK_Model::dataIn(String addr, String val) {
       continue;
     }
 #endif
-    if (!channel.used || channel.direction != 1 || addr != channel.address) continue;
+    if (!channel.used || channel.direction != 1 || !channel.address.matches(addr)) continue;
     int32_t parsed;
     if (!parseChannelValue(channel.value_type, val, parsed)) {
       channel.quality = 0;
@@ -1761,226 +1558,83 @@ void MY_HOME_LINK_Model::dataIn(String addr, String val) {
   }
 }
 
-void MY_HOME_LINK_Model::subscribeChannel(MyHomeLinkChannel &channel) {
-  if (!channel.used) return;
+#ifdef MQTT_CLIENT
+void MY_HOME_LINK_Model::collectMqtt(MqttTopicSet &out) {
+#ifdef ESP32
+  std::lock_guard<std::recursive_mutex> lock(channel_mutex);
+#endif
+  for (uint8_t i = 0; i < MY_HOME_LINK_MAX_CHANNELS; i++) {
+    const auto &channel = channels[i];
+    if (!channel.used) continue;
 #if MY_HOME_LINK_MQTT_ONLY_CHANNELS
-  if (channel.peer_id == 0) {
-    if (channel.direction == 0 && channel.bridge_address[0])
-      subscribe_value(String(channel.bridge_address));
-    else if (channel.direction == 1 && channel.address[0])
-      subscribe_value(String(channel.address));
-    else if (channel.direction == 2) {
-      if (channel.bridge_address[0]) subscribe_value(String(channel.bridge_address));
-      if (channel.address[0]) subscribe_value(String(channel.address));
-      if (channel.command_address[0]) subscribe_value(String(channel.command_address));
+    if (channel.peer_id == 0) {
+      if (channel.direction == 0)
+        out.add(channel.bridge_address);
+      else if (channel.direction == 1)
+        out.add(channel.address);
+      else if (channel.direction == 2) {
+        out.add(channel.bridge_address);
+        out.add(channel.address);
+        out.add(channel.command_address);
+      }
+      continue;
     }
+#endif
+    if (channel.direction == 1)
+      out.add(channel.address);
+  }
+#ifdef MY_HOME_LINK_MQTT_BACKUP
+  const String prefix = "mh/link/+";
+  char suffix[16];
+  int length = snprintf(suffix, sizeof(suffix), "/%lx/s", (unsigned long)node_id);
+  if (prefix.length() != sizeof("mh/link/+") - 1 || length < 0 || length >= (int)sizeof(suffix)) {
+    out.fail();
     return;
   }
+  out.addRaw(prefix, suffix);
 #endif
-  if (channel.direction == 1)
-    subscribe_value(String(channel.address));
 }
-
-bool MY_HOME_LINK_Model::saveChannelFromHttp() {
-  uint32_t peer_id = parseU32(server.arg("peer_id"));
-  int channel_id = StringToInt(server.arg("channel_id"));
-  int direction = StringToInt(server.arg("direction"));
-  int value_type = StringToInt(server.arg("value_type"));
-  int source_type = server.hasArg("source_type") ? StringToInt(server.arg("source_type")) : 0;
-  String address;
-  if (source_type == 1) {
-    address = server.arg("ha_topic");
-    address.trim();
-    address = "m" + address;
-  } else {
-    address = server.arg("address");
-    address.trim();
-  }
-  bool address_ok = address.startsWith("l") || address.startsWith("m");
-#if !MY_HOME_LINK_MQTT_ONLY_CHANNELS
-  if (!address.startsWith("l")) return false;
 #endif
-  if (!findPeer(peer_id) || channel_id < 1 || channel_id > 255 || direction < 0 || direction > 1 ||
-      value_type < 0 || value_type > LINK_VALUE_BOOL || !address_ok ||
-      address.startsWith("mmh/link/") || address.length() >= sizeof(channels[0].address))
-    return false;
-  MyHomeLinkChannel *channel = findChannel(peer_id, (uint8_t)channel_id, (uint8_t)direction);
-  if (!channel) {
-    for (uint8_t i = 0; i < MY_HOME_LINK_MAX_CHANNELS; i++) {
-      if (!channels[i].used) {
-        channel = &channels[i];
-        *channel = MyHomeLinkChannel();
-        break;
-      }
-    }
-  }
-  if (!channel) return false;
-  MyHomeLinkChannel previous = *channel;
-  channel->used = true;
-  channel->peer_id = peer_id;
-  channel->channel_id = (uint8_t)channel_id;
-  channel->direction = (uint8_t)direction;
-  channel->value_type = (uint8_t)value_type;
-  copyText(channel->address, sizeof(channel->address), address);
-  channel->has_value = false;
-  channel->quality = 0;
-  if (!stateFits(peer_id, (uint8_t)direction)) {
-    *channel = previous;
-    status_message = "Channel set exceeds 64-byte packet";
-    return false;
-  }
-  if (save()) {
-    if (channel->direction == 1)
-      subscribe_value(String(channel->address));
-    return true;
-  }
-  *channel = previous;
-  status_message = "Failed to save channel";
-  return false;
-}
 
-bool MY_HOME_LINK_Model::saveChannelsFromHttp() {
-  String peer_vals[MY_HOME_LINK_MAX_CHANNELS];
-  String chan_vals[MY_HOME_LINK_MAX_CHANNELS];
-  String dir_vals[MY_HOME_LINK_MAX_CHANNELS];
-  String type_vals[MY_HOME_LINK_MAX_CHANNELS];
-  String addr_vals[MY_HOME_LINK_MAX_CHANNELS];
-  String bridge_vals[MY_HOME_LINK_MAX_CHANNELS];
-  String command_vals[MY_HOME_LINK_MAX_CHANNELS];
-  uint8_t peer_n = 0, chan_n = 0, dir_n = 0, type_n = 0, addr_n = 0, bridge_n = 0, command_n = 0;
-  for (int i = 0; i < server.args(); i++) {
-    String a = server.argName(i);
-    String v = server.arg(i);
-    if ((a == "channel" || a == "channel[]") && peer_n < MY_HOME_LINK_MAX_CHANNELS)
-      peer_vals[peer_n++] = v;
-    else if ((a == "channel_channel_id" || a == "channel_channel_id[]") && chan_n < MY_HOME_LINK_MAX_CHANNELS)
-      chan_vals[chan_n++] = v;
-    else if ((a == "channel_direction" || a == "channel_direction[]") && dir_n < MY_HOME_LINK_MAX_CHANNELS)
-      dir_vals[dir_n++] = v;
-    else if ((a == "channel_value_type" || a == "channel_value_type[]") && type_n < MY_HOME_LINK_MAX_CHANNELS)
-      type_vals[type_n++] = v;
-    else if ((a == "channel_address" || a == "channel_address[]") && addr_n < MY_HOME_LINK_MAX_CHANNELS)
-      addr_vals[addr_n++] = v;
-    else if ((a == "channel_bridge_address" || a == "channel_bridge_address[]") && bridge_n < MY_HOME_LINK_MAX_CHANNELS)
-      bridge_vals[bridge_n++] = v;
-    else if ((a == "channel_command_address" || a == "channel_command_address[]") && command_n < MY_HOME_LINK_MAX_CHANNELS)
-      command_vals[command_n++] = v;
-  }
-
-  MyHomeLinkChannel staged[MY_HOME_LINK_MAX_CHANNELS];
-  uint8_t staged_count = 0;
-  for (uint8_t i = 0; i < peer_n; i++) {
-    String peer_s = peer_vals[i]; peer_s.trim();
-    String addr = i < addr_n ? addr_vals[i] : String(); addr.trim();
-    String bridge = i < bridge_n ? bridge_vals[i] : String(); bridge.trim();
-    String command = i < command_n ? command_vals[i] : String(); command.trim();
-    if (peer_s.length() == 0 && addr.length() == 0 && bridge.length() == 0 && command.length() == 0)
-      continue;  // empty row — skip
-    uint32_t peer_id = parseU32(peer_s);
-    int channel_id = i < chan_n ? StringToInt(chan_vals[i]) : 0;
-    int direction = i < dir_n ? StringToInt(dir_vals[i]) : 0;
-    int value_type = i < type_n ? StringToInt(type_vals[i]) : 0;
-    bool address_ok = addr.startsWith("l") || addr.startsWith("m");
-#if MY_HOME_LINK_MQTT_ONLY_CHANNELS
-    bool mqtt_only = peer_id == 0;
-    bool bridge_ok = !mqtt_only || bridge.startsWith("m");
-    bool command_ok = command.length() == 0 || command.startsWith("m");
-    bool peer_ok = mqtt_only || findPeer(peer_id);
-#else
-    bool mqtt_only = false;
-    if (!addr.startsWith("l")) {
-      status_message = "Direct peer channel needs a local address";
-      return false;
-    }
-    bool bridge_ok = bridge.length() == 0 || bridge.startsWith("m");
-    bool command_ok = command.length() == 0;
-    bool peer_ok = peer_id != 0 && findPeer(peer_id);
-#endif
-    if (!peer_ok || channel_id < 1 || channel_id > 255 ||
-        direction < 0 || direction > 2 || value_type < 0 || value_type > LINK_VALUE_BOOL ||
-        !address_ok || !bridge_ok || !command_ok || addr.startsWith("mmh/link/") ||
-        bridge.startsWith("mmh/link/") || addr.length() >= sizeof(staged[0].address) ||
-        bridge.length() >= sizeof(staged[0].bridge_address) ||
-        command.startsWith("mmh/link/") || command.length() >= sizeof(staged[0].command_address)) {
-      status_message = "Invalid channel row " + String(i + 1);
-      return false;
-    }
-    if (mqtt_only && direction == 0 && !addr.startsWith("l")) {
-      status_message = "MQTT input row " + String(i + 1) + " needs local target";
-      return false;
-    }
-    if (mqtt_only && direction == 2 && (!addr.startsWith("l") || !bridge.startsWith("m") || !command.startsWith("m"))) {
-      status_message = "Bidirectional row " + String(i + 1) + " needs local, state topic and command topic";
-      return false;
-    }
-    if (!mqtt_only && direction == 2) {
-      status_message = "Bidirectional row " + String(i + 1) + " is MQTT-only";
-      return false;
-    }
-    for (uint8_t j = 0; j < staged_count; j++) {
-      if (staged[j].peer_id == peer_id && staged[j].channel_id == (uint8_t)channel_id &&
-          staged[j].direction == (uint8_t)direction) {
-        status_message = "Duplicate channel in row " + String(i + 1);
-        return false;
-      }
-    }
-    if (staged_count >= MY_HOME_LINK_MAX_CHANNELS) {
-      status_message = "Too many channels";
-      return false;
-    }
-    MyHomeLinkChannel &c = staged[staged_count++];
-    c = MyHomeLinkChannel();
-    c.used = true;
-    c.peer_id = peer_id;
-    c.channel_id = (uint8_t)channel_id;
-    c.direction = (uint8_t)direction;
-    c.value_type = (uint8_t)value_type;
-    copyText(c.address, sizeof(c.address), addr);
-#if MY_HOME_LINK_MQTT_ONLY_CHANNELS
-    copyText(c.bridge_address, sizeof(c.bridge_address), bridge);
-    copyText(c.command_address, sizeof(c.command_address), command);
-#endif
-  }
-
-  MyHomeLinkChannel previous[MY_HOME_LINK_MAX_CHANNELS];
-  for (uint8_t i = 0; i < MY_HOME_LINK_MAX_CHANNELS; i++) previous[i] = channels[i];
-  for (uint8_t i = 0; i < MY_HOME_LINK_MAX_CHANNELS; i++) channels[i] = MyHomeLinkChannel();
-  for (uint8_t i = 0; i < staged_count; i++) channels[i] = staged[i];
-
-  bool packet_ok = true;
-  for (uint8_t i = 0; i < staged_count && packet_ok; i++) {
-    if (!stateFits(staged[i].peer_id, staged[i].direction)) packet_ok = false;
-  }
-  if (!packet_ok || !save()) {
-    for (uint8_t i = 0; i < MY_HOME_LINK_MAX_CHANNELS; i++) channels[i] = previous[i];
-    status_message = packet_ok ? "Failed to save channels" : "Channel set exceeds 64-byte packet";
-    return false;
-  }
-  for (uint8_t i = 0; i < staged_count; i++)
-    subscribeChannel(channels[i]);
-  return true;
-}
-
-bool MY_HOME_LINK_Model::removeChannelFromHttp() {
-  uint32_t peer_id = parseU32(server.arg("peer_id"));
-  int channel_id = StringToInt(server.arg("channel_id"));
-  int direction = StringToInt(server.arg("direction"));
-  MyHomeLinkChannel *channel = findChannel(peer_id, (uint8_t)channel_id, (uint8_t)direction);
-  if (!channel) return false;
-  MyHomeLinkChannel previous = *channel;
-  *channel = MyHomeLinkChannel();
-  if (save()) return true;
-  *channel = previous;
-  status_message = "Failed to remove channel";
-  return false;
-}
+#include "my_home_link_edit.h"
 
 bool MY_HOME_LINK_Model::config_http(String url_) {
   if (url_ != "/" + url) return false;
-  DynamicJsonDocument root(12288);
+  bool request = server.hasArg("command") || server.hasArg("save_settings");
+  int error = 400;
+  DynamicJsonDocument root(request ? 1024 : 20480);
+  uint32_t command = 0;
+  if (!root.capacity()) {
+    server.send(503, "application/json", "{}");
+    return true;
+  }
+  if (request) {
+    bool valid = server.method() == HTTP_POST && !(server.hasArg("command") && server.hasArg("save_settings"));
+    if (server.hasArg("command")) valid &= linkNumber(server.arg("command"), 7, command);
+    if (command == 3 && server.args() != 3) valid = false;
+    if (command == 7 && (!server.hasArg("operation") || !server.hasArg("deleted_mask") ||
+        !server.hasArg("row_count"))) valid = false;
+    for (int i = 0; valid && i < server.args(); i++) {
+      String key = server.argName(i);
+      if (command == 7 && (key == "channel" || key.startsWith("channel_"))) continue;
+      for (int j = 0; j < i; j++)
+        if (key == server.argName(j)) valid = false;
+    }
+    bool needs_revision = command >= 3 || server.hasArg("save_settings");
+    if (!valid || (needs_revision && !server.arg("link_revision").length())) {
+      server.send(400, "application/json", R"({"err":"Invalid Link request"})");
+      return true;
+    }
+    if (needs_revision && !linkRevision()) {
+      server.send(409, "application/json", R"({"err":"Stale Link request"})");
+      return true;
+    }
+  }
   if (server.hasArg("command")) {
-    int command = StringToInt(server.arg("command"));
     if (command == 1) {
+#ifdef ESP32
+    std::lock_guard<std::recursive_mutex> lock(channel_mutex);
+#endif
       pairing_open = true;
       pairing_until = millis() + 90000UL;
       last_discovery = 0;
@@ -1988,49 +1642,80 @@ bool MY_HOME_LINK_Model::config_http(String url_) {
       status_message = "Pairing open for 90 seconds";
       root["msg"] = status_message;
     } else if (command == 0) {
+#ifdef ESP32
+    std::lock_guard<std::recursive_mutex> lock(channel_mutex);
+#endif
       pairing_open = false;
       status_message = "Pairing closed";
       root["msg"] = status_message;
     } else if (command == 2 && server.hasArg("node_id")) {
-      if (pairDiscovered(parseU32(server.arg("node_id")))) root["msg"] = "Pair request sent";
+      uint32_t id;
+      if (linkNumber(server.arg("node_id"), UINT32_MAX, id) && pairDiscovered(id)) root["msg"] = "Pair request sent";
       else root["err"] = "Discovered device not found";
-    } else if (command == 3 && server.hasArg("node_id")) {
-      removePeer(parseU32(server.arg("node_id")));
-      save();
-      root["msg"] = "Device removed";
-    } else if (command == 4) {
-      if (saveChannelFromHttp()) {
-        root["msg"] = "Channel saved";
+    } else if (command == 3 || command == 4 || command == 5 || command == 7) {
+      if (editChannels(command, &error)) {
+        root["msg"] = status_message;
         root["refresh"] = true;
-      }
-      else root["err"] = "Invalid channel configuration";
-    } else if (command == 5) {
-      if (removeChannelFromHttp()) root["msg"] = "Channel removed";
-      else root["err"] = "Channel not found";
-    } else if (command == 7) {
-      if (saveChannelsFromHttp()) {
-        root["msg"] = "Channels saved";
-        root["refresh"] = true;
-      } else {
-        root["err"] = status_message.length() ? status_message : String("Invalid channel list");
-      }
-    }
+      } else root["err"] = status_message;
+    } else root["err"] = "Unknown Link command";
   }
 
   if (server.hasArg("save_settings")) {
-    if (server.hasArg("node_name")) copyText(node_name, sizeof(node_name), server.arg("node_name"));
-    node_role = constrain(StringToInt(server.arg("node_role")), 0, 3);
-    state_interval = constrain(StringToInt(server.arg("state_interval")), 1, 3600);
-    mqtt_interval = constrain(StringToInt(server.arg("mqtt_interval")), 1, 3600);
-    udp_failover_timeout = constrain(StringToInt(server.arg("udp_failover_timeout")), 3, 3600);
-    offline_timeout = constrain(StringToInt(server.arg("offline_timeout")), (int)udp_failover_timeout, 7200);
-#ifdef DISABLE_MQTT
-    mqtt_backup = false;
-#else
-    mqtt_backup = server.hasArg("mqtt_backup") && StringToInt(server.arg("mqtt_backup")) != 0;
+    uint32_t role, state, mqtt, timeout, offline, backup = 0;
+    String label = server.arg("node_name");
+    if (!label.length() || label.length() >= sizeof(node_name) || strlen(label.c_str()) != label.length() ||
+        !linkNumber(server.arg("node_role"), 3, role) ||
+        !linkNumber(server.arg("state_interval"), 3600, state) || !state ||
+        !linkNumber(server.arg("mqtt_interval"), 3600, mqtt) || !mqtt ||
+        !linkNumber(server.arg("udp_failover_timeout"), 3600, timeout) || timeout < 3 ||
+        !linkNumber(server.arg("offline_timeout"), 7200, offline) || offline < timeout ||
+#ifndef DISABLE_MQTT
+        !server.hasArg("mqtt_backup") ||
 #endif
-    save();
-    root["msg"] = "Settings saved";
+        (server.hasArg("mqtt_backup") && !linkNumber(server.arg("mqtt_backup"), 1, backup))) {
+      root["err"] = "Invalid Link settings";
+    } else {
+      MyHomeLinkStoredHeader settings = {};
+      copyText(settings.node_name, sizeof(settings.node_name), label);
+      settings.node_role = role;
+      settings.udp_port = udp_port;
+      settings.state_interval = state;
+      settings.mqtt_interval = mqtt;
+      settings.udp_failover_timeout = timeout;
+      settings.offline_timeout = offline;
+#ifndef DISABLE_MQTT
+      settings.mqtt_backup = backup;
+#endif
+      if (revision > 1 && !backup_loaded && label == node_name && role == node_role &&
+          state == state_interval && mqtt == mqtt_interval && timeout == udp_failover_timeout &&
+          offline == offline_timeout && settings.mqtt_backup == mqtt_backup) {
+        root["msg"] = "Settings unchanged";
+        root["refresh"] = true;
+      } else if (save(nullptr, 0, &settings)) {
+#ifdef ESP32
+        std::lock_guard<std::recursive_mutex> lock(channel_mutex);
+#endif
+        strcpy(node_name, settings.node_name);
+        node_role = role;
+        state_interval = state;
+        mqtt_interval = mqtt;
+        udp_failover_timeout = timeout;
+        offline_timeout = offline;
+        mqtt_backup = settings.mqtt_backup;
+        root["msg"] = "Settings saved";
+        root["refresh"] = true;
+      } else {
+        error = 500;
+        root["err"] = "Failed to save settings";
+      }
+    }
+  }
+  root["link_revision"] = revisionToken();
+  if (request) {
+    String result;
+    serializeJson(root, result);
+    server.send(root.containsKey("err") ? error : 200, "application/json", result);
+    return true;
   }
   root["status_message"] = status_message;
   root["node_id"] = String(node_id);
@@ -2050,10 +1735,17 @@ bool MY_HOME_LINK_Model::config_http(String url_) {
 
   JsonArray peer_array = root.createNestedArray("peers");
   for (uint8_t i = 0; i < MY_HOME_LINK_MAX_PEERS; i++) {
-    MyHomeLinkPeer &peer = peers[i];
+    MyHomeLinkPeer peer;
+    {
+#ifdef ESP32
+      std::lock_guard<std::recursive_mutex> lock(channel_mutex);
+#endif
+      peer = peers[i];
+    }
     if (!peer.used) continue;
     JsonObject item = peer_array.createNestedObject();
     item["node_id"] = String(peer.node_id);
+    item["link_revision"] = revisionToken();
     item["name"] = peer.name;
     item["role"] = roleName(peer.role);
     item["ip"] = ipToString(u32ToIp(peer.ip));
@@ -2078,6 +1770,7 @@ bool MY_HOME_LINK_Model::config_http(String url_) {
     item["last_seen"] = (millis() - discovered[i].last_seen) / 1000;
   }
 
+  JsonArray slots = root.createNestedArray("channel_slot");
   JsonArray chan_peer = root.createNestedArray("channel");
   JsonArray chan_cid = root.createNestedArray("channel_channel_id");
   JsonArray chan_dir = root.createNestedArray("channel_direction");
@@ -2089,6 +1782,7 @@ bool MY_HOME_LINK_Model::config_http(String url_) {
 #endif
   for (uint8_t i = 0; i < MY_HOME_LINK_MAX_CHANNELS; i++) {
     if (!channels[i].used) continue;
+    slots.add(i);
     chan_peer.add(String(channels[i].peer_id));
     chan_cid.add(channels[i].channel_id);
     chan_dir.add(channels[i].direction);
@@ -2119,9 +1813,14 @@ bool MY_HOME_LINK_Model::config_http(String url_) {
     item["value_type"] = channels[i].value_type;
     item["purpose"] = "Custom";
     item["address"] = channels[i].address;
-    item["local_variable"] = channels[i].address[0] == 'l' ? channels[i].address : "";
-    item["current_value"] = channels[i].has_value ? formatChannelValue(channels[i].value_type, channels[i].value) : "";
-    item["quality"] = channels[i].quality ? "ok" : "no data";
+    item["local_variable"] = channels[i].address[0] == 'l' ? channels[i].address.text() : "";
+    {
+#ifdef ESP32
+      std::lock_guard<std::recursive_mutex> lock(channel_mutex);
+#endif
+      item["current_value"] = channels[i].has_value ? formatChannelValue(channels[i].value_type, channels[i].value) : "";
+      item["quality"] = channels[i].quality ? "ok" : "no data";
+    }
     item["mode_text"] = hasOppositeLocalChannel(channels[i]) ? "Shared local variable RX+TX" : "";
 #if MY_HOME_LINK_MQTT_ONLY_CHANNELS
     item["bridge_address"] = channels[i].bridge_address;
@@ -2135,6 +1834,10 @@ bool MY_HOME_LINK_Model::config_http(String url_) {
 #endif
   }
 
+  if (root.overflowed()) {
+    server.send(503, "application/json", R"({"err":"Link response too large"})");
+    return true;
+  }
   String out;
   serializeJson(root, out);
   server.send(200, "text/html", out);
@@ -2142,6 +1845,9 @@ bool MY_HOME_LINK_Model::config_http(String url_) {
 }
 
 void MY_HOME_LINK_Model::val(JsonDocument &root) {
+#ifdef ESP32
+  std::lock_guard<std::recursive_mutex> lock(channel_mutex);
+#endif
   JsonObject data = root.createNestedObject();
   data["href"] = "/#" + url;
   data["title"] = name;
@@ -2189,21 +1895,7 @@ void MY_HOME_LINK_Model::val(JsonDocument &root) {
     if (!channels[i].used) continue;
     JsonObject channel_value = values.createNestedObject();
     bool editable = channels[i].direction != 0 && channels[i].address[0] == 'l';
-    String channel_code = editable || channels[i].address[0] == 'l'
-                            ? String(channels[i].address + 1)
-                            : url + ".channel." + String(i);
-    // RX and TX are distinct HA entities.  A shared local address is an
-    // implementation detail and must never create duplicate /values codes.
-    if (channels[i].address[0] == 'l' &&
-        (hasOppositeLocalChannel(channels[i]) ||
-         String(channels[i].address + 1).startsWith("BOILER_TRANSPORT") ||
-         String(channels[i].address + 1).startsWith("floor_heating."))) {
-      String suffix = channels[i].direction == 0 ? ".rx" :
-                      (channels[i].direction == 1 ? ".tx" : ".io");
-      channel_code += suffix;
-      channel_code.replace("BOILER_TRANSPORT", "boiler_transport");
-    }
-    channel_value["code"] = channel_code;
+    channel_value["code"] = channelCode(channels[i], i);
     if (channels[i].value_type == LINK_VALUE_BOOL) {
       channel_value["type"] = editable ? "out.didgi" : "in.didgi";
       channel_value["on"] = "ON";
@@ -2222,10 +1914,6 @@ void MY_HOME_LINK_Model::val(JsonDocument &root) {
 }
 
 #if defined(MQTT_CLIENT) && defined(MY_HOME_LINK_MQTT_BACKUP)
-void MY_HOME_LINK_Model::subscribeMqtt() {
-  subscribe_value("mmh/link/+/" + String(node_id, HEX) + "/s");
-}
-
 size_t MY_HOME_LINK_Model::base64Encode(const uint8_t *input, size_t length,
                                         char *output, size_t output_size) {
   static const char table[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -2293,19 +1981,25 @@ void MY_HOME_LINK_Model::publishMqtt(uint32_t receiver, const uint8_t *data, siz
 MY_HOME_LINK_Model *my_home_link_model = nullptr;
 
 bool MY_HOME_LINK_Model::isReceiveAddress(const String &address) const {
+#ifdef ESP32
+  std::lock_guard<std::recursive_mutex> lock(channel_mutex);
+#endif
   for (uint8_t i = 0; i < MY_HOME_LINK_MAX_CHANNELS; i++) {
     const MyHomeLinkChannel &channel = channels[i];
-    if (channel.used && channel.direction == 0 && address == channel.address)
+    if (channel.used && channel.direction == 0 && channel.address.matches(address))
       return true;
   }
   return false;
 }
 
 bool MY_HOME_LINK_Model::receiveFresh(const String &address, uint16_t stale_s) const {
+#ifdef ESP32
+  std::lock_guard<std::recursive_mutex> lock(channel_mutex);
+#endif
   const uint32_t now = millis();
   for (uint8_t i = 0; i < MY_HOME_LINK_MAX_CHANNELS; i++) {
     const MyHomeLinkChannel &channel = channels[i];
-    if (!channel.used || channel.direction != 0 || address != channel.address) continue;
+    if (!channel.used || channel.direction != 0 || !channel.address.matches(address)) continue;
     if (!networkManager_connected || !channel.has_value || !channel.quality ||
         (uint32_t)(now - channel.last_update) > (uint32_t)stale_s * 1000UL)
       return false;
@@ -2325,6 +2019,9 @@ bool MY_HOME_LINK_Model::receiveFresh(const String &address, uint16_t stale_s) c
 }
 
 bool MY_HOME_LINK_Model::receiveOnline(const String &address) const {
+#ifdef ESP32
+  std::lock_guard<std::recursive_mutex> lock(channel_mutex);
+#endif
   return isReceiveAddress(address) && receiveFresh(address, offline_timeout);
 }
 

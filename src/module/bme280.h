@@ -16,7 +16,8 @@ public:
   void val(JsonDocument& root);
 
 private:
-  unsigned long prev_period;
+  bool recovered = false;
+  unsigned long prev_period = 0;
   void configJson();
   void init();
   String baseJson = "/pages_base/bme280.json";
@@ -28,9 +29,9 @@ private:
 
   Adafruit_BME280 bme;
 
-  String mqtt_temp;
-  String mqtt_pre;
-  String mqtt_hum;
+  SignalAddress mqtt_temp;
+  SignalAddress mqtt_pre;
+  SignalAddress mqtt_hum;
 
   boolean active;
   int interval;
@@ -70,32 +71,22 @@ void Bme280Model::init() {
   }
 
   interval = 3;
-  mqtt_temp = "/home/" + url + "/temp";
-  mqtt_pre = "/home/" + url + "/pre";
-  mqtt_hum = "/home/" + url + "/hum";
 
   configJson();
 
   DynamicJsonDocument root(1024);
 
-  File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile) {
-    File configFile = FileFS.open("/bme280.json", "r");
-    if (!configFile) {
-      to_debug(3, "Failed to open bme280 config file for reding");
-      return;
-    }
-  }
-
-  String line = configFile.readStringUntil('\n');
-  deserializeJson(root, line);
-  if (root.isNull()) {
+  const String path = "/config/" + url + ".json";
+  if (!loadJsonFile(path, root, &recovered) && (FileFS.exists(path) || !loadJsonFile("/bme280.json", root))) {
     to_debug(3, "bme280 read cofig", "parseObject() failed");
   }
   else {
-    mqtt_temp = root["mqtt_temp"].as<String>();
-    mqtt_pre = root["mqtt_pre"].as<String>();
-    mqtt_hum = root["mqtt_hum"].as<String>();
+    loadStr(mqtt_temp, "mqtt_temp", root);
+    if (mqtt_temp.matches("/home/" + url + "/temp")) mqtt_temp.clear();
+    loadStr(mqtt_pre, "mqtt_pre", root);
+    if (mqtt_pre.matches("/home/" + url + "/pre")) mqtt_pre.clear();
+    loadStr(mqtt_hum, "mqtt_hum", root);
+    if (mqtt_hum.matches("/home/" + url + "/hum")) mqtt_hum.clear();
 
     interval = StringToInt(root["interval"].as<String>());
     if (interval < MIN_INTERVAL)
@@ -125,9 +116,18 @@ bool Bme280Model::config_http(String url_) {
   DynamicJsonDocument root(1024);
 
   if (server.hasArg("interval")) {
-    mqtt_temp = server.arg("mqtt_temp");
-    mqtt_pre = server.arg("mqtt_pre");
-    mqtt_hum = server.arg("mqtt_hum");
+    if (server.hasArg("mqtt_temp")) {
+      mqtt_temp = server.arg("mqtt_temp");
+      if (mqtt_temp.matches("/home/" + url + "/temp")) mqtt_temp.clear();
+    }
+    if (server.hasArg("mqtt_pre")) {
+      mqtt_pre = server.arg("mqtt_pre");
+      if (mqtt_pre.matches("/home/" + url + "/pre")) mqtt_pre.clear();
+    }
+    if (server.hasArg("mqtt_hum")) {
+      mqtt_hum = server.arg("mqtt_hum");
+      if (mqtt_hum.matches("/home/" + url + "/hum")) mqtt_hum.clear();
+    }
 
     interval = StringToInt(server.arg("interval"));
     if (interval < MIN_INTERVAL)
@@ -142,16 +142,11 @@ bool Bme280Model::config_http(String url_) {
   root["interval"] = interval;
 
   if (server.hasArg("interval")) {
-    File configFile = FileFS.open("/config/" + url + ".json", "w");
-    if (!configFile) {
-      to_debug(3, "Failed to open config file for writing");
-      root["err"] = "Data updated error.";
-    }
-    else {
-      serializeJson(root, configFile);
-      configFile.close();
+    if (saveJsonFileAtomic("/config/" + url + ".json", root, StorageOther, recovered)) {
+      recovered = false;
       root["msg"] = "Data updated.";
-    }
+    } else
+      root["err"] = "Data updated error.";
   }
 
   root["val_temp"] = temp;
@@ -202,21 +197,21 @@ void Bme280Model::val(JsonDocument& root) {
     data["type"] = "in.analog";
     data["val"] = temp;
     data["units"] = "*C";
-    data["mqtt"] = mqtt_temp;
+    if (mqtt_temp.route() != SignalAddress::Route::Unknown) data["mqtt"] = mqtt_temp;
   } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".pre";
     data["type"] = "in.analog";
     data["val"] = pre;
     data["units"] = PRESSURE_TXT;
-    data["mqtt"] = mqtt_pre;
+    if (mqtt_pre.route() != SignalAddress::Route::Unknown) data["mqtt"] = mqtt_pre;
   } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".hum";
     data["type"] = "in.analog";
     data["val"] = hum;
     data["units"] = "%";
-    data["mqtt"] = mqtt_hum;
+    if (mqtt_hum.route() != SignalAddress::Route::Unknown) data["mqtt"] = mqtt_hum;
   }
 }
 

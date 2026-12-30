@@ -1,1 +1,22 @@
-[{"title":"Base","url":"/#config"},{"title":"WI-FI","url":"/#config-wifi"},{"title":"HA Discovery","url":"/#ha_discovery"}]
+[
+  {
+    "title": "Board settings",
+    "url": "/#config"
+  },
+  {
+    "title": "MQTT",
+    "url": "/#config-mqtt"
+  },
+  {
+    "title": "Wi-Fi",
+    "url": "/#config-wifi"
+  },
+  {
+    "title": "HA Discovery",
+    "url": "/#ha_discovery"
+  },
+  {
+    "title": "Ethernet",
+    "url": "/#config-ethernet"
+  }
+]

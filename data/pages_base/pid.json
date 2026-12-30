@@ -3,79 +3,91 @@
   "types": {
     "addr_list": [
       {
-        "type": "addr_in",
-        "title": "addr from",
-        "name": "@parent"
+        "type": "signal",
+        "title": "Temperature source",
+        "name": "@parent",
+        "direction": "in",
+        "empty": "Not selected",
+        "preserve": true
       }
     ]
   },
   "data": [
     {
       "type": "multiinput",
-      "title": "Данные регулируемой температуры (до 10 датчиков)",
+      "title": "Temperature sources",
       "name": "pid_temp_in_mqtt",
-      "maxLine": 10,
+      "maxLine": 30,
       "subtype": "addr_list"
     },
     {
-      "type": "addr_out",
-      "title": "Вывод в параметр средней расчетной температуры",
+      "type": "text",
+      "title": "Legacy average temperature publication address",
       "name": "pid_temp_in_v"
     },
     {
-      "type": "addr_in",
-      "title": "Адрес задания температуры",
-      "name": "pid_z_mqtt"
+      "type": "signal",
+      "title": "Temperature setpoint address (input/output)",
+      "name": "pid_z_mqtt",
+      "empty": "Not selected",
+      "preserve": true
     },
     {
       "type": "input",
-      "title": "Заданная температура",
+      "title": "Temperature setpoint",
       "name": "pid_z"
     },
     {
-      "type": "addr_in",
-      "title": "Температуры насителя(воздействия)(измерение)",
-      "name": "pid_out_mqtt"
+      "type": "signal",
+      "title": "Heating medium temperature source",
+      "name": "pid_out_mqtt",
+      "direction": "in",
+      "empty": "Not selected",
+      "preserve": true
     },
     {
-      "type": "addr_in",
-      "title": "Температура насителя(воздействия)(задание)",
+      "type": "text",
+      "title": "Legacy heating medium setpoint publication address",
       "name": "pid_out_mqtt_z"
     },
     {
-      "type": "addr_out",
-      "title": "Адрес реле включения нагрева насителя(управоение воздействием)",
-      "name": "pid_out_relay_mqtt"
+      "type": "signal",
+      "title": "Heating relay command target",
+      "name": "pid_out_relay_mqtt",
+      "direction": "out",
+      "empty": "Not selected",
+      "preserve": true
     },
     {
       "type": "input",
-      "title": "Допустимая отклоенени температуры носителя",
+      "title": "Heating medium tolerance",
       "name": "pid_out_d"
     },
     {
       "type": "input",
-      "title": "Максимум воздействия",
+      "title": "Maximum output",
       "name": "pid_out_max"
     },
     {
       "type": "input",
-      "title": "Kp-насколько агрессивно PID реагирует на текущую величину ошибки (Proportional)",
+      "title": "Proportional gain (Kp)",
       "name": "pid_p"
     },
     {
       "type": "input",
-      "title": "Ki-насколько агрессивно PID реагирует на ошибку с течением времени (Integral)",
+      "title": "Integral gain (Ki)",
       "name": "pid_i"
     },
     {
       "type": "input",
-      "title": "Kd-насколько агрессивно PID реагирует на изменение ошибки (Derivative)",
+      "title": "Derivative gain (Kd)",
       "name": "pid_d"
     },
     {
       "type": "input",
-      "title": "Интервал обновления PID",
+      "title": "PID update interval (s)",
       "name": "pid_t"
     }
-  ]
+  ],
+  "ports": true
 }

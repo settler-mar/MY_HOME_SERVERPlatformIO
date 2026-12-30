@@ -14,7 +14,9 @@ void auto_update_spiffs_init();
 #endif
 
 #ifdef MQTT_CLIENT
-void mqtt_add_out(String);
+void mqttRequestTopics();
+#else
+inline void mqttRequestTopics() {}
 #endif
 
 String GetNmName();

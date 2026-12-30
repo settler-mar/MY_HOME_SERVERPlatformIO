@@ -1,7 +1,12 @@
 import { getPost } from '../ajax.js'
 import { arrayToQueryString } from '../utils.js'
+import spa_page from '../spa.js'
+
+const linkAlert = message => window.showAlert ? window.showAlert(message) : window.alert(message);
 
 export function render_table(pageName, data, values, url, level = 0) {
+  if (data.name === 'readings' && /^\/bme280(-|$)/.test(url))
+    data = {...data, data: data.data.filter(field => field.name !== 'code')};
   let wrapper = document.createElement('table');
   wrapper.id = data.name;
   wrapper.title = data.title;
@@ -45,6 +50,9 @@ function load_data(tbody, data, url) {
 }
 
 function render_tbody(tbody, values, data, url) {
+  const link = /(^|\/)my_home_link(?:[?#]|$)/.test(url);
+  if (link) url = '/my_home_link';
+  const revision = values.link_revision;
   tbody.classList.remove('loading');
   tbody.innerHTML = '';
 
@@ -78,16 +86,37 @@ function render_tbody(tbody, values, data, url) {
             for (let field of tr.querySelectorAll('input[name],select[name]')) {
               params[field.name] = field.value;
             }
+            if (link && !revision) {
+              linkAlert('Плата не передала ревизию Link. Запись отменена.');
+              return;
+            }
+            if (link && params.command === 3) {
+              if (!row.link_revision || !confirm('Удалить узел ' + row.node_id + '?')) return;
+              params = {command: 3, link_revision: row.link_revision, node_id: row.node_id};
+            }
             tbody.classList.add('loading');
             getPost(el.url || data.url || url, arrayToQueryString(params), function (json) {
               let response = JSON.parse(json);
+              if (link && response.err) {
+                tbody.classList.remove('loading');
+                linkAlert(response.err);
+                return;
+              }
               if (typeof (json_alert) != "undefined") {
                 json_alert.analis(response);
               } else if (response.msg) {
-                showAlert(response.msg);
+                if (link) linkAlert(response.msg);
+                else showAlert(response.msg);
               }
-              render_tbody(tbody, response, data, url);
-            })
+              if (link || (process.env.NODE_ENV === 'development' && response.refresh && url === '/my_485')) {
+                tbody.classList.remove('loading');
+                spa_page.onhashchange();
+              } else render_tbody(tbody, response, data, url);
+            }, 'POST', link ? code => {
+              tbody.classList.remove('loading');
+              linkAlert(code === 409 ? 'Настройки Link изменились. Обновите страницу.' :
+                'Запись Link не подтверждена. Проверьте настройки.');
+            } : undefined, link ? 0 : undefined)
           }
           break;
         case 'href':
@@ -125,7 +154,8 @@ function render_tbody(tbody, values, data, url) {
           td.className = 'counter';
           break;
         default:
-          td.innerHTML = row[el.name] || '';
+          if (link) td.textContent = row[el.name] ?? '';
+          else td.innerHTML = row[el.name] || '';
       }
       tr.appendChild(td);
     }

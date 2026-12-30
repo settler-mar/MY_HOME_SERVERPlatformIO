@@ -16,8 +16,8 @@ for (const [path, expected] of Object.entries({
   assert.equal(status, expected, path);
 }
 
-const source = readFileSync(new URL('../src/dev/device.js', import.meta.url));
-const device = await import('data:text/javascript;base64,' + source.toString('base64'));
+import { deviceURL } from './mock-device-url.mjs';
+const device = await import(deviceURL);
 globalThis.location = new URL('http://127.0.0.1:8080/');
 globalThis.WebSocket = { CONNECTING: 0, OPEN: 1, CLOSED: 3 };
 const storage = new Map();
@@ -116,7 +116,8 @@ await read('/rewriter-0-16', 'id=1&type=16&input2=mtest');
 await read('/rewriter-0-15', 'id=0&type=15&operation=0&low=-2&high=3&interval_ms=0');
 const edited = await read('/rewriter-0');
 assert.equal(JSON.parse(edited.mode_param[1]).input2, 'mtest');
-assert.deepEqual(JSON.parse(edited.mode_param[0]), { operation: 0, low: -2, high: 3, interval_ms: 0, extra: 'keep' });
+assert.deepEqual(JSON.parse(edited.mode_param[0]), { operation: 0, low: -2, high: 3, interval_ms: 0, extra: 'keep',
+  if_v1: [], if_mode: [], if_v2: [] });
 for (const type of [15,16]) {
   form.set('mode_type[]', String(type));
   form.set('mode_param[]', '');

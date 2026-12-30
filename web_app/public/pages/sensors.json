@@ -1,0 +1,49 @@
+{
+  "type": "group",
+  "title": "Internal sensors",
+  "url": "/sensors",
+  "data": [
+    {
+      "type": "form",
+      "submit": false,
+      "data": [
+        {
+          "type": "text",
+          "title": "Chip temperature, °C",
+          "name": "temperature",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "title": "eFuse MAC",
+          "name": "efuse.mac",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "title": "Chip",
+          "name": "efuse.chip",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "title": "Package version",
+          "name": "efuse.pkg_version",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "title": "ADC calibration",
+          "name": "efuse.adc_calibration",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "title": "Last brownout",
+          "name": "brownout.last_reset",
+          "readonly": true
+        }
+      ]
+    }
+  ]
+}

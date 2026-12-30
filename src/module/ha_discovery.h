@@ -52,7 +52,8 @@ private:
 
   boolean configJson();
   boolean load();
-  boolean save();
+  boolean save(bool new_enabled, const String &new_prefix, JsonArrayConst publications,
+               const String &toggle = "", bool disable = false);
   String discoveryTopic(String component, String object_id);
   String gatewayId();
   String gatewayName();
@@ -61,7 +62,7 @@ private:
   bool entityDisabled(String key);
   PublicationRule findPublicationRule(String component, String object_id, JsonDocument &payload);
   bool topicMatches(JsonDocument &payload, String code);
-  bool pathSelected(JsonVariant paths, String code, String parent, String &component);
+  bool pathSelected(JsonVariant paths, String code, String parent, const String &owner, String &component);
   bool codeMatches(String rule_code, String code, String parent);
   void registerEntity(String component, String object_id, String name);
   void disableEntity(String key);
@@ -76,6 +77,8 @@ private:
   uint16_t disabled_count = 0;
   DynamicJsonDocument publications_doc = DynamicJsonDocument(4096);
   bool publications_doc_valid = false;
+  bool settings_recovered = false;
+  bool settings_valid = true;
 };
 
 HA_Discovery_Model* ha_discovery_model = nullptr;
@@ -108,7 +111,21 @@ boolean HA_Discovery_Model::configJson()
 
 boolean HA_Discovery_Model::load()
 {
-  tryLoad("HA Discovery config", "/config/" + url + ".json", root, 4096);
+  DynamicJsonDocument root(4096);
+  String path = "/config/" + url + ".json";
+  if (!loadJsonFile(path, root, &settings_recovered))
+  {
+    settings_valid = !FileFS.exists(path) && !FileFS.exists(path + ".bak");
+    if (!settings_valid) to_debug(3, "HA Discovery config", "Invalid file");
+    return false;
+  }
+  if (!root["publications"].isNull() && !publications_doc.set(root["publications"]))
+  {
+    settings_valid = false;
+    to_debug(3, "HA Discovery config", "Invalid publications");
+    return false;
+  }
+  publications_doc_valid = publications_doc.is<JsonArray>();
   enabled = root["enabled"] | true;
   loadStr(discovery_prefix, "prefix", root);
   discovery_prefix.trim();
@@ -128,46 +145,27 @@ boolean HA_Discovery_Model::load()
         disabled_entities[disabled_count++] = key;
     }
   }
-  if (root.containsKey("publications"))
-  {
-    publications_doc.set(root["publications"]);
-    publications_doc_valid = publications_doc.is<JsonArray>();
-  }
   return true;
 }
 
-boolean HA_Discovery_Model::save()
+boolean HA_Discovery_Model::save(bool new_enabled, const String &new_prefix, JsonArrayConst publications,
+                                 const String &toggle, bool disable)
 {
-  File configFileSave = FileFS.open("/config/" + url + ".json", "w");
-  if (!configFileSave)
-  {
-    to_debug(3, "HA Discovery save", "Failed to open JSON file for writing");
-    return false;
-  }
-
-  StaticJsonDocument<256> value_doc;
-  configFileSave.print("{\"enabled\":");
-  configFileSave.print(enabled ? "true" : "false");
-  configFileSave.print(",\"prefix\":");
-  value_doc.clear();
-  value_doc.set(discovery_prefix);
-  serializeJson(value_doc, configFileSave);
-  configFileSave.print(",\"disabled_entities\":[");
+  DynamicJsonDocument settings(4096);
+  settings["enabled"] = new_enabled;
+  settings["prefix"] = new_prefix;
+  JsonArray disabled = settings.createNestedArray("disabled_entities");
   for (uint16_t i = 0; i < disabled_count; i++)
-  {
-    if (i > 0)
-      configFileSave.print(',');
-    value_doc.clear();
-    value_doc.set(disabled_entities[i]);
-    serializeJson(value_doc, configFileSave);
-  }
-  configFileSave.print("],\"publications\":");
-  if (publications_doc_valid)
-    serializeJson(publications_doc.as<JsonArray>(), configFileSave);
+    if (disabled_entities[i] != toggle)
+      disabled.add(disabled_entities[i]);
+  if (disable && toggle.length()) disabled.add(toggle);
+  if (!publications.isNull())
+    settings["publications"].set(publications);
   else
-    configFileSave.print("[]");
-  configFileSave.print('}');
-  configFileSave.close();
+    settings.createNestedArray("publications");
+  if (settings.overflowed() || !saveJsonFileAtomic("/config/" + url + ".json", settings, StorageOther, settings_recovered))
+    return false;
+  settings_recovered = false;
   return true;
 }
 
@@ -255,7 +253,7 @@ bool HA_Discovery_Model::codeMatches(String rule_code, String code, String paren
   return false;
 }
 
-bool HA_Discovery_Model::pathSelected(JsonVariant paths, String code, String parent, String &component)
+bool HA_Discovery_Model::pathSelected(JsonVariant paths, String code, String parent, const String &owner, String &component)
 {
   if (!paths.is<JsonArray>())
     return false;
@@ -265,7 +263,7 @@ bool HA_Discovery_Model::pathSelected(JsonVariant paths, String code, String par
     short_code = short_code.substring(parent.length() + 1);
   for (JsonVariant item : arr)
   {
-    String path = item["path"].as<String>();
+    String path = HA_PublicationAddress::text(item["path"], owner);
     if (path == code || path == short_code)
     {
       component = item["component"].as<String>();
@@ -301,7 +299,7 @@ HA_Discovery_Model::PublicationRule HA_Discovery_Model::findPublicationRule(Stri
   for (JsonVariant item : arr)
   {
     String target = item["target"].as<String>();
-    String rule_code = item["code"].as<String>();
+    String rule_code = HA_PublicationAddress::text(item["code"]);
     if (target.length() == 0)
       target = "path";
     if (rule_code.length() == 0)
@@ -323,7 +321,7 @@ HA_Discovery_Model::PublicationRule HA_Discovery_Model::findPublicationRule(Stri
       if (codeMatches(rule_code, code, parent))
       {
         match = true;
-        if (!pathSelected(item["paths"], code, parent, result.component))
+        if (!pathSelected(item["paths"], code, parent, rule_code, result.component))
           result.enabled = false;
       }
     }
@@ -394,7 +392,7 @@ void HA_Discovery_Model::publish(String component, String object_id, JsonDocumen
   if (rule.found && rule.name.length() > 0)
     payload["name"] = rule.name;
 
-  if (!mqtt_connect || start_init)
+  if (!settings_valid || !mqtt_connect || start_init)
     return;
   if (!enabled || entityDisabled(key) || (rule.found && !rule.enabled))
   {
@@ -471,14 +469,14 @@ void HA_Discovery_Model::remove(String component, String object_id)
 {
   if (component.length() == 0 || object_id.length() == 0)
     return;
-  if (!mqtt_connect || start_init)
+  if (!settings_valid || !mqtt_connect || start_init)
     return;
   mqtt_pub_retained(discoveryTopic(component, object_id), "");
 }
 
 void HA_Discovery_Model::removeLegacy(String component, String object_id)
 {
-  if (!mqtt_connect || start_init || component.length() == 0 || object_id.length() == 0)
+  if (!settings_valid || !mqtt_connect || start_init || component.length() == 0 || object_id.length() == 0)
     return;
   mqtt_pub_retained(discovery_prefix + "/" + component + "/" + object_id + "/config", "");
 }
@@ -491,7 +489,7 @@ void HA_Discovery_Model::publishAll()
 
 void HA_Discovery_Model::removeAll()
 {
-  if (!mqtt_connect || start_init)
+  if (!settings_valid || !mqtt_connect || start_init)
     return;
   for (uint16_t i = 0; i < entity_count; i++)
     remove(entities[i].component, entities[i].object_id);
@@ -519,9 +517,10 @@ bool HA_Discovery_Model::config_http(String url_)
 
   String response_message;
   String response_error;
-  if (server.hasArg("save_settings"))
+  if (!settings_valid)
+    response_error = "Invalid HA Discovery config";
+  else if (server.hasArg("save_settings"))
   {
-    bool publications_error = false;
     bool new_enabled = server.hasArg("enabled") && StringToInt(server.arg("enabled")) == 1;
     String new_prefix = server.arg("prefix");
     new_prefix.trim();
@@ -530,33 +529,29 @@ bool HA_Discovery_Model::config_http(String url_)
     if (new_prefix.length() == 0)
       new_prefix = "homeassistant";
 
-    if (enabled && (!new_enabled || new_prefix != discovery_prefix))
-      removeAll();
-    enabled = new_enabled;
-    discovery_prefix = new_prefix;
-    if (server.hasArg("publications"))
+    bool update = server.hasArg("publications");
+    DynamicJsonDocument updated_publications(update ? 4096 : 0);
+    if (update && (deserializeJson(updated_publications, server.arg("publications")) ||
+        !HA_PublicationAddress::normalize(updated_publications.as<JsonVariant>(), false) ||
+        updated_publications.overflowed()))
+      response_error = "Invalid publications JSON";
+    else if (!save(new_enabled, new_prefix, update ? updated_publications.as<JsonArrayConst>() : publications_doc.as<JsonArrayConst>()))
+      response_error = "Failed to save settings";
+    else
     {
-      // Deserialize straight into the cached doc — if parsing fails, keep the
-      // previous state. Avoids the throw-away check buffer.
-      DynamicJsonDocument updated_publications(4096);
-      DeserializationError err = deserializeJson(updated_publications, server.arg("publications"));
-      if (err)
+      if (enabled && (!new_enabled || new_prefix != discovery_prefix))
+        removeAll();
+      enabled = new_enabled;
+      discovery_prefix = new_prefix;
+      if (update)
       {
-        publications_error = true;
-      }
-      else
-      {
-        publications_doc.set(updated_publications.as<JsonArray>());
+        publications_doc = std::move(updated_publications);
         publications_doc_valid = true;
       }
-    }
-    save();
-    if (enabled)
-      publishAll();
-    if (publications_error)
-      response_error = "Invalid publications JSON";
-    else
+      if (enabled)
+        publishAll();
       response_message = "Settings saved";
+    }
   }
   else if (server.hasArg("command") && StringToInt(server.arg("command")) == 1)
   {
@@ -569,19 +564,22 @@ bool HA_Discovery_Model::config_http(String url_)
     int index = findEntityByKey(key);
     if (index >= 0)
     {
-      if (entityDisabled(key))
-      {
-        enableEntity(key);
-      }
+      bool disable = !entityDisabled(key);
+      if ((disable && disabled_count >= HA_DISCOVERY_MAX_ENTITIES) ||
+          !save(enabled, discovery_prefix, publications_doc.as<JsonArrayConst>(), key, disable))
+        response_error = "Failed to save settings";
       else
       {
-        disableEntity(key);
-        remove(entities[index].component, entities[index].object_id);
+        if (!disable)
+          enableEntity(key);
+        else
+        {
+          disableEntity(key);
+          remove(entities[index].component, entities[index].object_id);
+        }
+        response_message = disable ? "Entity disabled" : "Entity enabled";
+        publishAll();
       }
-      bool now_enabled = !entityDisabled(key);
-      save();
-      response_message = now_enabled ? "Entity enabled" : "Entity disabled";
-      publishAll();
     }
     else
     {
@@ -591,6 +589,37 @@ bool HA_Discovery_Model::config_http(String url_)
 
   if (entity_count == 0)
     publishAll();
+
+  String publications = "[";
+  bool render_ok = publications.length() == 1;
+  if (publications_doc_valid && render_ok)
+  {
+    DynamicJsonDocument rule_doc(4096);
+    bool first = true;
+    for (JsonVariantConst rule : publications_doc.as<JsonArrayConst>())
+    {
+      rule_doc.clear();
+      if (!rule_doc.set(rule) || !HA_PublicationAddress::toText(rule_doc.as<JsonVariant>()) || rule_doc.overflowed())
+      {
+        render_ok = false;
+        break;
+      }
+      size_t before = publications.length(), length = measureJson(rule_doc);
+      if ((!first && !SignalStore::append(publications, ",", 1)) ||
+          serializeJson(rule_doc, publications) != length ||
+          publications.length() != before + length + (first ? 0 : 1))
+      {
+        render_ok = false;
+        break;
+      }
+      first = false;
+    }
+  }
+  if (!render_ok || !SignalStore::append(publications, "]", 1))
+  {
+    server.send(500, "application/json; charset=utf-8", "{\"err\":\"Failed to render publications\"}");
+    return true;
+  }
 
   DynamicJsonDocument chunk_doc(512);
   JsonObject root = chunk_doc.to<JsonObject>();
@@ -624,13 +653,9 @@ bool HA_Discovery_Model::config_http(String url_)
     server.sendContent(out);
   }
 
-  out = "],\"publications\":";
-  if (publications_doc_valid)
-    serializeJson(publications_doc.as<JsonArray>(), out);
-  else
-    out += "[]";
-  out += "}";
-  server.sendContent(out);
+  server.sendContent("],\"publications\":");
+  server.sendContent(publications);
+  server.sendContent("}");
   server.sendContent("");
   return true;
 }

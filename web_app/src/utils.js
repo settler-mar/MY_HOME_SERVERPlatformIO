@@ -3,7 +3,9 @@ export function serialize_form(form, outs) {
   let out = outs || {}
 
 
-  let els = form.children;
+  // Обрабатываем каждую строку отдельно, даже если рядом есть multiinput.
+  const els = Array.from(form.children).flatMap(el =>
+    el.classList.contains('form-section') ? Array.from(el.children).slice(1) : [el]);
   for (let i = 0; i < els.length; i++) {
     let el = els[i];
     if (el.tagName == "BUTTON" || el.type == 'submit' || el.type == 'button') continue;
@@ -27,7 +29,29 @@ export function serialize_form(form, outs) {
       continue;
     }
 
-    let multi_element = el.querySelectorAll('.multiinput_wrap')
+    const table = el.querySelector('table[data-address-rows]');
+    if (table) {
+      const rows = [...table.tBodies[0].rows].filter(row => !row.classList.contains('anim_hide'));
+      const channels = table.dataset.addressRows === 'interrupts_vals';
+      // У канала ReSender метод и значение по умолчанию равны нулю.
+      const active = channels ? row => [...row.querySelectorAll('[name=values],[name=values_out]')]
+        .some(control => control.value) : is_not_empyt_form_line;
+      // Один пустой канал очищает старый список. Пропуск массива сохраняет его.
+      const buttonInputs = table.id === 'input' && table.dataset.addressRows === 'input';
+      const clear = channels || table.id === 'monitor' || table.id === 'btn' || buttonInputs;
+      const end = Math.max(clear ? 1 : 0, rows.findLastIndex(active) + 1);
+      if (table.id === 'btn' && !rows.length) out.btn = [''];
+      if (buttonInputs && !rows.length) {
+        out.input = [''];
+        out.input_off_st = [''];
+      }
+      if (table.id === 'vars' && table.dataset.addressRows === 'vars' && !end) out.clear_vars = '1';
+      if (table.id === 'pid_temp_in_mqtt' && !end) out.clear_pid_inputs = '1';
+      if (table.id === 'mode' && table.dataset.addressRows === 'progress_mode' && !end) out.clear_progress_modes = '1';
+      for (const row of rows.slice(0,end)) serialize_input_wrap(row,out,true);
+      continue;
+    }
+    let multi_element = el.querySelectorAll('.multiinput_wrap, table#source > tbody > tr, table#if > tbody > tr')
     if (multi_element.length > 0) {
       for (var j = 0; j < multi_element.length; j++) {
         let line_el = multi_element[j]
@@ -108,6 +132,8 @@ export function addClassWithCalback(element, className, callback) {
 }
 
 export function is_not_empyt_form_line(line) {
+  if (line.classList.contains('anim_hide')) return false;
+  if ([...line.querySelectorAll('select[data-port]')].some(input => input.value)) return true;
   let els = line.querySelectorAll('[type=text],input[type=""],input:not([type]),[type=password],[type=checkbox]:checked')
   for (let i = 0; i < els.length; i++) {
     if (typeof (els[i].value) != "undefined" && els[i].value.length > 0) {

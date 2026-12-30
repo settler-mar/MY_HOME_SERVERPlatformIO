@@ -1,39 +1,77 @@
 {
-  "type": "form",
+  "type": "group",
   "data": [
     {
-      "type": "input",
-      "title": "Максимальная позиция",
-      "name": "max_pos"
+      "type": "form",
+      "title": "Settings",
+      "data": [
+        {
+          "type": "input",
+          "title": "Maximum position",
+          "name": "max_pos",
+          "number": {"min": 0, "max": 2147483647, "step": 1}
+        },
+        {
+          "type": "signal",
+          "title": "Up command target",
+          "name": "addr_up",
+          "direction": "out",
+          "kinds": ["command"],
+          "empty": "Not selected",
+          "preserve": true
+        },
+        {
+          "type": "signal",
+          "title": "Down command target",
+          "name": "addr_down",
+          "direction": "out",
+          "kinds": ["command"],
+          "empty": "Not selected",
+          "preserve": true
+        },
+        {
+          "type": "signal",
+          "title": "Position source",
+          "name": "addr_pos",
+          "direction": "in",
+          "kinds": ["numeric", "text"],
+          "empty": "Not selected",
+          "preserve": true
+        }
+      ]
     },
     {
-      "type": "addr_out",
-      "title": "addr up",
-      "name": "addr_up"
+      "type": "command_form",
+      "submit": false,
+      "title": "Position",
+      "data": [
+        {
+          "type": "input",
+          "name": "pos",
+          "title": "Position (0-255)",
+          "actionGroup": "Position",
+          "number": {"min": 0, "max": 255, "step": 1, "required": true}
+        },
+        {
+          "type": "button",
+          "value": "Move",
+          "actionGroup": "Position",
+          "vars": {}
+        }
+      ]
     },
     {
-      "type": "addr_out",
-      "title": "addr down",
-      "name": "addr_down"
-    },
-    {
-      "type": "select",
-      "title": "калибровка",
-      "name": "calibration",
-      "variant": {
-        "0": "Оставить текущие значение",
-        "1": "Запустить"
-      }
-    },
-    {
-      "type": "addr_in",
-      "title": "Аддрес для задания позиции",
-      "name": "addr_pos"
-    },
-    {
-      "type": "input",
-      "title": "позиция(0-255)",
-      "name": "count"
+      "type": "command_form",
+      "submit": false,
+      "title": "Calibration",
+      "data": [
+        {
+          "type": "button",
+          "value": "Start calibration",
+          "actionGroup": "Calibration",
+          "vars": {"calibration": 1}
+        }
+      ]
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { ruleIds } from '../form-ports.mjs'
 import { matchesSignal } from './signal-search.js'
 import { getPost } from '../ajax.js'
 import { buildCatalog } from '../signals.mjs'
@@ -13,14 +14,6 @@ function read(path) {
       catch { reject(new Error(path + ' · ошибка JSON')); }
     }, path === '/status' ? 'POST' : 'GET', status => reject(new Error(path + ' · ' + (status ? 'HTTP ' + status : 'нет связи'))));
   });
-}
-
-function ruleIds(items, ids) {
-  for (const item of items) {
-    const match = /^\/?#(rewriter-\d+)$/.exec(item?.url);
-    if (match) ids.add(match[1]);
-    if (Array.isArray(item?.items)) ruleIds(item.items, ids);
-  }
 }
 
 export function renderSignals(parent, current, diagrams = false) {

@@ -5,7 +5,8 @@ struct RSControl {
   byte limit, count = 0;
   bool on = false, stop = false, tripped = false, waiting = false, confirmed = false;
   std::unique_ptr<uint32_t[]> starts;
-  String feedback, expected, next, nextValue, error;
+  SignalAddress feedback, next, error;
+  String expected, nextValue;
 
   static bool valid(JsonDocument &r, byte type) {
     for (const char *key : {"disabled", "fresh_ms", "min_on_ms", "min_off_ms", "max_on_ms",
@@ -31,6 +32,8 @@ struct RSControl {
       if (!s.size() && strcmp(key, "next_addr"))
         continue;
       if (s.size() < 2 || !strchr(!strcmp(key, "feedback") ? "lm" : "lmne", s.c_str()[0]))
+        return false;
+      if (strcmp(key, "feedback") && !strncmp(s.c_str(), "lrewriter-", 10))
         return false;
       for (size_t i = 0; i < s.size(); ++i)
         if ((unsigned char)s.c_str()[i] <= ' ')
@@ -63,14 +66,14 @@ struct RSControl {
     }
     c.wait = r["wait_ms"] | 0;
     c.timeout = r["timeout_ms"] | 0;
-    c.feedback = r["feedback"] | "";
+    c.feedback.set(r["feedback"] | "");
     c.expected = r["expected"] | "";
-    c.next = r["next_addr"] | "";
+    c.next.set(r["next_addr"] | "");
     c.nextValue = r["next_value"] | "";
-    c.error = r["error_addr"] | "";
-    return c.feedback == (r["feedback"] | "") && c.expected == (r["expected"] | "") &&
-           c.next == (r["next_addr"] | "") && c.nextValue == (r["next_value"] | "") &&
-           c.error == (r["error_addr"] | "");
+    c.error.set(r["error_addr"] | "");
+    return c.feedback.matches(r["feedback"] | "") && c.expected == (r["expected"] | "") &&
+           c.next.matches(r["next_addr"] | "") && c.nextValue == (r["next_value"] | "") &&
+           c.error.matches(r["error_addr"] | "");
   }
 
   void save(JsonDocument &r) {
@@ -80,21 +83,21 @@ struct RSControl {
     if (limit) r["starts_hour"] = limit;
     if (wait) r["wait_ms"] = wait;
     if (timeout) r["timeout_ms"] = timeout;
-    if (feedback.length()) r["feedback"] = feedback;
+    if (!feedback.empty()) r["feedback"] = feedback.text();
     if (expected.length()) r["expected"] = expected;
-    if (next.length()) r["next_addr"] = next;
+    if (!next.empty()) r["next_addr"] = next.text();
     if (nextValue.length()) r["next_value"] = nextValue;
-    if (error.length()) r["error_addr"] = error;
+    if (!error.empty()) r["error_addr"] = error.text();
   }
 
   bool tick(uint32_t now) {
     if (waiting) {
       if (!confirmed && now - changed >= timeout) {
         waiting = false;
-        if (error.length()) pub_value_t(error, "255");
+        if (!error.empty()) pub_signal_t(error, "255");
       } else if (confirmed && now - changed >= wait) {
         waiting = false;
-        pub_value_t(next, nextValue);
+        pub_signal_t(next, nextValue);
       }
     }
     while (count && now - starts[0] >= 3600000UL) {
@@ -113,7 +116,7 @@ struct RSControl {
   }
 
   bool accept(const String &value, uint32_t now) {
-    if (next.length()) {
+    if (!next.empty()) {
       if (waiting) return false;
       waiting = true;
       confirmed = !timeout;

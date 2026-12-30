@@ -1,6 +1,6 @@
 import { getPost } from '../ajax.js';
 import ws from '../ws.js';
-import { infoStatus, parseReply, sample } from '../system.mjs';
+import { cpuCoreCount, infoStatus, parseReply, sample } from '../system.mjs';
 import { render_grid } from './grid.js';
 
 export function renderDashboard(root, data, url) {
@@ -171,7 +171,7 @@ export function renderDashboard(root, data, url) {
       const data = parseReply(infoOnly ? '/info' : '/status', text);
       const status = infoOnly && data ? infoStatus(data) : data;
       const { cpu0, cpu1, ram } = sample(status || {});
-      const cpu = [cpu0, cpu1].map(v => v === null ? '—' : v + ' %');
+      const cpu = (cpuCoreCount(status || {}) === 2 ? [cpu0, cpu1] : [cpu0]).map(v => v === null ? '—' : v + ' %');
       metrics.textContent = 'CPU ' + cpu.join(' / ') + ' · RAM ' + (ram === null ? '—' : Math.round(ram) + ' КиБ');
       if (infoOnly) metrics.textContent = status?.heap ? 'Свободно в heap · ' + Math.round(status.heap / 1024) + ' КиБ' : 'Нет замера';
       statusError = !status ? 'Нет системных данных' : status.network === 'offline' ? 'Сеть отключена' : '';

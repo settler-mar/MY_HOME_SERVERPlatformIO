@@ -128,13 +128,13 @@ byte RSMorzeModel::getTactCount(bool goNext) {
     if (v == 0)
       return getTactCount();
 
-    pub_value(addr_out, "255");
+    send(addr_out, "255");
     return v;
   }elif(active_status == 2) { // pause
-    pub_value(addr_out, "0");
+    send(addr_out, "0");
     return pause;
   }elif(active_status == 3) { // pause before
-    pub_value(addr_out, "0");
+    send(addr_out, "0");
     return codes_pause[active_code];
   }
   return 0;//???

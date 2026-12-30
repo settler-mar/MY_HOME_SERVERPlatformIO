@@ -10,6 +10,8 @@
  * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
  */
 
+#include "sensor_publication_settings.h"
+
 #define ENS160_OPMODE_REG uint8_t(0x10) ///< This 1-byte register sets the Operating Mode of the ENS160.
 
 #define ENS160_SLEEP_MODE uint8_t(0x00)    ///< DEEP SLEEP mode (low power standby).
@@ -28,9 +30,11 @@ public:
   void val(JsonDocument &root);
 
 private:
+  bool recovered = false;
+  bool settingsInvalid = false;
   void setTempAndHum();
 
-  unsigned long prev_period;
+  unsigned long prev_period = 0;
   void configJson();
   void init();
   String baseJson = "/pages_base/ENS160.json";
@@ -40,9 +44,9 @@ private:
   float eco2 = 0;
   float tvoc = 0;
 
-  String mqtt_aqi;
-  String mqtt_eco2;
-  String mqtt_tvoc;
+  SignalAddress mqtt_aqi;
+  SignalAddress mqtt_eco2;
+  SignalAddress mqtt_tvoc;
 
   boolean active = false;
   int interval = 5;
@@ -53,31 +57,8 @@ private:
 
 void ENS160_Model::configJson()
 {
-  File configFile = FileFS.open(baseJson, "r");
-  if (!configFile)
-  {
-    to_debug(3, "Failed to open json file");
-    return;
-  }
-
-  size_t size = configFile.size();
-  std::unique_ptr<char[]> buf(new char[size]);
-  configFile.readBytes(buf.get(), size);
-
-  DynamicJsonDocument JSON(1024);
-  deserializeJson(JSON, buf.get());
-
-  JSON["title"] = name;
-  JSON["url"] = "/" + url;
-
-  configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile)
-  {
-    to_debug(3, "Failed to open JSON file for writing");
-    return;
-  }
-  serializeJson(JSON, configFile);
-  return;
+  if (!SensorPublicationSettings::generatePage(baseJson, url, name))
+    to_debug(3, "Failed to generate JSON page");
 }
 
 void ENS160_Model::setTempAndHum()
@@ -124,38 +105,17 @@ void ENS160_Model::init()
   }
 
   interval = 5;
-  mqtt_aqi = "_/home/" + url + "/aqi";
-  mqtt_eco2 = "_/home/" + url + "/eco2";
-  mqtt_tvoc = "_/home/" + url + "/tvoc";
 
   configJson();
 
-  DynamicJsonDocument root(1024);
-
-  File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile)
-  {
-    to_debug(3, "Failed to open ENS160 config file for reding");
-    return;
-  }
-
-  String line = configFile.readStringUntil('\n');
-  deserializeJson(root, line);
-  if (root.isNull())
-  {
-    to_debug(3, "ENS160 read cofig", "parseObject() failed");
-  }
-  else
-  {
-    mqtt_aqi = root["mqtt_aqi"].as<String>();
-    mqtt_eco2 = root["mqtt_eco2"].as<String>();
-    mqtt_tvoc = root["mqtt_tvoc"].as<String>();
-
-    interval = StringToInt(root["interval"].as<String>());
-    if (interval < MIN_INTERVAL)
-      interval = 3;
-    active = true;
-  }
+  const SensorPublicationSettings::Route routes[] = {{"mqtt_aqi", mqtt_aqi}, {"mqtt_eco2", mqtt_eco2}, {"mqtt_tvoc", mqtt_tvoc}};
+  active = SensorPublicationSettings::load("/config/" + url + ".json", routes,
+                                           recovered, settingsInvalid, &interval, MIN_INTERVAL);
+  if (mqtt_aqi.matches("_/home/" + url + "/aqi")) mqtt_aqi.clear();
+  if (mqtt_eco2.matches("_/home/" + url + "/eco2")) mqtt_eco2.clear();
+  if (mqtt_tvoc.matches("_/home/" + url + "/tvoc")) mqtt_tvoc.clear();
+  if (!active)
+    to_debug(3, "ENS160_Model read config", "Missing or invalid settings");
 
   setTempAndHum();
 
@@ -172,42 +132,13 @@ bool ENS160_Model::config_http(String url_)
 {
   if (url_ != "/" + url)
     return false;
+  if (!SensorPublicationSettings::ready(settingsInvalid))
+    return true;
 
   DynamicJsonDocument root(4096);
-
-  if (server.hasArg("interval"))
-  {
-    mqtt_aqi = server.arg("mqtt_aqi");
-    mqtt_eco2 = server.arg("mqtt_eco2");
-    mqtt_tvoc = server.arg("mqtt_tvoc");
-
-    interval = StringToInt(server.arg("interval"));
-    if (interval < MIN_INTERVAL)
-      interval = 3;
-    active = true;
-  }
-
-  root["mqtt_aqi"] = mqtt_aqi;
-  root["mqtt_eco2"] = mqtt_eco2;
-  root["mqtt_tvoc"] = mqtt_tvoc;
-
-  root["interval"] = interval;
-
-  if (server.hasArg("interval"))
-  {
-    File configFile = FileFS.open("/config/" + url + ".json", "w");
-    if (!configFile)
-    {
-      to_debug(3, "Failed to open config file for writing");
-      root["err"] = "Data updated error.";
-    }
-    else
-    {
-      serializeJson(root, configFile);
-      configFile.close();
-      root["msg"] = "Data updated.";
-    }
-  }
+  const SensorPublicationSettings::Route routes[] = {{"mqtt_aqi", mqtt_aqi}, {"mqtt_eco2", mqtt_eco2}, {"mqtt_tvoc", mqtt_tvoc}};
+  if (!SensorPublicationSettings::writeRoutes(root, routes))
+    return true;
 
   root["val_aqi"] = aqi;
   root["val_eco2"] = eco2;
@@ -217,9 +148,8 @@ bool ENS160_Model::config_http(String url_)
   root["local_name_eco2"] = url + ".eco2";
   root["local_name_tvoc"] = url + ".tvoc";
 
-  String out;
-  serializeJson(root, out);
-  server.send(200, "text/html", out);
+  SensorPublicationSettings::updatePeriod("/config/" + url + ".json", root, routes, interval,
+                                          MIN_INTERVAL, recovered, &active);
   return true;
 }
 
@@ -272,21 +202,21 @@ void ENS160_Model::val(JsonDocument &root)
     data["code"] = url + ".aqi";
     data["type"] = "in.analog";
     data["val"] = aqi;
-    data["mqtt"] = mqtt_aqi;
+    if (!settingsInvalid && mqtt_aqi.route() != SignalAddress::Route::Unknown) data["mqtt"] = mqtt_aqi;
   }
   {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".eco2";
     data["type"] = "in.analog";
     data["val"] = eco2;
-    data["mqtt"] = mqtt_eco2;
+    if (!settingsInvalid && mqtt_eco2.route() != SignalAddress::Route::Unknown) data["mqtt"] = mqtt_eco2;
   }
   {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".tvoc";
     data["type"] = "in.analog";
     data["val"] = tvoc;
-    data["mqtt"] = mqtt_tvoc;
+    if (!settingsInvalid && mqtt_tvoc.route() != SignalAddress::Route::Unknown) data["mqtt"] = mqtt_tvoc;
   }
 }
 

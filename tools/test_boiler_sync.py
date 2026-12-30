@@ -55,7 +55,7 @@ uint32_t now_ms = 1000000;
 uint32_t millis() { return now_ms; }
 bool networkManager_connected = true;
 int StringToInt(const String& s) { return atoi(s.c_str()); }
-void subscribe_value(String) {}
+void mqttRequestTopics() {}
 void to_debug(int, String, String) {}
 std::map<String,String> local, published;
 std::vector<String> writes, result_refreshes;
@@ -126,7 +126,6 @@ bool FloorBoilerManagerModel::saveState() const { return true; }
 '''
 for name in ('void FloorBoilerManagerModel::setDefaults(',
              'void FloorBoilerManagerModel::applyConfig(',
-             'void FloorBoilerManagerModel::subscribeAll(',
              'bool FloorBoilerManagerModel::parseNumber(',
              'void FloorBoilerManagerModel::dataIn(',
              'bool FloorBoilerManagerModel::fresh(',
@@ -166,14 +165,15 @@ code += r'''
 '''
 code += r'''
 void request(FloorBoilerManagerModel& b, const String& prefix, bool enabled, int temp=35) {
- b.dataIn(prefix+"be",enabled?"1":"0"); b.dataIn(prefix+"bt",String(temp));
- b.dataIn(prefix+"hl",enabled?"2":"0"); b.dataIn(prefix+"q","1");
+ b.dataIn(prefix+"enable",enabled?"1":"0"); b.dataIn(prefix+"supply",String(temp));
+ b.dataIn(prefix+"heat_load",enabled?"2":"0"); b.dataIn(prefix+"quality","1");
 }
 void tick(FloorBoilerManagerModel& b, uint32_t seconds=1, bool floor_online=true) {
  now_ms+=seconds*1000;
  if (floor_online) {
   for (const auto& item : local)
-   if (item.first.startsWith("lfloor_heating.") && item.first!="lfloor_heating.summer_command")
+   if (item.first.startsWith("lfloor_heating.") && !item.first.startsWith("lfloor_heating.remote.") &&
+       item.first!="lfloor_heating.summer_command")
     b.dataIn(item.first,item.second);
  }
  b.loopSecond();
@@ -181,7 +181,7 @@ void tick(FloorBoilerManagerModel& b, uint32_t seconds=1, bool floor_online=true
 void assert_off(const FloorBoilerManagerModel& b) {
  assert(!b.target_enable && b.target_supply==0 && b.target_relative==0);
  assert(b.mode==FBM_MODE_OFF && b.hold_until_s==0);
- assert(published["lBOILER_TRANSPORT.enable"]=="0");
+ assert(published["lboiler_transport.enable"]=="0");
  assert(published["lboiler_ctrl.enable"]=="0");
  assert(published["lboiler_ctrl.heating_enable"]=="0");
  assert(published["eboiler_ctrl.enable"]=="0");
@@ -192,25 +192,25 @@ void assert_off(const FloorBoilerManagerModel& b) {
 void setup_remote() {
  link_model = MY_HOME_LINK_Model();
  auto& p=link_model.peers[0]; p.used=true; p.node_id=7; p.last_udp_seen=now_ms;
- const char* addresses[]={"lrfh.be","lrfh.bt","lrfh.hl","lrfh.q","lfloor_heating.summer_command"};
+ const char* addresses[]={"lfloor_heating.remote.enable","lfloor_heating.remote.supply","lfloor_heating.remote.heat_load","lfloor_heating.remote.quality","lfloor_heating.summer_command"};
  for(int i=0;i<5;i++) {
   auto& c=link_model.channels[i]; c.used=true; c.peer_id=7; c.channel_id=i+1;
-  strcpy(c.address,addresses[i]); c.has_value=true; c.quality=1; c.last_update=now_ms;
+  assert(c.address.set(addresses[i])); c.has_value=true; c.quality=1; c.last_update=now_ms;
  }
  link_model.channels[4].channel_id=42;
  auto& normal=link_model.channels[5]; normal.used=true; normal.peer_id=7;
- normal.channel_id=6; strcpy(normal.address,"lrfh.nr"); normal.has_value=true;
+ normal.channel_id=6; assert(normal.address.set("lfloor_heating.remote.normal_request")); normal.has_value=true;
  normal.quality=1; normal.last_update=now_ms;
 }
 int main() {
  setup_remote();
  FloorBoilerManagerModel b;
  b.dataIn("lfloor_heating.normal_request","1");
- b.dataIn("lrfh.nr","0");
+ b.dataIn("lfloor_heating.remote.normal_request","0");
  b.dataIn(String(), "108");
  assert(!b.rt[0].has_enable);
  b.cfg.sources[0].enabled=false;
- request(b,"lrfh.",true); tick(b); assert(b.target_enable);
+ request(b,"lfloor_heating.remote.",true); tick(b); assert(b.target_enable);
  assert(!b.maintenance_mode);
  assert(b.resultCode()==2 && published["lboiler_ctrl.result"]=="2");
  writes.clear();
@@ -224,40 +224,40 @@ int main() {
  b.dataIn("lfloor_heating.normal_request","0"); tick(b); assert(b.maintenance_mode);
  b.dataIn("lfloor_heating.normal_request","1"); tick(b); assert(!b.maintenance_mode);
  // Lowering waits for the original deadline; unchanged ticks do not renew it.
- request(b,"lrfh.",true,30); tick(b); assert(b.target_supply==35 && b.mode==FBM_MODE_HOLD);
+ request(b,"lfloor_heating.remote.",true,30); tick(b); assert(b.target_supply==35 && b.mode==FBM_MODE_HOLD);
  // Loss of demand overrides both the 180 s minimum-on and the supply hold.
- request(b,"lrfh.",false); tick(b); assert_off(b);
+ request(b,"lfloor_heating.remote.",false); tick(b); assert_off(b);
  assert(b.resultCode()==1 && published["lboiler_ctrl.result"]=="1");
- request(b,"lrfh.",true); tick(b); assert(!b.target_enable); // minimum-off still applies
+ request(b,"lfloor_heating.remote.",true); tick(b); assert(!b.target_enable); // minimum-off still applies
  b.state_since_s=now_ms/1000-b.cfg.min_off_s;
- request(b,"lrfh.",true); tick(b); assert(b.target_enable);
+ request(b,"lfloor_heating.remote.",true); tick(b); assert(b.target_enable);
  // A fresh enable cannot request heat with explicit zero load.
- b.dataIn("lrfh.hl","0"); tick(b); assert_off(b);
+ b.dataIn("lfloor_heating.remote.heat_load","0"); tick(b); assert_off(b);
  // A disconnected peer is excluded before source_stale_s, despite cached values.
  b.state_since_s=now_ms/1000-b.cfg.min_off_s;
- request(b,"lrfh.",true); tick(b); assert(b.target_enable);
- local["lrfh.be"]="1"; local["lrfh.bt"]="35"; local["lrfh.hl"]="1";
+ request(b,"lfloor_heating.remote.",true); tick(b); assert(b.target_enable);
+ local["lfloor_heating.remote.enable"]="1"; local["lfloor_heating.remote.supply"]="35"; local["lfloor_heating.remote.heat_load"]="1";
  tick(b,21); assert_off(b);
  auto stamp=b.rt[1].enable_ms;
  tick(b,300); assert_off(b); assert(b.rt[1].enable_ms==stamp);
  // Online packets for another channel cannot refresh an omitted request channel.
- setup_remote(); b.applyConfig(); request(b,"lrfh.",true); tick(b); assert(b.target_enable);
+ setup_remote(); b.applyConfig(); request(b,"lfloor_heating.remote.",true); tick(b); assert(b.target_enable);
  link_model.peers[0].last_udp_seen=now_ms+121000;
  tick(b,121); assert_off(b);
  // Identical real RX packets stay fresh even if notification dispatch is throttled.
- setup_remote(); b.applyConfig(); request(b,"lrfh.",true); tick(b); assert(b.target_enable);
+ setup_remote(); b.applyConfig(); request(b,"lfloor_heating.remote.",true); tick(b); assert(b.target_enable);
  link_model.peers[0].last_udp_seen=now_ms+121000;
  for(auto& c:link_model.channels) if(c.used) c.last_update=now_ms+121000;
  tick(b,121); assert(b.target_enable);
  // Invalid channel quality, incompatible schema and missing peers all fail closed.
- setup_remote(); b.applyConfig(); request(b,"lrfh.",true);
+ setup_remote(); b.applyConfig(); request(b,"lfloor_heating.remote.",true);
  link_model.channels[0].quality=0; tick(b); assert_off(b);
- setup_remote(); b.applyConfig(); request(b,"lrfh.",true); tick(b); assert(b.target_enable);
+ setup_remote(); b.applyConfig(); request(b,"lfloor_heating.remote.",true); tick(b); assert(b.target_enable);
  link_model.invalidatePeerChannels(7); tick(b); assert_off(b);
- setup_remote(); b.applyConfig(); request(b,"lrfh.",true);
+ setup_remote(); b.applyConfig(); request(b,"lfloor_heating.remote.",true);
  link_model.peers[0].compatible=false; tick(b); assert_off(b);
  setup_remote(); link_model.peers[0].used=false;
- assert(!link_model.receiveFresh("lrfh.be",120));
+ assert(!link_model.receiveFresh("lfloor_heating.remote.enable",120));
  // Master liveness is independent of its boiler command, including at startup.
  setup_remote(); link_model.node_role=LINK_ROLE_FLOOR;
  assert(link_model.receiveOnline("lfloor_heating.summer_command"));
@@ -279,13 +279,13 @@ int main() {
  link_model.node_role=LINK_ROLE_FLOOR; b.cfg.enabled=true;
  writes.clear(); tick(b);
  assert(b.resultCode()==0 && published["lboiler_ctrl.result"]=="0");
- for(auto& addr:writes) assert(!addr.startsWith("lBOILER_TRANSPORT."));
+ for(auto& addr:writes) assert(!addr.startsWith("lboiler_transport."));
  // A peer cannot overwrite the master's command/state/season via configured RX.
  setup_remote(); dispatch=[&](String addr,String val) { local[addr]=val; };
- for(const char* addr:{"lBOILER_TRANSPORT.enable","lboiler_ctrl.enable",
+ for(const char* addr:{"lboiler_transport.enable","lboiler_ctrl.enable",
                        "lboiler_ctrl.summer_mode","eboiler_ctrl.enable",
                        "lfloor_heating.summer_command"}) {
-  strcpy(link_model.channels[0].address,addr);
+  assert(link_model.channels[0].address.set(addr));
   uint8_t packet[]={1,1,LINK_VALUE_BOOL,1,1};
   local.clear(); link_model.applyStatePayload(7,packet,sizeof(packet));
   assert(local.empty());
@@ -362,7 +362,7 @@ int main() {
 with tempfile.TemporaryDirectory(prefix='boiler-sync-') as directory:
     source = Path(directory) / 'test.cpp'
     binary = Path(directory) / 'test'
-    source.write_text(code)
-    subprocess.run(['g++', '-std=c++11', '-Wall', '-Wextra', str(source), '-o', str(binary)], check=True)
+    source.write_text(code.replace('struct JsonDocument {};', '#include <ArduinoJson.h>\n#include "signal_address.h"'))
+    subprocess.run(['g++', '-std=c++11', '-Wall', '-Wextra', '-I', ROOT / '.pio/libdeps/hkl_ea8_master/ArduinoJson/src', '-I', ROOT / 'src/base', str(source), '-o', str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
 print('PASS: shutdown, min-off, finite hold, stale/invalid/offline RX, owner isolation, master liveness, summer OFF')

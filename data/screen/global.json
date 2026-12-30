@@ -3,14 +3,14 @@
   "data": [
     {
       "type": "wifi",
-      "addr": "lrssi"
+      "addr": [-701,3690987575]
     },
     {
       "type": "HLine"
     },
     {
       "type": "text",
-      "addr": "lclock.time_sh",
+      "addr": [-702,14,2961899534,1314030136,3532669704,12801],
       "font-size": 5,
       "x": 5
     }

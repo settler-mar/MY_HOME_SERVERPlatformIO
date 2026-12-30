@@ -1,1 +1,44 @@
-{"type":"form","title":"Configuration - Base","url":"/config","sub-menu":"/nav_config.json","data":[{"type":"text","title":"MAC","name":"mac"},{"type":"text","title":"IP","name":"ip"},{"type":"input","title":"Название","name":"name"},{"type":"input","title":"hostname","name":"hostname"},{"type":"input","title":"Интервал обновления температуры (в секундах. Минимум 3.)","name":"temp_interval"},{"type":"input","title":"Папка с обновлениями","name":"update_dir"},{"type":"input","title":"Название конфигурации","name":"update_file"}]}
+{
+  "type": "form",
+  "title": "Board settings",
+  "url": "/config",
+  "sub-menu": "/nav_config.json",
+  "data": [
+    {
+      "type": "text",
+      "title": "MAC address",
+      "name": "mac"
+    },
+    {
+      "type": "text",
+      "title": "IP address",
+      "name": "ip"
+    },
+    {
+      "type": "input",
+      "title": "Board name",
+      "name": "name"
+    },
+    {
+      "type": "input",
+      "title": "Hostname",
+      "name": "hostname"
+    },
+    {
+      "type": "input",
+      "title": "Temperature update interval, s (min 3)",
+      "name": "temp_interval"
+    },
+    {
+      "type": "input",
+      "title": "Firmware update directory",
+      "name": "update_dir"
+    },
+    {
+      "type": "input",
+      "title": "Firmware file name (without .bin)",
+      "name": "update_file"
+    }
+  ],
+  "ports": true
+}

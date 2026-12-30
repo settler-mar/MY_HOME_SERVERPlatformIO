@@ -79,7 +79,6 @@ void RSNTCModel::_dataIn(String val_s)
     valid = false;
     calc_t = NTC_INVALID_TEMPERATURE;
     ModelSetLocalStart(url + ".valid", 0);
-    ModelSetLocalStart(url, calc_t);
     send(addr_out, String(calc_t));
     return;
   }
@@ -92,7 +91,6 @@ void RSNTCModel::_dataIn(String val_s)
     valid = false;
     calc_t = NTC_INVALID_TEMPERATURE;
     ModelSetLocalStart(url + ".valid", 0);
-    ModelSetLocalStart(url, calc_t);
     send(addr_out, String(calc_t));
     return;
   }
@@ -110,14 +108,12 @@ void RSNTCModel::_dataIn(String val_s)
     valid = false;
     calc_t = NTC_INVALID_TEMPERATURE;
     ModelSetLocalStart(url + ".valid", 0);
-    ModelSetLocalStart(url, calc_t);
     send(addr_out, String(calc_t));
     return;
   }
   valid = true;
   ModelSetLocalStart(url + ".valid", 1);
   send(addr_out, String(calc_t));
-  ModelSetLocalStart(url, calc_t);
 }
 
 void RSNTCModel::_loadParams(const String &, JsonDocument &r)
@@ -163,9 +159,7 @@ String RSNTCModel::_getParams()
 
 void RSNTCModel::getVal(JsonDocument &root)
 {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name + " " + String(index);
-  data["href"] = "/#" + url;
+  JsonObject data = valueGroup(root);
   JsonArray array2 = data.createNestedArray("data");
   {
     JsonObject data2 = array2.createNestedObject();
@@ -187,7 +181,6 @@ void RSNTCModel::getVal(JsonDocument &root)
     data["type"] = "in.analog";
     data["title"] = "temperature";
     data["val"] = calc_t;
-    data["code"] = url;
-    data["mqtt"] = addr_out;
+    valueRoute(data, url, addr_out);
   }
 }

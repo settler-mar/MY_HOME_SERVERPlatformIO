@@ -21,9 +21,9 @@ private:
   float delta = 0;
   bool active = false;
 
-  long values_z;     // для храннения заданного знаения
-  long values_t;     // для храннения промежуточного знаения
-  long values_param; // для храннения параметров длярасчетов знаения
+  long values_z = 0;     // для храннения заданного знаения
+  long values_t = 0;     // для храннения промежуточного знаения
+  long values_param = 0; // для храннения параметров длярасчетов знаения
 };
 
 bool RSFadeModel::_isIntParam(String name)
@@ -109,18 +109,22 @@ void RSFadeModel::loop()
       }
     }
 
-    pub_value_t(addr_out, String(values_t));
-    ModelSetLocalStart(url, String(values_t));
+    const String target = addr_out.text();
+    const String value = String(values_t);
+    if (SignalAddress::localCode(target, url))
+      sendOutput(addr_out, value);
+    else
+    {
+      pub_value_t(target, value);
+      ModelSetLocalStart(url, value);
+    }
   }
 }
 
 void RSFadeModel::getVal(JsonDocument &root)
 {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name + " " + String(index);
-  data["href"] = "/#" + url;
+  JsonObject data = valueGroup(root);
   data["type"] = "in.analog";
   data["val"] = values_t;
-  data["code"] = url;
-  data["mqtt"] = addr_out;
+  valueRoute(data, url, addr_out);
 }

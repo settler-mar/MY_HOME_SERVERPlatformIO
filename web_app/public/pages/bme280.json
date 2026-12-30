@@ -1,0 +1,17 @@
+{
+  "type": "group",
+  "title": "BME280",
+  "url": "/bme280",
+  "data": [
+    {"type":"table","name":"readings","title":"BME280 readings","data":[
+      {"type":"text","title":"Measurement","name":"title"},
+      {"type":"text","title":"Value","name":"value"},
+      {"type":"text","title":"Unit","name":"unit"},
+      {"type":"text","title":"Signal address","name":"code"}
+    ]},
+    {"type":"form","ports":true,"data":[
+      {"type":"hidden","name":"ports_revision","title":false},
+      {"type":"input","title":"Sampling interval, s","name":"interval","number":{"min":1,"step":1}}
+    ]}
+  ]
+}

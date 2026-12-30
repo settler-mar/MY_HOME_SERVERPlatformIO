@@ -1,5 +1,6 @@
 {
   "type": "form",
+  "ports": true,
   "url": "modes",
   "types": {
     "vars": [
@@ -17,9 +18,12 @@
         }
       },
       {
-        "type": "addr_out",
-        "title": "addr to",
-        "name": "addr"
+        "type": "signal",
+        "title": "Input address",
+        "name": "addr",
+        "direction": "in",
+        "empty": "Not selected",
+        "preserve": true
       },
       {
         "type": "text",
@@ -34,9 +38,11 @@
       "name": "id"
     },
     {
-      "type": "addr_in",
-      "title": "date in addres (json)",
-      "name": "addr_in"
+      "type": "signal",
+      "title": "JSON address (input/output)",
+      "name": "addr_in",
+      "empty": "Not selected",
+      "preserve": true
     },
     {
       "type": "multiinput",

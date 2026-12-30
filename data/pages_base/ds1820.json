@@ -10,7 +10,7 @@
     {
       "type": "text",
       "prefix": "Temperature ",
-      "name": "temper",
+      "name": "val",
       "sufix": " &#176;C",
       "default": 0,
       "update_name": "local_name"
@@ -22,10 +22,9 @@
       "default": "-"
     },
     {
-      "type": "addr_out",
-      "title": "Output adress",
-      "name": "mqtt",
-      "default": "/room1/temp"
+      "type": "text",
+      "title": "Legacy publication address",
+      "name": "mqtt"
     },
     {
       "type": "hidden",
@@ -41,9 +40,8 @@
     },
     {
       "type": "input",
-      "title": "Интервал обновления (в секундах. Минимум 3.)",
-      "name": "interval",
-      "default": 5
+      "title": "Update interval (s)",
+      "name": "interval"
     }
   ]
 }

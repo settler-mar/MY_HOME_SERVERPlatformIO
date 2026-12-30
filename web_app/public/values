@@ -1,4 +1,16 @@
 [
+  {"title":"BME280","href":"/#bme280","data":[
+    {"title":"Temperature","code":"bme280.temp","type":"in.text","val":23.4,"unit":"°C","port":{"key":1073741832,"kind":"temperature","name":"BME280 · Air temperature"}},
+    {"title":"Pressure","code":"bme280.pre","type":"in.text","val":752,"unit":"mmHg","port":{"kind":"numeric","name":"BME280 · Pressure"}},
+    {"title":"Relative humidity","code":"bme280.hum","type":"in.text","val":48.2,"unit":"%","port":{"kind":"numeric","name":"BME280 · Relative humidity"}}
+  ]},
+  {"title":"Термостат · Кухня","href":"/#termost","code":"termost.temp","type":"in.text","val":"—"},
+  {"title":"DS18B20 · Пол кухни","href":"/#ds1820-1","code":"ds1820.1.temp","type":"in.text","val":26.2,"unit":"°C","port":{"key":1476411400,"kind":"temperature"}},
+  {"title":"DS18B20 · Улица","href":"/#ds1820-2","code":"ds1820.2.temp","type":"in.text","val":0,"unit":"°C","port":{"key":1476427784,"kind":"temperature"}},
+  {"title":"Плата 243 · Гостиная","href":"/#my_home_link","code":"rfh.room","type":"in.text","val":22.3,"unit":"°C","port":{"key":"link:243:1","kind":"temperature","route":"Link"}},
+  {"title":"Плата 243 · Уставка","href":"/#my_home_link","code":"rfh.target","type":"in.text","val":29,"unit":"°C","port":{"key":"link:243:3","kind":"temperature","route":"Link"}},
+  {"title":"Плата 243 · Реле","href":"/#my_home_link","code":"rfh.relay","type":"out.didgi","val":0,"port":{"key":"link:243:4","kind":"command","route":"Link"}},
+  {"title":"GPIO 4 · Насос","href":"/#gpio","code":"gpio.4","type":"out.didgi","val":0,"port":{"key":1946222599,"kind":"command"}},
   {
     "title": "ip",
     "href": "",
@@ -29,6 +41,7 @@
   },
   {
     "title": "TAC11xx",
+    "href": "/#tac",
     "tpl": "table",
     "data": [
       {
@@ -99,6 +112,7 @@
   },
   {
     "title": "KWS-306L",
+    "href": "/#kws",
     "tpl": "table",
     "data": [
       {
@@ -142,12 +156,15 @@
       {
         "type": "in.analog",
         "val": 3950,
+        "title": "Input 34 · Temperature sensor · ADC code",
         "code": "analog-34.adc"
       },
       {
         "type": "in.analog",
         "val": 3.090231895,
         "mqtt": "m/home/room1/analog_test",
+        "title": "Input 34 · Temperature sensor · Voltage",
+        "unit": "V",
         "code": "analog-34"
       }
     ]
@@ -159,12 +176,15 @@
       {
         "type": "in.analog",
         "val": 283,
+        "title": "Input 33 · Inlet TDS · ADC code",
         "code": "analog-33.adc"
       },
       {
         "type": "in.analog",
         "val": 0.314236879,
         "mqtt": "m/home/room1/analog_test",
+        "title": "Input 33 · Inlet TDS · Voltage",
+        "unit": "V",
         "code": "analog-33"
       }
     ]
@@ -176,12 +196,15 @@
       {
         "type": "in.analog",
         "val": 0,
+        "title": "Input 35 · Outlet TDS · ADC code",
         "code": "analog-35.adc"
       },
       {
         "type": "in.analog",
         "val": 0.100000001,
         "mqtt": "m/home/room1/analog_test",
+        "title": "Input 35 · Outlet TDS · Voltage",
+        "unit": "V",
         "code": "analog-35"
       }
     ]
@@ -191,12 +214,14 @@
     "href": "/#counter-23",
     "data": [
       {
+        "title": "Pulse counter GPIO 23 · Pulse count",
         "code": "counter-23.counter",
         "type": "in.analog",
         "val": 7600,
         "mqtt": "m/counter-23/counter"
       },
       {
+        "title": "Pulse counter GPIO 23 · Scaled total",
         "code": "counter-23.reacalc",
         "type": "in.analog",
         "val": 281.427124,
@@ -209,12 +234,14 @@
     "href": "/#counter-18",
     "data": [
       {
+        "title": "Pulse counter GPIO 18 · Pulse count",
         "code": "counter-18.counter",
         "type": "in.analog",
         "val": 2549,
         "mqtt": "m/counter-18/counter"
       },
       {
+        "title": "Pulse counter GPIO 18 · Scaled total",
         "code": "counter-18.reacalc",
         "type": "in.analog",
         "val": 203.3141632,
@@ -228,12 +255,14 @@
     "data": [
       {
         "code": "gpio.0",
+        "port": {"name":"GPIO 0 · Реле кухни"},
         "type": "out.didgi",
         "val": 255,
         "mqtt": "/didgital/gpio/0"
       },
       {
         "code": "gpio.1",
+        "port": {"name":"GPIO 1 · Кнопка"},
         "type": "in.didgi",
         "val": 255,
         "mqtt": "/didgital/gpio/1"

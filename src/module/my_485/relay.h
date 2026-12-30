@@ -10,12 +10,6 @@
 
 #ifdef MY_485_NT18B07
 
-void MY_485_Model::subscribeRelayCommands(RS485Device* dev) {
-  if (!dev || dev->device_type != RS485_DEVICE_RELAY || dev->mqtt_prefix.length() == 0) return;
-  for (uint8_t channel = 0; channel < dev->relay_channel_count; channel++)
-    subscribe_value("m" + dev->mqtt_prefix + "/output/" + String(channel + 1));
-}
-
 static void my485RelayTx(const uint8_t* payload, uint8_t length) {
   uint16_t crc = 0xFFFF;
   for (uint8_t pos = 0; pos < length; pos++) {
@@ -123,13 +117,13 @@ void MY_485_Model::relayStartSetAddress(uint8_t old_address, uint8_t new_address
 
 void MY_485_Model::relayPublishState(RS485Device* dev) {
   if (!dev) return;
-  const String base = url + ".dev" + String(dev->address);
+  const String base = url + ".dev" + String(localNumber(dev));
   ModelSetLocalStart(base + ".online", dev->online ? "255" : "0");
   for (uint8_t channel = 0; channel < dev->relay_channel_count; channel++) {
     ModelSetLocalStart(base + ".input" + String(channel + 1),
                       (dev->relay_input_mask & (1U << channel)) ? "1" : "0");
-    ModelSetLocalStart(base + ".output" + String(channel + 1),
-                      (dev->relay_output_mask & (1U << channel)) ? "1" : "0");
+    publishControlState(dev->address, channel + 1, base + ".output" + String(channel + 1),
+                        (dev->relay_output_mask & (1U << channel)) ? "1" : "0");
   }
   if (dev->kws303l) {
     for (uint8_t param_index = 0; param_index < MY485_KWS303L_PARAM_COUNT; param_index++) {
@@ -157,8 +151,10 @@ void MY_485_Model::relayProcessResponse(uint8_t address, uint8_t function) {
   }
   if (!dev || dev->device_type != RS485_DEVICE_RELAY) return;
   if (dev->relay_channel_count != 1 && dev->relay_channel_count != 2 &&
-      dev->relay_channel_count != 4 && dev->relay_channel_count != 8)
+      dev->relay_channel_count != 4 && dev->relay_channel_count != 8) {
     dev->relay_channel_count = 2;
+    mqttRequestTopics();
+  }
   dev->last_seen = millis();
   dev->missed_responses = 0;
   dev->retry.reset();
@@ -184,10 +180,12 @@ void MY_485_Model::relayProcessResponse(uint8_t address, uint8_t function) {
 
 void MY_485_Model::relayApplyAddressChange(uint8_t old_address, uint8_t new_address) {
   RS485Device* dev = findDevice(old_address);
+  if (findDevice(new_address) || otherBusOwner(new_address)) return;
+#ifdef LOCAL_ADDRESS_ID
+  if (!LocalAddress::busSlots.allows(new_address, dev ? int(dev->slot) : -1)) return;
+#endif
   if (dev && dev->device_type == RS485_DEVICE_RELAY) {
     dev->address = new_address;
-    if (dev->mqtt_prefix == "my_home/rs485/relay/" + String(old_address))
-      dev->mqtt_prefix = "my_home/rs485/relay/" + String(new_address);
     dev->online = false;
     dev->last_seen = millis();
     save();

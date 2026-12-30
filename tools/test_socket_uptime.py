@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the production websocket uptime timer against a host clock/socket."""
+"""Run production WS uptime and frame construction against host models."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -9,8 +9,30 @@ function = src.split('void loopSocketUptime() {', 1)[1].split('\n}', 1)[0]
 code = r'''
 #include <cassert>
 #include <cstdint>
+#include <cstring>
 #include <string>
-using String = std::string;
+static unsigned stringStep, failStep, shortStep;
+struct String : std::string {
+  using std::string::string;
+  String(const std::string &v) : std::string(v) {}
+  String() = default;
+  bool reserve(unsigned n) {
+    if (++stringStep == failStep) return false;
+    std::string::reserve(n);
+    return true;
+  }
+  bool concat(const char *s) {
+    if (++stringStep == failStep) return false;
+    if (stringStep != shortStep) append(s);
+    return true;
+  }
+  bool concat(char c) {
+    if (++stringStep == failStep) return false;
+    if (stringStep != shortStep) push_back(c);
+    return true;
+  }
+  bool concat(const String &s) { return concat(s.c_str()); }
+};
 uint32_t clock_ms;
 uint32_t millis() { return clock_ms; }
 struct Socket {
@@ -34,8 +56,73 @@ struct Broadcast {
  uint32_t broadcastRetryMs = 0;
 '''
 code += 'bool broadcastReady() {' + ready + '\n} };\n'
+helper = src[src.index('static bool sendInitialSocketValue('):src.index('bool sendInitialSocketTree(')]
+code += r'''
+static String initial;
+static bool sendSuccess = true;
+static unsigned initialPackets;
+bool sendInitialSocketText(uint8_t num, const String &message) {
+  assert(num == 2);
+  ++initialPackets;
+  initial = message;
+  return sendSuccess;
+}
+''' + helper
+cache_start = src.index('#define SOCKET_VALUE_CACHE_MAX')
+cache_end = src.index('\n#if defined(TAC11xx_SERIAL)', cache_start)
+code += r'''
+struct PublicationLock {};
+static String published;
+static unsigned publishedPackets;
+void queueSocketBroadcast(const String &message) {
+  ++publishedPackets;
+  published = message;
+}
+''' + src[cache_start:cache_end]
 code += r'''
 int main() {
+ assert(sendInitialSocketValue(2, "millis", "123") && initial == "millis#123");
+ assert(sendInitialSocketValue(2, "code", "") && initial == "code#");
+ assert(sendInitialSocketValue(2, "", "value") && initial == "#value");
+ assert(sendInitialSocketValue(2, "code", "a#b") && initial == "code#a#b");
+  assert(!sendInitialSocketValue(2, nullptr, "value"));
+  unsigned sent = initialPackets;
+  for (unsigned step = 1; step <= 4; ++step) {
+    stringStep = 0; failStep = step;
+    assert(!sendInitialSocketValue(2, "code", "value"));
+    assert(initialPackets == sent && stringStep == step);
+  }
+  failStep = 0; stringStep = 0; shortStep = 3;
+  assert(!sendInitialSocketValue(2, "code", "value") && initialPackets == sent);
+  shortStep = 0;
+  assert(sendInitialSocketValue(2, "code", "a#b") && initial == "code#a#b");
+ sendSuccess = false;
+ assert(!sendInitialSocketValue(2, "code", "value"));
+
+  // A frame construction failure must not commit the cache on one core.
+  assert(trySendSocket("state", "old", false));
+  assert(publishedPackets == 1 && published == "state#old");
+  for (unsigned step = 1; step <= 2; ++step) {
+    stringStep = 0; failStep = step;
+    assert(!trySendSocket("state", "new", false));
+    assert(publishedPackets == 1 && stringStep == step);
+    assert(socket_value_cache_count == 1 && socket_value_cache_next == 0);
+  }
+  failStep = 0; stringStep = 0; shortStep = 2;
+  assert(!trySendSocket("state", "new", false) && publishedPackets == 1);
+  shortStep = 0;
+  assert(trySendSocket("state", "new", false));
+  assert(publishedPackets == 2 && published == "state#new");
+  assert(trySendSocket("state", "new", false) && publishedPackets == 2);
+  assert(trySendSocket("state", "new", true) && publishedPackets == 3);
+  stringStep = 0; failStep = 1;
+  assert(!trySendSocket("second", "value", false));
+  assert(publishedPackets == 3 && socket_value_cache_count == 1);
+  failStep = 0;
+  assert(trySendSocket("second", "value", false));
+  assert(publishedPackets == 4 && socket_value_cache_count == 2);
+  assert(trySendSocket("state", "", false) && published == "state#");
+  assert(trySendSocket("state", "a#b", false) && published == "state#a#b");
  clock_ms = 100000; loopSocketUptime(); assert(webSocket.packets == 0);
  webSocket.clients = 2;
  clock_ms = 129999; loopSocketUptime(); assert(webSocket.packets == 0);
@@ -80,7 +167,7 @@ with tempfile.TemporaryDirectory() as d:
     exe = Path(d) / 'test'
     subprocess.run(['g++', '-std=c++11', str(path), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
-assert 'if (!sendInitialSocketText(num, "millis#" + String(millis()))) return false;' in src
+assert 'if (!sendInitialSocketValue(num, "millis", String(millis()))) return false;' in src
 main = (ROOT / 'src/main.cpp').read_text()
 assert main.index("  webSocket.loop();") < main.index("  loopSocketUptime();")
-print('PASS: 30-second broadcasts, no clients, multiple clients, reconnect, rollover, initial uptime preserved')
+print('PASS: uptime, initial frame, reserve/concat faults, single-core cache retry and unchanged frame format')

@@ -85,15 +85,19 @@ void RSCaseModel::_dataIn(String val_s) {
 
   //case else ignore
   //case else default
-  if (type == 0 || type == 1)
+  if (type == 0 || type == 1) {
     for (byte i = 0; i < case_cnt; i++)
       if (case_[i] == v)
         return send(addr_out, case_out[i]);
-  elif(type == 2) //case min
-    for (byte i = case_cnt - 1; i >= 0; i--) if (case_[i] < v) return send(addr_out, case_out[i]);
-  elif(type == 3) //case max
-    for (byte i = 0; i < case_cnt; i++) if (case_[i] > v) return send(addr_out, case_out[i]);
-    else return;
+  } elif(type == 2) { //case min
+    for (int i = case_cnt - 1; i >= 0; i--)
+      if (case_[i] < v)
+        return send(addr_out, case_out[i]);
+  } elif(type == 3) { //case max
+    for (byte i = 0; i < case_cnt; i++)
+      if (case_[i] > v)
+        return send(addr_out, case_out[i]);
+  }
 
   if (type == 0)
     return;

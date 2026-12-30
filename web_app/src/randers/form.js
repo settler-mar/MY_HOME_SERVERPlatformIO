@@ -1,20 +1,24 @@
+import './fpm.css';
+import './port-fields.css';
 import {arrayToQueryString, serialize_form, addClassWithCalback} from '../utils.js'
 import {getPost} from '../ajax.js'
 import spa_page from '../spa.js';
 import {color_check} from './custom_elements/color_check.js';
 
+const linkAlert = message => window.showAlert ? window.showAlert(message) : window.alert(message);
+
 const form_element_map = {
   "text": (root, el, values) => {
     let val = values[el.name];
-    if (el._index !== undefined) val = val[el._index] || '';
-    root.innerHTML = val;
+    if (el._index !== undefined) val = val?.[el._index];
+    root.innerHTML = val ?? '';
   },
   "hidden": (root, el, values) => {
     let input = document.createElement('input');
     input.type = "hidden";
     input.name = el.name;
     let val = values[el.name];
-    if (el._index !== undefined) val = val[el._index] || '';
+    if (el._index !== undefined) val = val[el._index] ?? '';
     input.value = val;
     root.appendChild(input);
     root.classList.add('hidden');
@@ -27,6 +31,7 @@ const form_element_map = {
       for (const key of ['min', 'max', 'step']) {
         if (el.number[key] !== undefined) input[key] = el.number[key];
       }
+      if (el.number.required) input.required = true;
     }
     input.name = el.name;
     let val = values[el.name] ?? '';
@@ -66,7 +71,7 @@ const form_element_map = {
       val_list = [val_list];
     }
     let val = values[el.name];
-    if (el._index !== undefined) val = val[el._index] || '';
+    if (el._index !== undefined) val = val[el._index] ?? '';
 
     let out = [];
     let index = 0;
@@ -80,9 +85,14 @@ const form_element_map = {
       if (el.enabled === false) input.disabled = true;
       input.value = v;
       input.checked = (val.indexOf(v) >= 0 || val.indexOf(parseInt(v)) >= 0);
+      let span = document.createElement('span');
+      if (process.env.NODE_ENV === 'development' && values.id === 'gpio') {
+        index = Math.log2(Number(v));
+        span.dataset.gpio = String(index);
+        if (input.disabled) input.removeAttribute('name');
+      }
       if (el.update_name) input.setAttribute('update', el.update_name + '.' + index);
       label.appendChild(input);
-      let span = document.createElement('span');
       span.setAttribute('on', el.state.on || 'ON');
       span.setAttribute('off', el.state.off || 'OFF');
       span.style.width = el.width || '40px';
@@ -101,7 +111,7 @@ const form_element_map = {
     root.appendChild(select);
     let val_list = el.variant || {};
     let val = values[el.name];
-    if (el._index !== undefined && val) val = val[el._index] || '';
+    if (el._index !== undefined && val) val = val[el._index] ?? '';
     for (let v in val_list) {
       let option = document.createElement('option');
       option.value = v;
@@ -115,7 +125,7 @@ const form_element_map = {
     // <a href="#rewriter-0-11:id=0">config</a>
     let a = document.createElement('a');
     let val = values[el.name];
-    if (el._index !== undefined) val = val[el._index] || '';
+    if (el._index !== undefined) val = val[el._index] ?? '';
 
     a.href = val;
     let description = values[el.description ? (el.vals_sufix || '') + el.description : el.name];
@@ -134,7 +144,6 @@ const form_element_map = {
     root.appendChild(input);
     if (el.vars) {
       input.onclick = function (e) {
-        console.log('submit', root)
         form_submit.bind(root.closest('form'))(e, JSON.parse(JSON.stringify(el.vars)))
       }
     }
@@ -142,13 +151,17 @@ const form_element_map = {
   },
   "button": (root, el, values) => {
     let input = document.createElement('input');
-    input.type = "submit";
+    input.type = el.actionGroup ? "button" : "submit";
     input.value = el.title || el.value || 'Save';
     if (el.class) input.classList.add(el.class);
     root.appendChild(input);
     if (el.vars) {
       input.onclick = function (e) {
-        form_submit.bind(root.closest('form'))(e, JSON.parse(JSON.stringify(el.vars)))
+        if (el.actionGroup && !input.form.reportValidity()) {
+          e.preventDefault();
+          return;
+        }
+        form_submit.bind(input.form)(e, JSON.parse(JSON.stringify(el.vars)))
       }
     }
     return input;
@@ -157,8 +170,8 @@ const form_element_map = {
     let input = document.createElement('input');
     input.type = 'hidden';
     input.name = el.name;
-    let val = values[el.name] || '';
-    if (el._index !== undefined) val = val[el._index] || '';
+    let val = values[el.name] ?? '';
+    if (el._index !== undefined) val = val[el._index] ?? '';
     input.value = val;
     root.appendChild(input);
 
@@ -262,24 +275,73 @@ const form_element_map = {
   "command_form": render_command_form,
 }
 
+function groupFormFields(form, sections, fields) {
+  const labels = Array.from(form.children);
+  for (const section of sections) {
+    const members = [];
+    for (const name of section.fields) {
+      fields.forEach((field, index) => {
+        if (field.name !== name || !labels[index]) return;
+        members.push(labels[index]);
+        labels[index] = null;
+      });
+    }
+    if (!members.length) continue;
+    const collapsible = typeof section.collapsed === 'boolean';
+    const block = document.createElement(collapsible ? 'details' : 'fieldset');
+    block.className = 'form-section';
+    const heading = document.createElement(collapsible ? 'summary' : 'legend');
+    heading.textContent = section.title;
+    if (collapsible) {
+      block.open = !section.collapsed;
+      block.addEventListener('invalid', () => { block.open = true; }, true);
+    }
+    block.append(heading, ...members);
+    form.append(block);
+  }
+}
+
+function fixedAddress(field, path) {
+  const {name, type} = field;
+  if ((path === '/clock' || path === '/time') && (type === 'text' || type === 'addr_out') &&
+      /^(time|time_short|date|datetime|timestamp|temp)_addr$/.test(name)) return true;
+  if (type !== 'text') return false;
+  if (/^local_name(_|$)/.test(name) || ['addr_analog','addr_d','addr_counter','addr_reacalc','out_addr','addr_send'].includes(name))
+    return true;
+  if (name === 'address') return /^\/ads1115(-|$)/.test(path);
+  if (name === 'code') return /^\/(analog|bh1750|bme280)(-|$)/.test(path);
+  return ['pump_addr','valve_addr'].includes(name) || /^(out|state|feedback)_.*_addr$/.test(name);
+}
+
 export function render_form(pageName, data, values, url) {
   let form = document.createElement('form');
   form.method = "post";
-  form.action = url;
+  form.action = /^\/rewriter-\d+-\d+$/.test(data.url) && values?.id != null ? data.url : url;
+  if (/\/my_home_link(?:[?#]|$)/.test(form.action)) {
+    form.action = '/my_home_link';
+    form.linkConfig = values || {};
+  }
+  if (values?.bus_revision != null) form.dataset.busRevision = values.bus_revision;
   form.onsubmit = (e) => {
     e.preventDefault()
+    if (data.submit === false) return
     form_submit.bind(form)(e, {})
   }
 
   let types = data.types || {};
 
-  if (data['data']) {
-    for (let el of data['data']) {
+  const path = (url || data.url || '').split('?')[0];
+  const fields = (data.data || []).filter(field => !fixedAddress(field, path));
+  if (fields.length) {
+    for (let el of fields) {
+      // Ранние шаблоны RS-485 не задают группу команд режима.
+      if (url === '/my_485' && el.type === 'button' && !el.actionGroup &&
+          el.vars?.command === 0 && [0, 1].includes(el.vars.mode)) {
+        el = {...el, title:false, actionGroup:'Bus mode', value:el.vars.mode ? 'Discovery' : 'Normal'};
+      }
       let label = document.createElement('label');
       label.className = 'label';
-      if (((typeof (el.submit) === "undefined") ||
-          (el.submit && (typeof (el.title) === "undefined" || (el.title === '')))) &&
-        (el.title !== false)) {
+      if (el.submit === undefined && el.title != null && el.title !== false) {
         label.setAttribute('text', el.title);
       } else {
         label.classList.add('no_title');
@@ -287,8 +349,21 @@ export function render_form(pageName, data, values, url) {
       form.appendChild(label);
 
       render_el(label, el, values, types);
+      if (((el.actionGroup || process.env.NODE_ENV === 'development') && el.type === 'button' &&
+          el.vars && !el.vars.save_settings && !el.vars.save_devices) ||
+          (el.actionGroup && el.type === 'input'))
+        label.dataset.actionGroup = el.actionGroup || '';
     }
   }
+
+  if (data.layout && require('./fpm').layoutFpm(form, data, values) === false) {
+    form.onsubmit = event => event.preventDefault();
+    form.replaceChildren('Incomplete settings. Reload the page.');
+    return form;
+  }
+  if (data.sections?.length) groupFormFields(form, data.sections, fields);
+  if (!data.layout && form.querySelector('[data-action-group]'))
+    require('./actions').groupActions(form);
 
   if (data.submit !== false) {
     let submit = document.createElement('input');
@@ -297,10 +372,16 @@ export function render_form(pageName, data, values, url) {
     form.appendChild(submit);
   }
 
+  if (process.env.NODE_ENV === 'development' && data.ports)
+    require('./port-fields').configurePorts(form, data, values);
   return form;
 }
 
-export function render_command_form(root, el, values) {
+export function render_command_form(root, el, values, url) {
+  // В группе первый аргумент содержит имя страницы. Вложенное поле получает узел DOM.
+  if (typeof root === 'string')
+    return render_form(root, el, values, url);
+
   let form = document.createElement('form');
   form.method = "post";
   form.action = el.url || root.closest('form').action;
@@ -338,15 +419,18 @@ function render_el(root, el_data, values, types) {
     }
   }
 
-  if (el_data.type.indexOf('addr_') === 0 && spa_page.base_types[el_data.type]) {
+  if (el_data.type.startsWith('addr_')) {
+    // Схема маршрутов загружается отдельно. Сохраняем полный адрес и до её получения.
+    if (!spa_page.base_types[el_data.type]) return form_element_map.input(root,el_data,values);
     let wrap = document.createElement('div');
     wrap.className = 'group-addr';
     root.appendChild(wrap);
 
     let el_tpl = JSON.parse(JSON.stringify(spa_page.base_types[el_data.type]));
     let vals = {};
-    let val = values[el_data.name] || '';
-    if (el_data._index !== undefined) val = val[el_data._index] || '';
+    const raw = values[el_data.name];
+    const val = String((el_data._index == null ? raw : raw?.[el_data._index]) ?? '');
+    const prefix = /^[lmne]/.test(val) ? val[0] : '';
 
     let inp = document.createElement('input');
     inp.type = 'hidden';
@@ -354,12 +438,14 @@ function render_el(root, el_data, values, types) {
     inp.value = val;
     wrap.appendChild(inp);
 
-    vals[el_data.name + '_mode'] = val[0];
-    vals[el_data.name + '_addr'] = val.substr(1);
+    vals[el_data.name + '_mode'] = prefix;
+    vals[el_data.name + '_addr'] = val.slice(prefix.length);
     el_tpl[0].name = el_data.name + '_mode';
     el_tpl[1].name = el_data.name + '_addr';
     el_tpl[1].type = 'input';
     let els = render_cosum_el(wrap, el_tpl, el_data, vals, types);
+    if (val && els[0].value !== prefix)
+      els[0].add(new Option(prefix ? 'Saved · ' + prefix : 'As saved',prefix,true,true));
     for (let el of els) {
       el.removeAttribute('name')
       el.onchange = function () {
@@ -373,6 +459,9 @@ function render_el(root, el_data, values, types) {
     }
     return inp;
   }
+
+  if (el_data.type === 'signal')
+    return require('./port-fields').signalSelect(root, el_data, values);
 
   const el_render = form_element_map[el_data.type]
   if (el_render) {
@@ -391,12 +480,14 @@ function render_el(root, el_data, values, types) {
     root.classList.add('one_line');
     this_types = JSON.parse(JSON.stringify(this_types));
     for (let el of this_types) {
+      const ruleGroup = ['diff', 'output_values'].includes(el_data.type);
       if (el.type == 'parent' || el.name == '@parent') {
         el.name = el_data.name;
-        el.type = 'input';
+        if (!ruleGroup || el.type === 'parent') el.type = 'input';
       } else {
         el.name = el_data.name + '_' + el.name;
       }
+      if (ruleGroup && el_data._index !== undefined) el._index = el_data._index;
     }
     return render_cosum_el(root, this_types, el_data, values, types);
   }
@@ -406,24 +497,123 @@ function render_el(root, el_data, values, types) {
   root.appendChild(r);
 }
 
+function linkChannelsPost(form) {
+  const source = form.linkConfig;
+  const slots = source.channel_slot;
+  const fields = ['channel', 'channel_channel_id', 'channel_direction', 'channel_value_type', 'channel_address'];
+  if (source.channel_bridge_address) fields.push('channel_bridge_address', 'channel_command_address');
+  const table = form.querySelector('#channel');
+  if (!table || !Array.isArray(slots) || slots.length > 24 || new Set(slots).size !== slots.length ||
+      slots.some(slot => !Number.isInteger(slot) || slot < 0 || slot >= 24) ||
+      fields.some(name => !Array.isArray(source[name]) || source[name].length !== slots.length)) {
+    linkAlert('Список каналов неполный. Обновите страницу.');
+    return;
+  }
+
+  const changes = [];
+  const rows = [];
+  const removed = new Set(slots.keys());
+  const key = i => [source.channel[i], source.channel_channel_id[i], source.channel_direction[i]].join('/');
+  for (const row of table.tBodies[0].rows) {
+    if (row.classList.contains('anim_hide')) continue;
+    const values = {};
+    for (const name of fields) {
+      const input = row.querySelector('[name="' + name + '"]');
+      if (!input) {
+        linkAlert('Поля формы не совпадают с настройками Link. Обновите страницу.');
+        return;
+      }
+      values[name] = input.value.trim();
+    }
+    if (!values.channel_address && /^[1-9]\d*$/.test(values.channel) &&
+        /^[1-9]\d*$/.test(values.channel_channel_id) && ['0','1'].includes(values.channel_direction))
+      values.channel_address = 'llink.' + values.channel + '.' + values.channel_channel_id +
+        (values.channel_direction === '1' ? '.tx' : '.rx');
+    const i = row.linkIndex;
+    if (i == null) {
+      if (!values.channel && !values.channel_channel_id && !values.channel_address &&
+          !values.channel_bridge_address && !values.channel_command_address) continue;
+      rows.push({channel_slot: 'new', channel_action: 'add', ...values});
+    } else {
+      removed.delete(i);
+      if ([values.channel, values.channel_channel_id, values.channel_direction].join('/') !== key(i)) {
+        linkAlert('Чтобы сменить узел, номер или направление канала ' + key(i) +
+          ', удалите исходную строку и добавьте новую.');
+        return;
+      }
+      const edit = fields.some(name => values[name] !== String(source[name][i]));
+      if (edit) changes.push('Изменить ' + key(i));
+      rows.push({channel_slot: slots[i], channel_action: edit ? 'edit' : 'keep', ...values});
+    }
+  }
+
+  let mask = 0;
+  for (const i of removed) {
+    mask |= 1 << slots[i];
+    changes.push('Удалить ' + key(i));
+  }
+  if (!rows.length && !mask) return;
+  if (changes.length && !confirm((rows.length ? 'Сохранить изменения?' : 'Удалить все каналы?') +
+      '\nУзел / канал / направление\n' + changes.join('\n'))) return;
+  const header = {command: 7, link_revision: source.link_revision, row_count: rows.length,
+    operation: rows.length ? 'replace' : 'clear', deleted_mask: mask};
+  return [header, ...rows].map(arrayToQueryString).join('&');
+}
+
 function form_submit(e, outs = {}) {
   if (e.preventDefault) e.preventDefault()
   let updateForm = true
   let post = ''
   let url = this.action
   let form = this;
-  post = serialize_form(form, outs);
+  if (form.dataset.busRevision != null) outs.bus_revision = form.dataset.busRevision;
+  if (form.linkConfig && !form.linkConfig.link_revision) {
+    linkAlert('Плата не передала ревизию Link. Запись отменена.');
+    return false;
+  }
+  if (form.linkConfig && form.querySelector('#channel')) {
+    post = linkChannelsPost(form);
+    if (!post) return false;
+  } else {
+    if (form.linkConfig && outs.save_settings) outs.link_revision = form.linkConfig.link_revision;
+    post = serialize_form(form, outs);
+    if (form.hadConditions && !outs.if_v1) post += '&clear_conditions=1';
+    if (outs.save_sources && post === 'save_sources=1') {
+      if (!form.querySelector('table#source') || !confirm('Удалить все источники котла?')) return false;
+      post += '&clear_sources=1';
+    }
+  }
 
   form.classList.add("loading");
-  console.log('form_submit', url, post)
   getPost(url, post, function (json) {
     form.classList.remove("loading");
     json = JSON.parse(json)
+    if (json.slots != null && form.slotList)
+      form.slotList.textContent = json.slots;
+    if (process.env.NODE_ENV === 'development' && json.openBus === '#my_485') location.hash = json.openBus;
+    if (process.env.NODE_ENV === 'development' && json.openRule && /^#rewriter-0-\d+:id=\d+$/.test(json.openRule))
+      location.hash = json.openRule;
+    if (form.linkConfig && json.err) return linkAlert(json.err);
+    if (form.linkConfig && outs.save_settings && json.link_revision)
+      form.linkConfig = {...form.linkConfig, link_revision: json.link_revision};
+    if (!json.err && json.ports_revision != null && form.elements.namedItem('ports_revision')) {
+      form.elements.namedItem('ports_revision').value = json.ports_revision;
+      form.dispatchEvent(new Event('change'));
+    }
+    const mqttRevision = form.elements.namedItem('mqtt_revision');
+    if (!json.err && mqttRevision && json.mqtt_revision != null) mqttRevision.value = json.mqtt_revision;
+    const revision = form.elements.namedItem('rs_revision');
+    if (!json.err && form.hadConditions !== undefined) form.hadConditions = !!outs.if_v1;
+    if (!json.err && revision && json.rs_revision != null) revision.value = json.rs_revision;
+    if (!json.err && json.bus_revision != null && form.dataset.busRevision != null)
+      form.dataset.busRevision = json.bus_revision;
     if (typeof (json_alert) != "undefined") {
       json_alert.analis(json)
     } else {
+      if (json.err) showAlert(json.err);
       if (json.msg) {
-        showAlert(json.msg);
+        if (form.linkConfig) linkAlert(json.msg);
+        else showAlert(json.msg);
       }
       if (json.reload) {
         location.reload();
@@ -432,8 +622,13 @@ function form_submit(e, outs = {}) {
         spa_page.onhashchange();
       }
     }
-    // if (updateForm) generateForm(pageName, data, json, source)
-  })
+  }, 'POST', code => {
+    form.classList.remove("loading");
+    if (form.linkConfig) return linkAlert(code === 409 ? 'Конфликт ревизий Link. Черновик сохранён на странице.' :
+      'Запись Link не подтверждена. Проверьте настройки.');
+    showAlert(code === 409 ? 'Конфликт настроек. Обновите страницу.' :
+      'Сохранение не подтверждено. ' + (code ? 'HTTP ' + code : 'Нет связи'));
+  }, 0)
   return false;
 }
 
@@ -450,6 +645,9 @@ function multiinput(root, el_data, value, types) {
   table.className = 'multiinput';
   if (el_data.class_name) table.classList.add(el_data.class_name);
   table.id = el_data.name;
+  if (!['source','if'].includes(table.id) &&
+      this_types.some(col => col.type === 'signal' || col.type?.startsWith('addr_')))
+    table.dataset.addressRows = el_data.subtype;
   root.appendChild(table);
 
   let highlighted_row = [];
@@ -503,7 +701,7 @@ function multiinput(root, el_data, value, types) {
 
     if (col.type == 'parent' || col.name == '@parent') {
       col.name = el_data.name;
-      col.type = 'input';
+      if (col.type !== 'signal') col.type = 'input';
     } else {
       col.name = el_data.name + '_' + col.name;
       col.vals_sufix = el_data.name + '_';
@@ -519,6 +717,10 @@ function multiinput(root, el_data, value, types) {
       } else {
         tbody.classList.remove('has_min_line');
       }
+    }
+    if (el.querySelector('[data-port]')) {
+      for (const input of el.querySelectorAll('[name]')) input.removeAttribute('name');
+      el.dispatchEvent(new Event('change', { bubbles: true }));
     }
     el.classList.remove('anim_show')
     animateAndRemove(el, test_end_line);
@@ -543,6 +745,7 @@ function multiinput(root, el_data, value, types) {
   function add_row(i) {
     if (i >= el_data.maxLine) return
     let tr = document.createElement('tr');
+    if (el_data.name === 'channel' && value.channel_slot?.[i] != null) tr.linkIndex = i;
     tbody.appendChild(tr);
 
     let td_counter = document.createElement('td');
@@ -563,7 +766,6 @@ function multiinput(root, el_data, value, types) {
     btn_del.onclick = function (e) {
       if (e.preventDefault) e.preventDefault()
       if (e.eventPreventDefault) e.eventPreventDefault()
-      console.log('btn_del', e, this, tr)
       remove_row(tr);
     }
 
@@ -587,7 +789,7 @@ function multiinput(root, el_data, value, types) {
                 }, 1500)
               }
             } else {
-              if (max_index > 1 && line.rowIndex != max_index && !test_input_line(line)) {
+              if (line.linkIndex == null && max_index > 1 && line.rowIndex != max_index && !test_input_line(line)) {
                 remove_row(line);
               }
             }
@@ -620,6 +822,12 @@ function multiinput(root, el_data, value, types) {
     return tr;
   }
 
+  if (el_data.subtype === 'if_input') {
+    const count = value.if_v1?.length || 0;
+    table.closest('form').hadConditions = count > 0;
+    for (let i = 0; i <= count && i < el_data.maxLine; i++) add_row(i);
+    return;
+  }
   let row_cnt = (value[el_data.name] || []).length + 1
   if (row_cnt < el_data.minLine) row_cnt = el_data.minLine;
   if (row_cnt > el_data.maxLine && el_data.maxLine) row_cnt = el_data.maxLine;
@@ -639,7 +847,7 @@ function render_cosum_el(root, el_tpl, el_data, value, types) {
 }
 
 function test_input_line(line) {
-  console.log('test_input_line', line);
+  if ([...line.querySelectorAll('select[data-port]')].some(input => input.value)) return true;
   let els = line.querySelectorAll('[type=text],input[type=""],input:not([type]),[type=password]')
   for (let i = 0; i < els.length; i++) {
     if (typeof (els[i].value) != "undefined" && els[i].value.length > 0) {

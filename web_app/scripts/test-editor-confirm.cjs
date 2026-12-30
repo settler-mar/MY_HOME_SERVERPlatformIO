@@ -115,6 +115,7 @@ async function test() {
     field('operation').dispatchEvent(new window.Event('change',{bubbles:true}));
   }
   field('mode').value = 'lheat';
+  assert.equal(find('.inspector .fixed-output').textContent,'lrewriter-2-15:id=1');
   field('addr_out').value = 'lgpio.8';
   field('interval_ms').value = '';
   assert.equal(field('interval_ms').checkValidity(),false);
@@ -140,7 +141,7 @@ async function test() {
   assert.equal(field('interval_ms').disabled,false);
   button('Сбросить поля').click();
   await button('Проверить').onclick();
-  assert.match(find('.inspector p').textContent,/lheat → Передний фронт → lgpio\.8/);
+  assert.match(find('.inspector p').textContent,/lheat → Передний фронт → lrewriter-2-15:id=1, lgpio\.8/);
   const details = find('.inspector details');
   assert.equal(details.open,false);
   assert.equal(details.querySelector('summary').textContent,'Технические детали');

@@ -1,6 +1,6 @@
 {
   "type": "group",
-  "title": "Configuration - wifi",
+  "title": "Wi-Fi settings",
   "url": "/config",
   "sub-menu": "/nav_config.json",
   "types": {
@@ -8,7 +8,7 @@
       {
         "type": "parent",
         "code": "ssid",
-        "title": "SSID"
+        "title": "Network name (SSID)"
       },
       {
         "type": "input",
@@ -21,7 +21,7 @@
     {
       "name": "networks",
       "type": "table",
-      "title": "WIFI search",
+      "title": "Available Wi-Fi networks",
       "url": "/wifi.json",
       "data": [
         {
@@ -30,27 +30,27 @@
         },
         {
           "type": "text",
-          "title": "SSID",
+          "title": "Network name (SSID)",
           "name": "ssid"
         },
         {
           "type": "text",
-          "title": "pass",
+          "title": "Password",
           "name": "pass"
         },
         {
           "type": "text",
-          "title": "dbm",
+          "title": "Signal strength, dBm",
           "name": "dbm"
         },
         {
           "type": "text",
-          "title": "channel",
+          "title": "Channel",
           "name": "channel"
         },
         {
           "type": "text",
-          "title": "enc",
+          "title": "Security",
           "name": "enc"
         },
         {
@@ -67,7 +67,7 @@
         {
           "name": "network",
           "type": "multiinput",
-          "title": "WIFI",
+          "title": "Saved Wi-Fi networks",
           "subtype": "wifi",
           "max": 5
         }

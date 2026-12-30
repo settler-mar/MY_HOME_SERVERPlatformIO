@@ -1,46 +1,14 @@
 {
   "type": "form",
-  "types": {
-    "data": [
-      {
-        "type": "addr_in",
-        "title": "Адрес температуры регулируемая",
-        "name": "temp_mqtt"
-      },
-      {
-        "type": "addr_in",
-        "title": "Адрес задания температуры",
-        "name": "z_mqtt"
-      },
-      {
-        "type": "input",
-        "title": "Заданная температура",
-        "name": "temp_z"
-      },
-      {
-        "type": "select",
-        "title": "Тип регулировния",
-        "name": "type",
-        "variant": {
-          "0": "Up",
-          "1": "Down"
-        }
-      },
-      {
-        "type": "input",
-        "title": "Допустимая отклоенени температуры носителя",
-        "name": "out_d"
-      },
-      {
-        "type": "addr_out",
-        "title": "Адрес реле включения нагрева насителя(управоение воздействием)",
-        "name": "out_relay_mqtt"
-      },
-      {
-        "type": "input",
-        "title": "Интервал обновления",
-        "name": "interval_"
-      }
-    ]
-  }
+  "ports": true,
+  "data": [
+    {"type":"hidden","name":"ports_revision","title":false},
+    {"type":"signal","title":"Temperature sensor","name":"temp_mqtt","direction":"in","kinds":["temperature","numeric"]},
+    {"type":"signal","title":"Setpoint source","name":"z_mqtt","direction":"in","kinds":["temperature","numeric"],"empty":"Set manually"},
+    {"type":"input","title":"Manual setpoint, °C","name":"temp_z","unless":"z_mqtt","number":{"step":"any"}},
+    {"type":"input","title":"Switching hysteresis, °C","name":"out_d","number":{"min":0,"step":"any"}},
+    {"type":"select","title":"Control mode","name":"type","variant":{"0":"Up","1":"Down"}},
+    {"type":"input","name":"interval_","title":"Update interval, s","number":{"min":1,"max":2147483,"step":1}},
+    {"type":"signal","title":"Control output","name":"out_relay_mqtt","direction":"out","kinds":["command"]}
+  ]
 }

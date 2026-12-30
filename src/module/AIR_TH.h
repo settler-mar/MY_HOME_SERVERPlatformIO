@@ -9,6 +9,8 @@
  * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
  */
 
+#include "sensor_publication_settings.h"
+
 #ifndef AIR_TH_ADDR
 #if AIR_TH_MODE == 0 || AIR_TH_MODE == 1 
   #define AIR_TH_ADDR 0x40
@@ -41,7 +43,9 @@ public:
   void val(JsonDocument& root);
 
 private:
-  unsigned long prev_period;
+  bool recovered = false;
+  bool settingsInvalid = false;
+  unsigned long prev_period = 0;
   void configJson();
   void init();
   String baseJson = "/pages_base/AIR_TH.json";
@@ -50,36 +54,16 @@ private:
   float temp = 0;
   float hum = 0;
 
-  String mqtt_temp;
-  String mqtt_hum;
+  SignalAddress mqtt_temp;
+  SignalAddress mqtt_hum;
 
   boolean active = false;
   int interval = 5;
 };
 
 void AIR_THModel::configJson() {
-  File configFile = FileFS.open(baseJson, "r");
-  if (!configFile) {
-    to_debug(3, "Failed to open json file");
-    return;
-  }
-
-  size_t size = configFile.size();
-  std::unique_ptr<char[]> buf(new char[size]);
-  configFile.readBytes(buf.get(), size);
-
-  DynamicJsonDocument JSON(1024);
-  deserializeJson(JSON, buf.get());
-
-  JSON["title"] = name;
-  JSON["url"] = "/" + url;
-
-  configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile) {
-    to_debug(3, "Failed to open JSON file for writing");
-    return;
-  }serializeJson(JSON, configFile);
-  return;
+  if (!SensorPublicationSettings::generatePage(baseJson, url, name))
+    to_debug(3, "Failed to generate JSON page");
 }
 
 void AIR_THModel::init() {
@@ -93,33 +77,16 @@ void AIR_THModel::init() {
   }
 
   interval = 5;
-  mqtt_temp = "_/home/" + url + "/temp";
-  mqtt_hum = "_/home/" + url + "/hum";
 
   configJson();
 
-  DynamicJsonDocument root(1024);
-
-  File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile) {
-    to_debug(3, "Failed to open AIR_TH config file for reding");
-    return;
-  }
-
-  String line = configFile.readStringUntil('\n');
-  deserializeJson(root, line);
-  if (root.isNull()) {
-    to_debug(3, "AIR_TH read cofig", "parseObject() failed");
-  }
-  else {
-    mqtt_temp = root["mqtt_temp"].as<String>();
-    mqtt_hum = root["mqtt_hum"].as<String>();
-
-    interval = StringToInt(root["interval"].as<String>());
-    if (interval < MIN_INTERVAL)
-      interval = 3;
-    active = true;
-  }
+  const SensorPublicationSettings::Route routes[] = {{"mqtt_temp", mqtt_temp}, {"mqtt_hum", mqtt_hum}};
+  active = SensorPublicationSettings::load("/config/" + url + ".json", routes,
+                                           recovered, settingsInvalid, &interval, MIN_INTERVAL);
+  if (mqtt_temp.matches("_/home/" + url + "/temp")) mqtt_temp.clear();
+  if (mqtt_hum.matches("_/home/" + url + "/hum")) mqtt_hum.clear();
+  if (!active)
+    to_debug(3, "AIR_THModel read config", "Missing or invalid settings");
 
   to_debug(2, "AIR_TH(" + PrintBytes(addr) + ") init", String(name));
 }
@@ -132,74 +99,22 @@ AIR_THModel::AIR_THModel(String name_) {
 bool AIR_THModel::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
+  if (!SensorPublicationSettings::ready(settingsInvalid))
+    return true;
 
-  DynamicJsonDocument root(1024);
-
-  if (server.hasArg("interval")) {
-    mqtt_temp = server.arg("mqtt_temp");
-    mqtt_hum = server.arg("mqtt_hum");
-
-    interval = StringToInt(server.arg("interval"));
-    if (interval < MIN_INTERVAL)
-      interval = 3;
-    active = true;
-  }
-
-  root["mqtt_temp"] = mqtt_temp;
-  root["mqtt_hum"] = mqtt_hum;
-  root["interval"] = interval;
-
-  if (server.hasArg("interval")) {
-    File configFile = FileFS.open("/config/" + url + ".json", "w");
-    if (!configFile) {
-      to_debug(3, "Failed to open config file for writing");
-      root["err"] = "Data updated error.";
-    }
-    else {
-      serializeJson(root, configFile);
-      configFile.close();
-      root["msg"] = "Data updated.";
-    }
-  }
+  DynamicJsonDocument root(1536);
+  const SensorPublicationSettings::Route routes[] = {{"mqtt_temp", mqtt_temp}, {"mqtt_hum", mqtt_hum}};
+  if (!SensorPublicationSettings::writeRoutes(root, routes))
+    return true;
 
   root["val_temp"] = temp;
   root["val_hum"] = hum;
 
-#if AIR_TH_MODE == 0
-
-#elif AIR_TH_MODE == 1 
-
-#elif AIR_TH_MODE == 2
-  // #define AIR_TH_ADDR 0x38
-#endif
-
-/*
-  switch (sens.getModel()) {
-  case SI_Engineering_Samples:
-    root["model"] = ("SI engineering samples");
-    break;
-  case SI_7013:
-    root["model"] = ("Si7013");
-    break;
-  case SI_7020:
-    root["model"] = ("Si7020");
-    break;
-  case SI_7021:
-    root["model"] = ("Si7021");
-    break;
-  case SI_UNKNOWN:
-  default:
-    root["model"] = ("Unknown");
-  }
-  
-  root["rev"] = sens.getRevision();*/
-
   root["local_name_temp"] = url + ".temp";
   root["local_name_hum"] = url + ".hum";
 
-  String out;
-  serializeJson(root, out);
-  server.send(200, "text/html", out);
+  SensorPublicationSettings::updatePeriod("/config/" + url + ".json", root, routes, interval,
+                                          MIN_INTERVAL, recovered, &active);
   return true;
 }
 
@@ -310,13 +225,13 @@ void AIR_THModel::val(JsonDocument& root) {
     data["code"] = url + ".temp";
     data["type"] = "in.analog";
     data["val"] = temp;
-    data["mqtt"] = mqtt_temp;
+    if (!settingsInvalid && mqtt_temp.route() != SignalAddress::Route::Unknown) data["mqtt"] = mqtt_temp;
   } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".hum";
     data["type"] = "in.analog";
     data["val"] = hum;
-    data["mqtt"] = mqtt_hum;
+    if (!settingsInvalid && mqtt_hum.route() != SignalAddress::Route::Unknown) data["mqtt"] = mqtt_hum;
   }
 }
 

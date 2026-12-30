@@ -109,16 +109,13 @@ void MY_485_Model::nt18b07StartRead(uint8_t address, uint8_t first_channel, uint
 
 void MY_485_Model::applyAddressChange(uint8_t old_address, uint8_t new_address) {
   RS485Device* dev = findDevice(old_address);
-  RS485Device* stale = findDevice(new_address);
-  if (stale && stale != dev) {
-    removeDevice(new_address);
-    stale = nullptr;
-  }
+  if (findDevice(new_address) || otherBusOwner(new_address)) return;
+#ifdef LOCAL_ADDRESS_ID
+  if (!LocalAddress::busSlots.allows(new_address, dev ? int(dev->slot) : -1)) return;
+#endif
   if (dev) {
     removeNT18B07Discovery(dev);
     dev->address = new_address;
-    if (dev->mqtt_prefix == "my_home/heating/nt18b07/" + String(old_address))
-      dev->mqtt_prefix = "my_home/heating/nt18b07/" + String(new_address);
     dev->last_seen = millis();
     dev->online = false;
     dev->missed_responses = 0;
@@ -210,8 +207,16 @@ void MY_485_Model::nt18b07StartSetBaud(uint8_t address, uint32_t baudrate) {
 // --------------------------- Выбор устройства ---------------------------
 
 uint8_t MY_485_Model::nt18b07FirstFreeAddress() {
-  for (uint16_t address = 2; address <= 247; address++)
-    if (!findDevice((uint8_t)address)) return (uint8_t)address;
+#ifdef LOCAL_ADDRESS_ID
+  if (!slotsValid || !LocalAddress::busSlots.available()) return 0;
+#endif
+  if (device_count >= MAX_CONFIG_DEVICES) return 0;
+  for (uint16_t address = 2; address <= 247; address++) {
+#ifdef LOCAL_ADDRESS_ID
+    if (LocalAddress::busSlots.find(address) >= 0) continue;
+#endif
+    if (!findDevice(address) && !otherBusOwner(address) && !addressPending(address)) return address;
+  }
   return 0;
 }
 
@@ -239,10 +244,9 @@ RS485Device* MY_485_Model::nt18b07NextDevice() {
 void MY_485_Model::nt18b07ProcessTemperatures(uint8_t address) {
   if (nt18b07_response[1] != 0x03 || nt18b07_response[2] != nt18b07_channel_count * 2) return;
   RS485Device* existing_device = findDevice(address);
-  const bool configured_nt38 = existing_device && existing_device->device_type == RS485_DEVICE_NT38D01;
   const bool scan_nt38_baud = nt18b07_full_scan && nt18b07_current_baud != MY_485_BAUDRATE;
 
-  if (address == 1 && nt18b07_factory_address_mode && !configured_nt38 && !scan_nt38_baud) {
+  if (address == 1 && nt18b07_factory_address_mode && !existing_device && !scan_nt38_baud && !otherBusOwner(1)) {
     uint8_t target = nt18b07FirstFreeAddress();
     if (target) {
       nt18b07_pending_address = target;
@@ -270,7 +274,7 @@ void MY_485_Model::nt18b07ProcessTemperatures(uint8_t address) {
   dev->retry.reset();
   if (!dev->online) {
     dev->online = true;
-    ModelSetLocalStart(url + ".dev" + String(address) + ".online", 255);
+    ModelSetLocalStart(url + ".dev" + String(localNumber(dev)) + ".online", 255);
   }
 
   for (uint8_t item = 0; item < nt18b07_channel_count; item++) {
@@ -311,7 +315,7 @@ void MY_485_Model::nt18b07ProcessTemperatures(uint8_t address) {
     dev->temperatures[channel] = (int16_t)filtered;
     if (!(dev->temperature_enabled_mask & (1U << channel))) continue;
     const String value = String((filtered + dev->temperature_corrections[channel]) / 10.0f, 1);
-    const String local_address = url + ".dev" + String(address) + ".temperature" + String(channel + 1);
+    const String local_address = url + ".dev" + String(localNumber(dev)) + ".temperature" + String(channel + 1);
     // Refresh every valid sample for sensor health, but send a WS update only
     // when the filtered temperature actually changes.
     if (changed)
@@ -325,9 +329,9 @@ void MY_485_Model::nt18b07ProcessTemperatures(uint8_t address) {
     // A disconnected MQTT broker must not consume a publish attempt or move
     // the heartbeat timer. Local control continues independently.
 #ifdef MQTT_CLIENT
-    if ((changed || heartbeat_due) && mqtt_connect) {
+    if (dev->mqtt_prefix.length() && (changed || heartbeat_due) && mqtt_connect) {
 #else
-    if (changed || heartbeat_due) {
+    if (dev->mqtt_prefix.length() && (changed || heartbeat_due)) {
 #endif
       pub_value_retained("m" + dev->mqtt_prefix + "/temperature/" + String(channel + 1), value);
       dev->temperature_last_mqtt_publish[channel] = now;
@@ -361,6 +365,12 @@ void MY_485_Model::nt18b07FinishRequest(bool timeout) {
   nt18b07_request = NT18B07_REQUEST_NONE;
   nt18b07_next_request = millis() + 25;
 
+  if (nt18b07_set_address_verify_tries && (findDevice(nt18b07_set_address_new) ||
+      otherBusOwner(nt18b07_set_address_new))) {
+    nt18b07_set_address_verify_tries = 0;
+    status_message = "Address conflict";
+    return;
+  }
   if (completed == NT18B07_REQUEST_TEMPERATURES) {
     // Verify-after-set-address: подтверждаем, что устройство откликнулось по новому адресу.
     if (nt18b07_set_address_verify_tries > 0 &&
@@ -414,7 +424,7 @@ void MY_485_Model::nt18b07FinishRequest(bool timeout) {
       dev->missedPoll();
       if (dev->missed_responses >= 3 && dev->online) {
         dev->online = false;
-        ModelSetLocalStart(url + ".dev" + String(dev->address) + ".online", 0);
+        ModelSetLocalStart(url + ".dev" + String(localNumber(dev)) + ".online", 0);
       }
     }
     return;
@@ -491,7 +501,7 @@ void MY_485_Model::nt18b07FinishRequest(bool timeout) {
         dev->missedPoll();
         if (dev->missed_responses >= 3 && dev->online) {
           dev->online = false;
-          ModelSetLocalStart(url + ".dev" + String(dev->address) + ".online", 0);
+          ModelSetLocalStart(url + ".dev" + String(localNumber(dev)) + ".online", 0);
         }
       }
     }
@@ -525,7 +535,8 @@ void MY_485_Model::nt18b07FinishRequest(bool timeout) {
   }
 
   if (completed == NT18B07_REQUEST_RELAY_SET_ADDRESS) {
-    if (valid_frame && nt18b07_response[0] == relay_set_address_new) {
+    if (valid_frame && nt18b07_response[0] == relay_set_address_new &&
+        !findDevice(relay_set_address_new) && !otherBusOwner(relay_set_address_new)) {
       relayApplyAddressChange(relay_set_address_old, relay_set_address_new);
       status_message = "Relay address changed to " + String(relay_set_address_new);
     } else {
@@ -564,6 +575,7 @@ void MY_485_Model::nt18b07ScheduleNext() {
   if (relay_scan_active) {
     while (relay_scan_address <= 254) {
       const uint8_t address = (uint8_t)relay_scan_address++;
+      if (otherBusOwner(address) || addressPending(address)) continue;
       RS485Device* known = findDevice(address);
       if (!known || known->device_type == RS485_DEVICE_RELAY) {
         relayStartRead(address, 0x02);
@@ -580,7 +592,8 @@ void MY_485_Model::nt18b07ScheduleNext() {
     nt18b07_pending_address = 0;
     // Factory discovery identifies this branch as an NT18B07, whose address
     // register is 0x00FE (0x00FD is automatic reporting).
-    nt18b07StartConfigureAddress(1, target, NT18B07_ADDRESS_REGISTER);
+    if (!findDevice(1) && !findDevice(target) && !otherBusOwner(target) && !otherBusOwner(1) && !addressPending(target))
+      nt18b07StartConfigureAddress(1, target, NT18B07_ADDRESS_REGISTER);
     return;
   }
 
@@ -589,6 +602,7 @@ void MY_485_Model::nt18b07ScheduleNext() {
     const uint16_t scan_last_address = nt18b07_full_scan ? 254 : MY_485_NT18B07_SCAN_LAST_ADDR;
     while (nt18b07_scan_address <= scan_last_address) {
       const uint8_t address = (uint8_t)nt18b07_scan_address++;
+      if (otherBusOwner(address) || addressPending(address)) continue;
       RS485Device* known = findDevice(address);
       if (nt18b07_full_scan || !known || known->device_type == RS485_DEVICE_NT18B07 ||
           known->device_type == RS485_DEVICE_NT38D01) {
@@ -623,7 +637,7 @@ void MY_485_Model::nt18b07ScheduleNext() {
   }
 
   // 3. Пинг заводского адреса 1 (на случай подключения свежего NT18B0x).
-  if ((int32_t)(millis() - nt18b07_next_factory_probe) >= 0 && !findDevice(1)) {
+  if ((int32_t)(millis() - nt18b07_next_factory_probe) >= 0 && !findDevice(1) && !otherBusOwner(1) && !addressPending(1)) {
     nt18b07_next_factory_probe = millis() + MY_485_NT18B07_PROBE_INTERVAL_MS;
     nt18b07StartRead(1);
     return;
@@ -670,10 +684,11 @@ bool MY_485_Model::nt18b07Loop() {
       uint8_t* candidate = nt18b07_response + offset;
       const bool read_request = nt18b07_request == NT18B07_REQUEST_TEMPERATURES || kws303l_read;
       const bool relay_read = relay_request;
-      const uint8_t expected_function = kws303l_read ? 0x03 : (read_request ? 0x03 :
-                                        (relay_read ? (nt18b07_request == NT18B07_REQUEST_RELAY_INPUTS ? 0x02 : 0x01) :
-                                         (nt18b07_request == NT18B07_REQUEST_RELAY_SET_ADDRESS ? 0x10 :
-                                          (nt18b07_request == NT18B07_REQUEST_KWS303L_RELAY_WRITE ? 0x06 : 0x05))));
+      uint8_t expected_function = 0x06;
+      if (read_request) expected_function = 0x03;
+      else if (relay_read) expected_function = nt18b07_request == NT18B07_REQUEST_RELAY_INPUTS ? 0x02 : 0x01;
+      else if (nt18b07_request == NT18B07_REQUEST_RELAY_SET_ADDRESS) expected_function = 0x10;
+      else if (nt18b07_request == NT18B07_REQUEST_RELAY_WRITE) expected_function = 0x05;
       if (candidate[0] != nt18b07_request_address || candidate[1] != expected_function)
         if (!(nt18b07_request == NT18B07_REQUEST_RELAY_SET_ADDRESS &&
               candidate[0] == relay_set_address_new && candidate[1] == 0x10)) continue;
@@ -681,6 +696,14 @@ bool MY_485_Model::nt18b07Loop() {
                                                         nt18b07_channel_count * 2))
         continue;
       if (relay_read && candidate[2] != 1) continue;
+      if (nt18b07_request == NT18B07_REQUEST_RELAY_WRITE &&
+          (candidate[2] != 0 || candidate[3] != relay_pending_channel ||
+           candidate[4] != (relay_pending_state ? 0xFF : 0) || candidate[5] != 0))
+        continue;
+      if (nt18b07_request == NT18B07_REQUEST_KWS303L_RELAY_WRITE &&
+          (candidate[2] != 0 || candidate[3] != 0x3F ||
+           candidate[4] != 0 || candidate[5] != (relay_pending_state ? 1 : 0)))
+        continue;
       uint8_t candidate_length = nt18b07_expected_length;
       if (relay_read) {
         // Relay revisions seen on the bus sometimes omit a zero high CRC byte.

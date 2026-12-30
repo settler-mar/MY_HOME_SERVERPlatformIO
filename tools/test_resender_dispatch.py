@@ -19,28 +19,46 @@ def program(src):
     helpers = src / "base/helpers.h"
     convert = src / "base/convert.h"
     local = src / "base/local_tasks.h"
+    mqtt_end = "void subscribe_value(" if "void subscribe_value(" in (src / "base/base_module.h").read_text() else "#ifdef MQTT_CLIENT\nvoid mqttRefreshTopics("
     return "".join([
         "#define CHECK_OVERFLOW 1\n" if "bool ReSenderMod::setParams" in base.read_text() else "",
-        HOST,
+        HOST.replace("void delaySendCancel(", f'#include "{src.resolve()}/base/local_route.h"\nvoid delaySendCancel('),
         (src / "base/storage_stats.h").read_text().replace("#pragma once", ""),
         part(defines, "#ifndef loadStr", "#ifndef loadIntMin"),
         part(convert, "word StringToWord", "//const char* StringToChar"),
         part(convert, "float StringToFloat", "/*"),
         part(helpers, "boolean comparison", "  }return true;\n}") + "  }return true;\n}\n",
+        f'#include "{src.resolve()}/base/signal_address.h"\n#include "{src.resolve()}/base/address_storage.h"\n'
+        'std::vector<uint32_t> signalIds;\n'
+        'void pub_signal_t(const SignalAddress &addr, String val) { signalIds.push_back(addr.localId()); pub_value_t(addr.text(), val); }\n',
+        """
+bool readStored(JsonDocument &doc) {
+  File input{&stored, 0};
+  return SignalStore::read(doc, input);
+}
+String decodedRules(const String &raw) {
+  String text;
+  assert(SignalStore::decode(raw, text));
+  return text;
+}
+""",
         (base.parent / "control.h").read_text(),
-        part(base, "class ReSenderMod", '#include "invert.h"'),
+        part(base, "class ReSenderMod", "// Rule implementations"),
         part(base, "ReSenderMod::ReSenderMod", "bool ReSenderMod::isArrParam"),
+        part(base, "void ReSenderMod::appendVal", "void ReSenderMod::dataIn"),
         part(base, "void ReSenderMod::dataIn", "void ReSenderLoop"),
         part(base, "void ReSenderDataIn", "void ReSenderVal"),
         "#define CaseReSenderModule res = new ReSenderMod(addr, i, param[\"type\"])\n",
-        "struct ReSender { ReSenderMod *model; void dataIn(String, String); "
-        "bool init(JsonArray&, const String* = nullptr); bool canReplaceGroup(bool& wrapped); bool save(ReSenderMod* = nullptr, const char* = nullptr); bool saveRules(const String&); static String url; }; String ReSender::url = \"rewriter-0\";\n",
+        "struct ReSender { ReSenderMod *model; bool ruleCycle; bool cycleBlocked; void dataIn(const String&, const String&); void dataInSignal(const String&, const String&, uint32_t); "
+        "bool init(JsonArray&, const String* = nullptr); bool canReplaceGroup(bool& wrapped); bool save(ReSenderMod* = nullptr, const char* = nullptr); bool saveRules(const String&, bool* = nullptr); static String url; }; String ReSender::url = \"rewriter-0\";\n",
         part(src / "module/resender.h", "bool ReSender::init(", "void ReSender::loop("),
         part(src / "module/resender.h", "bool ReSender::save(", "bool ReSender::json("),
+        part(src / "module/resender.h", "static String ruleRevision(", "bool ReSender::config_http(String"),
         part(src / "module/resender.h", "void ReSender::dataIn", "void ReSender::val"),
         "namespace publication { struct PublicationLock {}; void wdtFeed() {}\n",
-        'void pub_value(String addr, byte i, String val) { calls.push_back(addr + std::to_string(i) + "=" + val); }\n',
-        part(src / "base/base_module.h", "#define PUB_VALUE_T_MAX", "void subscribe_value("),
+        'void pub_value(String addr, byte i, String val, uint32_t key = 0) { if (key) assert(key == localRouteId(addr)); calls.push_back(addr + std::to_string(i) + "=" + val); }\n',
+        'void ModelSetLocalStart(uint32_t key, String val) { SignalAddress addr; assert(addr.setKnownId(key)); pub_value(addr.text(), 255, val, key); }\n',
+        part(src / "base/base_module.h", "#define PUB_VALUE_T_MAX", mqtt_end),
         part(local, "struct local_h {", "int local_history_cnt = -1;") + "int local_history_cnt = -1;\n",
         part(local, "void local_pub_reset() {", "#define SOCKET_VALUE_CACHE_MAX"),
         part(local, "bool rememberLocalPublication(", "void ModelSetLocalStart(String adress, String val) {"),
@@ -73,6 +91,8 @@ struct String : std::string {
   using std::string::operator=;
   String(const std::string &s) : std::string(s) {}
   explicit String(int i) : std::string(std::to_string(i)) {}
+  bool reserve(size_t n) { std::string::reserve(n); return true; }
+  bool concat(const char *p, size_t n) { append(p,n); return true; }
   int toInt() const { return atoi(c_str()); }
   char charAt(size_t i) const { return i < size() ? at(i) : 0; }
   void toCharArray(char *s, size_t n) const { assert(n > size()); strcpy(s, c_str()); }
@@ -82,7 +102,9 @@ void convertFromJson(JsonVariantConst value, String &out) {
 }
 void addAddrArhive(String) {}
 void subscribe_value(String) {}
+void mqttRequestTopics() {}
 void ModelSetLocalStart(String, String) {}
+void ModelSetLocalStart(String code, String val, uint32_t) { ModelSetLocalStart(code, val); }
 void to_debug(int, const char*) {}
 String stored, temporary;
 const String primary = "/config/rewriter-0.json";
@@ -146,7 +168,7 @@ struct RuleLock {};
 uint32_t testNow = 0;
 uint32_t millis() { return testNow; }
 void delaySendCancel(const void*) {}
-void delaySendAdd(int ms, String addr, String val, const void*) {
+void delaySendAdd(int ms, String addr, String val, const void*, bool) {
   calls.push_back(std::to_string(ms) + ":" + addr + "=" + val);
 }
 """
@@ -197,6 +219,8 @@ int main() {
     ReSenderMod step("la",0,1);
     assert(!step.setParams(R"({"addr_out":"lb","feedback":"la","expected":"1","next_addr":"lc","next_value":"1","timeout_ms":10})"));
     assert(!step.setParams(R"({"addr_out":"lb","feedback":"lb","expected":"1","next_addr":"lc","next_value":"1","timeout_ms":10})"));
+    assert(!step.setParams(R"({"addr_out":"lb","feedback":"lf","expected":"1","next_addr":"lrewriter-0-3:id=0","next_value":"1","timeout_ms":10,"wait_ms":5,"error_addr":"le"})"));
+    assert(!step.setParams(R"({"addr_out":"lb","feedback":"lf","expected":"1","next_addr":"lc","next_value":"1","timeout_ms":10,"wait_ms":5,"error_addr":"lrewriter-0-9:id=6.ch_2"})"));
     assert(step.setParams(R"({"addr_out":"lb","feedback":"lf","expected":"1","next_addr":"lc","next_value":"1","timeout_ms":10,"wait_ms":5,"error_addr":"le"})"));
     step.dataIn("la","1");
     step.dataIn("lf","0");
@@ -226,6 +250,40 @@ int main() {
     step.run();
     expect({"lb=1"});
     testNow=0;
+
+    // Известные порты next/error проходят через числовой API.
+    assert(step.setParams(R"({"addr_out":"lb","feedback":"lf","expected":"1","next_addr":"lgpio.5","next_value":"1","timeout_ms":10,"wait_ms":5,"error_addr":"lgpio.6"})"));
+    step.dataIn("la","1");
+    expect({"lb=1"});
+    signalIds.clear();
+    testNow+=9;
+    step.dataIn("lf","1");
+    testNow+=4;
+    step.run();
+    assert(signalIds.empty());
+    expect({});
+    testNow++;
+    step.run();
+    assert(signalIds == std::vector<uint32_t>{SignalAddress("lgpio.5").localId()});
+    assert(signalIds.front());
+    expect({"lgpio.5=1"});
+    step.run();
+    expect({});
+    step.dataIn("la","1");
+    expect({"lb=1"});
+    signalIds.clear();
+    testNow+=9;
+    step.run();
+    assert(signalIds.empty());
+    expect({});
+    testNow++;
+    step.run();
+    assert(signalIds == std::vector<uint32_t>{SignalAddress("lgpio.6").localId()});
+    assert(signalIds.front());
+    expect({"lgpio.6=255"});
+    step.run();
+    expect({});
+    testNow=0;
   }
   assert(!comparison(0.1f,"=",0) && comparison(0.1f,"!=",0));
   assert(!comparison(0.1f,"<=",0) && !comparison(-0.1f,">=",0));
@@ -241,7 +299,10 @@ int main() {
   legacy.dataIn("lx", "0");
   expect({"25:ly=0","nz=0"});
   assert(legacy.save());
-  assert(!deserializeJson(config, stored));
+  assert(stored.find("lx")==String::npos && stored.find("ly")==String::npos && stored.find("nz")==String::npos);
+  const auto beforeSave = writes;
+  assert(legacy.save() && writes==beforeSave);
+  assert(readStored(config));
   rules = config.as<JsonArray>();
   assert(rules.size() == 2 && rules[0]["param"].is<const char*>());
   legacy.init(rules);

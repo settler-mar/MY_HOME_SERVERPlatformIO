@@ -3,7 +3,7 @@
   "title": "modes",
   "url": "modes",
   "types": {
-    "mode": [
+    "progress_mode": [
       {
         "type": "select",
         "name": "mode",
@@ -13,9 +13,12 @@
         }
       },
       {
-        "type": "addr_in",
-        "title": "addr from",
-        "name": "@parent"
+        "type": "signal",
+        "title": "Input address",
+        "name": "@parent",
+        "direction": "in",
+        "empty": "Not selected",
+        "preserve": true
       },
       {
         "type": "input",
@@ -29,17 +32,17 @@
       },
       {
         "type": "input",
-        "title": "color min",
+        "title": "color min (hex)",
         "name": "cmin"
       },
       {
         "type": "input",
-        "title": "color max",
+        "title": "color max (hex)",
         "name": "cmax"
       },
       {
         "type": "input",
-        "title": "color val",
+        "title": "color val (hex)",
         "name": "cval"
       }
     ]
@@ -53,13 +56,16 @@
       "type": "multiinput",
       "title": "Режимы",
       "name": "mode",
-      "maxLine": 10,
-      "subtype": "mode"
+      "maxLine": 30,
+      "subtype": "progress_mode"
     },
     {
-      "type": "addr_in",
-      "title": "Текущий режим",
-      "name": "mqtt_status"
+      "type": "signal",
+      "title": "Current mode",
+      "name": "mqtt_status",
+      "direction": "in",
+      "empty": "Not selected",
+      "preserve": true
     },
     {
       "type": "input",
@@ -67,24 +73,20 @@
       "name": "br"
     },
     {
-      "type": "addr_out",
-      "title": "Аддрес для вывода",
+      "type": "text",
+      "title": "Legacy output prefix",
       "name": "addr_out"
     },
     {
-      "type": "addr_out",
-      "title": "Аддрес для вывода яркости",
+      "type": "text",
+      "title": "Legacy brightness prefix",
       "name": "addr_br"
-    },
-    {
-      "type": "input",
-      "title": "Сдвиг вывода",
-      "name": "led_d"
     },
     {
       "type": "input",
       "title": "Число точек",
       "name": "led_cnt"
     }
-  ]
+  ],
+  "ports": true
 }

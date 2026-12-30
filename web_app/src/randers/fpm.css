@@ -1,0 +1,46 @@
+.fpm-form {container-type:inline-size}
+.fpm-card {
+  background:white; color:#17384a; border:1px solid #cad8df; border-radius:9px;
+  padding:14px 16px; font:15px/1.4 system-ui,sans-serif;
+}
+.fpm-actions, .fpm-actions label, .fpm-heading {
+  display:flex; align-items:center; gap:10px;
+}
+.fpm-actions label {font-weight:600}
+.fpm-card :is(input[type=number],select) {
+  width:100%; height:39px; padding:5px 9px; font-size:16px;
+}
+.fpm-actions input[type=number] {width:105px}
+.fpm-actions input[type=button] {
+  width:auto; max-width:none; margin:0; padding:9px 16px; min-height:39px;
+  color:#174763; background:#f5fafc; border-color:#b0c7d4;
+}
+.fpm-actions input[data-command="1"] {color:white; background:#407815; border-color:#407815}
+.fpm-actions input[data-command="2"] {color:#a02f28; border-color:#e1b0aa; background:#fff9f8; margin-left:auto}
+.fpm-actions input[type=button]:hover {filter:brightness(.92)}
+.fpm-status,.fpm-heading span {font-size:14px; color:#475f70}
+.fpm-status {margin-top:10px; overflow-wrap:anywhere}
+.fpm-heading {justify-content:space-between; margin-bottom:10px; flex-wrap:wrap}
+.fpm-heading strong {font-size:17px; color:#386915}
+.fpm-led {
+  display:grid; grid-template-columns:1fr 1.45fr .85fr 1.15fr .85fr;
+  align-items:center; gap:12px; padding:9px 4px; border-top:1px solid #e2eaee;
+}
+.fpm-led label {min-width:0}
+.fpm-led label span {display:none}
+.fpm-columns {color:#395567; font-size:14px; font-weight:600; background:#f0f5f8}
+.fpm-form details {margin:10px 0}
+@container (max-width: 720px) {
+  .fpm-actions {display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .fpm-actions label {grid-column:1/-1}
+  .fpm-actions input[type=number] {flex:1; width:0}
+  .fpm-actions input[type=button] {margin:0; width:100%; padding:8px 3px; font-size:14px}
+  .fpm-card {padding:12px}
+  .fpm-led {grid-template-columns:1.4fr 1fr; gap:8px; padding:10px 0}
+  .fpm-led strong {grid-column:1/-1}
+  .fpm-columns {display:none}
+  .fpm-led label span {display:block; color:#395567; margin-bottom:3px; font-size:14px}
+}
+@container (max-width: 310px) {
+  .fpm-actions,.fpm-led {grid-template-columns:1fr}
+}

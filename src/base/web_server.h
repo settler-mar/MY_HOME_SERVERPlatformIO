@@ -6,6 +6,11 @@
 #ifdef ESP32
 #include <WebServer.h>
 #include <esp_heap_caps.h>
+#include <esp_littlefs.h>
+#ifndef ETHERNET_ONLY
+#include <esp_wifi.h>
+#include <esp_idf_version.h>
+#endif
 #ifdef TWO_CORE
 extern TaskHandle_t loop_core0_handle;
 extern TaskHandle_t loop_core1_handle;
@@ -28,6 +33,33 @@ class MyHomeWebServer : public WebServer {
 
 public:
   using WebServer::WebServer;
+
+  static constexpr size_t valuesChunkCapacity = 1024;
+  static constexpr size_t valuesChunkPrefix = 5;
+  static constexpr size_t valuesChunkSuffix = 2;
+
+  // Формируем один TCP write. Буфер имеет резерв до и после данных.
+  bool sendValuesChunk(uint8_t *payload, size_t len) {
+    if (!len) return true;
+    if (len <= valuesChunkCapacity) {
+      uint8_t *frame = payload;
+      size_t frameLen = len;
+      if (_chunked) {
+        *--frame = '\n';
+        *--frame = '\r';
+        for (size_t n = len; n; n >>= 4)
+          *--frame = "0123456789abcdef"[n & 0xf];
+        payload[len] = '\r';
+        payload[len + 1] = '\n';
+        frameLen += payload - frame + valuesChunkSuffix;
+      }
+      return _currentClientWrite(reinterpret_cast<const char *>(frame), frameLen) == frameLen;
+    }
+    // Недопустимое превышение размера блока.
+    _currentClient.stop();
+    _chunked = false;
+    return false;
+  }
 
   void handleClient() override {
     if (_currentStatus == HC_WAIT_CLOSE) {
@@ -63,6 +95,31 @@ public:
       _currentStatus = HC_NONE;
       return;
     }
+    // При заполненных слотах освобождаем пустое соединение для нового клиента.
+    if (_server.hasClient() && !_currentClient.available()) {
+      _currentClient.stop();
+      _currentClient = NetworkClient();
+      _currentStatus = HC_NONE;
+    }
+  }
+
+protected:
+  // NetworkClient::write повторяет ожидание даже для пустых данных.
+  size_t _currentClientWrite(const char *b, size_t l) override {
+    return l ? checkWrite(WebServer::_currentClientWrite(b, l), l) : 0;
+  }
+
+  size_t _currentClientWrite_P(PGM_P b, size_t l) override {
+    return l ? checkWrite(WebServer::_currentClientWrite_P(b, l), l) : 0;
+  }
+
+  size_t checkWrite(size_t written, size_t length) {
+    if (written != length) {
+      // Нельзя продолжать ответ после неполной записи.
+      _currentClient.stop();
+      _chunked = false;
+    }
+    return written;
   }
 };
 MyHomeWebServer server(HTTP_PORT);
@@ -81,25 +138,57 @@ void returnFail(String msg)
 }
 
 File fsUploadFile;
+static bool uploadFailed = true;
 
-String getContentType(String filename)
+enum HttpFileFlags : uint8_t {
+  HTTP_FILE_STATIC = 1,
+  HTTP_FILE_CODE = 2,
+  HTTP_FILE_IMAGE = 4,
+  HTTP_FILE_JSON = 8
+};
+
+struct HttpFileType {
+  const char *ext;
+  const char *mime;
+  uint8_t flags;
+};
+
+static const HttpFileType *httpFileType(const String &filename)
+{
+  static const HttpFileType types[] = {
+    {".htm", "text/html; charset=utf-8", HTTP_FILE_STATIC},
+    {".html", "text/html; charset=utf-8", HTTP_FILE_STATIC},
+    {".css", "text/css; charset=utf-8", HTTP_FILE_STATIC | HTTP_FILE_CODE},
+    {".js", "application/javascript; charset=utf-8", HTTP_FILE_STATIC | HTTP_FILE_CODE},
+    {".json", "application/json; charset=utf-8", HTTP_FILE_STATIC | HTTP_FILE_JSON},
+    {".png", "image/png", HTTP_FILE_STATIC | HTTP_FILE_IMAGE},
+    {".gif", "image/gif", HTTP_FILE_STATIC | HTTP_FILE_IMAGE},
+    {".jpg", "image/jpeg", HTTP_FILE_STATIC | HTTP_FILE_IMAGE},
+    {".ico", "image/x-icon", HTTP_FILE_STATIC | HTTP_FILE_IMAGE},
+    {".jpeg", "text/plain", HTTP_FILE_STATIC},
+    {".txt", "text/plain", HTTP_FILE_STATIC},
+    {".csv", "text/plain", HTTP_FILE_STATIC},
+    {".xml", "text/xml", 0},
+    {".pdf", "application/x-pdf", 0},
+    {".zip", "application/x-zip", 0},
+    {".gz", "application/x-gzip", 0}
+  };
+  const char *path = filename.c_str();
+  if (!path) return nullptr;
+  const size_t len = filename.length();
+  for (const auto &type : types) {
+    const size_t extLen = strlen(type.ext);
+    if (len >= extLen && !strcmp(path + len - extLen, type.ext))
+      return &type;
+  }
+  return nullptr;
+}
+
+String getContentType(const HttpFileType *type)
 {
   if (server.hasArg("download"))
     return "application/octet-stream";
-  elif (filename.endsWith(".htm")) return "text/html; charset=utf-8";
-  elif (filename.endsWith(".html")) return "text/html; charset=utf-8";
-  elif (filename.endsWith(".css")) return "text/css; charset=utf-8";
-  elif (filename.endsWith(".js")) return "application/javascript; charset=utf-8";
-  elif (filename.endsWith(".json")) return "application/json; charset=utf-8";
-  elif (filename.endsWith(".png")) return "image/png";
-  elif (filename.endsWith(".gif")) return "image/gif";
-  elif (filename.endsWith(".jpg")) return "image/jpeg";
-  elif (filename.endsWith(".ico")) return "image/x-icon";
-  elif (filename.endsWith(".xml")) return "text/xml";
-  elif (filename.endsWith(".pdf")) return "application/x-pdf";
-  elif (filename.endsWith(".zip")) return "application/x-zip";
-  elif (filename.endsWith(".gz")) return "application/x-gzip";
-  return "text/plain";
+  return type ? type->mime : "text/plain";
 }
 
 bool handleFileRead(String path)
@@ -114,17 +203,14 @@ bool handleFileRead(String path)
     server.send(404, "text/plain", "");
     return true;
   }
-  String contentType = getContentType(path);
+  const auto *type = httpFileType(path);
+  String contentType = getContentType(type);
 
   // JS/CSS filenames are stable between releases, so revalidate them to avoid
   // keeping an old UI after an OTA update. Images remain safely cacheable.
-  bool is_code_bundle = path.endsWith(".js") || path.endsWith(".css");
-  bool is_bundle = path.endsWith(".jpg") || path.endsWith(".png") ||
-                   path.endsWith(".ico") || path.endsWith(".gif") ||
-                   path.startsWith("/tpls/");
-  if (is_code_bundle)
+  if (type && (type->flags & HTTP_FILE_CODE))
     server.sendHeader("Cache-Control", "no-cache");
-  else if (is_bundle)
+  else if ((type && (type->flags & HTTP_FILE_IMAGE)) || path.startsWith("/tpls/"))
     server.sendHeader("Cache-Control", "public, max-age=3600");
 
   // Pre-gzipped sibling (foo.js.gz) is preferred — ~3-4× smaller over the wire.
@@ -147,22 +233,10 @@ bool handleFileRead(String path)
   return false;
 }
 
-boolean isStatic(String filename)
+boolean isStatic(const String &filename)
 {
-  if (filename.endsWith(".css"))
-    return true;
-  elif (filename.endsWith(".js")) return true;
-  elif (filename.endsWith(".png")) return true;
-  elif (filename.endsWith(".gif")) return true;
-  elif (filename.endsWith(".jpg")) return true;
-  elif (filename.endsWith(".jpeg")) return true;
-  elif (filename.endsWith(".ico")) return true;
-  elif (filename.endsWith(".html")) return true;
-  elif (filename.endsWith(".json")) return true;
-  elif (filename.endsWith(".txt")) return true;
-  elif (filename.endsWith(".htm")) return true;
-  elif (filename.endsWith(".csv")) return true;
-  return false;
+  const auto *type = httpFileType(filename);
+  return type && (type->flags & HTTP_FILE_STATIC);
 }
 
 void handleNotFound()
@@ -265,9 +339,14 @@ void handleFileUpload()
 
   if (server.uri() != "/edit")
     return;
+  static const char temp[] = "/.config-upload.tmp";
+  static String target;
   HTTPUpload &upload = server.upload();
   if (upload.status == UPLOAD_FILE_START)
   {
+    fsUploadFile.close();
+    target = "";
+    uploadFailed = true;
 #ifdef ESP32
     http_upload_rejected = httpLowMemory();
     if (http_upload_rejected)
@@ -276,29 +355,40 @@ void handleFileUpload()
     String filename = upload.filename;
     if (!filename.startsWith("/"))
       filename = "/" + filename;
-    Serial.print("handleFileUpload Name: ");
-    Serial.println(filename);
-    fsUploadFile = FileFS.open(filename, "w");
-#ifdef COUNTER_PINS
-    if (fsUploadFile)
-      counterInvalidateArchive(filename);
-#endif
-    filename = String();
+    if (!filename.startsWith("/") || filename == temp)
+      return;
+    if (filename.startsWith("/config/") || filename.startsWith("/screen/")) {
+      target = filename;
+      if (target != filename) return;
+      fsUploadFile = FileFS.open(temp, "w");
+    } else {
+      fsUploadFile = FileFS.open(filename, "w");
+    }
+    uploadFailed = !fsUploadFile;
   }
   elif (upload.status == UPLOAD_FILE_WRITE)
   {
-    // DBG_OUTPUT_PORT.print("handleFileUpload Data: "); DBG_OUTPUT_PORT.println(upload.currentSize);
-    if (fsUploadFile)
-      fsUploadFile.write(upload.buf, upload.currentSize);
+    if (!uploadFailed && fsUploadFile.write(upload.buf, upload.currentSize) != upload.currentSize)
+      uploadFailed = true;
   }
-  elif (upload.status == UPLOAD_FILE_END)
+  elif (upload.status == UPLOAD_FILE_END || upload.status == UPLOAD_FILE_ABORTED)
   {
-    if (fsUploadFile)
-      fsUploadFile.close();
-    Serial.print("handleFileUpload Size: ");
-    Serial.println(upload.totalSize);
-    Serial.print("handleFileUpload to: ");
-    Serial.println(upload.filename);
+    fsUploadFile.close();
+    uploadFailed = uploadFailed || upload.status != UPLOAD_FILE_END;
+    if (target.length()) {
+      if (!uploadFailed) {
+        File saved = FileFS.open(temp, "r");
+        uploadFailed = !saved || !upload.totalSize || saved.size() != upload.totalSize;
+        saved.close();
+      }
+      if (!uploadFailed) uploadFailed = !FileFS.rename(temp, target.c_str());
+      if (uploadFailed) FileFS.remove(temp);
+      target = "";
+    }
+#ifdef COUNTER_PINS
+    if (!uploadFailed)
+      counterInvalidateArchive(upload.filename.startsWith("/") ? upload.filename : "/" + upload.filename);
+#endif
   }
 }
 
@@ -352,10 +442,13 @@ void handleStatus()
   json += "\", \"isOk\":";
 
 #ifdef ESP32
+  size_t total = 0, used = 0;
+  if (esp_littlefs_info("spiffs", &total, &used) != ESP_OK)
+    total = used = 0;
   json += F("\"true\", \"totalBytes\":\"");
-  json += FileFS.totalBytes();
+  json += total;
   json += F("\", \"usedBytes\":\"");
-  json += FileFS.usedBytes();
+  json += used;
   json += "\"}";
 #else
   FSInfo fs_info;
@@ -439,10 +532,9 @@ void main_values()
 #endif
   server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   server.send(200, "text/json", "");
-  server.sendContent("[");
   bool hasValue = false;
   bool hasSystemValue = false;
-  String systemGroup = "{\"title\":\"System\",\"data\":[";
+  String systemGroup = "[{\"title\":\"System\",\"data\":[";
   // DynamicJsonDocument root(25240);
   // JsonArray root = doc.createArray();
   if (not hasArg or server.hasArg("lan"))
@@ -458,6 +550,7 @@ void main_values()
     serializeJson(data, out_blk);
     out += out_blk;*/
 #if !defined(ETHERNET_ONLY) && !defined(NETWORK_ETHERNET_ONLY)
+    knownCodes.add("wifi");
     systemGroup += "{\"code\":\"wifi\",\"type\":\"in.text\",\"val\":\"" + config.ssid + "\"}";
     hasSystemValue = true;
 #endif
@@ -481,6 +574,7 @@ void main_values()
     if (config.network_priority != NETWORK_PRIORITY_ETH_ONLY) {
 #endif
     if (hasSystemValue) systemGroup += ",";
+    knownCodes.add("rssi");
     systemGroup += "{\"code\":\"rssi\",\"type\":\"in.text\",\"val\":\"" + config.rssi + "\"}";
     hasSystemValue = true;
 #ifdef ETH_PHY_TYPE
@@ -500,6 +594,7 @@ void main_values()
     String out_blk;
     serializeJson(data, out_blk);*/
     if (hasSystemValue) systemGroup += ",";
+    knownCodes.add("millis");
     systemGroup += "{\"code\":\"millis\",\"type\":\"in.text\",\"val\":\"" + String(millis()) + "\"}";
     hasSystemValue = true;
   }
@@ -508,6 +603,7 @@ void main_values()
   if (not hasArg or server.hasArg("network_priority"))
   {
     if (hasSystemValue) systemGroup += ",";
+    knownCodes.add("network_priority");
     systemGroup += "{\"code\":\"network_priority\",\"type\":\"in.text\",\"val\":\"" + networkPriorityToString(config.network_priority) + "\"}";
     hasSystemValue = true;
   }
@@ -518,10 +614,14 @@ void main_values()
     systemGroup += "]}";
     server.sendContent(systemGroup);
     hasValue = true;
+  } else {
+    server.sendContent("[");
   }
-  if (sendValModelResponse(_firstModel, hasArg, hasValue, root, knownCodes.data())) {
+  if (sendValModelResponse(_firstModel, hasArg, hasValue, root, knownCodes)) {
     server.sendContent("]");
     server.sendContent("");
+  } else {
+    server.client().stop();
   }
 #if defined(ESP32) && defined(HEAP_FAILURE_DIAGNOSTICS)
   const unsigned free_after = heap_caps_get_free_size(caps);
@@ -562,6 +662,54 @@ void softRestart()
 }
 #endif
 
+#if defined(ESP32) && !defined(ETHERNET_ONLY)
+static void appendWifiInfo(String& out)
+{
+  if (WiFi.status() != WL_CONNECTED)
+    return;
+  const int channel = WiFi.channel();
+  if (channel > 0)
+    out += "\"wifi_channel\":" + String(channel) + ",\n";
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 5, 0)
+  wifi_phy_mode_t negotiated;
+  const char *phy = nullptr;
+  if (esp_wifi_sta_get_negotiated_phymode(&negotiated) == ESP_OK) {
+    switch (negotiated) {
+      case WIFI_PHY_MODE_11B: phy = "802.11b"; break;
+      case WIFI_PHY_MODE_11G: phy = "802.11g"; break;
+      case WIFI_PHY_MODE_11A: phy = "802.11a"; break;
+      case WIFI_PHY_MODE_HT20:
+      case WIFI_PHY_MODE_HT40: phy = "802.11n"; break;
+      case WIFI_PHY_MODE_VHT20: phy = "802.11ac"; break;
+      case WIFI_PHY_MODE_HE20: phy = "802.11ax"; break;
+      default: break;
+    }
+  }
+  if (phy) {
+    out += "\"wifi_phy_source\":\"negotiated\",\n\"wifi_phy_mode\":\"";
+    out += phy;
+    out += "\",\n";
+  }
+  wifi_ap_record_t ap{};
+  if (esp_wifi_sta_get_ap_info(&ap) != ESP_OK)
+    return;
+  char modes[16] = "";
+  if (ap.phy_11a) strcat(modes, "a ");
+  if (ap.phy_11b) strcat(modes, "b ");
+  if (ap.phy_11g) strcat(modes, "g ");
+  if (ap.phy_11n) strcat(modes, "n ");
+  if (ap.phy_11ac) strcat(modes, "ac ");
+  if (ap.phy_11ax) strcat(modes, "ax ");
+  if (modes[0]) {
+    modes[strlen(modes) - 1] = '\0';
+    out += "\"wifi_ap_modes\":\"";
+    out += modes;
+    out += "\",\n";
+  }
+#endif
+}
+#endif
+
 void main_info()
 {
   String out = "{\n\"fr_name\":\"" + (String)FR_NAME + "\",\n";
@@ -571,11 +719,11 @@ void main_info()
   out += "\"flesh_size\":\"" + (String)getFlashSize() + "\",\n";
   out += "\"flash_chip_speed\":\"" + (String)ESP.getFlashChipSpeed() + "\",\n";
   out += "\"flash_chip_revision\":\"" + (String)getChipRevision() + "\",\n";
-#if defined(MQTT_CLIENT) && !defined(SYSTEM_STATUS)
+#if defined(MQTT_CLIENT) && (!defined(SYSTEM_STATUS) || defined(ESP8266))
   out += "\"mqtt_attempts\":" + String(__atomic_load_n(&mqttAttempts, __ATOMIC_RELAXED)) + ",\n";
   appendMqttStats(out);
 #endif
-#if defined(ESP8266) && defined(UMM_INFO) && !defined(SYSTEM_STATUS)
+#if defined(ESP8266) && defined(UMM_INFO)
   out += "\"internal_heap_largest\":" + String(ESP.getMaxFreeBlockSize()) + ",\n";
 #endif
 #ifdef ETHERNET_ONLY
@@ -584,6 +732,9 @@ void main_info()
 #else
   out += "\"ssid\":\"" + (String)WiFi.SSID() + "\",\n";
   out += "\"rssi\":\"" + (String)WiFi.RSSI() + "\",\n";
+#ifdef ESP32
+  appendWifiInfo(out);
+#endif
 #endif
   out += "\"mac\":\"" + GetMacAddress() + "\",\n";
 
@@ -913,20 +1064,21 @@ void HTTP_route()
     uri = "/pages/main.json";
 #endif
 
-  if (isStatic(uri))
+  const auto *type = httpFileType(uri);
+  if (type && (type->flags & HTTP_FILE_STATIC))
   {
     if (handleFileRead(server.uri()))
       return;
     // Запрос /pages/<x>.json — отдаём шаблон из /pages_base/, если конкретная
     // страница ещё не сгенерирована модулем (например, модуль отключён или
     // FS-образ устарел). Избавляет интерфейс от 404 при переходе по меню.
-    if (uri.startsWith("/pages/") && uri.endsWith(".json"))
+    if (uri.startsWith("/pages/") && (type->flags & HTTP_FILE_JSON))
     {
       String fallback = "/pages_base/" + uri.substring(7);
       if (handleFileRead(fallback))
         return;
     }
-    if (uri.endsWith(".json") && jsonModel(_firstModel, uri))
+    if ((type->flags & HTTP_FILE_JSON) && jsonModel(_firstModel, uri))
       return;
     handleNotFound();
     return;
@@ -1194,12 +1346,13 @@ void server_init()
                              "Connection: close\r\n\r\n", "low_memory");
           return;
         }
-        if (httpLowMemory()) {
+        if (!uploadFailed && httpLowMemory()) {
           httpLowMemoryReply("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n"
                              "Connection: close\r\n\r\n", "");
           return;
         }
 #endif
+        if (uploadFailed) return returnFail("Upload failed");
         server.send(200, "text/plain", "");
       },
       handleFileUpload);

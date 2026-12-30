@@ -6,36 +6,58 @@
  */
 
 #include "PID_v1.h"
+#include <float.h>
 
 class PIDModel : public BaseModule {
 public:
+#ifdef MQTT_CLIENT
+  void collectMqtt(MqttTopicSet &out) override {
+    if (!mqttConfigured || settingsInvalid) return;
+    for (byte i = 0; i < pid_temp_in_cnt; i++)
+      out.add(pid_temp_in_mqtt[i]);
+    out.add(pid_z_mqtt);
+    out.add(pid_out_mqtt);
+  }
+#endif
   PIDModel(uint8_t p, String name_ = "PID");
   void loop();
   bool config_http(String url);
   void val(JsonDocument& root);
-  void dataIn(String, String);
+  void dataIn(const String &, const String &);
 
 private:
+  bool recovered = false;
+  bool settingsInvalid = false;
+  bool computed = false;
+  bool feedbackReady = false;
+#ifdef MQTT_CLIENT
+  bool mqttConfigured = false;
+#endif
   void configJson();
   void load();
-  bool save();
+  int applySettings(JsonDocument& root, bool persist, String* out = nullptr);
+  bool writeSettings(JsonDocument& root, const SignalAddress* routes, const double* values,
+                     byte period, byte count, const SignalAddress* inputs);
+  static bool numberValue(JsonVariantConst field, double& value);
+  static bool numberValue(const char* text, size_t length, double& value);
+  static bool periodValue(JsonVariantConst field, byte& period);
   void upd();
 
   String baseJson = "/pages_base/pid.json";
 
-  String pid_temp_in_mqtt[maxLineCount];
+  SignalAddress pid_temp_in_mqtt[maxLineCount];
   float pid_temp_in[maxLineCount];
-  double pid_in;
+  double pid_in = 0;
   byte pid_temp_in_cnt;
-  String pid_z_mqtt;
+  SignalAddress pid_z_mqtt;
   double pid_z;
-  String pid_out_mqtt;
-  String pid_out_mqtt_z;
-  String pid_temp_in_v;
-  String pid_out_relay_mqtt;
+  SignalAddress pid_out_mqtt;
+  SignalAddress pid_out_mqtt_z;
+  SignalAddress pid_temp_in_v;
+  SignalAddress pid_out_relay_mqtt;
   byte pid_relay_status;
   double pid_out_t;
-  double pid_out;
+  double pid_out = 0;
   float pid_out_d;
   float pid_out_max;
   double pid_p;
@@ -47,33 +69,19 @@ private:
 
   byte pin;
 
-  int interval;
+  static constexpr size_t settingsCapacity = 3048;
 };
 
 void PIDModel::configJson() {
-  File configFile = FileFS.open(baseJson, "r");
-  if (!configFile) {
-    to_debug(3, "Failed to open json file");
+  DynamicJsonDocument JSON(4096);
+  if (!loadJsonFile(baseJson, JSON) || !JSON.is<JsonObject>() ||
+      !JSON["title"].set(name) || !JSON["url"].set("/" + url)) {
+    to_debug(3, "Failed to read PID page");
     return;
   }
-
-  size_t size = configFile.size();
-  std::unique_ptr<char[]> buf(new char[size]);
-  configFile.readBytes(buf.get(), size);
-
-  DynamicJsonDocument JSON(3064);
-  deserializeJson(JSON, buf.get());
-
-  JSON["title"] = name;
-  JSON["url"] = "/" + url;
   setMaxListLen(JSON, maxLineCount);
-
-  configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile) {
-    to_debug(3, "Failed to open JSON file for writing");
-    return;
-  }serializeJson(JSON, configFile);
-  return;
+  if (!saveJsonFileAtomic("/pages/" + url + ".json", JSON, StoragePages))
+    to_debug(3, "Failed to write PID page");
 }
 
 PIDModel::PIDModel(uint8_t p, String name_) {
@@ -87,12 +95,7 @@ PIDModel::PIDModel(uint8_t p, String name_) {
     pid_temp_in_mqtt[j] = "";
     pid_temp_in[j] = 0;
   }pid_temp_in_cnt = 0;
-  pid_z_mqtt = "m/pid/in";
   pid_z = 24.3;
-  pid_out_mqtt = "m/pid/out_val";
-  pid_out_mqtt_z = "m/pid/pid_out_mqtt_z";
-  pid_temp_in_v = "m/pid/pid_temp_in";
-  pid_out_relay_mqtt = "m/pid/relay";
   pid_out_max = 90;
   pid_p = 8.6;
   pid_i = 0.5;
@@ -114,216 +117,290 @@ PIDModel::PIDModel(uint8_t p, String name_) {
 }
 
 void PIDModel::upd() {
-  for (byte i = 0; i < pid_temp_in_cnt; i++) {
-    subscribe_value(pid_temp_in_mqtt[i]);
-  }subscribe_value(pid_z_mqtt);
-  subscribe_value(pid_out_mqtt);
+#ifdef MQTT_CLIENT
+  mqttConfigured = true;
+  mqttRequestTopics();
+#endif
 }
 
 void PIDModel::load() {
-  DynamicJsonDocument root(2048);
-
-  File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile) {
-    to_debug(3, "Failed to open PID config file for reding");
+  DynamicJsonDocument root(settingsCapacity);
+  String path = "/config/" + url + ".json";
+  if (loadJsonFile(path, root, &recovered) && applySettings(root, false) == 200) {
+    upd();
     return;
   }
-
-  String line = configFile.readStringUntil('\n');
-  //Serial.println(line);
-  deserializeJson(root, line);
-  if (root.isNull()) {
-    to_debug(3, "parseObject() failed");
-  }
-  else {
-    for (const auto& value : root["pid_temp_in_mqtt"].as<JsonArray>()) {
-      pid_temp_in_mqtt[pid_temp_in_cnt] = value.as<String>();
-      pid_temp_in_cnt++;
-    }
-
-    pid_z = StringToFloat(root["pid_z"].as<String>());
-    pid_z_mqtt = root["pid_z_mqtt"].as<String>();
-    pid_out_mqtt = root["pid_out_mqtt"].as<String>();
-    pid_out_mqtt_z = root["pid_out_mqtt_z"].as<String>();
-    pid_temp_in_v = root["pid_temp_in_v"].as<String>();
-    pid_out_relay_mqtt = root["pid_out_relay_mqtt"].as<String>();
-    pid_out_max = StringToFloat(root["pid_out_max"].as<String>());
-    pid_p = StringToFloat(root["pid_p"].as<String>());
-    pid_i = StringToFloat(root["pid_i"].as<String>());
-    pid_d = StringToFloat(root["pid_d"].as<String>());
-    pid_time = StringToInt(root["pid_t"].as<String>());
-    if (pid_time < MIN_INTERVAL)
-      pid_time = 3;
-    pid_out_d = StringToFloat(root["pid_out_d"].as<String>());
-
-    upd();
-  }
+  settingsInvalid = FileFS.exists(path) || FileFS.exists(path + ".bak");
+  if (settingsInvalid) to_debug(3, "Invalid PID settings", "Routes disabled");
 }
 
-void PIDModel::dataIn(String mqtt_str, String val_s) {
+bool PIDModel::numberValue(const char* text, size_t length, double& value) {
+  if (!text || !length || strlen(text) != length) return false;
+  char* end;
+  value = strtod(text, &end);
+  if (end == text) return false;
+  while (*end && isspace((unsigned char)*end)) end++;
+  return !*end && isfinite(value);
+}
+
+bool PIDModel::numberValue(JsonVariantConst field, double& value) {
+  if (field.is<double>()) {
+    value = field.as<double>();
+    return isfinite(value);
+  }
+  JsonString text = field.as<JsonString>();
+  return numberValue(text.c_str(), text.size(), value);
+}
+
+bool PIDModel::periodValue(JsonVariantConst field, byte& period) {
+  int value = 0;
+  if (field.is<int>()) value = field.as<int>();
+  else {
+    JsonString text = field.as<JsonString>();
+    if (text.isNull() || !text.size() || text.size() != strlen(text.c_str())) return false;
+    for (size_t i = 0; i < text.size(); i++) {
+      char c = text.c_str()[i];
+      if (c < '0' || c > '9') return false;
+      value = value * 10 + c - '0';
+      if (value > UINT8_MAX) return false;
+    }
+  }
+  if (value < MIN_INTERVAL || value < 1 || value > UINT8_MAX) return false;
+  period = value;
+  return true;
+}
+
+bool PIDModel::writeSettings(JsonDocument& root, const SignalAddress* routes, const double* values,
+                             byte period, byte count, const SignalAddress* inputs) {
+  const char* const routeKeys[] = {"pid_z_mqtt", "pid_out_mqtt", "pid_out_mqtt_z", "pid_temp_in_v", "pid_out_relay_mqtt"};
+  const char* const valueKeys[] = {"pid_z", "pid_out_max", "pid_p", "pid_i", "pid_d", "pid_out_d"};
+  root.clear();
+  // Copy keys too, so the saved file fits the same budget on reload.
+  for (byte i = 0; i < COUNT(routeKeys); i++) {
+    String text = routes[i].text();
+    if (text.length() != routes[i].length() || !root[String(routeKeys[i])].set(text)) return false;
+  }
+  for (byte i = 0; i < COUNT(valueKeys); i++) {
+    if (!root[String(valueKeys[i])].set(values[i])) return false;
+  }
+  if (!root[String("pid_t")].set(period)) return false;
+  JsonArray rows = root.createNestedArray(String("pid_temp_in_mqtt"));
+  if (rows.isNull()) return false;
+  for (byte i = 0; i < count; i++) {
+    String text = inputs[i].text();
+    if (text.length() != inputs[i].length() || !rows.add(text)) return false;
+  }
+  return !root.overflowed();
+}
+
+int PIDModel::applySettings(JsonDocument& root, bool persist, String* out) {
+  if (root.overflowed()) return 500;
+  if (!root.is<JsonObject>()) return 400;
+  const bool loading = !persist && !out;
+  const char* const routeKeys[] = {"pid_z_mqtt", "pid_out_mqtt", "pid_out_mqtt_z", "pid_temp_in_v", "pid_out_relay_mqtt"};
+  SignalAddress* const routes[] = {&pid_z_mqtt, &pid_out_mqtt, &pid_out_mqtt_z, &pid_temp_in_v, &pid_out_relay_mqtt};
+  SignalAddress next[COUNT(routes)];
+  static const char *const oldRoutes[] = {
+    "m/pid/in", "m/pid/out_val", "m/pid/pid_out_mqtt_z", "m/pid/pid_temp_in", "m/pid/relay"
+  };
+  bool routeChanged[COUNT(routes)] = {};
+  bool changed = false;
+  for (byte i = 0; i < COUNT(routes); i++) {
+    if (root.containsKey(routeKeys[i])) {
+      JsonString text = root[routeKeys[i]].as<JsonString>();
+      if (text.isNull() || text.size() != strlen(text.c_str())) return 400;
+      if (!next[i].set(text.c_str())) return 500;
+    } else if (!loading && !next[i].tryCopy(*routes[i])) return 500;
+    if (next[i] == oldRoutes[i]) next[i].clear();
+    routeChanged[i] = !next[i].matches(*routes[i]);
+    // Existing publication addresses remain fixed. The relay is a command target.
+    if (persist && (i == 2 || i == 3) && routeChanged[i]) return 400;
+    if (persist && i == 4 && routeChanged[i] && pid_relay_status) return 409;
+    changed = changed || routeChanged[i];
+  }
+
+  const char* const valueKeys[] = {"pid_z", "pid_out_max", "pid_p", "pid_i", "pid_d", "pid_out_d"};
+  const double current[] = {pid_z, pid_out_max, pid_p, pid_i, pid_d, pid_out_d};
+  double values[COUNT(current)];
+  for (byte i = 0; i < COUNT(current); i++) {
+    values[i] = loading ? 0 : current[i];
+    if (root.containsKey(valueKeys[i])) {
+      if (!numberValue(root[valueKeys[i]], values[i]) || fabs(values[i]) > FLT_MAX) return 400;
+      // The previous parser used StringToFloat for all six settings.
+      if (loading || float(values[i]) != float(current[i])) values[i] = float(values[i]);
+      else values[i] = current[i];
+    }
+    changed = changed || values[i] != current[i];
+  }
+  byte period = loading ? 3 : pid_time;
+  if (root.containsKey("pid_t") && !periodValue(root["pid_t"], period)) return 400;
+  changed = changed || period != pid_time;
+
+  bool hasInputs = root.containsKey("pid_temp_in_mqtt");
+  if (hasInputs && !root["pid_temp_in_mqtt"].is<JsonArray>()) return 400;
+  size_t count = hasInputs ? root["pid_temp_in_mqtt"].size() : pid_temp_in_cnt;
+  if (count > maxLineCount) return 400;
+  std::unique_ptr<SignalAddress[]> inputs(hasInputs && count ? new (std::nothrow) SignalAddress[count] : nullptr);
+  if (hasInputs && count && !inputs) return 500;
+  bool inputsChanged = count != pid_temp_in_cnt;
+  for (byte i = 0; hasInputs && i < count; i++) {
+    JsonString text = root["pid_temp_in_mqtt"][i].as<JsonString>();
+    if (text.isNull() || text.size() != strlen(text.c_str())) return 400;
+    if (!inputs[i].set(text.c_str())) return 500;
+    inputsChanged = inputsChanged || !inputs[i].matches(pid_temp_in_mqtt[i]);
+  }
+  changed = changed || inputsChanged;
+  const SignalAddress* nextInputs = hasInputs ? inputs.get() : pid_temp_in_mqtt;
+
+  if (out) {
+    DynamicJsonDocument response(4096);
+    if (!writeSettings(response, next, values, period, count, nextInputs) ||
+        (persist && !response["msg"].set("Data updated.")) || response.overflowed()) return 500;
+    size_t expected = measureJson(response);
+    if (serializeJson(response, *out) != expected || out->length() != expected) return 500;
+  }
+  if (persist && (changed || recovered)) {
+    if (!writeSettings(root, next, values, period, count, nextInputs) ||
+        !saveJsonFileAtomic("/config/" + url + ".json", root, StorageOther, recovered)) return 500;
+    recovered = false;
+  }
+  if (!changed) return 200;
+
+  for (byte i = 0; i < COUNT(routes); i++) {
+    if (routeChanged[i]) *routes[i] = std::move(next[i]);
+  }
+  if (inputsChanged) {
+    for (byte i = 0; i < count; i++) pid_temp_in_mqtt[i] = std::move(inputs[i]);
+    for (byte i = count; i < pid_temp_in_cnt; i++) pid_temp_in_mqtt[i].clear();
+    for (byte i = 0; i < maxLineCount; i++) pid_temp_in[i] = 0;
+    pid_temp_in_cnt = count;
+  }
+  if (routeChanged[1]) feedbackReady = false;
+  computed = false;
+  pid_z = values[0];
+  pid_out_max = values[1];
+  pid_p = values[2];
+  pid_i = values[3];
+  pid_d = values[4];
+  pid_out_d = values[5];
+  pid_time = period;
+  if (persist) {
+    if (out) {
+      PIDtemp.SetOutputLimits(25, pid_out_max);
+      PIDtemp.SetTunings(pid_i, pid_i, pid_d);
+    }
+    if (inputsChanged || routeChanged[0] || routeChanged[1]) upd();
+#ifdef MQTT_CLIENT
+    else if (!mqttConfigured) upd();
+#endif
+  }
+  return 200;
+}
+
+void PIDModel::dataIn(const String &mqtt_str, const String &val_s) {
+  if (settingsInvalid || !mqtt_str.length()) return;
+  double value = 0;
+  bool valid = numberValue(val_s.c_str(), val_s.length(), value) && fabs(value) <= FLT_MAX;
+  if (valid) value = float(value);
   for (byte i = 0; i < pid_temp_in_cnt; i++) {
     if (pid_temp_in_mqtt[i] == mqtt_str) {
-      pid_temp_in[i] = StringToFloat(val_s);
-    }  
-}
-
-  if ((pid_z_mqtt == mqtt_str) || (mqtt_str == "l" + url + ".temp_z")) {
-    pid_z = StringToFloat(val_s);
-    save();
+      pid_temp_in[i] = valid ? value : 0;
+      if (!pid_temp_in[i]) computed = false;
+    }
+  }
+  if (valid && ((pid_z_mqtt == mqtt_str) || (mqtt_str == "l" + url + ".temp_z"))) {
+    if (float(value) != float(pid_z)) {
+      DynamicJsonDocument root(settingsCapacity);
+      if (!root["pid_z"].set(value) || applySettings(root, true) != 200) return;
+    }
     ModelSetLocalStart(url + ".temp_z", String(pid_z));
   }
-
   if (pid_out_mqtt == mqtt_str) {
-    pid_out_t = StringToFloat(val_s);
+    feedbackReady = valid;
+    if (!valid) return;
+    pid_out_t = value;
+    if (!computed || pid_out_relay_mqtt.empty()) return;
     //сильное охлаждение
     if (pid_out_t < pid_out - pid_out_d && pid_relay_status == 0) {
       pid_relay_status = 255;
       pub_value_t(pid_out_relay_mqtt, 255);
     }
-
     //перегрев
     if (pid_out_t > pid_out + pid_out_d && pid_relay_status != 0) {
       pid_relay_status = 0;
       pub_value_t(pid_out_relay_mqtt, 0);
-    }  
-}
-}
-
-bool PIDModel::save() {
-  DynamicJsonDocument root(3048);
-
-  root["pid_z"] = pid_z;
-  root["pid_temp_in_v"] = pid_temp_in_v;
-  root["pid_out_relay_mqtt"] = pid_out_relay_mqtt;
-  root["pid_out_max"] = pid_out_max;
-  root["pid_p"] = pid_p;
-  root["pid_i"] = pid_i;
-  root["pid_d"] = pid_d;
-  root["pid_t"] = pid_time;
-  root["pid_out_d"] = pid_out_d;
-
-  root["pid_z_mqtt"] = pid_z_mqtt;
-  root["pid_out_mqtt"] = pid_out_mqtt;
-  root["pid_out_mqtt_z"] = pid_out_mqtt_z;
-
-  JsonArray data = root.createNestedArray("pid_temp_in_mqtt");
-  for (int j = 0; j < pid_temp_in_cnt; j++) {
-    data.add(pid_temp_in_mqtt[j]);
+    }
   }
-
-  File configFile = FileFS.open("/config/" + url + ".json", "w");
-  if (!configFile) {
-    to_debug(3, "Failed to open config file for writing");
-    return false;
-  }
-  else {
-    serializeJson(root, configFile);
-    configFile.close();
-  }
-
-  upd();
-  return true;
 }
 
 bool PIDModel::config_http(String url_) {
-  if (url_ != "/" + url)
-    return false;
-
-  DynamicJsonDocument root(2048);
-
-  if (server.hasArg("pid_z_mqtt")) {
-    pid_temp_in_cnt = 0;
-
-    pid_temp_in_cnt = 0;
-    for (uint8_t i = 0; i < server.args(); i++) {
-      if (server.argName(i) == "pid_temp_in_mqtt[]" || server.argName(i) == "pid_temp_in_mqtt") {
-        pid_temp_in_mqtt[pid_temp_in_cnt] = (String)server.arg(i);
-        pid_temp_in_cnt++;
+  if (url_ != "/" + url) return false;
+  if (settingsInvalid) {
+    server.send(409, "application/json", "{\"err\":\"Invalid stored PID settings.\"}");
+    return true;
+  }
+  DynamicJsonDocument root(settingsCapacity);
+  root.to<JsonObject>();
+  int status = 200;
+  bool update = false;
+  if (server.method() == HTTP_POST) {
+    bool clearInputs = false;
+    byte count = 0;
+    for (int i = 0; status == 200 && i < server.args(); i++) {
+      String key = server.argName(i);
+      if (key == "pid_temp_in_mqtt" || key == "pid_temp_in_mqtt[]") {
+        if (++count > maxLineCount) { status = 400; break; }
+        if (!root.containsKey("pid_temp_in_mqtt")) root.createNestedArray("pid_temp_in_mqtt");
+        String text = server.arg(i);
+        if (text.length() != strlen(text.c_str())) status = 400;
+        else if (!root["pid_temp_in_mqtt"].as<JsonArray>().add(text)) status = 500;
+      } else if (key == "clear_pid_inputs") {
+        if (clearInputs || server.arg(i) != "1") status = 400;
+        clearInputs = true;
+      } else if (key == "pid_z" || key == "pid_out_max" || key == "pid_p" || key == "pid_i" ||
+                 key == "pid_d" || key == "pid_out_d" || key == "pid_t" || key == "pid_z_mqtt" ||
+                 key == "pid_out_mqtt" || key == "pid_out_mqtt_z" || key == "pid_temp_in_v" ||
+                 key == "pid_out_relay_mqtt") {
+        String text = server.arg(i);
+        if (root.containsKey(key) || text.length() != strlen(text.c_str())) status = 400;
+        else if (!root[key].set(text)) status = 500;
       }
     }
-
-    pid_z = StringToFloat(server.arg("pid_z"));
-    pid_z_mqtt = server.arg("pid_z_mqtt");
-    pid_out_mqtt = server.arg("pid_out_mqtt");
-    pid_out_mqtt_z = server.arg("pid_out_mqtt_z");
-    pid_temp_in_v = server.arg("pid_temp_in_v");
-    pid_out_relay_mqtt = server.arg("pid_out_relay_mqtt");
-    pid_out_max = StringToFloat(server.arg("pid_out_max"));
-    pid_p = StringToFloat(server.arg("pid_p"));
-    pid_i = StringToFloat(server.arg("pid_i"));
-    pid_d = StringToFloat(server.arg("pid_d"));
-    pid_out_d = StringToFloat(server.arg("pid_out_d"));
-    pid_time = StringToInt(server.arg("pid_t"));
-    if (pid_time < MIN_INTERVAL)
-      pid_time = 3;
-
-    PIDtemp.SetOutputLimits(25, pid_out_max);
-    PIDtemp.SetTunings(pid_i, pid_i, pid_d);
+    if (clearInputs && count) status = 400;
+    else if (clearInputs) root.createNestedArray("pid_temp_in_mqtt");
+    if (root.overflowed() && status == 200) status = 500;
+    update = root.size() != 0;
   }
-
-  root["pid_z"] = pid_z;
-  root["pid_temp_in_v"] = pid_temp_in_v;
-  root["pid_out_max"] = pid_out_max;
-  root["pid_p"] = pid_p;
-  root["pid_i"] = pid_i;
-  root["pid_d"] = pid_d;
-  root["pid_t"] = pid_time;
-  root["pid_out_d"] = pid_out_d;
-
-  if (server.hasArg("pid_z_mqtt")) {
-    if (save()) {
-      root["msg"] = "Data updated.";
-    }
-    else {
-      root["err"] = "Data updated error.";
-    }  
-}
-
-  JsonArray data = root.createNestedArray("pid_temp_in_mqtt");
-
-  for (int j = 0; j < pid_temp_in_cnt; j++) {
-    //to_debug(3,pid_temp_in_mqtt[j]);
-    data.add(pid_temp_in_mqtt[j]);
-  }
-
-  root["pid_z_mqtt"] = pid_z_mqtt;
-  root["pid_out_mqtt"] = pid_out_mqtt;
-  root["pid_out_mqtt_z"] = pid_out_mqtt_z;
-  root["pid_out_relay_mqtt"] = pid_out_relay_mqtt;
-
   String out;
-  serializeJson(root, out);
-  server.send(200, "text/html", out);
+  if (status == 200) status = applySettings(root, update, &out);
+  if (status == 400) server.send(400, "application/json", "{\"err\":\"Invalid PID settings.\"}");
+  else if (status == 409) server.send(409, "application/json", "{\"err\":\"Relay is on.\"}");
+  else if (status == 500) server.send(500, "application/json", "{\"err\":\"PID settings update failed.\"}");
+  else server.send(200, "text/html", out);
   return true;
 }
 
 void PIDModel::loop() {
-  byte temp_period = (t_sec % (pid_time * T_PERIOD));
-  if (temp_period != T_PERIOD)
-    return;
+  if (settingsInvalid) return;
+  unsigned long period = pid_time * (unsigned long)T_PERIOD;
+  if (t_sec % period != T_PERIOD % period) return;
 
-  byte k;
-  byte i;
-  k = 0;
+  byte k = 0;
   pid_in = 0;
-  for (i = 0; i < pid_temp_in_cnt; i++) {
+  for (byte i = 0; i < pid_temp_in_cnt; i++) {
     if (pid_temp_in[i] != 0) {
       k++;
       pid_in = pid_in + pid_temp_in[i];
-    }  
-}if (k == 0)
+    }
+  }
+  if (!k) {
+    computed = false;
     return;
+  }
   pid_in = pid_in / k;
-  PIDtemp.Compute();
-  /*Serial.print("pid_in= ");
-    Serial.println(pid_in);
-    Serial.print("pid_z= ");
-    Serial.println(pid_z);
-    Serial.print("pid_out= ");
-    Serial.println(pid_out);
-    Serial.print("pid_relay_status= ");
-    Serial.println(pid_relay_status);
-    Serial.println();*/
+  computed = isfinite(pid_in) && PIDtemp.Compute() && isfinite(pid_out);
+  if (!computed) return;
+
   pub_value(pid_out_mqtt_z, pid_out);
   ModelSetLocalStart(url + ".temp_out", String(pid_out));
   pub_value(pid_temp_in_v, pid_in);
@@ -331,15 +408,15 @@ void PIDModel::loop() {
   pub_value(pid_z_mqtt, pid_z);
   ModelSetLocalStart(url + ".temp_z", String(pid_z));
 
+  if (!feedbackReady || pid_out_relay_mqtt.empty()) return;
   //сильное охлаждение
-  if (pid_out_t < pid_out - pid_out_d /*&& pid_relay_status==0*/) {
+  if (pid_out_t < pid_out - pid_out_d) {
     pid_relay_status = 255;
     pub_value(pid_out_relay_mqtt, 255);
     ModelSetLocalStart(url + ".relay", 255);
   }
-
   //перегрев
-  if (pid_out_t > pid_out + pid_out_d /*&& pid_relay_status!=0*/) {
+  if (pid_out_t > pid_out + pid_out_d) {
     pid_relay_status = 0;
     pub_value(pid_out_relay_mqtt, 0);
     ModelSetLocalStart(url + ".relay", 0);
@@ -358,7 +435,7 @@ void PIDModel::val(JsonDocument& root) {
     data["min"] = "-40";
     data["max"] = "150";
     data["val"] = pid_in;
-    data["mqtt"] = pid_temp_in_v;
+    if (!settingsInvalid) data["mqtt"] = pid_temp_in_v;
   } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".temp_z";
@@ -366,7 +443,7 @@ void PIDModel::val(JsonDocument& root) {
     data["min"] = "-40";
     data["max"] = "150";
     data["val"] = pid_z;
-    data["mqtt"] = pid_z_mqtt;
+    if (!settingsInvalid) data["mqtt"] = pid_z_mqtt;
   } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".temp_out";
@@ -374,13 +451,13 @@ void PIDModel::val(JsonDocument& root) {
     data["min"] = "-10";
     data["max"] = "50";
     data["val"] = pid_out;
-    data["mqtt"] = pid_out_mqtt_z;
+    if (!settingsInvalid) data["mqtt"] = pid_out_mqtt_z;
   } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".relay";
     data["type"] = "in.didgi";
     data["val"] = pid_relay_status;
-    data["mqtt"] = pid_out_relay_mqtt;
+    if (!settingsInvalid) data["mqtt"] = pid_out_relay_mqtt;
   }
 }
 

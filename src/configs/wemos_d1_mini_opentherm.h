@@ -1,5 +1,8 @@
 #define CONFIG_FILE "wemos_d1_mini_opentherm"
 
+// Keep the complete OpenTherm card with all 30 fresh readings.
+#define WEB_VALUES_PAGE_CAPACITY 5120
+
 #define MQTT_CLIENT
 #define MQTT_BUFFER_SIZE 1024
 #define HA_DISCOVERY

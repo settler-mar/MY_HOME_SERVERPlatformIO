@@ -24,7 +24,6 @@
       "data": [
         {"type": "hidden", "title": false, "name": "id"},
         {"type": "input", "title": "Name", "name": "name"},
-        {"type": "input", "title": "MQTT prefix", "name": "mqtt_prefix"},
         {"type": "submit", "title": false, "value": "Save identity", "vars": {"command": 5}}
       ]
     },

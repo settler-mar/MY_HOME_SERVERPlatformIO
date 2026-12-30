@@ -8,76 +8,49 @@
       "prefix": "Code: "
     },
     {
-      "type": "checkbox",
-      "title": "Role",
-      "value": {
-        "1": "",
-        "4": ""
-      },
-      "state": {
-        "on": "In",
-        "off": "Out"
-      },
-      "width": "40px",
-      "name": "role"
+      "type": "input",
+      "title": "Legacy role mask (0-255)",
+      "name": "role",
+      "number": {
+        "min": 0,
+        "max": 255,
+        "step": 1
+      }
     },
     {
-      "type": "checkbox",
-      "title": "Value",
-      "value": {
-        "1": "",
-        "4": ""
-      },
-      "state": {
-        "on": "ON",
-        "off": "OFF"
-      },
-      "width": "40px",
-      "name": "val",
-      "enabled": false,
-      "update_name": "local_name"
+      "type": "text",
+      "title": "Raw legacy state",
+      "name": "val"
     },
     {
-      "type": "checkbox",
-      "title": "Invert",
-      "value": {
-        "1": "",
-        "4": ""
-      },
-      "state": {
-        "on": "on",
-        "off": "off"
-      },
-      "width": "40px",
-      "name": "invert_"
+      "type": "input",
+      "title": "Legacy invert mask (0-255)",
+      "name": "invert_",
+      "number": {
+        "min": 0,
+        "max": 255,
+        "step": 1
+      }
     },
     {
-      "type": "checkbox",
-      "title": "Start",
-      "value": {
-        "1": "",
-        "4": ""
-      },
-      "state": {
-        "on": "1",
-        "off": "0"
-      },
-      "width": "40px",
-      "name": "start"
+      "type": "input",
+      "title": "Legacy start mask (0-255)",
+      "name": "start",
+      "number": {
+        "min": 0,
+        "max": 255,
+        "step": 1
+      }
     },
     {
-      "type": "checkbox",
-      "title": "Mode",
-      "value": {
-        "1": "",
-        "4": ""
-      },
-      "state": {
-        "on": "1",
-        "off": "0"
-      },
-      "width": "40px",
-      "name": "mode"
+      "type": "input",
+      "title": "Legacy mode mask (0-255)",
+      "name": "mode",
+      "number": {
+        "min": 0,
+        "max": 255,
+        "step": 1
+      }
     },
     {
       "type": "hidden",
@@ -92,10 +65,9 @@
       "name": "pin"
     },
     {
-      "type": "addr_all",
-      "title": "adress",
-      "name": "mqtt",
-      "default": "/room1/didgi"
+      "type": "text",
+      "title": "Legacy publication prefix",
+      "name": "mqtt"
     }
   ]
 }

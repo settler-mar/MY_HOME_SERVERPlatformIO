@@ -1,6 +1,6 @@
 import { layoutKey, readLayout } from '../layout.mjs'
 import { matchesSignal, description, picker } from './signal-search.js'
-import { project, addressOK } from '../editor.mjs'
+import { project, addressOK, ruleTypeAvailable } from '../editor.mjs'
 import { operations, handlers, logic } from '../diagrams.mjs'
 
 function add(parent, tag, text = '', click) {
@@ -126,13 +126,13 @@ export function openEditor(parent, profile, canvas, card, reload, initial, actio
     const query = search.value.toLowerCase().trim();
     const matches = title => title.toLowerCase().includes(query);
     add(items, 'strong', 'Добавить блок');
-    for (const type of [1, 2]) if (matches(handlers[type]))
+    for (const type of [1, 2]) if (ruleTypeAvailable(group, type) && matches(handlers[type]))
       add(items, 'button', '+ ' + handlers[type], () => create(type));
     logic.forEach((title, i) => {
-      if (matches(title)) add(items, 'button', '+ ' + title, () => create(16, i));
+      if (ruleTypeAvailable(group, 16) && matches(title)) add(items, 'button', '+ ' + title, () => create(16, i));
     });
     operations.forEach((title, i) => {
-      if (matches(title)) add(items, 'button', '+ ' + title, () => create(15, i));
+      if (ruleTypeAvailable(group, 15) && matches(title)) add(items, 'button', '+ ' + title, () => create(15, i));
     });
     add(items, 'strong', 'На схеме');
     function focus(id) {
@@ -188,11 +188,17 @@ export function openEditor(parent, profile, canvas, card, reload, initial, actio
     }
     const route = catalog.routes.find(item => item.id === rule.id);
     const { params, type } = route;
-    const index = Number(rule.id.split('=')[1]);
+    const index = model.row(rule.id);
+    if (index < 0) return status('Правило отсутствует в группе');
     const form = add(inspector, 'form');
     const fields = [];
     function field(key, title, value, kind = 'text', channel) {
-      const label = add(form, 'label', title);
+      const own = channel == null ? route.localOutputs[key] : route.localOutputs[key]?.[channel];
+      if (own) {
+        add(form,'code',own).className = 'fixed-output';
+        if (value === own) value = '';
+      }
+      const label = add(form, 'label', own ? 'Дополнительный маршрут' : title);
       const el = add(label, kind === 'select' ? 'select' : 'input');
       if (kind === 'select') (type === 16 ? logic : operations).forEach((text, i) => el.add(new Option(text, i)));
       else el.type = kind === 'address' ? 'text' : kind;
@@ -200,7 +206,11 @@ export function openEditor(parent, profile, canvas, card, reload, initial, actio
       if (kind === 'number') { el.step = 'any'; el.required = true; }
       el.name = key;
       el.value = value ?? '';
-      fields.push({ key, el, channel, original: el.value, kind });
+      if (kind === 'readonly') {
+        el.disabled = el.readOnly = true;
+        return;
+      }
+      fields.push({ key, el, channel, original: el.value, kind, own });
       if (kind !== 'address') return;
       const incoming = ['mode','temp_addr','input2','values'].includes(key);
       picker(form, el, signals, incoming);
@@ -226,7 +236,18 @@ export function openEditor(parent, profile, canvas, card, reload, initial, actio
       field('out_right', 'Правый выход', params.out_right, 'address');
     }
     if (type === 12) field('temp_addr', 'Температура', params.temp_addr, 'address');
-    if (type === 9 && Array.isArray(params.values_out)) params.values_out.forEach((value, i) => {
+    if (type === 9 && 'rs_next' in group) {
+      add(form, 'p', 'Для изменения каналов откройте обычную форму.');
+      const ids = group.rs_channels[rule.id.split('=')[1]];
+      let channel = 0;
+      params.values_out?.forEach((out, i) => {
+        if (!out) return;
+        const slot = ids[channel++];
+        if ([1,2].includes(Number(params.values_method?.[i])))
+          field('values', 'Вход ' + slot, params.values[i], 'readonly');
+        field('values_out', 'Выход ' + slot, out, 'readonly', i);
+      });
+    } else if (type === 9 && Array.isArray(params.values_out)) params.values_out.forEach((value, i) => {
       if ([1,2].includes(Number(params.values_method?.[i])) && Array.isArray(params.values))
         field('values', 'Вход ' + i, params.values[i], 'address', i);
       field('values_out', 'Выход ' + i, value, 'address', i);
@@ -262,10 +283,11 @@ export function openEditor(parent, profile, canvas, card, reload, initial, actio
       event.preventDefault();
       const changes = {};
       let source = route.address;
-      for (const { key, el, channel, original, kind } of fields) {
+      for (const { key, el, channel, original, kind, own } of fields) {
         if (el.disabled || original === el.value) continue;
         if (key === 'mode') source = el.value;
-        else if (channel != null) (changes[key] ??= [...params[key]])[channel] = el.value;
+        else if (channel != null) (changes[key] ??= [...params[key]])[channel] = el.value || own || '';
+        else if (own) changes[key] = el.value || own;
         else changes[key] = ['number','select'].includes(kind) ? Number(el.value) : el.value;
       }
       try {
@@ -314,7 +336,7 @@ export function openEditor(parent, profile, canvas, card, reload, initial, actio
       return;
     }
     if (!addressOK('mode', pending)) return status('Вход принимает только l или m');
-    const fields = [...inspector.querySelectorAll('input')].filter(el =>
+    const fields = [...inspector.querySelectorAll('input:not(:disabled)')].filter(el =>
       field ? el.name === field : ['mode','input2','values','temp_addr'].includes(el.name) && el.value === address);
     if (fields.length !== 1) return status('Выберите вход в параметрах');
     fields[0].value = pending;
@@ -323,7 +345,8 @@ export function openEditor(parent, profile, canvas, card, reload, initial, actio
   function remove(id, edge) {
     if (!discard() || !editable(id.slice(2))) return status('Проверьте группу и параметры');
     try {
-      const index = Number(id.split('=')[1]);
+      const index = model.row(id.slice(2));
+      if (index < 0) return status('Правило отсутствует в группе');
       if (edge) model.disconnect(index, edge);
       else model.remove(index);
       pending = null;
@@ -412,7 +435,8 @@ export function openEditor(parent, profile, canvas, card, reload, initial, actio
       }
       write = result.write;
       note.textContent = 'Запись перезапустит правила этой группы. ' +
-        (profile.rules.length === 1 ? 'Откат доступен до смены группы или закрытия редактора.' :
+        ('rs_next' in group ? 'После удаления сохранённого блока откат недоступен.' :
+          profile.rules.length === 1 ? 'Откат доступен до смены группы или закрытия редактора.' :
           'Откат доступен для изменений параметров до смены группы или закрытия редактора.');
     }
     const apply = async rollback => {

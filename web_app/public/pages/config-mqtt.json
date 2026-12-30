@@ -1,0 +1,43 @@
+{
+  "type": "form",
+  "title": "MQTT settings",
+  "url": "/config-mqtt",
+  "sub-menu": "/nav_config.json",
+  "ports": true,
+  "data": [
+    {
+      "type": "hidden",
+      "name": "ports_revision",
+      "title": false
+    },
+    {
+      "type": "select",
+      "title": "MQTT for this board",
+      "name": "mqtt",
+      "variant": {
+        "0": "Disabled",
+        "1": "Enabled"
+      }
+    },
+    {
+      "type": "text",
+      "name": "mqtt_server",
+      "title": "Broker (simulation)"
+    },
+    {
+      "type": "text",
+      "name": "mqtt_user",
+      "title": "Broker user"
+    },
+    {
+      "type": "text",
+      "name": "mqtt_pass",
+      "title": "Broker password"
+    },
+    {
+      "type": "text",
+      "name": "mqtt_topic_on_connect",
+      "title": "Connection topic"
+    }
+  ]
+}

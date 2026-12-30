@@ -12,6 +12,10 @@ fields = json.loads((root / 'data/pages_base/my_485.json').read_text())['data']
 names = {item.get('name') for group in fields for item in group['data']}
 assert {'retry_first_s', 'retry_next_s', 'retry_max_s', 'bus_requests', 'bus_timeouts',
         'bus_wait_ms', 'queue_depth', 'queue_full'} <= names
+curtain_fields = json.loads((root / 'data/pages_base/my_485_curtain.json').read_text())['data']
+for name in ('moving', 'unchanged_motion_polls'):
+    field, = [item for group in curtain_fields for item in group['data'] if item.get('name') == name]
+    assert field['type'] == 'text' and field['readonly'] is True and 'vars' not in field
 
 def method(file, name):
     text = (bus / file).read_text() if file else master
@@ -50,6 +54,17 @@ struct Bus {
   void save() {}
   bool processQueuedCommand(){sent.push_back("CONTROL");return true;}
   void publishCurtainAvailability(RS485Device*){}
+  void publishCurtainState(RS485Device*){}
+  void progressCurtainCalibration(RS485Device* dev){assert(dev->calibration_phase==0);}
+  bool getResponseField(const String& response, const String& key, String& value){
+    const auto start=response.find(key+"=");
+    if(start==String::npos)return false;
+    const auto pos=start+key.size()+1;
+    value=response.substr(pos,response.find(' ',pos)-pos);
+    return !value.empty();
+  }
+  bool otherBusOwner(uint8_t address){return address==42;}
+  bool addressPending(uint8_t address){return address==pending_bind_address;}
   RS485Device* findDevice(uint8_t address){
     for(auto d=devices;d;d=d->next) if (d->address==address) return d;
     return nullptr;
@@ -57,9 +72,9 @@ struct Bus {
 '''
 code += master[master.index('  byte mode = 0;'):master.index('  bool lockSharedBus()')].replace('unsigned long','uint32_t')
 for file, methods in [
-    ('', ['clearPendingRequest', 'assignFreeAddress', 'updateDeviceLastSeen', 'sendCommand', 'sendCommandBroadcast', 'loop']),
+    ('', ['clearPendingRequest', 'assignFreeAddress', 'updateDeviceLastSeen', 'sendCommand', 'sendCommandBroadcast', 'loop', 'parseUInt']),
     ('bind.h', ['mode_waiting_for_new', 'assignDiscoveredDevice', 'validUid']),
-    ('curtain.h', ['queueCurtainCommand', 'hasQueuedStop']),
+    ('curtain.h', ['queueCurtainCommand', 'hasQueuedStop', 'parseCurtainState']),
     ('protocol.h', ['pollNextDevice']),
     ('relay.h', ['relayNextDevice']),
     ('nt18b07.h', ['nt18b07NextDevice']),
@@ -86,6 +101,25 @@ int main() {
   relay.device_type=RS485_DEVICE_RELAY;relay.address=3;relay.relay_poll_interval_ms=5000;
   temp.device_type=RS485_DEVICE_NT18B07;temp.address=4;
   curtain.device_type=RS485_DEVICE_CURTAIN;curtain.address=5;
+  RS485Device feedback;
+  feedback.address=6;
+  bus.devices=&feedback;
+  now=100;
+  assert(bus.parseCurtainState(&feedback,"POS=100 TARGET=0 STATE=closing MOVING=1"));
+  assert(feedback.last_seen==100);
+  assert(feedback.unchanged_motion_polls==0);
+  for(int i=1;i<=21;++i){
+    assert(bus.parseCurtainState(&feedback,"POS=100 TARGET=0 STATE=closing MOVING=1"));
+    assert(feedback.unchanged_motion_polls==(i<20?i:20) && feedback.moving);
+  }
+  now=200;
+  assert(!bus.parseCurtainState(&feedback,"POS=99 TARGET=0 STATE=closing MOVING=0"));
+  assert(feedback.last_seen==100 && feedback.error=="INVALID_STATE");
+  assert(feedback.position==100 && feedback.unchanged_motion_polls==20);
+  assert(bus.parseCurtainState(&feedback,"POS=99 TARGET=0 STATE=closing MOVING=1"));
+  assert(feedback.unchanged_motion_polls==0 && feedback.moving && feedback.error.empty() && feedback.last_seen==200);
+  assert(bus.parseCurtainState(&feedback,"POS=99 TARGET=0 STATE=stopped MOVING=0"));
+  assert(!feedback.moving && feedback.unchanged_motion_polls==0 && bus.sent.empty());
   bus.devices=&relay;relay.next=&temp;
   unsigned polls=0;
   for(now=0;now<=60000;now+=100) {

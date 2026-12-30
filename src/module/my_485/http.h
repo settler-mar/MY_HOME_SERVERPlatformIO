@@ -23,7 +23,10 @@ String my485DetailUrl(const String& base, uint8_t device_type) {
 // одинаково, выносим в один помощник.
 bool my485SendJson(DynamicJsonDocument& root) {
   String out;
-  serializeJson(root, out);
+  if (root.overflowed() || serializeJson(root, out) != measureJson(root)) {
+    server.send(500, "application/json", "{\"err\":\"Incomplete RS-485 response\"}");
+    return true;
+  }
   server.send(200, "text/html", out);
   return true;
 }
@@ -31,6 +34,11 @@ bool my485SendJson(DynamicJsonDocument& root) {
 bool my485SendErr(DynamicJsonDocument& root, const char* err) {
   root["err"] = err;
   return my485SendJson(root);
+}
+
+bool my485RevisionConflict() {
+  server.send(409, "application/json", "{\"err\":\"Reload RS-485 settings\"}");
+  return true;
 }
 
 } // namespace
@@ -42,11 +50,26 @@ bool MY_485_Model::config_http_device() {
   if (!server.hasArg("id"))
     return my485SendErr(root, "Device address is missing");
 
-  const int addr_value = StringToInt(server.arg("id"));
+  int addr_value;
+  if (!parseUInt(server.arg("id"), 1, 254, addr_value))
+    return my485SendErr(root, "Invalid device address");
   const uint8_t addr = addr_value >= 1 && addr_value <= 254 ? (uint8_t)addr_value : 0;
+  if (server.hasArg("save_temperature") && server.arg("bus_revision") != String(bus_revision))
+    return my485RevisionConflict();
   RS485Device* dev = findDevice(addr);
   if (!dev)
     return my485SendErr(root, "RS-485 device not found");
+
+  bool seen_prefix = false;
+  for (int i = 0; i < server.args(); i++) {
+    String key = server.argName(i);
+    if (key == "mqtt_prefix[]" || key == "device_mqtt_prefix" || key == "device_mqtt_prefix[]" ||
+        (key == "mqtt_prefix" && (seen_prefix || server.arg(i) != dev->mqtt_prefix))) {
+      server.send(400, "application/json", "{\"err\":\"MQTT prefix is read-only.\"}");
+      return true;
+    }
+    if (key == "mqtt_prefix") seen_prefix = true;
+  }
 
   if (server.uri() == "/" + url + "_device" &&
       dev->device_type != RS485_DEVICE_NT18B07 && dev->device_type != RS485_DEVICE_NT38D01)
@@ -54,13 +77,30 @@ bool MY_485_Model::config_http_device() {
 
   // --- Команды ---
   if (server.hasArg("command")) {
-    const byte command = StringToInt(server.arg("command"));
+    int command;
+    if (!parseUInt(server.arg("command"), 0, 10, command))
+      return my485SendErr(root, "Invalid RS-485 command");
+#ifdef LOCAL_ADDRESS_ID
+    if (command == 10 && (assigningAddress() || server.arg("bus_revision") != String(bus_revision)))
+      return my485RevisionConflict();
+#endif
+    if (command == 2 || command == 5 || command == 8) {
+      if (assigningAddress()) return my485SendErr(root, "Address assignment in progress");
+      if (server.arg("bus_revision") != String(bus_revision))
+        return my485RevisionConflict();
+    }
 
 #ifdef MY_485_NT18B07
     if (command == 8 && dev->device_type == RS485_DEVICE_RELAY) {
-      const int new_address = server.hasArg("new_address") ? StringToInt(server.arg("new_address")) : 0;
+      int new_address;
+      if (!parseUInt(server.arg("new_address"), 1, 254, new_address))
+        return my485SendErr(root, "Invalid new address");
+#ifdef LOCAL_ADDRESS_ID
+      if (!LocalAddress::busSlots.allows(new_address, dev->slot))
+        return my485SendErr(root, "Address reserved");
+#endif
       if (new_address < 1 || new_address > 247 || new_address == addr ||
-          findDevice((uint8_t)new_address) != nullptr ||
+          findDevice(new_address) || otherBusOwner(new_address) || addressPending(new_address) ||
           nt18b07_request != NT18B07_REQUEST_NONE || mode != 0) {
         root["err"] = "Address is invalid, busy, or already registered";
       } else {
@@ -68,9 +108,15 @@ bool MY_485_Model::config_http_device() {
         root["msg"] = "Relay address change started; keep only this relay connected";
       }
     } else if (command == 8 && (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01)) {
-      const int new_address = server.hasArg("new_address") ? StringToInt(server.arg("new_address")) : 0;
+      int new_address;
+      if (!parseUInt(server.arg("new_address"), 1, 254, new_address))
+        return my485SendErr(root, "Invalid new address");
+#ifdef LOCAL_ADDRESS_ID
+      if (!LocalAddress::busSlots.allows(new_address, dev->slot))
+        return my485SendErr(root, "Address reserved");
+#endif
       if (new_address < 1 || new_address > 254 || new_address == addr ||
-          findDevice((uint8_t)new_address) != nullptr ||
+          findDevice(new_address) || otherBusOwner(new_address) || addressPending(new_address) ||
           nt18b07_request != NT18B07_REQUEST_NONE || nt18b07_pending_address != 0 || mode != 0) {
         root["err"] = "Address is invalid, busy, or already registered";
       } else {
@@ -87,9 +133,9 @@ bool MY_485_Model::config_http_device() {
     if (command == 10 && dev->device_type == RS485_DEVICE_RELAY &&
         server.hasArg("channel") && server.hasArg("state")) {
 #ifdef MY_485_NT18B07
-      const int channel = StringToInt(server.arg("channel"));
-      const int state = StringToInt(server.arg("state"));
-      if (channel < 1 || channel > dev->relay_channel_count || (state != 0 && state != 1) ||
+      int channel, state;
+      if (!parseUInt(server.arg("channel"), 1, dev->relay_channel_count, channel) ||
+          !parseUInt(server.arg("state"), 0, 1, state) ||
           nt18b07_request != NT18B07_REQUEST_NONE || mode != 0)
         root["err"] = "Invalid relay channel, state, or RS-485 bus is busy";
       else {
@@ -102,8 +148,13 @@ bool MY_485_Model::config_http_device() {
     }
 
     if (command == 2) {
+#ifdef LOCAL_ADDRESS_ID
+      if (!commitDevices(nullptr, nullptr, nullptr, 0, addr, true))
+        return my485SendErr(root, "RS-485 settings not saved");
+#else
       removeDevice(addr);
-      save();
+      if (!save()) return my485SendErr(root, "RS-485 settings not saved");
+#endif
       root["msg"] = "Device removed";
       root["href"] = "#" + url;
       root["back"] = name;
@@ -113,7 +164,9 @@ bool MY_485_Model::config_http_device() {
     if (command == 4 && server.hasArg("action")) {
       String action = server.arg("action");
       action.toUpperCase();
-      const int position = server.hasArg("set_position") ? StringToInt(server.arg("set_position")) : -1;
+      int position = -1;
+      if (action == "SET_POS" && !parseUInt(server.arg("set_position"), 0, 100, position))
+        return my485SendErr(root, "Invalid position");
       if (queueCurtainCommand(addr, action, position))
         root["msg"] = "Curtain command accepted";
       else
@@ -121,16 +174,33 @@ bool MY_485_Model::config_http_device() {
     }
 
     if (command == 5) {
-      const int type_value = server.hasArg("device_type") ? StringToInt(server.arg("device_type")) : dev->device_type;
-      if (type_value < 0 || type_value > RS485_DEVICE_RELAY) {
+      int type_value = dev->device_type;
+      int inverted = 0, baudrate = 0;
+      if ((server.hasArg("curtain_inverted") && !parseUInt(server.arg("curtain_inverted"), 0, 1, inverted)) ||
+          (server.hasArg("baudrate") && (!parseUInt(server.arg("baudrate"), 0, 9600, baudrate) ||
+           (baudrate != 0 && baudrate != 4800 && baudrate != 9600))))
+        return my485SendErr(root, "Invalid inversion or baud rate");
+      int relay_count = 0;
+      if (server.hasArg("channel_count") &&
+          (!parseUInt(server.arg("channel_count"), 1, 8, relay_count) ||
+           (relay_count != 1 && relay_count != 2 && relay_count != 4 && relay_count != 8)))
+        return my485SendErr(root, "Invalid relay channel count");
+      if ((server.hasArg("device_type") && !parseUInt(server.arg("device_type"), 0, RS485_DEVICE_RELAY, type_value)) ||
+          (type_value == RS485_DEVICE_RELAY && addr > 247)) {
         root["err"] = "Unsupported device type";
       } else {
+#ifdef LOCAL_ADDRESS_ID
+        if (type_value != dev->device_type) return my485SendErr(root, "Device type conflicts with slot");
+#endif
         if (dev->device_type == RS485_DEVICE_CURTAIN && type_value != RS485_DEVICE_CURTAIN)
           removeCurtainDiscovery(dev);
 #ifdef MY_485_NT18B07
         if ((dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01) &&
             type_value != RS485_DEVICE_NT18B07 && type_value != RS485_DEVICE_NT38D01)
           removeNT18B07Discovery(dev);
+#endif
+#ifndef LOCAL_ADDRESS_ID
+        if (dev->device_type != (uint8_t)type_value) mqttRequestTopics();
 #endif
         dev->device_type = (uint8_t)type_value;
         if (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01) {
@@ -139,39 +209,28 @@ bool MY_485_Model::config_http_device() {
           if (dev->temperature_enabled_mask == 0) dev->temperature_enabled_mask = 1;
         }
         if (server.hasArg("name"))        dev->name = server.arg("name");
-        if (server.hasArg("mqtt_prefix")) dev->mqtt_prefix = server.arg("mqtt_prefix");
         if (dev->device_type == RS485_DEVICE_CURTAIN && server.hasArg("curtain_inverted"))
-          dev->curtain_inverted = StringToInt(server.arg("curtain_inverted")) != 0;
+          dev->curtain_inverted = inverted != 0;
         if ((dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01) &&
             server.hasArg("baudrate")) {
-          const uint32_t selected_baudrate = StringToInt(server.arg("baudrate"));
-          if (selected_baudrate == 0 || selected_baudrate == 4800 || selected_baudrate == 9600)
-            dev->temperature_baudrate = selected_baudrate;
+          dev->temperature_baudrate = baudrate;
         } else if (dev->device_type == RS485_DEVICE_RELAY) {
-          if (server.hasArg("channel_count")) {
-            const int count = StringToInt(server.arg("channel_count"));
-            if (count == 1 || count == 2 || count == 4 || count == 8)
-              dev->relay_channel_count = (uint8_t)count;
-            else
-              root["err"] = "Relay channel count must be 1, 2, 4, or 8";
-          }
+          if (relay_count) dev->relay_channel_count = relay_count;
           if (dev->relay_channel_count != 1 && dev->relay_channel_count != 2 &&
               dev->relay_channel_count != 4 && dev->relay_channel_count != 8)
             dev->relay_channel_count = 2;
           if (dev->relay_poll_interval_ms == 0) dev->relay_poll_interval_ms = 1000;
-#ifdef MY_485_NT18B07
-          subscribeRelayCommands(dev);
-#endif
+          mqttRequestTopics();
         }
         if (dev->device_type == RS485_DEVICE_CURTAIN) {
-          subscribeCurtainCommands(dev);
+          mqttRequestTopics();
           publishCurtainDiscovery(dev);
         } else if (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01) {
 #ifdef MY_485_NT18B07
           publishNT18B07Discovery(dev);
 #endif
         }
-        save();
+        if (!save()) return my485SendErr(root, "RS-485 settings not saved");
         root["msg"] = "Device saved";
       }
     }
@@ -181,7 +240,9 @@ bool MY_485_Model::config_http_device() {
   if (server.hasArg("save_temperature") &&
       (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01)) {
     const uint8_t available_mask = (1U << dev->temperature_channel_count) - 1;
-    const uint8_t channel_mask = StringToInt(server.arg("channel_mask")) & available_mask;
+    int channel_mask;
+    if (!parseUInt(server.arg("channel_mask"), 1, available_mask, channel_mask))
+      return my485SendErr(root, "Invalid channel mask");
     int parsed_poll_seconds = 0;
     const bool valid_poll_interval = server.hasArg("poll_interval") &&
                                      parseUInt(server.arg("poll_interval"),
@@ -209,7 +270,7 @@ bool MY_485_Model::config_http_device() {
         dev->temperature_corrections[channel] = corrections[channel];
         dev->temperature_valid[channel] = false;
       }
-      save();
+      if (!save()) return my485SendErr(root, "RS-485 settings not saved");
       root["msg"] = "Temperature settings saved";
     } else {
       root["err"] = "Select at least one channel; polling interval must be 1-3600 seconds and corrections -50.0 to 50.0 C";
@@ -217,6 +278,7 @@ bool MY_485_Model::config_http_device() {
   }
 
   // --- Данные устройства ---
+  root["bus_revision"] = String(bus_revision);
   root["id"] = addr;
   root["address"] = addr;
   root["device_type"] = dev->device_type;
@@ -296,17 +358,39 @@ bool MY_485_Model::config_http(String url_) {
     return config_http_device();
   if (url_ != "/" + url) return false;
 
+  if (server.hasArg("mqtt_prefix") || server.hasArg("mqtt_prefix[]") ||
+      (!server.hasArg("save_devices") && (server.hasArg("device_mqtt_prefix") || server.hasArg("device_mqtt_prefix[]")))) {
+    server.send(400, "application/json", "{\"err\":\"MQTT prefix is read-only.\"}");
+    return true;
+  }
   DynamicJsonDocument root(8352);
+  if (server.hasArg("save_devices") && assigningAddress())
+    return my485SendErr(root, "Address assignment in progress");
+  if ((server.hasArg("save_devices") || server.hasArg("save_settings")) &&
+      server.arg("bus_revision") != String(bus_revision))
+    return my485RevisionConflict();
+  if (server.hasArg("save_devices") && (server.hasArg("command") || server.hasArg("save_settings")))
+    return my485SendErr(root, "Submit one operation at a time");
 
   // --- Команды ---
   if (server.hasArg("command")) {
-    const byte command = StringToInt(server.arg("command"));
+    int command;
+    if (!parseUInt(server.arg("command"), 0, 10, command))
+      return my485SendErr(root, "Invalid RS-485 command");
+    if (command != 4) {
+      if (assigningAddress()) return my485SendErr(root, "Address assignment in progress");
+      if ((command == 1 || command == 2 || command == 3) && server.arg("bus_revision") != String(bus_revision))
+        return my485RevisionConflict();
+    }
 
     if (command == 0) {
       // Переключение режима.
-      if (server.hasArg("mode"))
-        mode = StringToInt(server.arg("mode")) == 1 ? 1 : 0;
-      else
+      if (server.hasArg("mode")) {
+        int selected;
+        if (!parseUInt(server.arg("mode"), 0, 1, selected))
+          return my485SendErr(root, "Invalid mode");
+        mode = selected;
+      } else
         mode = (mode == 0) ? 1 : 0;
 
       clearPendingRequest();
@@ -332,7 +416,7 @@ bool MY_485_Model::config_http(String url_) {
       } else {
         status_message = "Normal operation";
       }
-      save();
+      if (!save()) return my485SendErr(root, "RS-485 settings not saved");
       root["msg"] = mode == 1 ? "Mode: Waiting for new devices" : "Mode: Normal operation";
       root["refresh"] = true;
     }
@@ -340,17 +424,24 @@ bool MY_485_Model::config_http(String url_) {
     // идентичные ветки, оставляем один путь.
     else if ((command == 1 || command == 3) &&
              server.hasArg("address") && server.hasArg("device_type")) {
-      const int addr_value = StringToInt(server.arg("address"));
-      const int type_value = StringToInt(server.arg("device_type"));
-      if (addr_value < 1 || addr_value > 254 || type_value < 0 || type_value > RS485_DEVICE_RELAY) {
+      int addr_value, type_value;
+      if (!parseUInt(server.arg("device_type"), 0, RS485_DEVICE_RELAY, type_value) ||
+          !parseUInt(server.arg("address"), 1, type_value == RS485_DEVICE_RELAY ? 247 : 254, addr_value)) {
         root["err"] = "Address must be 1-254 and device type must be supported";
       } else {
         const uint8_t addr = (uint8_t)addr_value;
         const uint8_t type = (uint8_t)type_value;
         String name_str = server.arg("name");
         if (name_str.length() == 0) name_str = "Device " + String(addr);
-        if (addDevice(addr, type, name_str)) {
-          save();
+#ifdef LOCAL_ADDRESS_ID
+        if (!slotsValid || !LocalAddress::busSlots.available() || LocalAddress::busSlots.find(addr) >= 0)
+          return my485SendErr(root, "NO_FREE_SLOT");
+        String addressText(addr), typeText(type);
+        if (commitDevices(&addressText, &typeText, &name_str, 1, 0, true)) {
+#else
+        if (!addressPending(addr) && addDevice(addr, type, name_str)) {
+          if (!save()) return my485SendErr(root, "RS-485 settings not saved");
+#endif
           root["msg"] = "Device added";
         } else {
           root["err"] = "Device with this address already exists";
@@ -358,16 +449,28 @@ bool MY_485_Model::config_http(String url_) {
       }
     }
     else if (command == 2 && server.hasArg("address")) {
-      removeDevice(StringToInt(server.arg("address")));
-      save();
+      int address;
+      if (!parseUInt(server.arg("address"), 1, 254, address) || !findDevice(address))
+        return my485SendErr(root, "Unknown device address");
+#ifdef LOCAL_ADDRESS_ID
+      if (!commitDevices(nullptr, nullptr, nullptr, 0, address, true))
+        return my485SendErr(root, "RS-485 settings not saved");
+#else
+      removeDevice(address);
+      if (!save()) return my485SendErr(root, "RS-485 settings not saved");
+#endif
       root["msg"] = "Device removed";
     }
     else if (command == 4 && server.hasArg("address") && server.hasArg("action")) {
-      const int addr_value = StringToInt(server.arg("address"));
+      int addr_value;
+      if (!parseUInt(server.arg("address"), 1, 254, addr_value))
+        return my485SendErr(root, "Invalid device address");
       const uint8_t addr = addr_value >= 1 && addr_value <= 254 ? (uint8_t)addr_value : 0;
       String action = server.arg("action");
       action.toUpperCase();
-      const int position = server.hasArg("set_position") ? StringToInt(server.arg("set_position")) : -1;
+      int position = -1;
+      if (action == "SET_POS" && !parseUInt(server.arg("set_position"), 0, 100, position))
+        return my485SendErr(root, "Invalid position");
       if (queueCurtainCommand(addr, action, position))
         root["msg"] = "Curtain command accepted";
       else
@@ -386,8 +489,10 @@ bool MY_485_Model::config_http(String url_) {
       root["refresh"] = true;
     }
     else if (command == 9) {
-      nt18b07_factory_address_mode = server.hasArg("factory_address_mode") &&
-                                     StringToInt(server.arg("factory_address_mode")) != 0;
+      int selected = 0;
+      if (server.hasArg("factory_address_mode") && !parseUInt(server.arg("factory_address_mode"), 0, 1, selected))
+        return my485SendErr(root, "Invalid address mode");
+      nt18b07_factory_address_mode = selected;
       root["msg"] = nt18b07_factory_address_mode
                        ? "Factory address assignment mode enabled"
                        : "Factory address assignment mode disabled";
@@ -404,13 +509,13 @@ bool MY_485_Model::config_http(String url_) {
   if (server.hasArg("save_settings")) {
     const RetrySchedule previous_retry = retrySchedule;
     const int previous_timeout = response_timeout, previous_interval = polling_interval;
+    int timeout = previous_timeout, interval = previous_interval;
+    if ((server.hasArg("response_timeout") && !parseUInt(server.arg("response_timeout"), 100, 10000, timeout)) ||
+        (server.hasArg("polling_interval") && !parseUInt(server.arg("polling_interval"), 1, 3600, interval)))
+      return my485SendErr(root, "Invalid polling interval or timeout");
     if (!readRetrySettings()) return true;
-    const int new_response_timeout = StringToInt(server.arg("response_timeout"));
-    const int new_polling_interval = StringToInt(server.arg("polling_interval"));
-    if (new_response_timeout >= 100 && new_response_timeout <= 10000)
-      response_timeout = new_response_timeout;
-    if (new_polling_interval >= 1 && new_polling_interval <= 3600)
-      polling_interval = new_polling_interval;
+    response_timeout = timeout;
+    polling_interval = interval;
     if (save()) {
       root["msg"] = "Settings saved";
     } else {
@@ -421,11 +526,18 @@ bool MY_485_Model::config_http(String url_) {
     }
   }
   if (server.hasArg("save_devices")) {
-    if (saveDevicesFromHttp()) root["msg"] = "Device list saved";
-    else                       root["err"] = "Invalid or duplicate RS-485 device address";
+    const int status = saveDevicesFromHttp();
+    if (status != 200) {
+      server.send(status, "application/json", status == 400
+          ? "{\"err\":\"Invalid device list or MQTT prefix.\"}"
+          : "{\"err\":\"RS-485 settings not saved.\"}");
+      return true;
+    }
+    root["msg"] = "Device list saved";
   }
 
   // --- Параметры шины ---
+  root["bus_revision"] = String(bus_revision);
   root["mode"] = mode;
   root["mode_text"] = mode == 0 ? "Normal operation" : "Waiting for new devices";
 #ifdef MY_485_SERIAL
@@ -483,6 +595,7 @@ bool MY_485_Model::config_http(String url_) {
       dev_obj["target_position"] = d->target_position;
       dev_obj["state"]           = d->state;
       dev_obj["moving"]          = d->moving;
+      dev_obj["calibration_phase"] = d->calibration_phase;
       dev_obj["error"]           = d->error;
       dev_obj["summary"]         = d->state + " · " + String(d->position) + "%";
     } else if (d->device_type == RS485_DEVICE_NT18B07 || d->device_type == RS485_DEVICE_NT38D01) {

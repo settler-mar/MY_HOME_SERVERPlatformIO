@@ -227,11 +227,6 @@
 // #define COUNTER_MODE {CHANGE, CHANGE}
 // #define COUNTER_NAME {"in","out"}
 
-// модуль радио приемника FM
-// 1 - SI4703
-// 2 - TEA5767
-// #define radio 2
-
 // 4-digit 7-Segment
 //  #define TM1637_PINS {{12,14}}
 //  #define TM1637_NAME {"TM1637"}/**/
@@ -275,14 +270,6 @@
 // #define DIDGI_PINS  {0,4,5}
 // #define DIDGI_PINS  {32,0,33,25,26,27,14,12}
 // #define DIDGI_PINS  {0,2}
-
-// dimer 220V (в разработке)
-//  #define DIMER_ZC D5
-//  #define DIMER_OUT_CNT 1
-//  #define DIMER_OUT_PINS {D7}
-//  #define DIMER_OUT_PIN D7
-//  #define DIMER_NAME "Dimer"
-//  #define DIMER_INTERRUPT_METHOD RISING
 
 // Сервопривод
 // #define SERVO_PINS {0}
@@ -413,10 +400,6 @@
 // #define WS_COLOR_ORDER GRB
 // #define WS_CHIPSET WS2811
 
-// #define WS2812_PINS {D3}
-// #define WS2812_PINS {}
-// #define WS2812_NAME "WS2812*"
-
 // Семсигметный вывод на основе WS2812
 //  #define WS_DIDGI_PINS D3
 //  #define WS_DIDGI_PINS 23
@@ -466,8 +449,10 @@
 // RW параметры читаются отдельно: при старте и каждые 60 секунд
 // W команды (Clear Energy, Clear Timer) доступны как кнопки
 // Пример:
+#ifdef ESP32
 #define KWS306L_SERIAL Serial2
 #define KWS306L_MAX_CNT 1
+#endif
 
 // Модуль RS-485 для работы с устройствами air_control
 // #define MY_485 "MY_485"

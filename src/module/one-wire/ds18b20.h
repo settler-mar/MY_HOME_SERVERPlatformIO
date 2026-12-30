@@ -1,14 +1,23 @@
 class ds18b20 : public OWModule {
 public:
   ds18b20(OneWire ds_, byte* addr_, JsonVariant& conf) : OWModule(ds_, addr_, conf) {
-    loadStr(mqtt, "mqtt", conf);
-    loadInt(interval, "interval", conf);
-    if (interval < MIN_INTERVAL) {
-      interval = MIN_INTERVAL;
+    if (conf.containsKey("mqtt")) {
+      JsonString text = conf["mqtt"].as<JsonString>();
+      valid = text.c_str() && text.size() == strlen(text.c_str()) && mqtt.set(text.c_str());
+    }
+    uint32_t period;
+    if (conf.containsKey("interval")) {
+      if (owNumber(conf["interval"], INT_MAX / T_PERIOD, period))
+        interval = period < MIN_INTERVAL ? MIN_INTERVAL : period;
+      else valid = false;
     }
 
-    local_name = "ds_temp." + String(getAddr(1)) + ":" + String(getAddr(6)) + ":" + String(getAddr(7));
+    local_name = "lds_temp." + String(getAddr(1)) + ":" + String(getAddr(6)) + ":" + String(getAddr(7));
+  }
 
+  uint32_t portId() const override { return local_name.localId(); }
+
+  void startDevice() override {
     selectThis();
     ds_write(0, 1);
     ds_write(0, 1);
@@ -22,49 +31,49 @@ public:
     delay(15);      // wait for end of write
   }
 
-  virtual void setParamsServer();
-  virtual void configParams(JsonVariant&, byte is_local = 255);
-  virtual void saveParams(File);
+  bool stageParams(JsonVariant&, JsonVariant&, bool&) override;
+  void applyParams(JsonVariantConst row) override { interval = row["interval"].as<int>(); }
+  bool configParams(JsonVariant&, byte is_local = 255) override;
+  bool saveParams(File) override;
   virtual void loop();
   virtual void val(JsonVariant&);
 
 private:
   void getTemp();
-  float celsius;
-  int interval;
+  float celsius = 0;
+  int interval = MIN_INTERVAL;
 
-  String mqtt;
+  SignalAddress mqtt;
 
-  String local_name;
+  SignalAddress local_name;
 };
 
-void ds18b20::setParamsServer() {
-  mqtt = server.arg("mqtt");
-
-  interval = StringToInt(server.arg("interval"));
-  if (interval < MIN_INTERVAL)
-    interval = MIN_INTERVAL;
+bool ds18b20::stageParams(JsonVariant& row, JsonVariant& response, bool& changed) {
+  return owStageInterval(row, response, changed, interval);
 }
 
-void ds18b20::configParams(JsonVariant& c, byte is_local) {
-  c["mqtt"] = mqtt;
+bool ds18b20::configParams(JsonVariant& c, byte is_local) {
   c["interval"] = interval;
 
   if (is_local) {
-    c["local_name"] = local_name;
+    String code = local_name.code();
+    if (!code.length() || !c["local_name"].set(code)) return false;
     c["val"] = celsius;
   }
+  return writeRoute(c, mqtt);
 }
 
-void ds18b20::saveParams(File configFile) {
+bool ds18b20::saveParams(File configFile) {
   DynamicJsonDocument root_(1024);
-  JsonVariant root = root_.createNestedObject("t");
+  root_.to<JsonObject>();
+  JsonVariant root = root_.as<JsonVariant>();
   getAddr(root);
 
-  configParams(root, 0);
+  if (!configParams(root, 0)) return false;
 
-  serializeJson(root, configFile);
-  configFile.println();
+  if (!SignalStore::write(root_, configFile) || configFile.println() != 2)
+    return false;
+  return true;
 }
 
 void ds18b20::getTemp() {
@@ -126,7 +135,7 @@ void ds18b20::getTemp() {
 }
 
 void ds18b20::loop() {
-  byte temp_period = (t_sec % (interval * T_PERIOD));
+  const uint32_t temp_period = t_sec % (uint32_t(interval) * T_PERIOD);
   if (temp_period != 0)
     return;
   getTemp();
@@ -135,17 +144,20 @@ void ds18b20::loop() {
     return;
 
   pub_value(mqtt, celsius);
-  ModelSetLocalStart(local_name, celsius);
+  ModelSetLocalStart(local_name.code(), celsius);
 }
 
 void ds18b20::val(JsonVariant& root) {
   JsonObject data = root;
 
-  data["code"] = local_name;
+  data["code"] = local_name.code();
   data["type"] = "in.analog";
   data["val"] = celsius;
   data["units"] = "*C";
   data["min"] = "-85";
   data["max"] = "125";
   data["mqtt"] = mqtt;
+  JsonObject port = data.createNestedObject("port");
+  port["direction"] = "in";
+  port["kind"] = "temperature";
 }

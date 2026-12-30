@@ -8,6 +8,8 @@
  */
 
 
+#include "sensor_publication_settings.h"
+
 struct EncoderMY_STRUCT {
   uint8_t pinA;
   uint8_t pinB;
@@ -53,14 +55,16 @@ public:
   void val(JsonDocument& root);
 
 private:
+  bool recovered = false;
+  bool settingsInvalid = false;
   void configJson();
   void loadData();
 
 
   String baseJson = "/pages_base/encoder.json";
 
-  String mqtt_left = "m/encoder/left";
-  String mqtt_right = "m/encoder/right";
+  SignalAddress mqtt_left;
+  SignalAddress mqtt_right;
 
   byte prewVal = 255;
   byte index = 0;
@@ -77,48 +81,16 @@ EncoderMY_INTERRUPT_CB(2)
 #endif
 
 void EncoderMY::configJson() {
-  File configFile = FileFS.open(baseJson, "r");
-  if (!configFile) {
-    to_debug(3, "Failed to open json file");
-    return;
-  }
-
-  size_t size = configFile.size();
-  std::unique_ptr<char[]> buf(new char[size]);
-  configFile.readBytes(buf.get(), size);
-
-  DynamicJsonDocument JSON(1024);
-  deserializeJson(JSON, buf.get());
-
-  JSON["title"] = name;
-  JSON["url"] = "/" + url;
-
-  configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile) {
-    to_debug(3, "Failed to open JSON file for writing");
-    return;
-  }serializeJson(JSON, configFile);
-  return;
+  if (!SensorPublicationSettings::generatePage(baseJson, url, name))
+    to_debug(3, "Failed to generate JSON page");
 }
 
 void EncoderMY::loadData() {
-  DynamicJsonDocument root(1024);
-
-  File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile) {
-    to_debug(3, "Failed to open ENCODER config file for reding");
-    return;
-  }
-
-  String line = configFile.readStringUntil('\n');
-  deserializeJson(root, line);
-  if (root.isNull()) {
-    to_debug(3, "parseObject() failed");
-    return;
-  }
-
-  mqtt_right = root["mqtt_right"].as<String>();
-  mqtt_left = root["mqtt_left"].as<String>();
+  const SensorPublicationSettings::Route routes[] = {{"mqtt_right", mqtt_right}, {"mqtt_left", mqtt_left}};
+  if (!SensorPublicationSettings::load("/config/" + url + ".json", routes, recovered, settingsInvalid))
+    to_debug(3, "Encoder read config", "Missing or invalid settings");
+  if (mqtt_left.matches("m/encoder/left")) mqtt_left.clear();
+  if (mqtt_right.matches("m/encoder/right")) mqtt_right.clear();
 }
 
 EncoderMY::EncoderMY(EncoderMY_STRUCT conf, byte num) {
@@ -162,7 +134,7 @@ void EncoderMY::loopFast() {
     // Serial.println(cnt);
 
     for (byte i = 0; i < cnt; i++) {
-      pub_value(dir ? mqtt_right : mqtt_left, String(prewVal));
+      if (!settingsInvalid) pub_value(dir ? mqtt_right : mqtt_left, String(prewVal));
       //to_debug(2,url,result == DIR_CW ? "Right" : "Left");
       ModelSetLocalStart(url + (dir ? ".right" : ".left"), String(prewVal));
       prewVal--;
@@ -173,39 +145,20 @@ void EncoderMY::loopFast() {
 }
 
 bool EncoderMY::config_http(String url_) {
-  uint8_t i;
-
   if (url_ != "/" + url)
     return false;
+  if (!SensorPublicationSettings::ready(settingsInvalid))
+    return true;
 
-  DynamicJsonDocument root(1024);
-
-  if (server.hasArg("id")) {
-    mqtt_right = (String)server.arg("mqtt_right");
-    mqtt_left = (String)server.arg("mqtt_left");
-
-    root["mqtt_left"] = mqtt_left;
-    root["mqtt_right"] = mqtt_right;
-
-    //тут делаем запись в фаил
-    File configFile = FileFS.open("/config/" + url + ".json", "w");
-    if (!configFile) {
-      to_debug(3, "Failed to open config file for writing");
-      return false;
-    }
-    else {
-      serializeJson(root, configFile);
-      configFile.close();
-    }
-  }
-
-  root["mqtt_left"] = mqtt_left;
-  root["mqtt_right"] = mqtt_right;
+  DynamicJsonDocument root(1536);
+  const SensorPublicationSettings::Route routes[] = {{"mqtt_left", mqtt_left}, {"mqtt_right", mqtt_right}};
+  if (!SensorPublicationSettings::writeRoutes(root, routes))
+    return true;
   root["id"] = "encoder";
+  root["left"] = url + ".left";
+  root["right"] = url + ".right";
 
-  String out;
-  serializeJson(root, out);
-  server.send(200, "text/html", out);
+  SensorPublicationSettings::sendResponse(root);
   return true;
 }
 
@@ -217,15 +170,15 @@ void EncoderMY::val(JsonDocument& root) {
   {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".left";
-    data["type"] = "out.flash";
+    data["type"] = "in.didgi";
     data["val"] = 0;
-    data["mqtt"] = mqtt_left.substring(1);
+    if (!settingsInvalid && mqtt_left.route() != SignalAddress::Route::Unknown) data["mqtt"] = mqtt_left.text();
   } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".right";
-    data["type"] = "out.flash";
+    data["type"] = "in.didgi";
     data["val"] = 0;
-    data["mqtt"] = mqtt_right.substring(1);
+    if (!settingsInvalid && mqtt_right.route() != SignalAddress::Route::Unknown) data["mqtt"] = mqtt_right.text();
   }
 }
 

@@ -102,6 +102,10 @@ enum RS485DeviceType : uint8_t {
   RS485_DEVICE_RELAY = 4
 };
 
+#ifdef LOCAL_ADDRESS_ID
+#include "my_485/device_slots.h"
+#endif
+
 struct MY485KWS303LParam {
   const char* key;
   const char* title;
@@ -163,6 +167,9 @@ struct RS485PendingRequest {
 
 // Структура для хранения информации об устройстве
 struct RS485Device {
+#ifdef LOCAL_ADDRESS_ID
+  uint8_t slot;
+#endif
   uint8_t address;
   uint8_t device_type;  // Тип устройства (для расширения функционала)
   String name;
@@ -269,18 +276,62 @@ struct RS485DiscoveredDevice {
 class MY_485_Model : public BaseModule {
 public:
   MY_485_Model();
+#ifdef MQTT_CLIENT
+  void collectMqtt(MqttTopicSet &out) override;
+#endif
   void loop();
   void haDiscovery(bool remove);
   bool config_http(String url);
   void val(JsonDocument& root);
   bool socketValuesPage(JsonDocument& root, size_t page) override;
-  void dataIn(String addr, String val);
+  void dataIn(const String &addr, const String &val);
 
 private:
   boolean configJson();
   boolean load();
+#ifdef LOCAL_ADDRESS_ID
+  bool slotsValid = true;
+  static constexpr size_t configBytes = 4864;
+#else
+  static constexpr size_t configBytes = 4224;
+#endif
   boolean save();
-  bool saveDevicesFromHttp();
+  void writeBusSettings(JsonDocument &root);
+  void writeDevice(JsonObject dev_obj, RS485Device *dev);
+  RS485Device *createDevice(uint8_t address, uint8_t type, const String &name);
+  void registerDevice(RS485Device *dev);
+#ifdef LOCAL_ADDRESS_ID
+  bool commitDevices(String *addresses, String *types, String *names,
+                     byte count, byte remove = 0, bool keep = false);
+#endif
+  uint32_t bus_revision = random(1, 0x7fffffff);
+  bool assigningAddress() {
+#ifdef MY_485_NT18B07
+    if (nt18b07_pending_address || nt18b07_set_address_verify_tries ||
+        nt18b07_request == NT18B07_REQUEST_SET_AUTO_REPORT ||
+        nt18b07_request == NT18B07_REQUEST_RELAY_SET_ADDRESS) return true;
+#endif
+    return pending_bind_address != 0;
+  }
+  bool addressPending(byte address) {
+    if (pending_bind_address == address) return true;
+#ifdef MY_485_NT18B07
+    if ((nt18b07_pending_address && (address == 1 || nt18b07_pending_address == address)) ||
+        (nt18b07_set_address_verify_tries &&
+         (nt18b07_set_address_old == address || nt18b07_set_address_new == address)) ||
+        (nt18b07_request == NT18B07_REQUEST_SET_AUTO_REPORT &&
+         (nt18b07_auto_report_old == address || nt18b07_auto_report_new == address)) ||
+        (nt18b07_request == NT18B07_REQUEST_RELAY_SET_ADDRESS && relay_set_address_new == address))
+      return true;
+#endif
+    return false;
+  }
+#ifdef RS485_SHARED_BUS
+  bool ownsBusAddress(byte address) override {
+    return findDevice(address) || addressPending(address);
+  }
+#endif
+  int saveDevicesFromHttp();
   bool config_http_device();
   void init();
   
@@ -288,6 +339,15 @@ private:
   void processIncomingData();
   void processCommand(String cmd);
   void handleDeviceResponse(String response, uint8_t device_addr);
+  uint16_t publishing_state = UINT16_MAX;
+  static uint8_t localNumber(const RS485Device *dev) {
+#ifdef LOCAL_ADDRESS_ID
+    return LocalAddress::busSlots.names[dev->slot];
+#else
+    return dev->address;
+#endif
+  }
+  void publishControlState(uint8_t address, uint8_t output, const String& name, const String& value);
   void publishDeviceData(uint8_t device_addr, String variable, String value);
   bool getResponseField(const String& response, const String& key, String& value);
   bool parseUInt(const String& value, int min_value, int max_value, int& result);
@@ -296,7 +356,6 @@ private:
   bool parseCurtainState(RS485Device* dev, const String& response);
   int curtainPosition(RS485Device* dev, int position);
   String curtainState(RS485Device* dev);
-  void subscribeCurtainCommands(RS485Device* dev);
   void publishCurtainState(RS485Device* dev);
   void publishCurtainAvailability(RS485Device* dev);
   void publishCurtainDiscovery(RS485Device* dev);
@@ -304,7 +363,6 @@ private:
   void removeAirControlDiscovery(RS485Device* dev);
   void publishAllCurtainDiscovery();
   void removeCurtainDiscovery(RS485Device* dev);
-  void subscribeRelayCommands(RS485Device* dev);
   
   // Режим ожидания новых подключений
   void mode_waiting_for_new();
@@ -316,7 +374,7 @@ private:
   
   // Управление устройствами
   RS485Device* findDevice(uint8_t address);
-  RS485Device* addDevice(uint8_t address, uint8_t type, String name);
+  RS485Device* addDevice(uint8_t address, uint8_t type, String name, int slot = -1, bool register_now = true);
   void removeDevice(uint8_t address);
   void updateDeviceLastSeen(uint8_t address);
   bool controlCurtain(uint8_t address, const String& action, int position = -1);
@@ -484,7 +542,12 @@ MY_485_Model::MY_485_Model() {
   url = "my_485";
   
   configJson();
+#ifdef LOCAL_ADDRESS_ID
+  const String path = "/config/" + url + ".json";
+  slotsValid = load() || (!FileFS.exists(path) && !FileFS.exists(path + ".bak"));
+#else
   load();
+#endif
 #if MY_485_KWS303L_ADDR > 0
   RS485Device* kws303l = findDevice(MY_485_KWS303L_ADDR);
   if (!kws303l) {
@@ -566,7 +629,7 @@ boolean MY_485_Model::configJson() {
     detailFile.close();
   }
   {
-    tryLoad("MY_485 relay page", "/pages_base/my_485_relay.json", detailJson, 4096);
+    tryLoad("MY_485 relay page", "/pages_base/my_485_relay.json", detailJson, 6656);
     detailJson["title"] = "Modbus relay board";
     detailJson["url"] = "/" + url + "_relay";
     File detailFile = FileFS.open("/pages/" + url + "_relay.json", "w");
@@ -581,7 +644,15 @@ boolean MY_485_Model::configJson() {
 }
 
 boolean MY_485_Model::load() {
-  tryLoad("MY_485 load config", "/config/" + url + ".json", root, 4224);
+  tryLoad("MY_485 load config", "/config/" + url + ".json", root, configBytes);
+#ifdef LOCAL_ADDRESS_ID
+  LocalAddress::BusSlots slots;
+  if (!root.is<JsonObject>() || !loadBusSlots(root.as<JsonVariantConst>(), slots))
+    return false;
+  for (JsonObjectConst row : root["devices"].as<JsonArrayConst>())
+    if (otherBusOwner(row["address"].as<uint8_t>())) return false;
+  LocalAddress::busSlots = slots;
+#endif
   
   // serial_port и baudrate теперь из дефайнов в hkl_ea8.h
   loadInt(response_timeout, "response_timeout", root);
@@ -607,16 +678,28 @@ boolean MY_485_Model::load() {
       uint8_t addr = (uint8_t)addr_value;
       uint8_t type = (uint8_t)type_value;
       String name_str = device_json["name"].as<String>();
-      String mqtt_prefix_str = device_json["mqtt_prefix"].as<String>();
+      const char *mqtt_prefix_str = device_json["mqtt_prefix"] | "";
       if (name_str.length() == 0) {
         name_str = "Device " + String(addr);
       }
       
-      RS485Device* dev = addDevice(addr, type, name_str);
+#ifdef LOCAL_ADDRESS_ID
+      int slot = device_json["slot"] | LocalAddress::busSlots.find(addr);
+      RS485Device* dev = addDevice(addr, type, name_str, slot, false);
+      if (!dev) return false;
+#else
+      RS485Device* dev = addDevice(addr, type, name_str, -1, false);
+#endif
       if (dev) {
-        if (mqtt_prefix_str.length() > 0) {
-          dev->mqtt_prefix = mqtt_prefix_str;
+        String prefix = mqtt_prefix_str;
+        if ((type == RS485_DEVICE_CURTAIN && prefix == "myhome/rs485/curtain/" + String(addr)) ||
+            ((type == RS485_DEVICE_NT18B07 || type == RS485_DEVICE_NT38D01) &&
+             prefix == "my_home/heating/nt18b07/" + String(addr)) ||
+            (type == RS485_DEVICE_RELAY && prefix == "my_home/rs485/relay/" + String(addr)) ||
+            (type == RS485_DEVICE_AIR_CONTROL && prefix == "air_control/" + String(addr))) {
+          prefix = "";
         }
+        dev->mqtt_prefix = std::move(prefix);
         if (dev->device_type == RS485_DEVICE_CURTAIN)
           dev->curtain_inverted = device_json["curtain_inverted"] | false;
         // uid/firmware/active are discovery and link-health state.  They are
@@ -644,6 +727,7 @@ boolean MY_485_Model::load() {
             dev->relay_channel_count = 2;
           dev->relay_poll_interval_ms = device_json["relay_poll_interval"] | 1000UL;
         }
+        registerDevice(dev);
       }
     }
   }
@@ -652,50 +736,125 @@ boolean MY_485_Model::load() {
 }
 
 bool MY_485_Model::save() {
-  DynamicJsonDocument root(4224);
+  ++bus_revision;
+  DynamicJsonDocument root(configBytes);
+#ifdef LOCAL_ADDRESS_ID
+  if (!slotsValid) return false;
+  saveBusSlots(root, LocalAddress::busSlots);
+#endif
   
-  // serial_port и baudrate теперь из дефайнов в hkl_ea8.h
-  varToDict(response_timeout, "response_timeout", root);
-  varToDict(polling_interval, "polling_interval", root);
-  varToDict(mode, "mode", root);
-  saveRetrySettings(root);
-  
-  // Сохраняем список устройств
+  writeBusSettings(root);
   JsonArray devices_arr = root.createNestedArray("devices");
-  RS485Device* dev = devices;
-  while (dev) {
-    JsonObject dev_obj = devices_arr.createNestedObject();
-    dev_obj["address"] = dev->address;
-    dev_obj["device_type"] = dev->device_type;
-    dev_obj["name"] = dev->name;
-    dev_obj["mqtt_prefix"] = dev->mqtt_prefix;
-    if (dev->device_type == RS485_DEVICE_CURTAIN) {
-      dev_obj["curtain_inverted"] = dev->curtain_inverted;
-    } else if (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01) {
-      dev_obj["channel_mask"] = dev->temperature_enabled_mask;
-      dev_obj["poll_interval"] = dev->temperature_poll_interval_ms / 1000UL;
-      if (dev->temperature_baudrate != 0)
-        dev_obj["baudrate"] = dev->temperature_baudrate;
-      JsonArray corrections = dev_obj.createNestedArray("temperature_corrections");
-      for (uint8_t channel = 0; channel < dev->temperature_channel_count; channel++)
-        corrections.add(dev->temperature_corrections[channel]);
-    } else if (dev->device_type == RS485_DEVICE_RELAY) {
-      dev_obj["channel_count"] = dev->relay_channel_count;
-      dev_obj["relay_poll_interval"] = dev->relay_poll_interval_ms;
-    }
-    dev = dev->next;
-  }
-  
+  for (RS485Device *dev = devices; dev; dev = dev->next)
+    writeDevice(devices_arr.createNestedObject(), dev);
+
   if (root.overflowed()) return false;
   trySave("MY_485 save config", "/config/" + url + ".json", root);
   return true;
 }
 
-bool MY_485_Model::saveDevicesFromHttp() {
+void MY_485_Model::writeBusSettings(JsonDocument &root) {
+  // serial_port и baudrate теперь из дефайнов в hkl_ea8.h
+  varToDict(response_timeout, "response_timeout", root);
+  varToDict(polling_interval, "polling_interval", root);
+  varToDict(mode, "mode", root);
+  saveRetrySettings(root);
+}
+
+void MY_485_Model::writeDevice(JsonObject dev_obj, RS485Device *dev) {
+  dev_obj["address"] = dev->address;
+#ifdef LOCAL_ADDRESS_ID
+  dev_obj["slot"] = dev->slot;
+#endif
+  dev_obj["device_type"] = dev->device_type;
+  dev_obj["name"] = dev->name;
+  dev_obj["mqtt_prefix"] = dev->mqtt_prefix;
+  if (dev->device_type == RS485_DEVICE_CURTAIN) {
+    dev_obj["curtain_inverted"] = dev->curtain_inverted;
+  } else if (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01) {
+    dev_obj["channel_mask"] = dev->temperature_enabled_mask;
+    dev_obj["poll_interval"] = dev->temperature_poll_interval_ms / 1000UL;
+    if (dev->temperature_baudrate != 0)
+      dev_obj["baudrate"] = dev->temperature_baudrate;
+    JsonArray corrections = dev_obj.createNestedArray("temperature_corrections");
+    for (uint8_t channel = 0; channel < dev->temperature_channel_count; channel++)
+      corrections.add(dev->temperature_corrections[channel]);
+  } else if (dev->device_type == RS485_DEVICE_RELAY) {
+    dev_obj["channel_count"] = dev->relay_channel_count;
+    dev_obj["relay_poll_interval"] = dev->relay_poll_interval_ms;
+  }
+}
+
+#ifdef LOCAL_ADDRESS_ID
+// Сначала записать карту и список. До успешной записи не менять подписки и рабочий список.
+bool MY_485_Model::commitDevices(String *addresses, String *types, String *names,
+                                 byte count, byte remove, bool keep) {
+  if (!slotsValid || count > MAX_CONFIG_DEVICES) return false;
+  LocalAddress::BusSlots slots = LocalAddress::busSlots;
+  std::unique_ptr<RS485Device> added[MAX_CONFIG_DEVICES];
+  RS485Device *current[MAX_CONFIG_DEVICES] = {};
+  DynamicJsonDocument root(configBytes);
+  writeBusSettings(root);
+  JsonArray rows = root.createNestedArray("devices");
+  uint16_t retained = 0;
+  if (keep) {
+    for (auto *dev = devices; dev; dev = dev->next) {
+      if (dev->address == remove) continue;
+      retained |= 1U << dev->slot;
+      writeDevice(rows.createNestedObject(), dev);
+    }
+  }
+  for (byte i = 0; i < count; ++i) {
+    if (!addresses[i].length()) continue;
+    const byte address = addresses[i].toInt();
+    const byte type = types[i].toInt();
+    auto *dev = findDevice(address);
+    if (!dev) {
+      int slot = slots.add(address);
+      if (slot < 0 || otherBusOwner(address) || addressPending(address)) return false;
+      if (!names[i].length()) names[i] = "Device " + String(address);
+      added[i].reset(createDevice(address, type, names[i]));
+      dev = added[i].get();
+      if (!dev) return false;
+      dev->slot = slot;
+    }
+    if (dev->device_type != type || (retained & (1U << dev->slot))) return false;
+    retained |= 1U << dev->slot;
+    current[i] = dev;
+    JsonObject row = rows.createNestedObject();
+    writeDevice(row, dev);
+    if (names[i].length()) row["name"] = names[i];
+  }
+  saveBusSlots(root, slots);
+  if (root.overflowed() || !saveJsonFileAtomic("/config/" + url + ".json", root)) return false;
+  ++bus_revision;
+  for (auto *dev = devices; dev;) {
+    auto *next = dev->next;
+    if (!(retained & (1U << dev->slot))) removeDevice(dev->address);
+    dev = next;
+  }
+  for (byte i = 0; i < count; ++i) {
+    auto *dev = current[i];
+    if (!dev) continue;
+    if (names[i].length()) dev->name = std::move(names[i]);
+    if (added[i]) {
+      __atomic_store_n(LocalAddress::busSlots.names + dev->slot, slots.names[dev->slot], __ATOMIC_RELAXED);
+      added[i].release();
+      dev->next = devices;
+      devices = dev;
+      ++device_count;
+    }
+    registerDevice(dev);
+  }
+  return true;
+}
+#endif
+
+int MY_485_Model::saveDevicesFromHttp() {
   String addresses[MAX_CONFIG_DEVICES];
   String types[MAX_CONFIG_DEVICES];
   String names[MAX_CONFIG_DEVICES];
-  String prefixes[MAX_CONFIG_DEVICES];
+  int prefix_args[MAX_CONFIG_DEVICES];
   uint8_t address_count = 0;
   uint8_t type_count = 0;
   uint8_t name_count = 0;
@@ -703,26 +862,36 @@ bool MY_485_Model::saveDevicesFromHttp() {
 
   for (int i = 0; i < server.args(); i++) {
     String arg_name = server.argName(i);
-    if ((arg_name == "device" || arg_name == "device[]") && address_count < MAX_CONFIG_DEVICES) {
+    if (arg_name == "device" || arg_name == "device[]") {
+      if (address_count >= MAX_CONFIG_DEVICES) return 400;
       addresses[address_count++] = server.arg(i);
-    } else if ((arg_name == "device_device_type" || arg_name == "device_device_type[]") && type_count < MAX_CONFIG_DEVICES) {
+    } else if (arg_name == "device_device_type" || arg_name == "device_device_type[]") {
+      if (type_count >= MAX_CONFIG_DEVICES) return 400;
       types[type_count++] = server.arg(i);
-    } else if ((arg_name == "device_name" || arg_name == "device_name[]") && name_count < MAX_CONFIG_DEVICES) {
+    } else if (arg_name == "device_name" || arg_name == "device_name[]") {
+      if (name_count >= MAX_CONFIG_DEVICES) return 400;
       names[name_count++] = server.arg(i);
-    } else if ((arg_name == "device_mqtt_prefix" || arg_name == "device_mqtt_prefix[]") && prefix_count < MAX_CONFIG_DEVICES) {
-      prefixes[prefix_count++] = server.arg(i);
+    } else if (arg_name == "device_mqtt_prefix" || arg_name == "device_mqtt_prefix[]") {
+      if (prefix_count >= MAX_CONFIG_DEVICES) return 400;
+      prefix_args[prefix_count++] = i;
     }
   }
 
+  if (!address_count || (type_count && type_count != address_count) ||
+      (name_count && name_count != address_count) || (prefix_count && prefix_count != address_count))
+    return 400;
+
   uint8_t saved_addresses[MAX_CONFIG_DEVICES];
-  uint8_t saved_count = 0;
+  uint8_t saved_count = 0, required = device_count;
   for (uint8_t i = 0; i < address_count; i++) {
-    int address_value = StringToInt(addresses[i]);
-    int type_value = i < type_count ? StringToInt(types[i]) : RS485_DEVICE_AIR_CONTROL;
-    if (addresses[i].length() == 0)
+    int address_value, type_value = RS485_DEVICE_AIR_CONTROL;
+    if (addresses[i].length() == 0) {
+      if (prefix_count && server.arg(prefix_args[i]).length()) return 400;
       continue;
-    if (address_value < 1 || address_value > 254 || type_value < 0 || type_value > RS485_DEVICE_RELAY)
-      return false;
+    }
+    if ((i < type_count && !parseUInt(types[i], 0, RS485_DEVICE_RELAY, type_value)) ||
+        !parseUInt(addresses[i], 1, type_value == RS485_DEVICE_RELAY ? 247 : 254, address_value))
+      return 400;
 
     uint8_t address = (uint8_t)address_value;
     bool duplicate = false;
@@ -733,11 +902,29 @@ bool MY_485_Model::saveDevicesFromHttp() {
       }
     }
     if (duplicate)
-      return false;
+      return 400;
 
+    if (otherBusOwner(address) || addressPending(address)) return 400;
+    RS485Device* current = findDevice(address);
+    if (prefix_count) {
+      const String prefix = server.arg(prefix_args[i]);
+      if (current ? prefix != current->mqtt_prefix : prefix.length() != 0) return 400;
+    }
+#ifdef LOCAL_ADDRESS_ID
+    if (!slotsValid || (current && current->device_type != type_value) ||
+        (!current && (LocalAddress::busSlots.find(address) >= 0 ||
+         required - device_count >= LocalAddress::busSlots.available()))) return 400;
+#endif
+    if (!current && ++required > MAX_CONFIG_DEVICES) return 400;
+    if (!type_count && current && current->device_type != RS485_DEVICE_AIR_CONTROL)
+      return 400;
     saved_addresses[saved_count++] = address;
   }
 
+  if (!saved_count) return 400;
+#ifdef LOCAL_ADDRESS_ID
+  return commitDevices(addresses, types, names, address_count) ? 200 : 500;
+#endif
   for (uint8_t i = 0; i < address_count; i++) {
     if (addresses[i].length() == 0)
       continue;
@@ -751,7 +938,7 @@ bool MY_485_Model::saveDevicesFromHttp() {
       dev = addDevice(address, (uint8_t)type_value, device_name);
     }
     if (!dev)
-      return false;
+      return 500;
 
     if (dev->device_type == RS485_DEVICE_CURTAIN && type_value != RS485_DEVICE_CURTAIN)
       removeCurtainDiscovery(dev);
@@ -762,6 +949,7 @@ bool MY_485_Model::saveDevicesFromHttp() {
         type_value != RS485_DEVICE_NT18B07 && type_value != RS485_DEVICE_NT38D01)
       removeNT18B07Discovery(dev);
 #endif
+    if (dev->device_type != (uint8_t)type_value) mqttRequestTopics();
     dev->device_type = (uint8_t)type_value;
     if (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01) {
       dev->temperature_channel_count = dev->device_type == RS485_DEVICE_NT38D01 ? NT38D01_CHANNEL_COUNT : NT18B07_CHANNEL_COUNT;
@@ -770,16 +958,12 @@ bool MY_485_Model::saveDevicesFromHttp() {
     } else if (dev->device_type == RS485_DEVICE_RELAY) {
       if (dev->relay_channel_count == 0) dev->relay_channel_count = 2;
       if (dev->relay_poll_interval_ms == 0) dev->relay_poll_interval_ms = 1000;
-#ifdef MY_485_NT18B07
-      subscribeRelayCommands(dev);
-#endif
+      mqttRequestTopics();
     }
     if (i < name_count && names[i].length() > 0)
       dev->name = names[i];
-    if (i < prefix_count && prefixes[i].length() > 0)
-      dev->mqtt_prefix = prefixes[i];
     if (dev->device_type == RS485_DEVICE_CURTAIN) {
-      subscribeCurtainCommands(dev);
+      mqttRequestTopics();
       publishCurtainDiscovery(dev);
     } else if (dev->device_type == RS485_DEVICE_NT18B07 || dev->device_type == RS485_DEVICE_NT38D01) {
 #ifdef MY_485_NT18B07
@@ -804,7 +988,7 @@ bool MY_485_Model::saveDevicesFromHttp() {
       removeDevice(dev->address);
     dev = next;
   }
-  return save();
+  return save() ? 200 : 500;
 }
 
 void MY_485_Model::init() {
@@ -870,8 +1054,9 @@ RS485Device* MY_485_Model::findDevice(uint8_t address) {
   return nullptr;
 }
 
-RS485Device* MY_485_Model::addDevice(uint8_t address, uint8_t type, String name) {
+RS485Device* MY_485_Model::addDevice(uint8_t address, uint8_t type, String name, int slot, bool register_now) {
   if (address == 0 || address == 255 || type > RS485_DEVICE_RELAY ||
+      (type == RS485_DEVICE_RELAY && address > 247) || otherBusOwner(address) ||
       device_count >= MAX_CONFIG_DEVICES) {
     return nullptr;
   }
@@ -880,16 +1065,37 @@ RS485Device* MY_485_Model::addDevice(uint8_t address, uint8_t type, String name)
     return nullptr;
   }
   
-  RS485Device* new_dev = new RS485Device();
+#ifdef LOCAL_ADDRESS_ID
+  if (!slotsValid) return nullptr;
+  if (slot < 0 && (!LocalAddress::busSlots.available() || LocalAddress::busSlots.find(address) >= 0)) {
+    status_message = "NO_FREE_SLOT";
+    return nullptr;
+  }
+#endif
+  RS485Device* new_dev = createDevice(address, type, name);
+  if (!new_dev) return nullptr;
+#ifdef LOCAL_ADDRESS_ID
+  new_dev->slot = slot < 0 ? LocalAddress::busSlots.add(address) : slot;
+#endif
+  // Добавляем в начало списка
+  new_dev->next = devices;
+  devices = new_dev;
+  device_count++;
+
+  if (register_now) registerDevice(new_dev);
+  to_debug(2, "MY_485: Device added", String(address) + " (" + name + ")");
+  return new_dev;
+}
+
+RS485Device *MY_485_Model::createDevice(uint8_t address, uint8_t type, const String &name) {
+  RS485Device *new_dev = new (std::nothrow) RS485Device();
+  if (!new_dev) return nullptr;
   new_dev->address = address;
   new_dev->device_type = type;
   new_dev->name = name;
   new_dev->active = true;
   new_dev->last_seen = millis();
-  if (type == RS485_DEVICE_CURTAIN) {
-    new_dev->mqtt_prefix = "myhome/rs485/curtain/" + String(address);
-  } else if (type == RS485_DEVICE_NT18B07 || type == RS485_DEVICE_NT38D01) {
-    new_dev->mqtt_prefix = "my_home/heating/nt18b07/" + String(address);
+  if (type == RS485_DEVICE_NT18B07 || type == RS485_DEVICE_NT38D01) {
     new_dev->temperature_channel_count = type == RS485_DEVICE_NT38D01 ? NT38D01_CHANNEL_COUNT : NT18B07_CHANNEL_COUNT;
     // Conservative default: only CH1 is read until the installer enables connected sensors.
     new_dev->temperature_enabled_mask = 1;
@@ -900,23 +1106,52 @@ RS485Device* MY_485_Model::addDevice(uint8_t address, uint8_t type, String name)
         (MY_485_BAUDRATE == 4800 || MY_485_BAUDRATE == 9600))
       new_dev->temperature_baudrate = MY_485_BAUDRATE;
   } else if (type == RS485_DEVICE_RELAY) {
-    new_dev->mqtt_prefix = "my_home/rs485/relay/" + String(address);
     new_dev->kws303l = MY_485_KWS303L_ADDR > 0 && address == MY_485_KWS303L_ADDR;
     new_dev->relay_channel_count = new_dev->kws303l ? 1 : 2;
     new_dev->relay_poll_interval_ms = 1000;
-  } else {
-    new_dev->mqtt_prefix = "air_control/" + String(address);
   }
-  
-  // Добавляем в начало списка
-  new_dev->next = devices;
-  devices = new_dev;
-  device_count++;
+  return new_dev;
+}
 
-  subscribeCurtainCommands(new_dev);
+#ifdef MQTT_CLIENT
+void MY_485_Model::collectMqtt(MqttTopicSet &out) {
+  // Новые устройства добавляются в начало списка.
+  RS485Device* ordered[MAX_CONFIG_DEVICES];
+  byte count = 0;
+  for (auto *dev = devices; dev; dev = dev->next) {
+    if (count == MAX_CONFIG_DEVICES) {
+      out.fail();
+      return;
+    }
+    ordered[count++] = dev;
+  }
+  while (count) {
+    auto *dev = ordered[--count];
+    if (!dev->mqtt_prefix.length()) continue;
+    if (dev->device_type == RS485_DEVICE_CURTAIN) {
+      out.addRaw(dev->mqtt_prefix, "/set");
+      out.addRaw(dev->mqtt_prefix, "/set_position");
+    }
 #ifdef MY_485_NT18B07
-  if (type == RS485_DEVICE_RELAY) subscribeRelayCommands(new_dev);
+    else if (dev->device_type == RS485_DEVICE_RELAY) {
+      for (uint8_t channel = 0; channel < dev->relay_channel_count; channel++) {
+        char suffix[16];
+        int length = snprintf(suffix, sizeof(suffix), "/output/%u", (unsigned)channel + 1);
+        if (length < 0 || length >= (int)sizeof(suffix)) {
+          out.fail();
+          return;
+        }
+        out.addRaw(dev->mqtt_prefix, suffix);
+      }
+    }
 #endif
+  }
+}
+#endif
+
+void MY_485_Model::registerDevice(RS485Device *new_dev) {
+  const uint8_t type = new_dev->device_type;
+  mqttRequestTopics();
   if (type == RS485_DEVICE_CURTAIN) {
     publishCurtainDiscovery(new_dev);
   } else if (type == RS485_DEVICE_NT18B07 || type == RS485_DEVICE_NT38D01) {
@@ -926,9 +1161,6 @@ RS485Device* MY_485_Model::addDevice(uint8_t address, uint8_t type, String name)
   } else if (type == RS485_DEVICE_AIR_CONTROL) {
     publishAirControlDiscovery(new_dev);
   }
-  
-  to_debug(2, "MY_485: Device added", String(address) + " (" + name + ")");
-  return new_dev;
 }
 
 void MY_485_Model::removeDevice(uint8_t address) {
@@ -952,6 +1184,7 @@ void MY_485_Model::removeDevice(uint8_t address) {
       }
       delete dev;
       device_count--;
+      mqttRequestTopics();
       to_debug(2, "MY_485: Device removed", String(address));
       return;
     }
@@ -972,9 +1205,16 @@ void MY_485_Model::updateDeviceLastSeen(uint8_t address) {
 }
 
 bool MY_485_Model::assignFreeAddress(uint8_t* free_addr) {
+  if (device_count >= MAX_CONFIG_DEVICES) return false;
+#ifdef LOCAL_ADDRESS_ID
+  if (!slotsValid || !LocalAddress::busSlots.available()) return false;
+#endif
   // Адреса 0 и 255 зарезервированы протоколом
   for (uint16_t addr = 1; addr <= 254; addr++) {
-    if (findDevice(addr) == nullptr) {
+#ifdef LOCAL_ADDRESS_ID
+    if (LocalAddress::busSlots.find(addr) >= 0) continue;
+#endif
+    if (!findDevice(addr) && !otherBusOwner(addr) && !addressPending(addr)) {
       *free_addr = (uint8_t)addr;
       return true;
     }
@@ -1203,49 +1443,55 @@ bool MY_485_Model::socketValuesPage(JsonDocument& root, size_t page) {
   if (current_device->device_type == RS485_DEVICE_AIR_CONTROL) {
     {
       JsonObject item = array2.createNestedObject();
-      item["code"] = url + ".dev" + String(current_device->address) + ".temperature";
+      item["code"] = url + ".dev" + String(localNumber(current_device)) + ".temperature";
       item["type"] = "in.text";
       item["val"] = "-";
-      item["mqtt"] = current_device->mqtt_prefix + "/temperature";
+      if (current_device->mqtt_prefix.length())
+        item["mqtt"] = "m" + current_device->mqtt_prefix + "/temperature";
     }
     {
       JsonObject item = array2.createNestedObject();
-      item["code"] = url + ".dev" + String(current_device->address) + ".humidity";
+      item["code"] = url + ".dev" + String(localNumber(current_device)) + ".humidity";
       item["type"] = "in.text";
       item["val"] = "-";
-      item["mqtt"] = current_device->mqtt_prefix + "/humidity";
+      if (current_device->mqtt_prefix.length())
+        item["mqtt"] = "m" + current_device->mqtt_prefix + "/humidity";
     }
     {
       JsonObject item = array2.createNestedObject();
-      item["code"] = url + ".dev" + String(current_device->address) + ".pressure";
+      item["code"] = url + ".dev" + String(localNumber(current_device)) + ".pressure";
       item["type"] = "in.text";
       item["val"] = "-";
-      item["mqtt"] = current_device->mqtt_prefix + "/pressure";
+      if (current_device->mqtt_prefix.length())
+        item["mqtt"] = "m" + current_device->mqtt_prefix + "/pressure";
     }
     {
       JsonObject item = array2.createNestedObject();
-      item["code"] = url + ".dev" + String(current_device->address) + ".angle";
+      item["code"] = url + ".dev" + String(localNumber(current_device)) + ".angle";
       item["type"] = "in.text";
       item["val"] = "-";
-      item["mqtt"] = current_device->mqtt_prefix + "/angle";
+      if (current_device->mqtt_prefix.length())
+        item["mqtt"] = "m" + current_device->mqtt_prefix + "/angle";
     }
     {
       JsonObject item = array2.createNestedObject();
-      item["code"] = url + ".dev" + String(current_device->address) + ".valve_angle";
+      item["code"] = url + ".dev" + String(localNumber(current_device)) + ".valve_angle";
       item["type"] = "in.text";
       item["val"] = "-";
-      item["mqtt"] = current_device->mqtt_prefix + "/valve_angle";
+      if (current_device->mqtt_prefix.length())
+        item["mqtt"] = "m" + current_device->mqtt_prefix + "/valve_angle";
     }
     {
       JsonObject item = array2.createNestedObject();
-      item["code"] = url + ".dev" + String(current_device->address) + ".valve_state";
+      item["code"] = url + ".dev" + String(localNumber(current_device)) + ".valve_state";
       item["type"] = "in.text";
       item["val"] = "-";
-      item["mqtt"] = current_device->mqtt_prefix + "/valve_state";
+      if (current_device->mqtt_prefix.length())
+        item["mqtt"] = "m" + current_device->mqtt_prefix + "/valve_state";
     }
   }
   else if (current_device->device_type == RS485_DEVICE_CURTAIN) {
-    String devBase = url + ".dev" + String(current_device->address);
+    String devBase = url + ".dev" + String(localNumber(current_device));
     {
       JsonObject item = array2.createNestedObject();
       item["code"] = devBase + ".online";
@@ -1298,14 +1544,14 @@ bool MY_485_Model::socketValuesPage(JsonDocument& root, size_t page) {
   else if (current_device->device_type == RS485_DEVICE_NT18B07 || current_device->device_type == RS485_DEVICE_NT38D01) {
     {
       JsonObject item = array2.createNestedObject();
-      item["code"] = url + ".dev" + String(current_device->address) + ".online";
+      item["code"] = url + ".dev" + String(localNumber(current_device)) + ".online";
       item["type"] = "in.didgi";
       item["val"] = current_device->online ? 255 : 0;
     }
     for (uint8_t channel = 0; channel < current_device->temperature_channel_count; channel++) {
       if (!(current_device->temperature_enabled_mask & (1U << channel))) continue;
       JsonObject item = array2.createNestedObject();
-      item["code"] = url + ".dev" + String(current_device->address) + ".temperature" + String(channel + 1);
+      item["code"] = url + ".dev" + String(localNumber(current_device)) + ".temperature" + String(channel + 1);
       item["type"] = "in.analog";
       item["title"] = current_device->name + " CH" + String(channel + 1);
       item["units"] = "°C";
@@ -1313,11 +1559,12 @@ bool MY_485_Model::socketValuesPage(JsonDocument& root, size_t page) {
         item["val"] = String((current_device->temperatures[channel] + current_device->temperature_corrections[channel]) / 10.0f, 1);
       else
         item["val"] = "";
-      item["mqtt"] = current_device->mqtt_prefix + "/temperature/" + String(channel + 1);
+      if (current_device->mqtt_prefix.length())
+        item["mqtt"] = "m" + current_device->mqtt_prefix + "/temperature/" + String(channel + 1);
     }
   }
   else if (current_device->device_type == RS485_DEVICE_RELAY) {
-    String devBase = url + ".dev" + String(current_device->address);
+    String devBase = url + ".dev" + String(localNumber(current_device));
     {
       JsonObject item = array2.createNestedObject();
       item["code"] = devBase + ".online";
@@ -1331,7 +1578,8 @@ bool MY_485_Model::socketValuesPage(JsonDocument& root, size_t page) {
       input["type"] = "in.didgi";
       input["title"] = current_device->name + " IN" + String(channel + 1);
       input["val"] = (current_device->relay_input_mask & (1U << channel)) ? 255 : 0;
-      input["mqtt"] = current_device->mqtt_prefix + "/input/" + String(channel + 1);
+      if (current_device->mqtt_prefix.length())
+        input["mqtt"] = "m" + current_device->mqtt_prefix + "/input/" + String(channel + 1);
       JsonObject output = array2.createNestedObject();
       output["code"] = devBase + ".output" + String(channel + 1);
       output["type"] = "out.didgi";
@@ -1339,7 +1587,8 @@ bool MY_485_Model::socketValuesPage(JsonDocument& root, size_t page) {
       output["val"] = (current_device->relay_output_mask & (1U << channel)) ? 255 : 0;
       output["on"] = "1";
       output["off"] = "0";
-      output["mqtt"] = current_device->mqtt_prefix + "/output/" + String(channel + 1);
+      if (current_device->mqtt_prefix.length())
+        output["mqtt"] = "m" + current_device->mqtt_prefix + "/output/" + String(channel + 1);
     }
     if (current_device->kws303l) {
       for (uint8_t param_index = 0; param_index < MY485_KWS303L_PARAM_COUNT; param_index++) {
@@ -1354,7 +1603,8 @@ bool MY_485_Model::socketValuesPage(JsonDocument& root, size_t page) {
           item["val"] = String(current_device->kws303l_values[param_index] * param.scale, 3);
         else
           item["val"] = "";
-        item["mqtt"] = current_device->mqtt_prefix + "/meter/" + param.key;
+        if (current_device->mqtt_prefix.length())
+          item["mqtt"] = "m" + current_device->mqtt_prefix + "/meter/" + param.key;
       }
     }
   }

@@ -22,19 +22,27 @@ NeoPixelBus<NeoGrbFeature, NeoEsp8266BitBang800KbpsMethod> pixels(WS_INDICATOR_L
 
 class WS_INDICATOR : public BaseModule {
 public:
+#ifdef MQTT_CLIENT
+  void collectMqtt(MqttTopicSet &out) override {
+    if (settingsInvalid) return;
+    out.add(addr_br);
+    out.add(addr_color);
+  }
+#endif
   WS_INDICATOR(String _name = "ws didgi");
   void loop();
   bool config_http(String url);
   void val(JsonDocument& root);
-  void dataIn(String, String, String, byte);
+  void dataIn(const String &, const String &, const String &, byte);
 
 private:
+  bool recovered = false;
+  bool settingsInvalid = false;
   // Adafruit_NeoPixel pixels = Adafruit_NeoPixel(WS_INDICATOR_LESD, 0, NEO_GRB + NEO_KHZ400);
 
   void configJson();
   void load();
   void init();
-  boolean save(boolean nead_init = true);
   void redraw();
 
   int color[WS_INDICATOR_LESD];
@@ -43,8 +51,8 @@ private:
 
   // CRGB leds[WS_INDICATOR_LESD];
 
-  String addr_color = "m/ws_indicator/color";
-  String addr_br = "m/ws_indicator/br";
+  SignalAddress addr_color;
+  SignalAddress addr_br;
 
   byte nead_redraw = 0;
 };
@@ -99,51 +107,37 @@ void WS_INDICATOR::redraw() {
 }
 
 void WS_INDICATOR::load() {
-  File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile) {
-    to_debug(3, "Failed to open WS-DIDGI config file for reding");
-    return;
-  }
-
   DynamicJsonDocument root(1024);
-
-  String line = configFile.readStringUntil('\n');
-  deserializeJson(root, line);
-  if (root.isNull()) {
-    to_debug(3, "WS didgi read cofig", "parseObject() failed");
-    return;
+  const String path = "/config/" + url + ".json";
+  bool fromBackup = false;
+  if (loadJsonFile(path, root, &fromBackup) && root.is<JsonObject>()) {
+    const char *keys[] = {"color_addr", "addr_br"};
+    const SignalAddress *current[] = {&addr_color, &addr_br};
+    SignalAddress next[2];
+    bool valid = true;
+    for (byte i = 0; i < 2 && valid; i++) {
+      if (!root.containsKey(keys[i])) {
+        valid = next[i].tryCopy(*current[i]);
+      } else {
+        JsonString value = root[keys[i]].as<JsonString>();
+        valid = !value.isNull() && value.size() == strlen(value.c_str()) && next[i].set(value.c_str());
+      }
+    }
+    if (valid) {
+      if (next[0] == "m/ws_indicator/color") next[0].clear();
+      if (next[1] == "m/ws_indicator/br") next[1].clear();
+      addr_color = std::move(next[0]);
+      addr_br = std::move(next[1]);
+      recovered = fromBackup;
+      return;
+    }
   }
-
-  loadStr(addr_color, "color_addr", root);
-  loadStr(addr_br, "addr_br", root);
-}
-
-bool WS_INDICATOR::save(boolean nead_init) {
-  DynamicJsonDocument root(1024);
-
-  //генерируем массив
-  varToDict(addr_color, "color_addr", root);
-  varToDict(addr_br, "addr_br", root);
-
-  File configFile = FileFS.open("/config/" + url + ".json", "w");
-  if (!configFile) {
-    to_debug(3, "Failed to open config file for writing");
-    return false;
-  }
-  else {
-    serializeJson(root, configFile);
-    configFile.close();
-  }
-
-  if (nead_init) {
-    init();
-  }redraw();
-  return true;
+  settingsInvalid = FileFS.exists(path) || FileFS.exists(path + ".bak");
+  if (settingsInvalid) to_debug(3, "Invalid WS indicator settings", "External addresses disabled");
 }
 
 void WS_INDICATOR::init() {
-  subscribe_value(addr_br);
-  subscribe_value(addr_color);
+  mqttRequestTopics();
 
   // FastLED.addLeds<WS_CHIPSET, WS_INDICATOR_PINS, WS_COLOR_ORDER>(leds, WS_INDICATOR_LESD).setCorrection(TypicalLEDStrip);
 
@@ -166,25 +160,67 @@ void WS_INDICATOR::loop() {
 bool WS_INDICATOR::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
+  if (settingsInvalid) {
+    server.send(409, "application/json", "{\"err\":\"Invalid stored WS indicator settings\"}");
+    return true;
+  }
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("color_addr")) {
-    addr_color = server.arg("color_addr");
-    addr_br = server.arg("addr_br");
+  String color_addr = addr_color.text();
+  String br_addr = addr_br.text();
+  if (color_addr.length() != addr_color.length() || br_addr.length() != addr_br.length()) {
+    server.send(500, "application/json", "{\"err\":\"Data read failed\"}");
+    return true;
   }
 
-  //root["color"] = color;
-  root["color_addr"] = addr_color;
-  root["addr_br"] = addr_br;
+  bool update = server.method() == HTTP_POST && (server.hasArg("color_addr") || server.hasArg("addr_br"));
+  if (update) {
+    byte seen = 0;
+    for (int i = 0; i < server.args(); i++) {
+      String key = server.argName(i);
+      byte bit = key == "color_addr" ? 1 : key == "addr_br" ? 2 : 0;
+      if (!bit) continue;
+      if (seen & bit) {
+        server.send(400, "application/json", "{\"err\":\"Duplicate field\"}");
+        return true;
+      }
+      seen |= bit;
+      String value = server.arg(i);
+      if (value.length() != strlen(value.c_str())) {
+        server.send(400, "application/json", "{\"err\":\"Invalid address\"}");
+        return true;
+      }
+      if (bit == 1) color_addr = std::move(value);
+      else br_addr = std::move(value);
+    }
+  }
 
-  if (server.hasArg("color_addr")) {
-    if (save(true)) {
-      root["msg"] = "Data updated.";
+  if (!root["color_addr"].set(color_addr) || !root["addr_br"].set(br_addr)) {
+    server.send(500, "application/json", "{\"err\":\"Data update failed\"}");
+    return true;
+  }
+
+  if (update) {
+    SignalAddress next_color, next_br;
+    if (!next_color.set(color_addr) || !next_br.set(br_addr)) {
+      server.send(500, "application/json", "{\"err\":\"Data update failed\"}");
+      return true;
     }
-    else {
-      root["err"] = "Data updated error.";
+    const bool changed = addr_color != next_color || addr_br != next_br;
+    if ((changed || recovered) &&
+        !saveJsonFileAtomic("/config/" + url + ".json", root, StorageOther, recovered)) {
+      server.send(500, "application/json", "{\"err\":\"Data update failed\"}");
+      return true;
     }
+    recovered = false;
+    if (changed) {
+      addr_color = std::move(next_color);
+      addr_br = std::move(next_br);
+      init();
+      redraw();
+    }
+    root["msg"] = "Data updated.";
   }
 
   String out;
@@ -206,7 +242,7 @@ void WS_INDICATOR::val(JsonDocument& root) {
       data["code"] = url + ".color." + String(i);
       data["type"] = "out.color";
       data["val"] = color[i];
-      data["mqtt"] = addr_color + "." + String(i);
+      if (!settingsInvalid && !addr_color.empty()) data["mqtt"] = addr_color + "." + String(i);
     }
   }for (byte i = 0; i < WS_INDICATOR_LESD; i++) {
     {
@@ -216,23 +252,23 @@ void WS_INDICATOR::val(JsonDocument& root) {
       data["val"] = br[i];
       data["min"] = 0;
       data["max"] = 255;
-      data["mqtt"] = addr_br + "." + String(i);
+      if (!settingsInvalid && !addr_br.empty()) data["mqtt"] = addr_br + "." + String(i);
     }
   }
 }
 
-void WS_INDICATOR::dataIn(String addr, String val, String addr08, byte j) {
-  if (j > WS_INDICATOR_LESD)
+void WS_INDICATOR::dataIn(const String &addr, const String &val, const String &addr08, byte j) {
+  if (j >= WS_INDICATOR_LESD)
     return;
 
-  if (addr08 == "l" + url + ".color" or addr08 == addr_color) {
+  if (addr08 == "l" + url + ".color" or (!settingsInvalid && !addr_color.empty() && addr08 == addr_color)) {
     color[j] = StringToInt(val);
     if (!nead_redraw)
       nead_redraw = 3;
     return;
   }
 
-  if (addr08 == "l" + url + ".br" or addr08 == addr_br) {
+  if (addr08 == "l" + url + ".br" or (!settingsInvalid && !addr_br.empty() && addr08 == addr_br)) {
     br[j] = StringToInt(val);
     if (!nead_redraw)
       nead_redraw = 3;

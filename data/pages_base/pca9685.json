@@ -15,38 +15,28 @@
           "6": "N-type 0-255",
           "7": "P-type 0-255"
         }
-      },
-      {
-        "type": "checkbox",
-        "title": "Mode",
-        "state": {
-          "off": "Triger",
-          "on": "Pulse"
-        },
-        "width": "80px",
-        "name": "mode"
       }
     ]
   },
   "data": [
     {
       "type": "text",
-      "title": "Local adress analog",
+      "title": "Local analog prefix",
       "name": "addr_analog"
     },
     {
-      "type": "addr_in",
-      "title": "adress analog",
+      "type": "input",
+      "title": "Analog input prefix",
       "name": "mqtt_analog"
     },
     {
       "type": "text",
-      "title": "Local adress didgital",
+      "title": "Local digital prefix",
       "name": "addr_d"
     },
     {
-      "type": "addr_in",
-      "title": "addr логического состояния на выходе",
+      "type": "input",
+      "title": "Digital input prefix",
       "name": "mqtt_d"
     },
     {
@@ -56,6 +46,29 @@
       "maxLine": 16,
       "minLine": 16,
       "subtype": "resurce"
+    },
+    {
+      "type": "bites",
+      "name": "mode",
+      "title": "Pulse mode",
+      "value": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15"
+      ]
     },
     {
       "type": "hidden",

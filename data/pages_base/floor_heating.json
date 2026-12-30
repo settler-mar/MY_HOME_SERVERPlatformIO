@@ -26,7 +26,6 @@
       {"type": "select", "title": "Управление отоплением", "name": "heating_control", "variant": {"manual": "Индивидуально", "maintenance": "Поддержание", "with_master": "С мастером", "with_master+maintenance": "С мастером и поддержанием"}},
       {"type": "input", "title": "Адрес результата мастера", "name": "master_result_addr", "placeholder": "lboiler_ctrl.result"},
       {"type": "input", "title": "Задержка включения поддержания, с", "name": "maintenance_delay_s"},
-      {"type": "input", "title": "MQTT-префикс HA (необязательно)", "name": "ha_mqtt_prefix", "placeholder": "mmy_home/floor1/"},
       {"type": "input", "title": "Минимальная температура подачи, °C", "name": "supply_min_c"},
       {"type": "input", "title": "Максимальная температура подачи, °C", "name": "supply_max_c"},
       {"type": "input", "title": "Максимум подачи в турбо, °C", "name": "supply_max_turbo_c"},

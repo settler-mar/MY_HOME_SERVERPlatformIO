@@ -24,8 +24,38 @@ function markCycles(nodes) {
   }
 }
 
+export function catalogRuleId(group, i) {
+  const href = String(group.mode_href?.[i] || '').replace(/^\/?#/, '');
+  const prefix = (group.id || 'rewriter-0') + '-' + group.mode_type?.[i] + ':id=';
+  if (!('rs_next' in group) && !('rs_channels' in group)) return href || prefix + i;
+  const slot = Number(href.slice(prefix.length));
+  if (!Number.isInteger(group.rs_next) || group.rs_next > 256 || !Number.isInteger(slot) ||
+      slot < 0 || slot >= group.rs_next || href !== prefix + slot)
+    throw Error('Invalid rule ID');
+  return href;
+}
+
+export function catalogChannels(group, id, count) {
+  if (!('rs_next' in group)) return;
+  const slots = group.rs_channels?.[id.split('=')[1]];
+  if (!Array.isArray(slots) || slots.length !== count || new Set(slots).size !== count ||
+      slots.some(n => !Number.isInteger(n) || n < 0 || n > 63))
+    throw Error('Invalid rule channels');
+  return slots;
+}
+
+export function ruleOutputs(key, type) {
+  const result = { addr_out: [9,10].includes(type) ? key + '.val' : key };
+  if (type === 10) {
+    result.out_left = key + '.left';
+    result.out_right = key + '.right';
+  }
+  return result;
+}
+
 export function buildCatalog(profile) {
   const routes = [];
+  const ruleIds = new Set();
   const nodes = new Map();
   function signal(address) {
     if (typeof address !== 'string' || !address.trim() || /^[lmne]$/.test(address.trim())) return;
@@ -54,6 +84,7 @@ export function buildCatalog(profile) {
       const code = String(field?.code ?? '');
       if (!code.trim()) continue;
       const node = signal('l' + code);
+      if (!node.unknown) throw Error('Duplicate signal: ' + code);
       node.unknown = false;
       node.title = String(field.title ?? group.title ?? code);
       node.deviceTitle = group.title;
@@ -81,7 +112,10 @@ export function buildCatalog(profile) {
     block.mode.forEach((address, i) => {
       if (address == null) return;
       const type = Number(block.mode_type?.[i]);
-      const id = String(block.mode_href?.[i] || '').replace(/^\/?#/, '') || block.id + '-' + type + ':id=' + i;
+      const id = catalogRuleId(block, i);
+      const slot = id.replace(/-\d+:id=/, ':id=');
+      if (ruleIds.has(slot)) throw Error('Duplicate rule ID: ' + id);
+      ruleIds.add(slot);
       const local = 'l' + id;
       const params = parameters(block.mode_param?.[i]);
       const inputs = [[address, 'mode']];
@@ -110,6 +144,7 @@ export function buildCatalog(profile) {
 
       function localOutput(suffix, sources = inputs) {
         const node = signal(local + suffix);
+        node.localOutput = true;
         node.unknown = false;
         node.source = true;
         node.instance = id;
@@ -122,46 +157,41 @@ export function buildCatalog(profile) {
         connect(sources, destination, ' → ' + field);
       }
 
-      // ReSenderMod::send can also publish each result under the rule's own address.
-      const publish = Number(params.publish_value) > 0;
+      if (!Number.isInteger(type) || type < 1 || type > 16) {
+        output(params.addr_out, 'addr_out');
+        return;
+      }
+      route.localOutputs = ruleOutputs(local,type);
+      for (const [name, own] of Object.entries(route.localOutputs)) {
+        if (type === 9 && !Number(params.mehod)) continue;
+        localOutput(own.slice(local.length));
+        if (params[name] && params[name] !== own) output(params[name], name);
+      }
       if (type === 9) {
         localOutput('.st');
-        const published = [];
-        if (Number(params.mehod)) {
-          localOutput('.val');
-          output(params.addr_out, 'addr_out');
-          published.push([local + '.val', 'publish_value', true]);
-        }
+        route.localOutputs.values_out = [];
         let channel = 0;
+        const ids = catalogChannels(block, id, list('values_out').filter(Boolean).length);
         list('values').forEach((value, j) => {
           const out = list('values_out')[j];
           if (!out) return;
           const sources = [[local + '.st', 'статус', true]];
           const method = Number(list('values_method')[j]);
           if (method === 1 || method === 2) sources.push([value, 'values[' + j + '] (данные)']);
-          const suffix = '.ch_' + channel++;
+          const slot = ids ? ids[channel] : channel;
+          channel++;
+          if (!Number.isInteger(slot) || slot < 0 || slot > 63) return;
+          const suffix = '.ch_' + slot;
+          route.localOutputs.values_out[j] = local + suffix;
           localOutput(suffix, sources);
-          output(out, 'values_out[' + j + ']', sources);
-          published.push([local + suffix, 'publish_value', true]);
+          if (out !== local + suffix) output(out, 'values_out[' + j + ']', sources);
         });
-        if (publish) localOutput('', published);
-      } else if (type === 10) {
-        output(params.addr_out, 'addr_out');
-        localOutput('.val');
-        output(params.out_left, 'out_left');
-        localOutput('.left');
-        output(params.out_right, 'out_right');
-        localOutput('.right');
-        if (publish) localOutput('');
       } else {
-        output(params.addr_out, 'addr_out');
         if (type === 1 && params.next_addr) {
           const sources = params.feedback ? [...inputs, [params.feedback, 'подтверждение']] : inputs;
           output(params.next_addr, 'следующий шаг', sources);
           if (params.error_addr) output(params.error_addr, 'тайм-аут');
         }
-        // Morze calls pub_value directly. It bypasses ReSenderMod::send.
-        if ([3, 5, 11, 14].includes(type) || (type !== 8 && publish)) localOutput('');
         if ((type === 11 || type === 12) && nodes.get(local + '.u')?.unknown === false)
           output(local + '.u', '/values · показание');
         if (type === 11) {

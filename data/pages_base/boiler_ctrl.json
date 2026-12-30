@@ -161,7 +161,7 @@
           "type": "input",
           "title": "Boiler enable command",
           "name": "out_enable_addr",
-          "placeholder": "lBOILER_TRANSPORT.enable"
+          "placeholder": "lboiler_transport.enable"
         },
         {
           "type": "input",
@@ -177,7 +177,7 @@
           "type": "input",
           "title": "Boiler temperature command",
           "name": "out_supply_addr",
-          "placeholder": "lBOILER_TRANSPORT.temperature"
+          "placeholder": "lboiler_transport.temperature"
         },
         {
           "type": "input",

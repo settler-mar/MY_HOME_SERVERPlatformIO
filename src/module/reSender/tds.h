@@ -10,35 +10,35 @@ public:
   void getPars(JsonDocument &root);
   void _loadParams(const String &, JsonDocument &r) override;
   String _getParams();
-  void _dataInAll(String addr, String val_s);
+  void _dataInAll(const String &addr, const String &val_s) override;
 
 private:
   bool portsReady(JsonVariantConst r) const override {
-    return copied(r["temp_addr"], temp_addr);
+    return temp_addr.copied(r["temp_addr"]);
   }
   float tds = 0;
   float temperture = 19.0f;
-  String temp_addr = "";
+  SignalAddress temp_addr;
 };
 
 void RSTDSModel::_loadParams(const String &, JsonDocument &r)
 {
-  loadStr(temp_addr, "temp_addr", r);
+  temp_addr.load(r, "temp_addr");
 }
 
 String RSTDSModel::_getParams()
 {
   DynamicJsonDocument r(2048);
-  varToDict(temp_addr, "temp_addr", r);
+  varToDict(temp_addr.text(), "temp_addr", r);
 
   String out;
   serializeJson(r, out);
   return out;
 }
 
-void RSTDSModel::_dataInAll(String addr, String val_s)
+void RSTDSModel::_dataInAll(const String &addr, const String &val_s)
 {
-  if (addr == temp_addr)
+  if (temp_addr.matches(addr))
   {
     temperture = StringToFloat(val_s);
   }
@@ -58,12 +58,9 @@ void RSTDSModel::_dataIn(String val_s)
 
 void RSTDSModel::getVal(JsonDocument &root)
 {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name + " " + String(index);
-  data["href"] = "/#" + url;
+  JsonObject data = valueGroup(root);
 
   data["type"] = "in.analog";
   data["val"] = tds;
-  data["code"] = url + ".u";
-  data["mqtt"] = addr_out;
+  valueRoute(data, url + ".u", addr_out);
 }

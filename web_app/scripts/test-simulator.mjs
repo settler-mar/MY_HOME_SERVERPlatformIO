@@ -154,7 +154,8 @@ assert.throws(() => loop.advance(1));
 assert.equal(loop.commands.length, 4096);
 assert.throws(() => loop.advance(2));
 
-const device = await import('data:text/javascript;base64,' + Buffer.from(read('../src/dev/device.js')).toString('base64'));
+import { deviceURL } from './mock-device-url.mjs';
+const device = await import(deviceURL);
 globalThis.location = new URL('http://127.0.0.1:8080/');
 const storage = new Map();
 globalThis.sessionStorage = {
@@ -206,7 +207,7 @@ if (process.argv.includes('--ui')) {
   globalThis.location = new URL('http://127.0.0.1:8080/');
   const url = source => 'data:text/javascript;base64,' + Buffer.from(source).toString('base64');
   const panel = await import(url(read('../src/dev/simulation-panel.js')
-    .replace("'./device'", JSON.stringify(url(read('../src/dev/device.js'))))
+    .replace("'./device'", JSON.stringify(deviceURL))
     .replace("'./simulator.mjs'", JSON.stringify(new URL('../src/dev/simulator.mjs', import.meta.url)))));
   let changes = 0;
   globalThis.MutationObserver = dom.window.MutationObserver;

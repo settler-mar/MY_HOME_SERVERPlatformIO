@@ -26,12 +26,27 @@ NeoPixelBus<NeoGrbFeature, NeoEsp8266BitBang800KbpsMethod> pixels(PixelCount, WS
 
 class WS_DIDGI : public BaseModule {
 public:
+#ifdef MQTT_CLIENT
+  void collectMqtt(MqttTopicSet &out) override {
+    out.add(addr_val);
+    out.add(addr_br);
+    out.add(msg_addr);
+    out.add(addr_color);
+    out.add(addr_dot);
+    if (color_mode) {
+      String colorTopic = addr_color.text();
+      if (SignalAddress::route(colorTopic) == SignalAddress::Route::Mqtt)
+        for (byte i = 0; i < (color_mode == 4 ? max_color_count : 5); ++i)
+          out.add(colorTopic + "." + String(i));
+    }
+  }
+#endif
   WS_DIDGI(String _name = "ws didgi");
   void loop();
   bool config_http(String url);
   void val(JsonDocument& root);
-  void dataIn(String, String);
-  void dataIn(String, String, String, byte);
+  void dataIn(const String &, const String &);
+  void dataIn(const String &, const String &, const String &, byte);
   void render();
 
 private:
@@ -42,7 +57,13 @@ private:
   void configJson();
   void load();
   void init();
-  boolean save(boolean nead_init = true);
+  static bool migrateSettings(JsonDocument& root);
+  void applySettings(JsonDocument& root);
+  void settings(JsonDocument& root);
+  bool save(JsonDocument& root);
+  bool save();
+  bool recovered = false;
+  bool migrationPending = false;
   void redraw();
 
   void setColorPixel(byte, bool);
@@ -64,12 +85,13 @@ private:
 
   boolean dot_stat = false;
 
-  String addr_val = "lclock.time_sh";
-  String addr_color_mode = "m/ws_didgi/color_mode";
-  String addr_color = "m/ws_didgi/color";
-  String addr_dot = "m/ws_didgi/dot";
-  String addr_br = "m/ws_didgi/br";
-  String msg_addr = "m/ws_didgi/msg_in";
+  SignalAddress addr_val = "lclock.time_sh";
+  SignalAddress addr_color_mode;
+  SignalAddress addr_color;
+  SignalAddress addr_dot;
+  SignalAddress addr_br;
+  SignalAddress msg_addr;
+
 
   RgbColor colorRGB[max_color_count]; // Change this if you want another default color, for example CRGB::Blue
   RgbColor colorOFF = 0x000000; // Color of the segments that are 'disabled'. You can also set it to CRGB::Black
@@ -298,21 +320,55 @@ void WS_DIDGI::redraw() {
 }
 
 void WS_DIDGI::load() {
-  File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile) {
-    to_debug(3, "Failed to open WS-DIDGI config file for reding");
-    return;
-  }
-
   DynamicJsonDocument root(1024);
-
-  String line = configFile.readStringUntil('\n');
-  deserializeJson(root, line);
-  if (root.isNull()) {
-    to_debug(3, "WS didgi read cofig", "parseObject() failed");
+  if (!loadJsonFile("/config/" + url + ".json", root, &recovered)) {
+    to_debug(3, "Failed to load WS-DIDGI config");
     return;
   }
+  const bool migrated = migrateSettings(root);
+  applySettings(root);
+  if (migrated && !save(root)) {
+    migrationPending = true;
+    to_debug(3, "Failed to migrate WS-DIDGI settings");
+  }
+}
 
+bool WS_DIDGI::migrateSettings(JsonDocument& root) {
+  static const char *const topics[] = {
+    "/ws_didgi/msg_in", "/ws_didgi/color", "/ws_didgi/dot", "/ws_didgi/br", "/ws_didgi/color_mode"
+  };
+  bool changed = root.containsKey("legacy_mqtt_mask");
+  root.remove("legacy_mqtt_mask");
+  // Старую тему могли записать в другое поле или сохранить с индексом цвета.
+  static const char *const fields[] = {
+    "val_addr", "msg_addr", "color_addr", "dot_addr", "addr_br", "addr_color_mode"
+  };
+  for (const char *field : fields) {
+    const char *addr = root[field].as<const char*>();
+    if (!addr || !*addr) continue;
+    if (addr[0] == 'm') ++addr;
+    if (strncmp(addr, "/ws_didgi/", 10)) continue;
+    const char *command = addr + 10;
+    bool legacy = false;
+    for (const char *topic : topics) {
+      if (!strcmp(addr, topic)) {
+        legacy = true;
+        break;
+      }
+    }
+    if (!strncmp(command, "color.", 6) || !strncmp(command, "color/", 6)) {
+      const char *index = command + 6;
+      if (*index && strspn(index, "0123456789") == strlen(index)) legacy = true;
+    }
+    if (legacy) {
+      root[field] = field == fields[0] ? "lclock.time_sh" : "";
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+void WS_DIDGI::applySettings(JsonDocument& root) {
   loadStr(addr_val, "val_addr", root);
   loadStr(addr_color, "color_addr", root);
   loadStr(addr_color_mode, "addr_color_mode", root);
@@ -329,13 +385,10 @@ void WS_DIDGI::load() {
   loadInt(color_mode, "color_mode", root);
 }
 
-bool WS_DIDGI::save(boolean nead_init) {
-  DynamicJsonDocument root(1024);
-
-  //генерируем массив
+void WS_DIDGI::settings(JsonDocument& root) {
   varToDict(addr_val, "val_addr", root);
   varToDict(addr_color, "color_addr", root);
-  varToDict(addr_color, "addr_color_mode", root);
+  varToDict(addr_color_mode, "addr_color_mode", root);
   varToDict(addr_dot, "dot_addr", root);
   varToDict(addr_br, "addr_br", root);
   varToDict(msg_addr,"msg_addr", root);
@@ -347,20 +400,21 @@ bool WS_DIDGI::save(boolean nead_init) {
   varToDict(br, "br", root);
   varToDict(pos, "pos", root);
   varToDict(color_mode, "color_mode", root);
+}
 
-  File configFile = FileFS.open("/config/" + url + ".json", "w");
-  if (!configFile) {
-    to_debug(3, "Failed to open config file for writing");
+bool WS_DIDGI::save(JsonDocument& root) {
+  if (!saveJsonFileAtomic("/config/" + url + ".json", root, StorageOther, recovered))
     return false;
-  }
-  else {
-    serializeJson(root, configFile);
-    configFile.close();
-  }
+  recovered = false;
+  migrationPending = false;
+  return true;
+}
 
-  if (nead_init) {
-    init();
-  };
+bool WS_DIDGI::save() {
+  if (migrationPending) return false;
+  DynamicJsonDocument root(1024);
+  settings(root);
+  if (!save(root)) return false;
   redraw();
   return true;
 }
@@ -420,11 +474,7 @@ void WS_DIDGI::displaySegments(int startindex, int number) {
 }
 
 void WS_DIDGI::init() {
-  subscribe_value(addr_val);
-  subscribe_value(addr_br);
-  subscribe_value(msg_addr);
-  subscribe_value(addr_color);
-  subscribe_value(addr_dot);
+  mqttRequestTopics();
 
   // FastLED.addLeds<WS_CHIPSET, WS_DIDGI_PINS, WS_COLOR_ORDER>(leds, PixelCount);
   // FastLED.setCorrection(UncorrectedColor);
@@ -463,7 +513,7 @@ void WS_DIDGI::loop() {
   if (save_timer){
     save_timer--;
     if(save_timer==0){
-      save(false);
+      save();
     }
   }
 }
@@ -474,48 +524,69 @@ bool WS_DIDGI::config_http(String url_) {
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("val_addr")) {
-    value = server.arg("value");
-    addr_val = server.arg("val_addr");
-    addr_color = server.arg("color_addr");
-    addr_color = server.arg("addr_color_mode");
-    addr_dot = server.arg("dot_addr");
-    addr_br = server.arg("addr_br");
-    msg_addr = server.arg("msg_addr");
-    for (byte i = 0;i < max_color_count;i++) {
-      setColor(i, StringToInt(server.arg(i > 0 ? "color" + String(i) : "color")));
+  settings(root);
+  if (server.method() == HTTP_POST && (server.hasArg("val_addr") ||
+      server.hasArg("color_addr") || server.hasArg("addr_color_mode"))) {
+    // До успешной записи меняем только копию настроек.
+    uint32_t seen = 0;
+    for (int i = 0; i < server.args(); i++) {
+      String key = server.argName(i);
+      if (key == "legacy_mqtt_mask") {
+        server.send(400, "application/json", "{\"err\":\"Invalid field\"}");
+        return true;
+      }
+      if (key != "value" && !root.containsKey(key)) continue;
+      uint32_t bit = 1;
+      for (JsonPair field : root.as<JsonObject>()) {
+        if (key == field.key().c_str()) break;
+        bit <<= 1;
+      }
+      if (key == "value") bit = 1UL << 31;
+      if (seen & bit) {
+        server.send(400, "application/json", "{\"err\":\"Duplicate field\"}");
+        return true;
+      }
+      seen |= bit;
+      if (key == "value") continue;
+      if (root[key].is<const char*>()) {
+        root[key] = server.arg(i);
+      } else {
+        String text = server.arg(i);
+        int limit = 255;
+        if (key == "color_mode") limit = 4;
+        else if (key == "pos") limit = 1;
+        else if (key == "dot") limit = 15;
+        else if (key.startsWith("color")) limit = 256;
+        int number = 0;
+        for (size_t n = 0; n < text.length(); n++) {
+          if (text[n] < '0' || text[n] > '9') {
+            number = limit + 1;
+            break;
+          }
+          number = number * 10 + text[n] - '0';
+          if (number > limit) break;
+        }
+        if (!text.length() || number > limit) {
+          server.send(400, "application/json", "{\"err\":\"Invalid number\"}");
+          return true;
+        }
+        root[key] = number;
+      }
     }
-    dot = StringToInt(server.arg("dot"));
-    br = StringToInt(server.arg("br"));
-    pos = StringToInt(server.arg("pos"));
-    msg_time = StringToInt(server.arg("msg_time"));
-    color_mode = StringToInt(server.arg("color_mode"));
+    migrateSettings(root);
+    if (!save(root)) {
+      server.send(500, "application/json", "{\"err\":\"Data update failed\"}");
+      return true;
+    }
+    applySettings(root);
+    if (server.hasArg("value")) value = server.arg("value");
+    init();
+    redraw();
+    root["msg"] = "Data updated.";
   }
-
-  for (byte i = 0;i < max_color_count;i++) {
-    root[i > 0 ? "color" + String(i) : "color"] = color[i];
-  }
+  root.remove("addr_color_mode");
+  if (migrationPending) root["err"] = "WS-DIDGI migration not saved.";
   root["value"] = value;
-  root["dot"] = dot;
-  root["val_addr"] = addr_val;
-  root["addr_color_mode"] = addr_color;
-  root["color_addr"] = addr_color;
-  root["dot_addr"] = addr_dot;
-  root["br"] = br;
-  root["addr_br"] = addr_br;
-  root["msg_addr"] = msg_addr;
-  root["msg_time"] = msg_time;
-  root["pos"] = pos;
-  root["color_mode"] = color_mode;
-
-  if (server.hasArg("val_addr")) {
-    if (save(true)) {
-      root["msg"] = "Data updated.";
-    }
-    else {
-      root["err"] = "Data updated error.";
-    }
-  }
 
   String out;
   serializeJson(root, out);
@@ -529,25 +600,32 @@ void WS_DIDGI::val(JsonDocument& root) {
   data["href"] = "/#" + url;
   JsonArray array2 = data.createNestedArray("data");
 
+  const String colorTopic = addr_color.text();
   if (color_mode == 0) {
-    {
-      JsonObject data = array2.createNestedObject();
-      data["code"] = url + ".color";
-      data["type"] = "out.color";
-      data["val"] = color[0];
-      data["mqtt"] = addr_color;
-    }
+    JsonObject data = array2.createNestedObject();
+    data["code"] = url + ".color";
+    data["type"] = "out.color";
+    data["val"] = color[0];
+    if (colorTopic.length()) data["mqtt"] = colorTopic;
   }
   else {
-    for (byte i = 0;i < (color_mode ==4?max_color_count:5);i++) {
-      {
-        JsonObject data = array2.createNestedObject();
-        data["code"] = url + ".color." + String(i);;
-        data["type"] = "out.color";
-        data["val"] = color[i];
-        data["mqtt"] = addr_color + "." + String(i);
-      }
+    const byte count = color_mode == 4 ? max_color_count : 5;
+    String colors;
+    colors.reserve(count * 4);
+    for (byte i = 0; i < count; ++i) {
+      JsonObject data = array2.createNestedObject();
+      data["code"] = url + ".color." + String(i);
+      data["type"] = "out.color";
+      data["val"] = color[i];
+      if (colorTopic.length()) data["mqtt"] = colorTopic + "." + String(i);
+      if (i) colors += '|';
+      colors += String(color[i]);
     }
+    JsonObject data = array2.createNestedObject();
+    data["code"] = url + ".color";
+    data["type"] = "out.text";
+    data["val"] = colors;
+    if (colorTopic.length()) data["mqtt"] = colorTopic;
   }
   {
     JsonObject data = array2.createNestedObject();
@@ -556,7 +634,7 @@ void WS_DIDGI::val(JsonDocument& root) {
     data["val"] = br;
     data["min"] = 0;
     data["max"] = 255;
-    data["mqtt"] = addr_br;
+    data["mqtt"] = addr_br.text();
   } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".txt";
@@ -568,7 +646,7 @@ void WS_DIDGI::val(JsonDocument& root) {
     data["code"] = url + ".msg";
     data["type"] = "out.text";
     data["val"] = msg;
-    data["mqtt"] = msg_addr;
+    data["mqtt"] = msg_addr.text();
   } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".dot";
@@ -591,7 +669,7 @@ void WS_DIDGI::val(JsonDocument& root) {
     list["13"] = "1(up) dot 1s";
     list["14"] = "1(down) dot 1s";
     list["15"] = "1 jump dot 1s";
-    data["mqtt"] = addr_dot;
+    data["mqtt"] = addr_dot.text();
   }{
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".dot_st";
@@ -600,32 +678,34 @@ void WS_DIDGI::val(JsonDocument& root) {
   }
 }
 
-void WS_DIDGI::dataIn(String addr, String val, String addr08, byte j) {
-  if (addr08 == "l" + url + ".color" or addr08 == addr_color) {
+void WS_DIDGI::dataIn(const String &addr, const String &val, const String &addr08, byte j) {
+  if (addr08 == "l" + url + ".color" or (!addr_color.empty() && addr_color.matches(addr08))) {
+    if (j >= max_color_count) return;
     setColor(j, StringToInt(val));
-    save(false);
+    save();
     return;
   }
 }
 
-void WS_DIDGI::dataIn(String addr, String val) {
-  if (addr == "l" + url + ".color" or addr == addr_color) {
+void WS_DIDGI::dataIn(const String &addr, const String &val) {
+  if (addr == "l" + url + ".color" or (!addr_color.empty() && addr == addr_color)) {
     int i = val.indexOf("|");
     if (i == -1) {
       setColor(-1, StringToInt(val));
     }
     else {
+      String text = val;
       byte j = 0;
       while (true)
       {
-        setColor(j, StringToInt(val.substring(0, i)));
-        val = val.substring(i + 1);
-        i = val.indexOf("|");
+        setColor(j, StringToInt(text.substring(0, i)));
+        text = text.substring(i + 1);
+        i = text.indexOf("|");
         j++;
-        if (j >= 5 or val.length() == 0) break;
+        if (j >= (color_mode == 4 ? max_color_count : 5) or text.length() == 0) break;
 
         if (i == -1) {
-          setColor(j, StringToInt(val));
+          setColor(j, StringToInt(text));
           break;
         }
       }
@@ -635,7 +715,18 @@ void WS_DIDGI::dataIn(String addr, String val) {
     return;
   }
 
-  if (addr == "l" + url + ".br" or addr == addr_br) {
+  // MQTT splits slash channels. The published indexed color topics use dots.
+  if (addr.length() && addr[0] == 'm') {
+    String base;
+    const byte channel = splitChannel(addr, '.', base);
+    if (channel < max_color_count &&
+        !addr_color.empty() && addr_color.matches(base)) {
+      dataIn(addr, val, base, channel);
+      return;
+    }
+  }
+
+  if (addr == "l" + url + ".br" or (!addr_br.empty() && addr == addr_br)) {
     byte br_ = StringToInt(val);
     if (br == br_) return;
     br = br_;
@@ -645,7 +736,7 @@ void WS_DIDGI::dataIn(String addr, String val) {
     return;
   }
 
-  if (addr == "l" + url + ".dot" or addr == addr_dot) {
+  if (addr == "l" + url + ".dot" or (!addr_dot.empty() && addr == addr_dot)) {
     byte dot_ = StringToInt(val);
     if (dot == dot_) return;
     dot = dot_;
@@ -655,21 +746,23 @@ void WS_DIDGI::dataIn(String addr, String val) {
     return;
   }
 
-  if (addr == "l" + url + ".txt" or addr == addr_val) {
-    val.replace(":", "");
-    val.replace(".", "");
-    val.replace(",", "");
-    value = val.substring(0, 4);
+  if (addr == "l" + url + ".txt" or (!addr_val.empty() && addr == addr_val)) {
+    String text = val;
+    text.replace(":", "");
+    text.replace(".", "");
+    text.replace(",", "");
+    value = text.substring(0, 4);
     redraw();
     return;
   }
-  if (addr == "l" + url + ".msg" or addr == msg_addr) {
-    val.replace(":", "");
-    val.replace(".", "");
-    val.replace(",", "");
+  if (addr == "l" + url + ".msg" or (!msg_addr.empty() && addr == msg_addr)) {
+    String text = val;
+    text.replace(":", "");
+    text.replace(".", "");
+    text.replace(",", "");
     setColorPixel(14, 0);
     setColorPixel(15, 0);
-    msg = val.substring(0, 4);
+    msg = text.substring(0, 4);
     msg_timer=millis() + msg_time*1000;
     redraw();
     return;

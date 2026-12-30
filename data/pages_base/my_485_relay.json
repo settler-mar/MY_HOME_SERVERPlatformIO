@@ -23,7 +23,6 @@
       "data": [
         {"type": "hidden", "name": "id"},
         {"type": "input", "title": "Name", "name": "name"},
-        {"type": "input", "title": "MQTT prefix", "name": "mqtt_prefix"},
         {"type": "select", "title": "Channel count", "name": "channel_count", "variant": {"1": "1", "2": "2", "4": "4", "8": "8"}},
         {"type": "submit", "title": false, "value": "Save identity", "vars": {"command": 5}}
       ]

@@ -1,46 +1,59 @@
 class ds2408 : public OWModule {
 public:
   ds2408(OneWire ds_, byte* addr_, JsonVariant& conf) : OWModule(ds_, addr_, conf) {
-    local_name = "ds_d." + String(getAddr(1)) + ":" + String(getAddr(6)) + ":" + String(getAddr(7));
+    local_name = "lds_d." + String(getAddr(1)) + ":" + String(getAddr(6)) + ":" + String(getAddr(7));
 
     a0 = addr_[0];
-    if (conf.containsKey("role")) {
-      role = StringToInt(conf["role"].as<String>());
-    }  if (conf.containsKey("invert_")) {
-      invert_ = StringToInt(conf["invert_"].as<String>());
-    }  if (conf.containsKey("start")) {
-      start = StringToInt(conf["start"].as<String>());
-      last_out = start & role;
-    }  if (conf.containsKey("mode")) {
-      mode = StringToInt(conf["mode"].as<String>());
+    const char* keys[] = {"role", "invert_", "start", "mode"};
+    byte* masks[] = {&role, &invert_, &start, &mode};
+    for (byte i = 0; i < 4; i++) {
+      uint32_t mask;
+      if (!conf.containsKey(keys[i])) continue;
+      if (owNumber(conf[keys[i]], 255, mask)) *masks[i] = mask;
+      else valid = false;
     }
-
+    last_out = start & role;
+    for (byte i = 0; i < 8; i++) timer[i] = pulse_perion;
     if (conf.containsKey("mqtt")) {
-      mqtt = conf["mqtt"].as<String>();
-    }  if (role != 255) {
-      subscribe_value(mqtt + "/#");
-    }  setPortVal(start ^ invert_);
+      JsonString text = conf["mqtt"].as<JsonString>();
+      valid = valid && text.c_str() && text.size() == strlen(text.c_str()) && mqtt.set(text.c_str());
+      if (mqtt == "m/home/room1/ds_didgi") mqtt.clear();
+    }
   }
 
-  virtual void setParamsServer();
-  virtual void configParams(JsonVariant&, byte is_local = 255);
-  virtual void saveParams(File);
+  uint32_t portId() const override { return local_name.localId(); }
+
+  void startDevice() override {
+    setPortVal(start ^ invert_);
+  }
+#ifdef MQTT_CLIENT
+  void collectMqtt(MqttTopicSet &out) override {
+    if (role != 255)
+      out.add(mqtt, "/#");
+  }
+#endif
+
+  bool stageParams(JsonVariant&, JsonVariant&, bool&) override;
+  void applyParams(JsonVariantConst) override;
+  bool configParams(JsonVariant&, byte is_local = 255) override;
+  bool saveParams(File) override;
   virtual void loop();
   virtual void val(JsonVariant&);
 
-  virtual void dataIn(String, String, String, byte);
+  virtual void dataIn(const String &, const String &, const String &, byte);
 
 private:
   void updateOutPin(byte, String, byte inv = 0);
   void setPortVal(byte);
+  void showMask(JsonVariant&, const char*, byte);
 #ifdef UN_drebizg
-  byte last_satate_dreb[UN_drebizg];
+  byte last_satate_dreb[UN_drebizg] = {};
 #endif
 
-  String mqtt = "m/home/room1/ds_didgi";
+  SignalAddress mqtt;
 
   byte a0 = 0;
-  String local_name;
+  SignalAddress local_name;
 
   byte last_out = 0;
   byte last_satate = 0;
@@ -52,89 +65,88 @@ private:
   word timer[8];
 };
 
-void ds2408::setParamsServer() {
-  role = 0;
-  invert_ = 0;
-  start = 0;
-  mode = 0;
-
-  if (server.hasArg("role")) {
-    role = StringToInt(server.arg("role"));
-  }if (server.hasArg("invert_")) {
-    invert_ = StringToInt(server.arg("invert_"));
-  }if (server.hasArg("start")) {
-    start = StringToInt(server.arg("start"));
-  }if (server.hasArg("mode")) {
-    start = StringToInt(server.arg("mode"));
-  }for (uint8_t i = 0; i < server.args(); i++) {
-    if (server.argName(i) == "role[]") {
-      role = role + StringToInt(server.arg(i));
-    }  if (server.argName(i) == "invert_[]") {
-      invert_ = invert_ + StringToInt(server.arg(i));
-    }  if (server.argName(i) == "start[]") {
-      start = start + StringToInt(server.arg(i));
-    }  if (server.argName(i) == "mode[]") {
-      mode = mode + StringToInt(server.arg(i));
-    }  
+void ds2408::showMask(JsonVariant& c, const char* key, byte value) {
+  if (a0 != 0x29) {
+    c[key] = value;
+    return;
+  }
+  JsonArray data = c.createNestedArray(key);
+  for (unsigned bit = 1; bit <= 128; bit <<= 1)
+    if (value & bit) data.add(bit);
 }
 
-  mqtt = server.arg("mqtt");
+bool ds2408::stageParams(JsonVariant& row, JsonVariant& response, bool& changed) {
+  String text;
+  bool full;
+  if (!owArg("mask_form", text, full) || (full && (a0 != 0x29 || text != "1")))
+    return false;
+  const char* keys[] = {"role", "invert_", "start", "mode"};
+  const byte current[] = {role, invert_, start, mode};
+  for (byte i = 0; i < 4; i++) {
+    bool scalar;
+    if (!owArg(keys[i], text, scalar)) return false;
+    uint32_t value = 0;
+    if (scalar && !owNumber(text.c_str(), text.length(), 255, value)) return false;
+    bool list = false;
+    String arrayKey = String(keys[i]) + "[]";
+    for (int j = 0; j < server.args(); j++) {
+      if (server.argName(j) != arrayKey) continue;
+      text = server.arg(j);
+      uint32_t bit;
+      if (scalar || !owNumber(text.c_str(), text.length(), 128, bit) ||
+          !bit || (bit & (bit - 1)) || (value & bit)) return false;
+      value |= bit;
+      list = true;
+    }
+    if (!scalar && !list && !full) continue;
+    changed = changed || value != current[i];
+    row[keys[i]] = value;
+    showMask(response, keys[i], value);
+  }
+  return true;
 }
 
-void ds2408::configParams(JsonVariant& c, byte is_local) {
+void ds2408::applyParams(JsonVariantConst row) {
+  role = row["role"].as<byte>();
+  invert_ = row["invert_"].as<byte>();
+  start = row["start"].as<byte>();
+  mode = row["mode"].as<byte>();
+  for (byte i = 0; i < 8; i++) timer[i] = pulse_perion;
+}
 
-  byte val = 1;
+bool ds2408::configParams(JsonVariant& c, byte is_local) {
   if (is_local) {
-    byte val_ = (last_satate | last_out);
-
-    JsonArray data = c.createNestedArray("role");
-    JsonArray data2 = c.createNestedArray("invert_");
-    JsonArray data3 = c.createNestedArray("start");
-    JsonArray data4 = c.createNestedArray("mode");
-    JsonArray data5 = c.createNestedArray("val");
-    for (int j = 0; j < 8; j++) {
-      if (val & role) {
-        data.add(val);
-      }    if (val & invert_) {
-        data2.add(val);
-      }    if (val & start) {
-        data3.add(val);
-      }    if (val & mode) {
-        data4.add(val);
-      }    if (val & val_) {
-        data5.add(val);
-      }    val = val * 2;
-    }  
-}
+    showMask(c, "role", role);
+    showMask(c, "invert_", invert_);
+    showMask(c, "start", start);
+    showMask(c, "mode", mode);
+    showMask(c, "val", last_satate | last_out);
+    if (a0 == 0x29) c["mask_form"] = 1;
+    String code = local_name.code();
+    if (!code.length() || !c["local_name"].set(code)) return false;
+  }
   else {
     c["role"] = role;
     c["invert_"] = invert_;
     c["start"] = start;
     c["mode"] = mode;
   }
-
-  c["mqtt"] = mqtt;
-
-  if (is_local) {
-    c["local_name"] = local_name;
-  }
+  return writeRoute(c, mqtt);
 }
 
-void ds2408::saveParams(File configFile) {
+bool ds2408::saveParams(File configFile) {
   DynamicJsonDocument root_(2048);
-  JsonVariant root = root_.createNestedObject("t");
+  root_.to<JsonObject>();
+  JsonVariant root = root_.as<JsonVariant>();
 
-  JsonArray data = root.createNestedArray("addr");
-  getAddr(data);
+  getAddr(root);
 
-  configParams(root, 0);
+  if (!configParams(root, 0)) return false;
 
-  serializeJson(root, configFile);
-  configFile.println();
+  if (!SignalStore::write(root_, configFile) || configFile.println() != 2)
+    return false;
 
-  if (role != 255) {
-    subscribe_value(mqtt + "/#");
-  }
+  return true;
 }
 
 void ds2408::loop() {
@@ -190,11 +202,11 @@ void ds2408::loop() {
         buf = !buf;
       }    if (buf) {
         pub_value(mqtt, "255"); //значение выкл
-        ModelSetLocalStart(local_name, 255);
+        ModelSetLocalStart(local_name.code(), 255);
       }
       else {
         pub_value(mqtt, "0"); //значение вкл
-        ModelSetLocalStart(local_name, 0);
+        ModelSetLocalStart(local_name.code(), 0);
       };
     };
     if (a0 == 0x29 || a0 == 0x85) {
@@ -207,12 +219,12 @@ void ds2408::loop() {
           if (mask & j) {
             byte val = mask & inv;
             if (val) {
-              pub_value(mqtt + "/" + String(q), "255");
-              ModelSetLocalStart(local_name + "." + String(q), 255);
+              if (!mqtt.empty()) pub_value(mqtt.text() + "/" + String(q), "255");
+              ModelSetLocalStart(local_name.code() + "." + String(q), 255);
             }
             else {
-              pub_value(mqtt + "/" + String(q), "0");
-              ModelSetLocalStart(local_name + "." + String(q), 0);
+              if (!mqtt.empty()) pub_value(mqtt.text() + "/" + String(q), "0");
+              ModelSetLocalStart(local_name.code() + "." + String(q), 0);
             }
           }
         }
@@ -242,12 +254,12 @@ void ds2408::updateOutPin(byte j, String val_s, byte inv) {
   if (a0 == 0x12 && role == 2) {
     if (val ^ invert_) {
       if (inv) {
-        ModelSetLocalStart(local_name, 255);
+        ModelSetLocalStart(local_name.code(), 255);
       }    setPortVal(0xFF); //значение выкл
     }
     else {
       if (inv) {
-        ModelSetLocalStart(local_name, 0);
+        ModelSetLocalStart(local_name.code(), 0);
       }    setPortVal(0x00); //значение вкл
       timer[0] = 0;
     }  return;
@@ -259,13 +271,13 @@ void ds2408::updateOutPin(byte j, String val_s, byte inv) {
   if ((~role) & n) {
     if (val) {
       last_out = (last_out | n); //зажечь
-      ModelSetLocalStart(local_name + "." + String(j), 255);
+      ModelSetLocalStart(local_name.code() + "." + String(j), 255);
       timer[j] = 0;
     }
     else {
       n = ~n;
       last_out = (last_out & n); //погасить
-      ModelSetLocalStart(local_name + "." + String(j), 0);
+      ModelSetLocalStart(local_name.code() + "." + String(j), 0);
     }  val = last_out ^ invert_;
     val = val & (~role);
 
@@ -274,10 +286,11 @@ void ds2408::updateOutPin(byte j, String val_s, byte inv) {
   }
 }
 
-void ds2408::dataIn(String addr, String val, String addr08, byte j) {
-  if (a0 == 0x12 && 'l' + local_name != addr)
+void ds2408::dataIn(const String &addr, const String &val, const String &addr08, byte j) {
+  if (!available() || j >= 8) return;
+  if (a0 == 0x12 && !local_name.matches(addr))
     return;
-  if (a0 != 0x12 && 'l' + local_name != addr08)
+  if (a0 != 0x12 && !local_name.matches(addr08))
     return;
   updateOutPin(j, val, 0);
 }
@@ -294,7 +307,7 @@ void ds2408::val(JsonVariant& root /*,JsonDocument& base_*/) {
 
     //data["title"]=base["type"].as<String>()+" ("+base["code"].as<String>()+")";
     //data["url"]=base["href"];
-    data["code"] = local_name;
+    data["code"] = local_name.code();
 
     if (role) {
       data["type"] = "in.didgi";
@@ -302,7 +315,8 @@ void ds2408::val(JsonVariant& root /*,JsonDocument& base_*/) {
     else {
       data["type"] = "out.didgi";
     }  data["val"] = last_satate;
-    data["mqtt"] = mqtt;
+    if (!mqtt.empty()) data["mqtt"] = mqtt;
+    data.createNestedObject("port")["available"] = false;
     return;
   }
 
@@ -317,7 +331,7 @@ void ds2408::val(JsonVariant& root /*,JsonDocument& base_*/) {
     JsonObject data = array.createNestedObject();
     //data["title"]=base["type"].as<String>()+" ("+base["code_sm"].as<String>()+")"+" ["+String(j)+"]";
     //data["url"]=base["href"];
-    data["code"] = local_name + "." + String(j);
+    data["code"] = local_name.code() + "." + String(j);
     if (val & role) {
       data["type"] = "in.didgi";
     }
@@ -328,7 +342,15 @@ void ds2408::val(JsonVariant& root /*,JsonDocument& base_*/) {
     }
     else {
       data["val"] = 0;
-    }  data["mqtt"] = mqtt + "/" + String(j);
+    }
+    if (!mqtt.empty()) data["mqtt"] = mqtt.text() + "/" + String(j);
+    JsonObject port = data.createNestedObject("port");
+    if (a0 == 0x29 && (val & role)) {
+      port["direction"] = "in";
+      port["kind"] = "event";
+    } else {
+      port["available"] = false;
+    }
 
     val = val * 2;
     if (a0 == 0x85) { //для 2-х портов

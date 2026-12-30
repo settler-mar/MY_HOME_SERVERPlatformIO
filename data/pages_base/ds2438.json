@@ -11,13 +11,13 @@
       "type": "addr_out",
       "title": "adress temp",
       "name": "mqtt_t",
-      "default": "/room1/temp"
+      "default": ""
     },
     {
       "type": "addr_out",
       "title": "adress analog",
       "name": "mqtt_v",
-      "default": "/room1/analog"
+      "default": ""
     },
     {
       "type": "input",

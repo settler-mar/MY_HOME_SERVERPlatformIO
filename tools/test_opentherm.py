@@ -187,8 +187,13 @@ struct RetainedState {
   void heating(uint8_t, uint8_t) {}
   void supply(uint16_t, uint16_t, bool) {}
 };
-int socketQueue = 0, space = 10, sent = 0;
-int uxQueueSpacesAvailable(int) { return space; }
+int space = 10, sent = 0;
+bool trySendSocket(const String&, const String&, bool force, uint8_t minMessages) {
+  assert(!force && minMessages == 4);
+  if (space < minMessages) return false;
+  ++sent;
+  return true;
+}
 void ModelSendSocket(const String&, const String&) { ++sent; }
 '''
 transport += poll_ids + "\n" + section("struct OTReading", "class OpenThermModel")

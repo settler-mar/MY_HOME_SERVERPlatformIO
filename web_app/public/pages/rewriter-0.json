@@ -7,28 +7,17 @@
     },
     {
       "type": "multiinput",
-      "title": "Режимы",
+      "title": "Rules",
       "name": "mode",
       "maxLine": 30,
-      "subtype": "mode",
-      "info": [
-        "transit    - отправляет на выход то жу что на входе",
-        "invert     - отправляет на выход инвертированное значение со входа",
-        "min_max    - ограничивает значение на входе трансформируя его в диапазон на выходе",
-        "triger     - при попадании входного переключает выходное",
-        "fade       - плавное изменение значения",
-        "formula    - преобразование по формуле",
-        "case       - на основании входного выбирает выходное из списка",
-        "morze      - на основании входного формирует вкл/выйл заданной длительностью каждого состояния",
-        "interrupts - отправляет на выход значение при изменении входного",
-        "diferent   - отправляет разницу между входами",
-        "ntc        - преобразование напряжения в температуру",
-        "tds        - преобразование напряжения в ppm",
-        "average    - скользящее среднее по последним значениям"
-      ]
+      "subtype": "mode"
+    },
+    {
+      "type": "hidden",
+      "name": "rs_revision"
     }
   ],
-  "title": "Resender",
+  "title": "ReSender",
   "url": "/rewriter-0",
   "types": {
     "mode": [
@@ -52,30 +41,39 @@
           "14": "trim_mean",
           "15": "event",
           "16": "logic"
-        }
+        },
+        "title": "Rule type"
       },
       {
-        "type": "addr_in",
-        "title": "addr from",
-        "name": "@parent"
+        "type": "signal",
+        "title": "Trigger input",
+        "name": "@parent",
+        "kinds": [
+          "temperature",
+          "numeric",
+          "event",
+          "command"
+        ],
+        "preserve": true
       },
       {
         "type": "hidden",
-        "title": "name",
+        "title": "",
         "name": "name"
       },
       {
         "type": "href",
-        "title": "",
+        "title": "Settings",
         "name": "href",
         "description": "name"
       },
       {
         "type": "input",
-        "title": "params",
+        "title": "Parameters (JSON)",
         "name": "param",
         "isJson": true
       }
     ]
-  }
+  },
+  "ports": true
 }

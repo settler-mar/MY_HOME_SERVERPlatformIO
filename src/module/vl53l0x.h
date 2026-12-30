@@ -11,6 +11,8 @@
 
 #include <VL53L0X.h>
 
+#include "sensor_publication_settings.h"
+
 class VL53L0X_Model : public BaseModule {
 public:
   VL53L0X_Model(String _name = "VL53L0X");
@@ -19,11 +21,12 @@ public:
   void val(JsonDocument& root);
 
 private:
-  unsigned long prev_period;
+  bool recovered = false;
+  bool settingsInvalid = false;
+  unsigned long prev_period = 0;
   boolean configJson();
   boolean load();
   void init();
-  boolean save();
 
   VL53L0X sensor_;
 
@@ -32,7 +35,7 @@ private:
   uint32_t value = 0;
   int interval = 3;
 
-  String addr_val = "m/VL53L0X_Model/val";
+  SignalAddress addr_val;
 };
 
 VL53L0X_Model::VL53L0X_Model(String _name) {
@@ -45,35 +48,15 @@ VL53L0X_Model::VL53L0X_Model(String _name) {
 }
 
 boolean VL53L0X_Model::configJson() {
-  tryLoad("VL53L0X page", baseJson, JSON, 2024);
-
-  JSON["title"] = name;
-  JSON["url"] = "/" + url;
-
-  configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile) {
-    to_debug(3, "Failed to open JSON file for writing");
-    return false;
-  }serializeJson(JSON, configFile);
-  return true;
+  return SensorPublicationSettings::generatePage(baseJson, url, name);
 }
 
 boolean VL53L0X_Model::load() {
-  tryLoad("VL53L0X load config", "/config/" + url + ".json", root, 1024);
-
-  loadStr(addr_val, "addr", root);
-  loadInt(interval, "interval", root);
-  return true;
-}
-
-bool VL53L0X_Model::save() {
-  DynamicJsonDocument root(1024);
-
-  varToDict(addr_val, "addr", root);
-  varToDict(interval, "interval", root);
-
-  trySave("VL53L0X save config", "/config/" + url + ".json", root);
-  return true;
+  const SensorPublicationSettings::Route routes[] = {{"addr", addr_val}};
+  const bool loaded = SensorPublicationSettings::load("/config/" + url + ".json", routes,
+                                                     recovered, settingsInvalid, &interval);
+  if (addr_val.matches("m/VL53L0X_Model/val")) addr_val.clear();
+  return loaded;
 }
 
 void VL53L0X_Model::init() {
@@ -108,7 +91,7 @@ boolean VL53L0X_Model::sensor() {
   uint64_t l = sensor_.readRangeContinuousMillimeters();
   if (l != value) {
     value = l;
-    pub_value(addr_val, (unsigned int)value);
+    if (!settingsInvalid) pub_value(addr_val, (unsigned int)value);
     ModelSetLocalStart(url, value);
   }if (sensor_.timeoutOccurred()) {
     to_debug(3, "VL53L0X", "TIMEOUT");
@@ -118,33 +101,18 @@ boolean VL53L0X_Model::sensor() {
 bool VL53L0X_Model::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
+  if (!SensorPublicationSettings::ready(settingsInvalid))
+    return true;
 
-  DynamicJsonDocument root(1024);
-
-  if (server.hasArg("addr")) {
-    addr_val = server.arg("addr");
-    interval = StringToInt(server.arg("interval"));
-  }
-
-  root["interval"] = interval;
-  root["addr"] = addr_val;
-
-  if (server.hasArg("dot")) {
-    if (!save()) {
-      to_debug(3, "Failed to open config file for writing");
-      root["err"] = "Data updated error.";
-    }
-    else {
-      root["msg"] = "Data updated.";
-    }
-  }
+  DynamicJsonDocument root(1536);
+  const SensorPublicationSettings::Route routes[] = {{"addr", addr_val}};
+  if (!SensorPublicationSettings::writeRoutes(root, routes))
+    return true;
 
   root["val"] = value;
   root["local_name"] = url;
 
-  String out;
-  serializeJson(root, out);
-  server.send(200, "text/html", out);
+  SensorPublicationSettings::updatePeriod("/config/" + url + ".json", root, routes, interval, 0, recovered);
   return true;
 }
 
@@ -153,9 +121,9 @@ void VL53L0X_Model::val(JsonDocument& root) {
   data["title"] = name;
   data["href"] = "/#" + url;
   data["code"] = url;
-  data["type"] = "out.analog";
+  data["type"] = "in.analog";
   data["val"] = value;
-  //data["mqtt"]=addr;
+  if (!settingsInvalid && addr_val.route() != SignalAddress::Route::Unknown) data["mqtt"] = addr_val;
 }
 
 void VL53L0X_init() {

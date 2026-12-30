@@ -3,13 +3,28 @@
   "data": [
     {
       "name": "addr_temp",
-      "title": "Адрес входной температуры",
-      "type": "addr_in"
+      "title": "Temperature source",
+      "type": "signal",
+      "direction": "in",
+      "preserve": true,
+      "empty": "Not selected",
+      "kinds": [
+        "numeric",
+        "temperature",
+        "text"
+      ]
     },
     {
       "name": "addr_hum",
-      "title": "Адрес входной влажности",
-      "type": "addr_in"
+      "title": "Humidity source",
+      "type": "signal",
+      "direction": "in",
+      "preserve": true,
+      "empty": "Not selected",
+      "kinds": [
+        "numeric",
+        "text"
+      ]
     },
     {
       "type": "text",
@@ -32,19 +47,10 @@
       "name": "local_name_tvoc"
     },
     {
-      "type": "addr_out",
-      "title": "Out for eCO2",
-      "name": "mqtt_eco2"
-    },
-    {
-      "type": "addr_out",
-      "title": "OUT fot VOC",
-      "name": "mqtt_tvoc"
-    },
-    {
       "type": "input",
-      "title": "Интервал обновления (в секундах. Минимум 3.)",
+      "title": "Update interval (s)",
       "name": "interval"
     }
-  ]
+  ],
+  "ports": true
 }

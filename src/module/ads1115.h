@@ -28,13 +28,16 @@ private:
   bool load();
   bool save();
   bool detect();
+  bool readRegister(uint8_t reg, uint16_t &value);
+  bool readChannel(byte channel, int16_t &value);
   String baseJson = "/pages_base/ds2450.json";
   uint8_t addr;
   uint8_t i2c_addr;
   int16_t adc_raw[4] = {};
-  float level[4];
+  float level[4] = {};
   bool detected = false;
   bool detect_initialized = false;
+  bool has_sample = false;
 
   Adafruit_ADS1115 ads;
 
@@ -58,7 +61,11 @@ private:
   bool spike_running = false;
   bool spike_pending = false;
 
-  String mqtt = "/home/room1/analog_test";
+#ifdef ADS1115_DEFAULT_ADDRESS
+  SignalAddress mqtt = ADS1115_DEFAULT_ADDRESS;
+#else
+  SignalAddress mqtt;
+#endif
   boolean active = false;
   int interval = 3;
 
@@ -162,6 +169,15 @@ bool ADS1115Model::configJson()
   removeItemByName(JSON["data"], "pin");
 
   JsonArray fields = JSON["data"].as<JsonArray>();
+  for (JsonObject field : fields)
+    if (field["name"] == "mqtt")
+    {
+      field.clear();
+      field["type"] = "text";
+      field["name"] = "address";
+      field["title"] = "Output address";
+      field["readonly"] = true;
+    }
   JsonObject spike_input = fields.createNestedObject();
   spike_input["type"] = "select";
   spike_input["title"] = "Детектор всплеска напряжения";
@@ -192,8 +208,52 @@ bool ADS1115Model::detect()
   }
 
   detected = found;
+  if (!found)
+    has_sample = false;
   detect_initialized = true;
   return detected;
+}
+
+bool ADS1115Model::readRegister(uint8_t reg, uint16_t &value)
+{
+  Wire.beginTransmission(i2c_addr);
+  Wire.write(reg);
+  if (Wire.endTransmission(false) != 0 || Wire.requestFrom(i2c_addr, uint8_t(2)) != 2)
+    return false;
+  const uint16_t high = Wire.read();
+  value = (high << 8) | uint8_t(Wire.read());
+  return true;
+}
+
+bool ADS1115Model::readChannel(byte channel, int16_t &value)
+{
+  const uint16_t config = (ADS1X15_REG_CONFIG_MUX_SINGLE_0 + (channel << 12)) |
+                         ads.getGain() | ads.getSPS() | ADS1X15_REG_CONFIG_MODE_SINGLE |
+                         ADS1X15_REG_CONFIG_CQUE_NONE | ADS1X15_REG_CONFIG_OS_SINGLE;
+  Wire.beginTransmission(i2c_addr);
+  Wire.write(ADS1X15_REG_POINTER_CONFIG);
+  Wire.write(uint8_t(config >> 8));
+  Wire.write(uint8_t(config));
+  if (Wire.endTransmission() != 0)
+    return false;
+
+  // At 128 SPS a conversion takes about 8 ms. Do not wait indefinitely.
+  const uint32_t started = millis();
+  uint16_t result;
+  do
+  {
+    if (!readRegister(ADS1X15_REG_POINTER_CONFIG, result))
+      return false;
+    if (result & ADS1X15_REG_CONFIG_OS_MASK)
+    {
+      if (!readRegister(ADS1X15_REG_POINTER_CONVERT, result))
+        return false;
+      value = int16_t(result);
+      return true;
+    }
+    delay(0);
+  } while (millis() - started < 25UL);
+  return false;
 }
 
 ADS1115Model::ADS1115Model(uint8_t p, String name_, byte mode_) : ads(p > 0 ? p : 0x48)
@@ -227,8 +287,19 @@ bool ADS1115Model::config_http(String url_)
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("interval"))
+  if (server.method() == HTTP_POST && server.hasArg("interval"))
   {
+    bool seen_mqtt = false;
+    for (int i = 0; i < server.args(); ++i)
+    {
+      String key = server.argName(i);
+      if (key == "mqtt[]" || (key == "mqtt" && (seen_mqtt || server.arg(i) != mqtt)))
+      {
+        server.send(400, "application/json", "{\"err\":\"MQTT address is read-only.\"}");
+        return true;
+      }
+      if (key == "mqtt") seen_mqtt = true;
+    }
     int channel = spike_channel, threshold_mv = spike_threshold_mv;
     bool valid = true;
     if (server.hasArg("spike_channel"))
@@ -246,9 +317,7 @@ bool ADS1115Model::config_http(String url_)
       root["err"] = "Проверьте канал и порог всплеска в мВ.";
     else
     {
-      const String old_mqtt = mqtt;
       const int old_interval = interval, old_channel = spike_channel, old_threshold = spike_threshold_mv;
-      mqtt = server.arg("mqtt");
       interval = StringToInt(server.arg("interval"));
       if (interval < MIN_INTERVAL)
         interval = 3;
@@ -272,7 +341,6 @@ bool ADS1115Model::config_http(String url_)
       }
       else
       {
-        mqtt = old_mqtt;
         interval = old_interval;
         spike_channel = old_channel;
         spike_threshold_mv = old_threshold;
@@ -282,6 +350,7 @@ bool ADS1115Model::config_http(String url_)
   }
 
   root["mqtt"] = mqtt;
+  root["address"] = "l" + url;
   root["interval"] = interval;
   root["spike_channel"] = spike_channel;
   root["spike_threshold_mv"] = spike_threshold_mv;
@@ -321,7 +390,7 @@ void ADS1115Model::loopFast()
       adc_continuous = true;
     else
     {
-      detected = false;
+      detected = has_sample = false;
       prev_detect = millis();
     }
     spike_threshold_adc = ceilf(spike_threshold_mv / (ads.voltsPerBit() * 1000));
@@ -341,7 +410,7 @@ void ADS1115Model::loopFast()
   {
     spike_running = false;
     spike_size = 0;
-    detected = false;
+    detected = has_sample = false;
     prev_detect = millis();
     return;
   }
@@ -399,9 +468,14 @@ void ADS1115Model::loop()
     ModelSetLocalStart(address + ".max_1m", max_v);
     if (active)
     {
-      const String topic = mqtt + "/" + channel;
-      pub_value(topic + "/min_1m", min_v);
-      pub_value(topic + "/max_1m", max_v);
+      const auto route = mqtt.route();
+      if (route != SignalAddress::Route::Unknown)
+      {
+        const char separator = (route == SignalAddress::Route::Local || route == SignalAddress::Route::Module) ? '.' : '/';
+        const String topic = mqtt.text() + separator + channel + separator;
+        pub_value(topic + "min_1m", min_v);
+        pub_value(topic + "max_1m", max_v);
+      }
     }
   }
 
@@ -415,8 +489,14 @@ void ADS1115Model::loop()
   ModelSetLocalStart(url + ".spike_mv", spike_last_mv);
   if (active)
   {
-    pub_value(mqtt + "/spike_count", String(spike_count));
-    pub_value(mqtt + "/spike_mv", String(spike_last_mv));
+    const auto route = mqtt.route();
+    if (route != SignalAddress::Route::Unknown)
+    {
+      const char separator = (route == SignalAddress::Route::Local || route == SignalAddress::Route::Module) ? '.' : '/';
+      const String topic = mqtt.text() + separator;
+      pub_value(topic + "spike_count", String(spike_count));
+      pub_value(topic + "spike_mv", String(spike_last_mv));
+    }
   }
 }
 
@@ -437,13 +517,29 @@ boolean ADS1115Model::sensor()
   if (adc_continuous)
   {
     // Если преобразование уже идёт, первый запрос завершит старый отсчёт.
-    ads.readADC_SingleEnded(0);
     adc_continuous = false;
+    int16_t discarded;
+    if (!readChannel(0, discarded))
+    {
+      detected = has_sample = false;
+      return false;
+    }
   }
+  int16_t samples[4];
   for (byte i = 0; i < 4; i++)
   {
-    if (i != spike_channel || !cached_spike)
-      adc_raw[i] = ads.readADC_SingleEnded(i);
+    if (i == spike_channel && cached_spike)
+      samples[i] = adc_raw[i];
+    else if (!readChannel(i, samples[i]))
+    {
+      detected = has_sample = false;
+      return false;
+    }
+  }
+  has_sample = true;
+  for (byte i = 0; i < 4; i++)
+  {
+    adc_raw[i] = samples[i];
     level[i] = adc_raw[i];
 
     ModelSetLocalStart(url + ".adc." + String(i), level[i]);
@@ -486,6 +582,8 @@ void ADS1115Model::val(JsonDocument &root)
   data["title"] = name;
   data["href"] = "/#" + url;
   JsonArray array2 = data.createNestedArray("data");
+  const auto route = mqtt.route();
+  const char separator = (route == SignalAddress::Route::Local || route == SignalAddress::Route::Module) ? '.' : '/';
 
   for (byte i = 0; i < 4; i++)
   {
@@ -493,8 +591,10 @@ void ADS1115Model::val(JsonDocument &root)
       JsonObject data = array2.createNestedObject();
       data["code"] = url + ((mode != 0) ? ".adc." : "") + String(i);
       data["type"] = "in.analog";
-      data["val"] = adc_raw[i];
-      data["mqtt"] = mqtt + "/" + String(i);
+      if (has_sample && detected)
+        data["val"] = adc_raw[i];
+      if (mode != 1 && route != SignalAddress::Route::Unknown)
+        data["mqtt"] = mqtt.text() + separator + String(i);
     }
 
     if (mode)
@@ -505,7 +605,10 @@ void ADS1115Model::val(JsonDocument &root)
         data["code"] = url + ((mode == 1) ? "." : ".u.") + String(i);
         if (mode == 1)
         {
-          data["val"] = level[i];
+          if (has_sample && detected)
+            data["val"] = level[i];
+          if (route != SignalAddress::Route::Unknown)
+            data["mqtt"] = mqtt.text() + separator + String(i);
         }
         data["type"] = "in.analog";
         data["units"] = "V";
@@ -538,17 +641,20 @@ void ADS1115Model::val(JsonDocument &root)
 
     const String channel = String(spike_channel);
     const String address = url + "." + channel;
-    const String topic = mqtt + "/" + channel;
     JsonObject min_v = array2.createNestedObject();
     min_v["code"] = address + ".min_1m";
     min_v["type"] = "in.analog";
     min_v["units"] = "V";
-    min_v["mqtt"] = topic + "/min_1m";
     JsonObject max_v = array2.createNestedObject();
     max_v["code"] = address + ".max_1m";
     max_v["type"] = "in.analog";
     max_v["units"] = "V";
-    max_v["mqtt"] = topic + "/max_1m";
+    if (route != SignalAddress::Route::Unknown)
+    {
+      const String topic = mqtt.text() + separator + channel + separator;
+      min_v["mqtt"] = topic + "min_1m";
+      max_v["mqtt"] = topic + "max_1m";
+    }
     if (last_voltage_min <= last_voltage_max)
     {
       const float volts_per_bit = ads.voltsPerBit();
@@ -569,8 +675,20 @@ void ADS1115_init()
 #endif
 
   int cnt = COUNT(ADDR);
+#ifdef LOCAL_ADDRESS_ID
+  uint8_t used = 0;
+  for (uint8_t address : ADDR) {
+    int instance = LocalAddress::adsInstance(0, address);
+    if (instance < 0 || (used & (1U << instance))) {
+      to_debug(3, "Invalid ADS1115 address", String(address));
+      return;
+    }
+    used |= 1U << instance;
+  }
+#endif
   for (int i = 0; i < cnt; i++)
   {
+#ifndef LOCAL_ADDRESS_ID
     const uint8_t address = ADDR[i] ? ADDR[i] : 0x48;
     bool registered = false;
     for (int j = 0; j < i; ++j)
@@ -578,6 +696,7 @@ void ADS1115_init()
         registered = true;
     if (registered)
       continue;
+#endif
 
 #ifdef ADS1115_NAME
 #ifdef ADS1115_MODE

@@ -7,6 +7,7 @@
 #include <thread>
 #include <vector>
 using String = std::string;
+#include <base/local_route.h>
 std::atomic<uint32_t> now{0};
 uint32_t millis() { return now; }
 std::vector<String> sent;
@@ -17,6 +18,11 @@ struct PublicationLock {
   ~PublicationLock() { locked = false; publicationMutex.unlock(); }
 };
 void pub_value_t(String addr, String val);
+std::vector<String> direct;
+void pub_value(String addr, String val) {
+  assert(!locked);
+  direct.push_back(addr + "=" + val);
+}
 #include <base/delaySend.h>
 void pub_value_t(String addr, String val) {
   assert(!locked);
@@ -39,6 +45,23 @@ void check(int size) {
 
 int main() {
   int first, second;
+  const String own = "lrewriter-0-1:id=4";
+  delaySendAdd(25, own, "1", &first, true);
+  delaySendAdd(25, own, "0", &first, true);
+  delaySendAdd(25, own, "9", &second, true);
+  delaySendCancel(&second);
+  delaySendAdd(25, "m/other", "7", &first, true);
+  delaySendAdd(25, "lgpio.2", "8", &first);
+  now = 25;
+  delaySendLoopStart();
+  assert(direct.empty() && sent.empty());
+  now = 26;
+  delaySendLoopStart();
+  check(0);
+  assert((direct == std::vector<String>{own+"=1",own+"=0"}));
+  assert((sent == std::vector<String>{"m/other7","lgpio.28"}));
+  sent.clear();
+  now = 0;
   delaySendAdd(10, "A", "1", &first);
   delaySendAdd(10, "A", "2", &second);
   delaySendCancel(&first);

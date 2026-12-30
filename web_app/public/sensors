@@ -1,0 +1,8 @@
+{
+  "temperature": 38.5,
+  "efuse.mac": "02:00:00:00:00:01",
+  "efuse.chip": "ESP32 (simulation)",
+  "efuse.pkg_version": "QFN",
+  "efuse.adc_calibration": "eFuse",
+  "brownout.last_reset": "None"
+}

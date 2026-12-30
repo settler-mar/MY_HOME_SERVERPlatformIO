@@ -96,16 +96,12 @@ void RSTrimMeanModel::_dataIn(String val_s)
   value_out = cnt ? sum / cnt : value;
   String value_s(value_out, 4);
   send(addr_out, value_s);
-  ModelSetLocalStart(url, value_s);
 }
 
 void RSTrimMeanModel::getVal(JsonDocument &root)
 {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name + " " + String(index);
-  data["href"] = "/#" + url;
+  JsonObject data = valueGroup(root);
   data["type"] = "in.analog";
   data["val"] = value_out;
-  data["code"] = url;
-  data["mqtt"] = addr_out;
+  valueRoute(data, url, addr_out);
 }

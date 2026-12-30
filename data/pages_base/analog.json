@@ -12,11 +12,6 @@
       "name": "local_name"
     },
     {
-      "type": "addr_out",
-      "title": "addr",
-      "name": "mqtt"
-    },
-    {
       "type": "input",
       "title": "Интервал обновления (в секундах. Минимум 3.)",
       "name": "interval"

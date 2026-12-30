@@ -6,14 +6,19 @@ const { window } = new JSDOM('<main></main>', { runScripts: 'outside-only' });
 window.HTMLDialogElement.prototype.showModal = function () {};
 window.HTMLElement.prototype.scrollIntoView = function () {};
 const panel = window.document.querySelector('main');
+const slot = process.argv.includes('--slots') ? 8 : 0;
 let firmware = true, paused = 0, saves = 0;
-const params = { addr_out: 'lb' };
+const own = 'lrewriter-0-1:id=' + slot;
+const params = { addr_out: slot ? own : 'lb' };
 function getPost(path, body, done) {
   const p = new URLSearchParams(body);
   if (path.includes('pause_status')) return done(JSON.stringify(firmware ? { pause_s: paused } : params));
   if (path === '/rewriter-0') return done(JSON.stringify({
-    id: 'rewriter-0', mode: ['la'], mode_type: [1], mode_param: [params]
+    ...(slot ? {rs_next: 9, mode_href: ['#rewriter-0-1:id=8']} : {}),
+    id: 'rewriter-0', rs_revision: '5321', mode: ['la'], mode_type: [1], mode_param: [params]
   }));
+  assert.equal(p.get('id'), String(slot));
+  assert.equal(p.get('rs_revision'), '5321');
   if (p.has('pause_s')) {
     assert.equal(p.has('type'), false);
     paused = Number(p.get('pause_s'));
@@ -21,9 +26,10 @@ function getPost(path, body, done) {
   }
   assert.equal(p.get('type'), '1');
   assert.equal(p.get('disabled'), '1');
+  assert.equal(p.get('addr_out'), params.addr_out);
   params.disabled = 1;
   saves++;
-  done(JSON.stringify({ id: 0, type: 1 }));
+  done(JSON.stringify({ id: slot, type: 1 }));
 }
 window.getPost = getPost;
 const source = readFileSync(__dirname + '/../src/randers/settings.js', 'utf8')
@@ -32,10 +38,12 @@ const source = readFileSync(__dirname + '/../src/randers/settings.js', 'utf8')
 const open = window.eval('const picker = () => {};\n' + source + '\nopenSettings');
 const flush = () => new Promise(resolve => setImmediate(resolve));
 async function test() {
-  const route = { id: 'rewriter-0-1:id=0', address: 'la', params: { ...params }, type: 1 };
+  const route = { id: 'rewriter-0-1:id=' + slot, address: 'la', localOutputs:{addr_out:own}, params: { ...params }, type: 1 };
   open(panel, route, {}, new Map());
   await flush();
   const form = panel.querySelector('form');
+  assert.equal(form.querySelector('.fixed-output').textContent, own);
+  assert.equal(form.elements.addr_out.value, slot ? '' : 'lb');
   const pause = panel.querySelector('select[aria-label]');
   assert.ok(form.elements.min_on_ms && form.elements.next_addr && form.elements.feedback);
   const apply = panel.querySelector('dialog > button');

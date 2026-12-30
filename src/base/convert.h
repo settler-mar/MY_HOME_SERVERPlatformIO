@@ -1,6 +1,32 @@
 #ifndef CONVERT_TYPE
 #define CONVERT_TYPE
 
+bool parseByteField(const String &text, size_t start, size_t end, byte limit, byte &value) {
+  if (start >= end || end > text.length())
+    return false;
+  unsigned result = 0;
+  for (size_t i = start; i < end; i++) {
+    if (text[i] < '0' || text[i] > '9')
+      return false;
+    result = result * 10 + text[i] - '0';
+    if (result > limit)
+      return false;
+  }
+  value = result;
+  return true;
+}
+
+// Старый интерфейс dataIn резервирует 255 для адреса без канала.
+byte splitChannel(const String &address, char separator, String &base) {
+  int pos = address.lastIndexOf(separator);
+  byte channel;
+  if (pos <= 0 || address.length() - pos > 4 ||
+      !parseByteField(address, pos + 1, address.length(), 254, channel))
+    return 255;
+  base = address.substring(0, pos);
+  return base.length() == (size_t)pos ? channel : 255;
+}
+
 // convert a single hex digit character to its integer value (from https://code.google.com/p/avr-netino/)
 byte h2int(char c) {
   if (c == '0')
@@ -62,15 +88,14 @@ byte isTrue(String str) {
   return v > 0 ? 1 : 0;
 }
 
-word StringToWord(String txt) {
+word StringToWord(const String &txt) {
   word buf = 0;
-  String t;
-  for (byte v = 0; v < txt.length(); v++) {
-    if (!isDigit(txt.charAt(v)))
+  for (size_t v = 0; v < txt.length(); v++) {
+    char digit = txt.charAt(v);
+    if (digit < '0' || digit > '9')
       break;
-    t = txt.charAt(v);
-    buf = buf * 10 + t.toInt();
-  }//buf=txt.toInt();
+    buf = buf * 10 + digit - '0';
+  }
   return buf;
 }
 
@@ -155,10 +180,8 @@ IPAddress StringToIp(String ip_addr) {
   return local_IP;
 }
 
-float StringToFloat(String chislo) {
-  char chisloChar[chislo.length() + 1];
-  chislo.toCharArray(chisloChar, chislo.length() + 1);
-  return atof(chisloChar); 
+float StringToFloat(const String &chislo) {
+  return chislo.length() ? atof(chislo.c_str()) : 0;
 }
 /*
 float StringToFloat(String chislo) {

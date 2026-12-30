@@ -907,6 +907,24 @@ table a:hover {
   &.no_title, & + form { margin-top: 12px; }
 }
 
+.form-section {
+  min-width: 0;
+  margin: 0 0 10px;
+  padding: 0 10px;
+  border: 1px solid $line;
+  border-radius: 10px;
+  background: $surface;
+
+  > legend, > summary {
+    color: $blue;
+    font-size: 14px;
+    font-weight: bold;
+  }
+  > legend { padding: 0 5px; }
+  > summary { padding: 12px 0; cursor: pointer; }
+  > .label:last-child { margin-bottom: 10px; }
+}
+
 .group-addr {
   display: flex;
   gap: 5px;

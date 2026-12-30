@@ -1,4 +1,5 @@
 #define CONFIG_FILE "didgi_big_clock"
+#define WIFI_DIRECT_CONNECT
 
 //Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия
 #define RESENDER {"Resender"}

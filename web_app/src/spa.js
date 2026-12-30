@@ -32,6 +32,7 @@ class SPA {
     if (params) {
       if (params.nav) {
         this.nav = params.nav.parant;
+        this.set_menu([]);
         this.set_menu(params.nav.url)
       }
       if (params.custom_function) {
@@ -66,7 +67,7 @@ class SPA {
     const dashboard = document.querySelector('#main .dashboard');
     if (!dashboard) return;
     for (const [selector, hash, title] of [
-      ['.dash-status', '#system', 'Система'],
+      ['.dash-status', '#system', 'System'],
       ['.dash-tabs', '#diagrams', 'Схема']
     ]) {
       const row = dashboard.querySelector(selector);
@@ -82,13 +83,12 @@ class SPA {
 
   set_menu(data) {
     if (typeof (data) == "object") {
-      let system = false, diagrams = false;
+      let diagrams = false;
       function generate_menu_level(data) {
         let html = '';
         for (let i = 0; i < data.length; i++) {
           const url = data[i].url;
           if (/^\/?#rewriter-\d+$/.test(url)) diagrams = true;
-          if (/^\/?#(status|system)$/.test(url)) system = true;
           if (/^\/?#(status|system|signals|diagrams)$/.test(url)) continue;
           html += "<li><a href='" + data[i].url + "'>" + data[i].title + "</a>"
           if (data[i]['items']) {
@@ -100,7 +100,7 @@ class SPA {
       }
 
       document.querySelectorAll(this.nav)[0].innerHTML = generate_menu_level(data) +
-        (system ? '<li><a href="#system">Система</a></li>' : '') +
+        '<li><a href="#system">System</a></li>' +
         '<li><a href="#signals">Сигналы</a></li>' +
         (diagrams ? '<li><a href="#diagrams">Схемы ReSender</a></li>' : '');
       this.dashboardLinks();
@@ -253,11 +253,60 @@ class SPA {
           this.dashboardLinks();
           return;
         }
+        const signalForm = process.env.NODE_ENV !== 'development' && (data.ports ||
+          /^\/rewriter-\d+/.test(data.url) || ['/floor_heating','/boiler_ctrl','/my_home_link','/clock'].includes(data.url));
+        const retrySignals = (status, response) => {
+          if (request !== this.page_request) return;
+          const retry = document.createElement('button');
+          retry.textContent = 'Reload signals';
+          retry.onclick = () => this.onhashchange();
+          if (status === 409) {
+            try {
+              const reason = JSON.parse(response).err;
+              if (typeof reason === 'string' && reason) {
+                const message = document.createElement('p');
+                message.textContent = reason;
+                this_content.replaceChildren(message, retry);
+                return;
+              }
+            } catch { /* Keep the ordinary retry for invalid responses. */ }
+          }
+          this_content.replaceChildren(retry);
+        };
         getPost(url, '', function (json) {
           if (request !== this.page_request) return;
+          if (process.env.NODE_ENV === 'development' && data.ports) {
+            return require('./dev/device').formValues(data, JSON.parse(json)).then(values => {
+              if (request === this.page_request)
+                addContent(this_content, render_blk.bind(this)(pageName, data, values, url))
+            })
+          }
+          if (signalForm) {
+            const { prepareSignals, formPorts, ruleContext } = require('./form-ports.mjs');
+            let values, needsPorts;
+            try {
+              values = JSON.parse(json);
+              needsPorts = prepareSignals(data,values,this.base_types);
+            } catch {
+              return retrySignals();
+            }
+            if (needsPorts) {
+              const read = path => new Promise((resolve, reject) => {
+                getPost(path, '', text => {
+                  try { resolve(JSON.parse(text)); } catch (error) { reject(error); }
+                }, 'GET', (status, response) => reject({status, response}));
+              });
+              return formPorts(read, location.host, ws, ruleContext(data.url,values), values)
+                .then(ports => {
+                  if (request !== this.page_request) return;
+                  values.ports = ports;
+                  addContent(this_content, render_blk.bind(this)(pageName, data, values, url));
+                }).catch(error => retrySignals(error?.status, error?.response));
+            }
+          }
           addContent(this_content, render_blk.bind(this)(pageName, data, JSON.parse(json), url))
         }.bind(this),
-          'GET')
+          'GET', signalForm ? retrySignals : undefined)
       } else {
         const url = '/' + pageName;
         addContent(this_content, render_blk.bind(this)(pageName, data, {}, url))
@@ -267,6 +316,10 @@ class SPA {
 
   onhashchange() {
     var hash = location.hash;
+    if (process.env.NODE_ENV === 'development' && hash === '#settings') {
+      location.replace('#main');
+      return;
+    }
     if (!hash || hash == "#" || hash == "#/") hash = spa_page.def;
 
     var re = /#([-_0-9A-Za-z]+)(\:(.+))?/;

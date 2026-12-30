@@ -7,6 +7,10 @@
  * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
  */
 
+#include "my_485/meter_form.h"
+#ifdef LOCAL_ADDRESS_ID
+#include "my_485/meter_slots.h"
+#endif
 #ifdef RS485_SHARED_BUS
 #include "base/rs485_shared.h"
 #endif
@@ -295,8 +299,9 @@ public:
   void loop();
   void haDiscovery(bool remove);
   bool config_http(String url_);
-  String valStr();
-  void dataIn(String addr, String val);
+  const String *valueTableTitle() override { return &name; }
+  bool socketValuesPage(JsonDocument &root, size_t page) override;
+  void dataIn(const String &addr, const String &val);
   bool canGetLocalValue() { return true; };
   String getLocalValue(String addr);
 
@@ -306,6 +311,12 @@ private:
   bool configJson();
   bool save();
   bool load();
+#ifdef LOCAL_ADDRESS_ID
+  byte slot_owner[KWS306L_MAX_CNT] = {};
+  bool slot_error = false;
+#endif
+  bool readSettings(JsonDocument &root);
+  void writeSettings(JsonDocument &root);
 
   uint16_t calculateCRC(uint8_t *data, uint8_t length);
   bool check_crc(uint8_t *data, uint8_t length);
@@ -331,8 +342,17 @@ private:
   bool save_failed = false;
   uint32_t save_failed_ms = 0;
 
+  uint32_t bus_revision = random(1, 0x7fffffff);
+#ifdef RS485_SHARED_BUS
+  bool ownsBusAddress(byte address) override {
+    for (byte i = 0; i < addr_cnt; i++)
+      if (addr_list[i] == address) return true;
+    return false;
+  }
+#endif
   byte addr_list[KWS306L_MAX_CNT];
   byte addr_cnt = 0;
+  uint16_t publishing_register = UINT16_MAX;
   byte params_settings[KWS306L_MAX_CNT][KWS306L_PARAM_CNT];
   int data[KWS306L_MAX_CNT][KWS306L_PARAM_CNT];
   int data_send_data[KWS306L_MAX_CNT][KWS306L_PARAM_CNT];
@@ -352,7 +372,7 @@ private:
 #endif
   byte try_offline_check = 3;
 
-  String out_addr;
+  SignalAddress out_addr;
 
   int read_period = KWS306L_READ_PERIOD;
   byte chech_offline_by_param = 0;
@@ -362,7 +382,7 @@ private:
   byte chech_offline_cnt = 1;
 
   bool has_addr_send = false;
-  String addr_send = "lkws306l_send";
+  SignalAddress addr_send = "lkws306l.send";
   bool has_new_offline = false;
   uint32_t read_cycle_count = 0;
 
@@ -370,6 +390,17 @@ private:
   int rw_read_period = 6;
   int rw_read_cnt = 6;
   bool rw_init_read = false;
+
+  enum PollPhase : byte {
+    POLL_START, POLL_RW, POLL_R_START, POLL_R_METER, POLL_R_POWER,
+    POLL_R_PARAMS, POLL_ONLINE_START, POLL_ONLINE, POLL_PROBE, POLL_PUBLISH
+  };
+  PollPhase poll_phase = POLL_START;
+  byte poll_addr = 0;
+  byte poll_param = 0;
+  bool poll_ok = false;
+  bool poll_fail = false;
+  void reset_poll();
 };
 
 void KWS306LModel::reset_meter(byte i)
@@ -402,7 +433,6 @@ KWS306LModel::KWS306LModel()
   to_debug(2, "KWS-306L model created");
   name = "KWS-306L";
   url = "kws306l";
-  out_addr = "lkws306l_pub";
 #ifdef KWS306L_DEFAULT_OUT_ADDR
   out_addr = KWS306L_DEFAULT_OUT_ADDR;
 #endif
@@ -445,7 +475,21 @@ KWS306LModel::KWS306LModel()
     to_debug(2, "Serial KWS-306L started");
   }
 
+#ifdef LOCAL_ADDRESS_ID
+  if (!load())
+  {
+    const String path = "/config/" + url + ".json";
+    if (FileFS.exists(path) || FileFS.exists(path + ".bak"))
+    {
+      addr_cnt = 0;
+      slot_error = true;
+    }
+  }
+#else
   load();
+#endif
+  for (byte i = 0; i < addr_cnt; i++)
+    if (otherBusOwner(addr_list[i])) addr_list[i] = 0;
   test_has_addr_send();
 }
 
@@ -529,13 +573,15 @@ bool KWS306LModel::configJson()
   }
   {
     JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "addr_out";
+    data["type"] = "text";
+    data["readonly"] = true;
     data["title"] = "Out addr";
     data["name"] = "out_addr";
   }
   {
     JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "addr_in";
+    data["type"] = "text";
+    data["readonly"] = true;
     data["title"] = "Command get value (only by command)";
     data["name"] = "addr_send";
   }
@@ -589,16 +635,45 @@ bool KWS306LModel::configJson()
 
 bool KWS306LModel::load()
 {
-  tryLoad("KWS-306L load config", "/config/" + url + ".json", root, 4096);
+  tryLoad("KWS-306L load config", "/config/" + url + ".json", root, 5096);
 
+  return readSettings(root);
+}
+
+bool KWS306LModel::readSettings(JsonDocument &root)
+{
+#ifdef LOCAL_ADDRESS_ID
+  // Пустой объект сохраняет настройки профиля.
+  if (!root.containsKey("kws")) return root.is<JsonObject>() && root.size() == 0;
+#endif
   if (root.containsKey("kws"))
   {
     JsonArray kws_params = root["kws"];
+    if (kws_params.isNull() || kws_params.size() > KWS306L_MAX_CNT) return false;
+    byte occupied[31] = {};
+    for (JsonObjectConst row : kws_params)
+    {
+      byte address;
+      String value = row["addr"].as<String>();
+      if (!parseByteField(value, 0, value.length(), 247, address)) return false;
+      if (!address) continue;
+      byte mask = 1U << (address & 7);
+      if ((occupied[address >> 3] & mask) || otherBusOwner(address)) return false;
+      occupied[address >> 3] |= mask;
+    }
+#ifdef LOCAL_ADDRESS_ID
+    byte order[KWS306L_MAX_CNT];
+    if (!loadMeterSlots(root, kws_params, slot_owner, order)) return false;
+#endif
     addr_cnt = min((size_t)KWS306L_MAX_CNT, kws_params.size());
     bool migrate_poll_periods = (root["config_version"] | 0) < 5;
     for (byte i = 0; i < addr_cnt; i++)
     {
+#ifdef LOCAL_ADDRESS_ID
+      JsonObject item = kws_params[order[i]];
+#else
       JsonObject item = kws_params[i];
+#endif
       addr_list[i] = item["addr"];
       for (byte j = 0; j < KWS306L_PARAM_CNT; j++)
       {
@@ -624,7 +699,9 @@ bool KWS306LModel::load()
     }
   }
   loadStr(out_addr, "out_addr", root);
+  if (out_addr == "lkws306l_pub") out_addr.clear();
   loadStr(addr_send, "addr_send", root);
+  if (addr_send == "lkws306l_send") addr_send = "lkws306l.send";
   loadIntMin(read_period, "read_period", root, T_PERIOD);
   loadIntMin(try_offline_check, "try_offline_check", root, 2);
   loadInt(chech_offline_by_param, "chech_offline_by_param", root);
@@ -642,15 +719,32 @@ bool KWS306LModel::load()
 bool KWS306LModel::save()
 {
   DynamicJsonDocument root(5096);
+  writeSettings(root);
+  trySave("KWS-306L save config", "/config/" + url + ".json", root);
+  need_save = false;
+  return true;
+}
+
+void KWS306LModel::writeSettings(JsonDocument &root)
+{
+#ifdef LOCAL_ADDRESS_ID
+  root["slot_version"] = 1;
+#endif
   JsonArray kws_params = root.createNestedArray("kws");
+#ifndef LOCAL_ADDRESS_ID
   if (addr_cnt < 1)
     addr_cnt = 1;
   if (addr_cnt > KWS306L_MAX_CNT)
     addr_cnt = KWS306L_MAX_CNT;
+#endif
   for (byte i = 0; i < addr_cnt; i++)
   {
     JsonObject item = kws_params.createNestedObject();
     item["addr"] = addr_list[i];
+#ifdef LOCAL_ADDRESS_ID
+    item["slot"] = i;
+    item["slot_owner"] = addr_list[i] ? addr_list[i] : slot_owner[i];
+#endif
     for (byte j = 0; j < KWS306L_PARAM_CNT; j++)
     {
       item["param_" + String(j)] = params_settings[i][j];
@@ -666,9 +760,6 @@ bool KWS306LModel::save()
 #endif
   root["chech_offline_period"] = chech_offline_period;
   root["config_version"] = 5;
-  trySave("KWS-306L save config", "/config/" + url + ".json", root);
-  need_save = false;
-  return true;
 }
 
 uint16_t KWS306LModel::calculateCRC(uint8_t *data, uint8_t length)
@@ -719,12 +810,10 @@ void KWS306LModel::send_request(byte addr, byte func, byte *data, byte length)
 
 bool KWS306LModel::read_int(byte addr_index, byte param_index)
 {
-  if (addr_index >= addr_cnt or addr_list[addr_index] == 0)
+  if (addr_index >= addr_cnt || !addr_list[addr_index] || addr_list[addr_index] > 247)
     return false;
-#ifdef ENABLE_ADAPTIVE_METER_POLL
   if (param_index >= KWS306L_PARAM_CNT)
     return false;
-#endif
   // Skip W (write-only) registers - they cannot be read
   if (KWS306L_data_params[param_index].param_type == KWS306L_TYPE_W)
     return false;
@@ -763,11 +852,9 @@ bool KWS306LModel::read_int(byte addr_index, byte param_index)
   {
     return false;
   }
-#ifdef ENABLE_ADAPTIVE_METER_POLL
   if (response[0] != addr_list[addr_index] || response[1] != KWS306L_GET_INT ||
       response[2] != 2 * KWS306L_data_params[param_index].addr[3] || pos != response[2] + 5)
     return false;
-#endif
 
   // Parse response: [addr][func][byte_count][data...][crc_l][crc_h]
   byte byte_count = response[2];
@@ -837,11 +924,14 @@ void KWS306LModel::process_value(byte addr_index, byte param_index)
     data_send_local_data[addr_index][param_index] = data[addr_index][param_index];
     String local_addr = url + (KWS306L_data_params[param_index].param_type == KWS306L_TYPE_RW ? ".write." : ".") +
                         String(addr_index) + "." + String(param_index);
+    const uint16_t previous = publishing_register;
+    publishing_register = (addr_index << 8) | param_index;
     if (param_index == KWS306L_IDX_RELAY_STATUS)
       ModelSetLocalStart(local_addr, data[addr_index][param_index] != 0 ? "1" : "0");
     else
       ModelSetLocalStart(local_addr,
                          data[addr_index][param_index] * KWS306L_data_params[param_index].koef);
+    publishing_register = previous;
   }
   if ((params_settings[addr_index][param_index] == KWS306L_PARAM_MODE_REALTIME ||
        params_settings[addr_index][param_index] == KWS306L_PARAM_MODE_20_CYCLES ||
@@ -849,7 +939,7 @@ void KWS306LModel::process_value(byte addr_index, byte param_index)
       data[addr_index][param_index] != data_send_data[addr_index][param_index])
   {
     data_send_data[addr_index][param_index] = data[addr_index][param_index];
-    pub_value_retained(out_addr + "." + String(addr_index) + "." + String(param_index),
+    if (!out_addr.empty()) pub_value_retained(out_addr.text() + "." + String(addr_index) + "." + String(param_index),
                        data[addr_index][param_index] * KWS306L_data_params[param_index].koef);
   }
 }
@@ -937,7 +1027,7 @@ void KWS306LModel::update_smart_scan_state(byte addr_index, byte param_index, in
 
 bool KWS306LModel::write_single_register(byte addr_index, byte param_index, uint16_t value)
 {
-  if (addr_index >= addr_cnt or addr_list[addr_index] == 0)
+  if (addr_index >= addr_cnt || !addr_list[addr_index] || addr_list[addr_index] > 247)
     return false;
   if (KWS306L_data_params[param_index].param_type != KWS306L_TYPE_RW)
     return false;
@@ -991,7 +1081,7 @@ bool KWS306LModel::write_single_register(byte addr_index, byte param_index, uint
 
 bool KWS306LModel::write_command(byte addr_index, byte param_index)
 {
-  if (addr_index >= addr_cnt or addr_list[addr_index] == 0)
+  if (addr_index >= addr_cnt || !addr_list[addr_index] || addr_list[addr_index] > 247)
     return false;
   if (KWS306L_data_params[param_index].param_type != KWS306L_TYPE_W)
     return false;
@@ -1078,27 +1168,24 @@ void KWS306LModel::set_online(byte addr_index, bool online)
   else
   {
     ModelSetLocalStart(url + ".online." + String(addr_index), is_online[addr_index] ? 255 : 0);
-    pub_value_retained(out_addr + ".online." + String(addr_index), is_online[addr_index] ? 255 : 0);
+    if (!out_addr.empty()) pub_value_retained(out_addr.text() + ".online." + String(addr_index), is_online[addr_index] ? 255 : 0);
     is_online_send[addr_index] = 150;
   }
 }
 
-static byte hex_nibble(char c)
+static bool parse_hex_u16(const String &s, uint16_t &value)
 {
-  if (c >= '0' && c <= '9') return c - '0';
-  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-  return 0;
-}
-
-static uint16_t parse_hex_u16(const String &s)
-{
-  String t = s;
-  if (t.startsWith("0x") || t.startsWith("0X")) t = t.substring(2);
-  uint16_t v = 0;
-  for (byte i = 0; i < t.length(); i++)
-    v = (v << 4) | hex_nibble(t[i]);
-  return v;
+  size_t start = s.startsWith("0x") || s.startsWith("0X") ? 2 : 0;
+  if (s.length() <= start || s.length() - start > 4)
+    return false;
+  value = 0;
+  for (size_t i = start; i < s.length(); i++)
+  {
+    char c = s[i];
+    if (!isxdigit((unsigned char)c)) return false;
+    value = (value << 4) | h2int(tolower((unsigned char)c));
+  }
+  return true;
 }
 
 bool KWS306LModel::config_http(String url_)
@@ -1108,14 +1195,28 @@ bool KWS306LModel::config_http(String url_)
   // function code / value pattern the device accepts for a given register.
   if (url_ == "/" + url + "/raw")
   {
-    byte slave = (byte)server.arg("addr").toInt();
-    byte func = (byte)parse_hex_u16(server.arg("func"));
-    uint16_t reg = parse_hex_u16(server.arg("reg"));
-    uint16_t val = parse_hex_u16(server.arg("val"));
-    uint16_t count = 1;
-    if (server.hasArg("count")) count = (uint16_t)server.arg("count").toInt();
-    if (count == 0) count = 1;
+    byte slave, count = 1;
+    uint16_t func, reg, val = 0;
+    String address = server.arg("addr");
+    String quantity = server.arg("count");
+    // A read response needs 5 + 2 * count bytes. A 0x10 request needs 9 + 2 * count.
+    if (!parseByteField(address, 0, address.length(), 247, slave) || !slave ||
+        !parse_hex_u16(server.arg("func"), func) ||
+        (func != 0x03 && func != 0x04 && func != 0x05 && func != 0x06 && func != 0x10) ||
+        !parse_hex_u16(server.arg("reg"), reg) ||
+        ((func >= 0x05 || server.hasArg("val")) && !parse_hex_u16(server.arg("val"), val)) ||
+        (server.hasArg("count") && !parseByteField(quantity, 0, quantity.length(), 13, count)) ||
+        !count || (func == 0x10 && count > 11) || (uint32_t)reg + count > 65536UL)
+    {
+      server.send(400, "application/json", "{\"error\":\"invalid Modbus request\"}");
+      return true;
+    }
 
+    if (otherBusOwner(slave))
+    {
+      server.send(409, "application/json", "{\"err\":\"Address owned by another driver\"}");
+      return true;
+    }
     byte req[32];
     byte req_len = 0;
     req[req_len++] = slave;
@@ -1269,10 +1370,71 @@ bool KWS306LModel::config_http(String url_)
   if (url_ != "/" + url)
     return false;
 
-  if (server.hasArg("url"))
+  if (server.method() == HTTP_POST && server.hasArg("url"))
   {
     String value_t;
     String name_t;
+    if (server.arg("bus_revision") != String(bus_revision))
+    {
+      server.send(409, "application/json", "{\"err\":\"Reload meter settings\"}");
+      return true;
+    }
+    if (!validMeterForm(false, KWS306L_MAX_CNT, KWS306L_PARAM_CNT, this, out_addr, addr_send))
+    {
+      server.send(400, "application/json", "{\"err\":\"Invalid meter settings\"}");
+      return true;
+    }
+#ifdef LOCAL_ADDRESS_ID
+    if (slot_error)
+    {
+      server.send(409, "application/json", "{\"err\":\"METER_SLOT_CONFLICT\"}");
+      return true;
+    }
+    DynamicJsonDocument draft(5096);
+    writeSettings(draft);
+    JsonArray rows = draft["kws"];
+    if (draft.overflowed() || rows.size() != addr_cnt)
+    {
+      server.send(503, "application/json", "{\"err\":\"METER_CONFIG_SIZE\"}");
+      return true;
+    }
+    const char *error = prepareMeterSlots<KWS306L_MAX_CNT, KWS306L_PARAM_CNT>(draft, rows, false);
+    if (error)
+    {
+      server.send(409, "application/json", String("{\"err\":\"") + error + "\"}");
+      return true;
+    }
+#ifdef KWS306L_REQUIRE_TOTAL_ACTIVE_ENERGY
+    for (JsonObject row : rows)
+      row["param_" + String(KWS306L_IDX_ENERGY_TOTAL)] = 1;
+#endif
+#if defined(ENABLE_ADAPTIVE_METER_POLL) && !defined(MY_485) && !defined(TAC11xx_SERIAL)
+    const RetrySchedule previousRetry = retrySchedule;
+    if (!readRetrySettings()) return true;
+    saveRetrySettings(draft);
+    retrySchedule = previousRetry;
+#endif
+    if (!saveJsonFileAtomic("/config/" + url + ".json", draft))
+    {
+      server.send(500, "application/json", "{\"err\":\"METER_SAVE_FAILED\"}");
+      return true;
+    }
+    for (byte i = 0; i < rows.size(); ++i)
+      if (i >= addr_cnt || rows[i]["addr"] != addr_list[i])
+      {
+        reset_meter(i);
+        is_init = false;
+      }
+    if (!readSettings(draft))
+    {
+      server.send(409, "application/json", "{\"err\":\"METER_SLOT_CONFLICT\"}");
+      return true;
+    }
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+    offline_poll.reset();
+#endif
+    need_save = false;
+#else
 #ifdef ENABLE_ADAPTIVE_METER_POLL
 #if !defined(MY_485) && !defined(TAC11xx_SERIAL)
     if (!readRetrySettings()) return true;
@@ -1281,29 +1443,24 @@ bool KWS306LModel::config_http(String url_)
     byte previous_addr[KWS306L_MAX_CNT];
     memcpy(previous_addr, addr_list, sizeof(previous_addr));
 #endif
+    const byte old_count = addr_cnt;
     addr_cnt = 0;
     byte param_cnt[KWS306L_PARAM_CNT];
 
-    out_addr = server.arg("out_addr");
-    addr_send = server.arg("addr_send");
-    read_period = server.arg("read_period").toInt();
-    try_offline_check = server.arg("try_offline_check").toInt();
+    if (server.hasArg("read_period")) read_period = server.arg("read_period").toInt();
+    if (server.hasArg("try_offline_check")) try_offline_check = server.arg("try_offline_check").toInt();
     if (try_offline_check < 2)
       try_offline_check = 2;
-    chech_offline_by_param = server.arg("chech_offline_by_param").toInt();
-    chech_offline_period = server.arg("chech_offline_period").toInt();
+    if (server.hasArg("chech_offline_by_param")) chech_offline_by_param = server.arg("chech_offline_by_param").toInt();
+    if (server.hasArg("chech_offline_period")) chech_offline_period = server.arg("chech_offline_period").toInt();
 #ifdef ENABLE_ADAPTIVE_METER_POLL
     offline_poll.reset();
 #endif
 
-    for (byte j = 0; j < KWS306L_PARAM_CNT; j++)
+    memset(param_cnt, 0, sizeof(param_cnt));
+    for (byte i = old_count; i < KWS306L_MAX_CNT; i++)
     {
-      param_cnt[j] = 0;
-
-      for (byte i = 0; i < KWS306L_MAX_CNT; i++)
-      {
-        params_settings[i][j] = 0;
-      }
+      memset(params_settings[i], 0, sizeof(params_settings[i]));
     }
 
     for (int i = 0; i < server.args(); i++)
@@ -1348,11 +1505,15 @@ bool KWS306LModel::config_http(String url_)
       params_settings[i][KWS306L_IDX_ENERGY_TOTAL] = 1;
 #endif
 
-    save_failed = false;
     need_save = true;
+#endif
+    save_failed = false;
+    reset_poll();
+    ++bus_revision;
   }
 
   String out = "{";
+  out += "\"bus_revision\":\"" + String(bus_revision) + "\",";
   out += "\"title\":\"" + name + "\",";
   out += "\"url\":\"/" + url + "\",";
   out += "\"tpl\":\"table\",";
@@ -1413,272 +1574,348 @@ void KWS306LModel::loop()
     save_failed_ms = millis();
 }
 
+void KWS306LModel::reset_poll()
+{
+  if (poll_phase == POLL_START)
+    return;
+  // Restart a poll that was interrupted by a change of meter settings.
+  if (poll_phase == POLL_RW)
+    rw_init_read = false;
+  if (read_cnt == 0 || poll_phase == POLL_R_METER ||
+      poll_phase == POLL_R_POWER || poll_phase == POLL_R_PARAMS)
+    read_cnt = 1;
+  if (chech_offline_period && (chech_offline_cnt == 0 || poll_phase == POLL_ONLINE))
+    chech_offline_cnt = 1;
+  poll_phase = POLL_START;
+  poll_addr = 0;
+  poll_param = 0;
+  poll_ok = false;
+  poll_fail = false;
+}
+
 void KWS306LModel::loopFast()
 {
-#if defined(ENABLE_ADAPTIVE_METER_POLL) && defined(RS485_SHARED_BUS)
+#ifdef RS485_SHARED_BUS
   if (rs485SharedBus.isBusy())
     return;
 #endif
-  chech_offline_cnt--;
-  read_cnt--;
-  rw_read_cnt--;
-
-  // Read RW (configuration) registers separately: at startup and every 60 seconds
-  if ((rw_read_cnt == 0 || !rw_init_read) && addr_cnt > 0)
-  {
-    rw_read_cnt = rw_read_period;
-    rw_init_read = true;
-    for (byte i = 0; i < addr_cnt; i++)
-    {
-      if (is_online[i] || !is_init)
-      {
-        for (byte j = 0; j < KWS306L_PARAM_CNT; j++)
-        {
-          // Read only RW parameters
-          if (KWS306L_data_params[j].param_type == KWS306L_TYPE_RW && params_settings[i][j] != 0)
-          {
-#ifdef KWS306L_SMART_SCAN
-            if (j == KWS306L_IDX_RELAY_STATUS)
-              continue;
+  // Keep the original logical poll periods. Yield after at most one RTU request.
+  bool requested = false;
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+  const bool can_check = chech_offline_period && chech_offline_by_param < KWS306L_PARAM_CNT &&
+                         KWS306L_data_params[chech_offline_by_param].param_type != KWS306L_TYPE_W;
+#else
+  const bool can_check = chech_offline_period != 0 && chech_offline_by_param != 255;
 #endif
-            if (read_int(i, j))
+  for (;;)
+  {
+    switch (poll_phase)
+    {
+    case POLL_START:
+      chech_offline_cnt--;
+      read_cnt--;
+      rw_read_cnt--;
+      poll_addr = 0;
+      poll_param = 0;
+      poll_phase = POLL_R_START;
+      if ((rw_read_cnt == 0 || !rw_init_read) && addr_cnt > 0)
+      {
+        rw_read_cnt = rw_read_period;
+        rw_init_read = true;
+        poll_phase = POLL_RW;
+      }
+      break;
+
+    case POLL_RW:
+      for (; poll_addr < addr_cnt; poll_addr++, poll_param = 0)
+      {
+        byte i = poll_addr;
+        if (!is_online[i] && is_init)
+          continue;
+        for (; poll_param < KWS306L_PARAM_CNT; poll_param++)
+        {
+          byte j = poll_param;
+          if (KWS306L_data_params[j].param_type != KWS306L_TYPE_RW || !params_settings[i][j])
+            continue;
+#ifdef KWS306L_SMART_SCAN
+          if (j == KWS306L_IDX_RELAY_STATUS)
+            continue;
+#endif
+          if (requested)
+            return;
+          requested = true;
+          if (read_int(i, j) && data[i][j] != data_send_local_data[i][j])
+          {
+            data_send_local_data[i][j] = data[i][j];
+            ModelSetLocalStart(url + "." + String(i) + "." + String(j), data[i][j] * KWS306L_data_params[j].koef);
+          }
+        }
+      }
+      poll_phase = POLL_R_START;
+      break;
+
+    case POLL_R_START:
+      poll_addr = 0;
+      poll_phase = POLL_ONLINE_START;
+      if (read_cnt == 0)
+      {
+        chech_offline_cnt = chech_offline_period;
+        read_cnt = read_period;
+        poll_phase = POLL_R_METER;
+      }
+      break;
+
+    case POLL_R_METER:
+    {
+      if (poll_addr >= addr_cnt)
+      {
+        read_cycle_count++;
+        is_init = true;
+        poll_phase = POLL_ONLINE_START;
+        break;
+      }
+      byte i = poll_addr;
+      if (!is_online[i] && is_init)
+      {
+        poll_addr++;
+        break;
+      }
+      poll_param = 0;
+      poll_ok = false;
+      poll_fail = false;
+#ifdef KWS306L_SMART_SCAN
+      if (requested)
+        return;
+      requested = true;
+      int previous_value = data[i][KWS306L_IDX_RELAY_STATUS];
+      if (!read_int(i, KWS306L_IDX_RELAY_STATUS))
+      {
+        set_online(i, false);
+        poll_addr++;
+        break;
+      }
+      if (!is_online[i])
+        set_online(i, true);
+      if (params_settings[i][KWS306L_IDX_RELAY_STATUS] != 0)
+        process_value(i, KWS306L_IDX_RELAY_STATUS);
+      update_smart_scan_state(i, KWS306L_IDX_RELAY_STATUS, previous_value);
+      if (data[i][KWS306L_IDX_RELAY_STATUS] != 0)
+      {
+        poll_phase = POLL_R_POWER;
+        break;
+      }
+      set_smart_idle_values(i);
+#endif
+      poll_phase = POLL_R_PARAMS;
+      break;
+    }
+
+#ifdef KWS306L_SMART_SCAN
+    case POLL_R_POWER:
+    {
+      if (requested)
+        return;
+      requested = true;
+      byte i = poll_addr;
+      int previous_value = data[i][KWS306L_IDX_ACTIVE_POWER_TOTAL];
+      if (!read_int(i, KWS306L_IDX_ACTIVE_POWER_TOTAL))
+      {
+        set_online(i, false);
+        poll_addr++;
+        poll_phase = POLL_R_METER;
+        break;
+      }
+      if (params_settings[i][KWS306L_IDX_ACTIVE_POWER_TOTAL] != 0)
+        process_value(i, KWS306L_IDX_ACTIVE_POWER_TOTAL);
+      update_smart_scan_state(i, KWS306L_IDX_ACTIVE_POWER_TOTAL, previous_value);
+      poll_phase = POLL_R_PARAMS;
+      break;
+    }
+#else
+    case POLL_R_POWER:
+      poll_phase = POLL_R_PARAMS;
+      break;
+#endif
+
+    case POLL_R_PARAMS:
+    {
+      byte i = poll_addr;
+      for (; poll_param < KWS306L_PARAM_CNT; poll_param++)
+      {
+        byte j = poll_param;
+        if (KWS306L_data_params[j].param_type != KWS306L_TYPE_R || !periodic_param_due(i, j))
+          continue;
+#ifdef KWS306L_SMART_SCAN
+        if (j == KWS306L_IDX_ACTIVE_POWER_TOTAL || !should_read_smart_param(i, j))
+          continue;
+#endif
+        if (!params_settings[i][j])
+          continue;
+        if (requested)
+          return;
+        requested = true;
+        int previous_value = data[i][j];
+        if (read_int(i, j))
+        {
+          poll_ok = true;
+          process_value(i, j);
+#ifdef KWS306L_SMART_SCAN
+          update_smart_scan_state(i, j, previous_value);
+#endif
+        }
+        else
+        {
+          poll_fail = true;
+#ifdef KWS306L_SMART_SCAN
+          set_online(i, false);
+          break;
+#endif
+        }
+      }
+#ifndef KWS306L_SMART_SCAN
+      if (poll_ok)
+        set_online(i, true);
+      else if (poll_fail)
+        set_online(i, false);
+#endif
+      poll_addr++;
+      poll_phase = POLL_R_METER;
+      break;
+    }
+
+    case POLL_ONLINE_START:
+      poll_phase = POLL_PROBE;
+      if (chech_offline_cnt == 0 && can_check)
+      {
+        chech_offline_cnt = chech_offline_period;
+        poll_addr = 0;
+        poll_phase = POLL_ONLINE;
+      }
+      break;
+
+    case POLL_ONLINE:
+      for (; poll_addr < addr_cnt; poll_addr++)
+      {
+        byte i = poll_addr;
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+        if (!is_online[i] || !addr_list[i])
+          continue;
+#endif
+        if (requested)
+          return;
+        requested = true;
+        set_online(i, read_int(i, chech_offline_by_param));
+      }
+      if (read_cnt < chech_offline_period)
+        read_cnt = chech_offline_period;
+      poll_phase = POLL_PROBE;
+      break;
+
+    case POLL_PROBE:
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+      // Обычное чтение сбрасывает chech_offline_cnt. Возврат прибора проверяем отдельно.
+      if (is_init && can_check)
+      {
+        if (requested)
+          return;
+        const uint32_t period_ms = (uint32_t)chech_offline_period * (1000 / T_PERIOD);
+        byte i = offline_poll.nextDue(millis(), period_ms, addr_cnt, is_online, [this](byte index) {
+          return addr_list[index] != 0;
+        });
+        if (i < addr_cnt)
+          set_online(i, read_int(i, chech_offline_by_param));
+      }
+#endif
+      poll_phase = POLL_PUBLISH;
+      break;
+
+    case POLL_PUBLISH:
+      if (has_addr_send && has_new_offline)
+      {
+        for (byte i = 0; i < addr_cnt; i++)
+        {
+          if (is_online[i] == false)
+          {
+            for (byte j = 0; j < KWS306L_PARAM_CNT; j++)
             {
-              if (data[i][j] != data_send_local_data[i][j])
+              if (params_settings[i][j] == 3 && data[i][j] != data_send_data[i][j])
               {
-                data_send_local_data[i][j] = data[i][j];
-                ModelSetLocalStart(url + "." + String(i) + "." + String(j), data[i][j] * KWS306L_data_params[j].koef);
+                data_send_data[i][j] = data[i][j];
+                if (!out_addr.empty()) pub_value_retained(out_addr.text() + "." + String(i) + "." + String(j), data[i][j] * KWS306L_data_params[j].koef);
               }
             }
           }
         }
       }
-    }
-  }
-
-  // Read R (read-only) parameters in normal cycle
-  if (read_cnt == 0)
-  {
-    chech_offline_cnt = chech_offline_period;
-    read_cnt = read_period;
-    for (byte i = 0; i < addr_cnt; i++)
-    {
-      if (is_online[i] or is_init == false)
-      {
-#ifdef KWS306L_SMART_SCAN
-        int previous_value = data[i][KWS306L_IDX_RELAY_STATUS];
-        if (!read_int(i, KWS306L_IDX_RELAY_STATUS))
-        {
-          set_online(i, false);
-          continue;
-        }
-        if (!is_online[i])
-          set_online(i, true);
-        if (params_settings[i][KWS306L_IDX_RELAY_STATUS] != 0)
-          process_value(i, KWS306L_IDX_RELAY_STATUS);
-        update_smart_scan_state(i, KWS306L_IDX_RELAY_STATUS, previous_value);
-
-        bool relay_off = data[i][KWS306L_IDX_RELAY_STATUS] == 0;
-        if (!relay_off)
-        {
-          previous_value = data[i][KWS306L_IDX_ACTIVE_POWER_TOTAL];
-          if (!read_int(i, KWS306L_IDX_ACTIVE_POWER_TOTAL))
-          {
-            set_online(i, false);
-            continue;
-          }
-          if (params_settings[i][KWS306L_IDX_ACTIVE_POWER_TOTAL] != 0)
-            process_value(i, KWS306L_IDX_ACTIVE_POWER_TOTAL);
-          update_smart_scan_state(i, KWS306L_IDX_ACTIVE_POWER_TOTAL, previous_value);
-        }
-        else
-        {
-          set_smart_idle_values(i);
-        }
-#endif
-        bool any_ok = false;
-        bool any_fail = false;
-        for (byte j = 0; j < KWS306L_PARAM_CNT; j++)
-        {
-          // Read only R parameters (skip RW and W)
-          if (KWS306L_data_params[j].param_type != KWS306L_TYPE_R)
-            continue;
-          if (!periodic_param_due(i, j))
-            continue;
-#ifdef KWS306L_SMART_SCAN
-          if (j == KWS306L_IDX_ACTIVE_POWER_TOTAL || !should_read_smart_param(i, j))
-            continue;
-#endif
-          if (params_settings[i][j] != 0)
-          {
-            int previous_value = data[i][j];
-            if (read_int(i, j))
-            {
-              any_ok = true;
-              process_value(i, j);
-#ifdef KWS306L_SMART_SCAN
-              update_smart_scan_state(i, j, previous_value);
-#endif
-            }
-            else
-            {
-              any_fail = true;
-#ifdef KWS306L_SMART_SCAN
-              set_online(i, false);
-              break;
-#endif
-            }
-          }
-        }
-#ifndef KWS306L_SMART_SCAN
-        if (any_ok)
-          set_online(i, true);
-        else if (any_fail)
-          set_online(i, false);
-#endif
-      }
-    }
-    read_cycle_count++;
-    is_init = true;
-  }
-#ifdef ENABLE_ADAPTIVE_METER_POLL
-  const bool can_check = chech_offline_period && chech_offline_by_param < KWS306L_PARAM_CNT &&
-                         KWS306L_data_params[chech_offline_by_param].param_type != KWS306L_TYPE_W;
-  if (chech_offline_cnt == 0 && can_check)
-#else
-  if (chech_offline_cnt == 0 && chech_offline_period != 0 && chech_offline_by_param != 255)
-#endif
-  {
-    chech_offline_cnt = chech_offline_period;
-    for (byte i = 0; i < addr_cnt; i++)
-    {
-#ifdef ENABLE_ADAPTIVE_METER_POLL
-      if (!is_online[i] || !addr_list[i])
-        continue;
-#endif
-      set_online(i, read_int(i, chech_offline_by_param));
-    }
-    if (read_cnt < chech_offline_period)
-    {
-      read_cnt = chech_offline_period;
-    }
-  }
-#ifdef ENABLE_ADAPTIVE_METER_POLL
-  // Обычное чтение сбрасывает chech_offline_cnt. Возврат прибора проверяем отдельно.
-  if (is_init && can_check)
-  {
-    const uint32_t period_ms = (uint32_t)chech_offline_period * (1000 / T_PERIOD);
-    byte i = offline_poll.nextDue(millis(), period_ms, addr_cnt, is_online, [this](byte index) {
-      return addr_list[index] != 0;
-    });
-    if (i < addr_cnt)
-      set_online(i, read_int(i, chech_offline_by_param));
-  }
-#endif
-  if (has_addr_send && has_new_offline)
-  {
-    for (byte i = 0; i < addr_cnt; i++)
-    {
-      if (is_online[i] == false)
-      {
-        for (byte j = 0; j < KWS306L_PARAM_CNT; j++)
-        {
-          if (params_settings[i][j] == 3 && data[i][j] != data_send_data[i][j])
-          {
-            data_send_data[i][j] = data[i][j];
-            pub_value_retained(out_addr + "." + String(i) + "." + String(j), data[i][j] * KWS306L_data_params[j].koef);
-          }
-        }
-      }
+      poll_phase = POLL_START;
+      return;
     }
   }
 }
 
 String KWS306LModel::getLocalValue(String addr)
 {
-  if (!addr.startsWith(url))
-  {
+  if (!addr.startsWith(url + ".") || !addr_cnt)
     return "";
-  }
-  addr = addr.substring(url.length() + 1);
-  if (addr.indexOf('.') == -1)
-  {
+  const size_t start = url.length() + 1;
+  const int dot = addr.indexOf('.', start);
+  byte addr_index, param_index;
+  if (dot < 0)
     return "";
-  }
-  byte addr_index = addr.substring(0, addr.indexOf('.')).toInt();
-  addr = addr.substring(addr.indexOf('.') + 1);
-  if (addr == "online")
-  {
+  if (addr.substring(start, dot) == "online") {
+    if (!parseByteField(addr, dot + 1, addr.length(), addr_cnt - 1, addr_index))
+      return "";
     return is_online[addr_index] ? "255" : "0";
   }
-  byte param_index = addr.toInt();
-  if (param_index >= KWS306L_PARAM_CNT)
-  {
+  if (!parseByteField(addr, start, dot, addr_cnt - 1, addr_index))
     return "";
-  }
+  if (addr.substring(dot + 1) == "online")
+    return is_online[addr_index] ? "255" : "0";
+  if (!parseByteField(addr, dot + 1, addr.length(), KWS306L_PARAM_CNT - 1, param_index))
+    return "";
   if (param_index == KWS306L_IDX_RELAY_STATUS)
     return data[addr_index][param_index] != 0 ? "255" : "0";
   return String(data[addr_index][param_index] * KWS306L_data_params[param_index].koef);
 }
 
-String KWS306LModel::valStr()
+bool KWS306LModel::socketValuesPage(JsonDocument &root, size_t page)
 {
-  String out = "{\"title\":\"" + name + "\",\"href\":\"/#" + url + "\",\"tpl\":\"table\",\"data\":[";
-  for (byte i = 0; i < addr_cnt; i++)
-  {
-    if (i > 0)
-    {
-      out += ",";
+  const size_t columns = KWS306L_PARAM_CNT + 1;
+  if (page / columns >= addr_cnt) return false;
+  const byte i = page / columns;
+  const int j = int(page % columns) - 1;
+  if (j == -1) {
+    root["title"] = "Online";
+    root["type"] = "in.digital";
+    root["code"] = url + ".online." + String(i);
+    root["val"] = is_online[i] ? "255" : "0";
+  }
+  else {
+    const auto *param = &KWS306L_data_params[j];
+    const bool writable = param->param_type == KWS306L_TYPE_RW;
+    if (param->param_type == KWS306L_TYPE_W ||
+        (!writable && !params_settings[i][j] && chech_offline_by_param != j)) return true;
+    const bool relay = j == KWS306L_IDX_RELAY_STATUS;
+    root["title"] = param->name;
+    root["code"] = url + (writable ? ".write." : ".") + String(i) + "." + String(j);
+    if (relay) {
+      root["type"] = "out.digital";
+      root["val"] = data[i][j] ? "255" : "0";
     }
-    {
-      out += "{\"code\":\"" + url + ".online." + String(i) +
-             "\",\"type\":\"in.didgi\",\"title\":\"Online\",\"val\":" + (is_online[i] ? "\"255\"" : "\"0\"") +
-             ",\"column\":" + String(i) +
-             ",\"row\":-1}";
-    }
-    for (byte j = 0; j < KWS306L_PARAM_CNT; j++)
-    {
-      // W (write-only) commands — not shown in values grid (config / cmd API only)
-      if (KWS306L_data_params[j].param_type == KWS306L_TYPE_W)
-        continue;
-      // For RW parameters, show as input (can be written)
-      else if (KWS306L_data_params[j].param_type == KWS306L_TYPE_RW)
-      {
-        if (j == KWS306L_IDX_RELAY_STATUS)
-        {
-          out += ",{\"code\":\"" + url + ".write." + String(i) + "." + String(j) +
-                 "\",\"type\":\"out.didgi\",\"title\":\"" + KWS306L_data_params[j].name +
-                 "\",\"val\":" + (data[i][j] != 0 ? "\"255\"" : "\"0\"") +
-                 ",\"column\":" + String(i) +
-                 ",\"row\":" + String(j) + "}";
-        }
-        else
-        {
-          out += ",{\"code\":\"" + url + ".write." + String(i) + "." + String(j) +
-                 "\",\"type\":\"out.analog\",\"title\":\"" + KWS306L_data_params[j].name +
-                 "\",\"val\":" + String(data[i][j] * KWS306L_data_params[j].koef) +
-                 ",\"unit\":\"" + KWS306L_data_params[j].unit +
-                 "\",\"koef\":" + String(KWS306L_data_params[j].koef) +
-                 ",\"column\":" + String(i) +
-                 ",\"row\":" + String(j) + "}";
-        }
-      }
-      // For R parameters, show as read-only analog
-      else if ((params_settings[i][j] != 0) || (chech_offline_by_param == j))
-      {
-        out += ",{\"code\":\"" + url + "." + String(i) + "." + String(j) +
-               "\",\"type\":\"in.analog\",\"title\":\"" + KWS306L_data_params[j].name +
-               "\",\"val\":" + String(data[i][j] * KWS306L_data_params[j].koef) +
-               ",\"unit\":\"" + KWS306L_data_params[j].unit +
-               "\",\"koef\":" + String(KWS306L_data_params[j].koef) +
-               ",\"column\":" + String(i) +
-               ",\"row\":" + String(j) + "}";
-      }
+    else {
+      root["type"] = writable ? "out.analog" : "in.analog";
+      // Keep the two decimal places used by the previous table.
+      root["val"] = serialized(String(data[i][j] * param->koef));
+      root["unit"] = param->unit;
+      root["koef"] = serialized(String(param->koef));
     }
   }
-  return out + "]}";
+  root["column"] = i;
+  root["row"] = j;
+  return true;
 }
 
-void KWS306LModel::dataIn(String addr, String val)
+void KWS306LModel::dataIn(const String &addr, const String &input)
 {
   if (addr == addr_send)
   {
@@ -1689,7 +1926,7 @@ void KWS306LModel::dataIn(String addr, String val)
         if (params_settings[i][j] == 3 && data[i][j] != data_send_data[i][j])
         {
           data_send_data[i][j] = data[i][j];
-          pub_value(out_addr + "." + String(i) + "." + String(j), data[i][j] * KWS306L_data_params[j].koef);
+          if (!out_addr.empty()) pub_value(out_addr.text() + "." + String(i) + "." + String(j), data[i][j] * KWS306L_data_params[j].koef);
         }
       }
     }
@@ -1701,13 +1938,16 @@ void KWS306LModel::dataIn(String addr, String val)
   String local_cmd_prefix = "l" + cmd_prefix;
   if (addr.startsWith(cmd_prefix) || addr.startsWith(local_cmd_prefix))
   {
+    String val = input;
+    val.trim();
+    if (val != "1" && val != "255") return;
     String cmd_addr = addr.substring(addr.startsWith(local_cmd_prefix) ? local_cmd_prefix.length() : cmd_prefix.length());
     int dot_pos = cmd_addr.indexOf('.');
     if (dot_pos > 0)
     {
-      byte addr_index = cmd_addr.substring(0, dot_pos).toInt();
-      byte param_index = cmd_addr.substring(dot_pos + 1).toInt();
-      if (addr_index < addr_cnt && param_index < KWS306L_PARAM_CNT)
+      byte addr_index, param_index;
+      if (addr_cnt && parseByteField(cmd_addr, 0, dot_pos, addr_cnt - 1, addr_index) &&
+          parseByteField(cmd_addr, dot_pos + 1, cmd_addr.length(), KWS306L_PARAM_CNT - 1, param_index))
       {
         if (KWS306L_data_params[param_index].param_type == KWS306L_TYPE_W)
         {
@@ -1730,17 +1970,26 @@ void KWS306LModel::dataIn(String addr, String val)
     int dot_pos = write_addr.indexOf('.');
     if (dot_pos > 0)
     {
-      byte addr_index = write_addr.substring(0, dot_pos).toInt();
-      byte param_index = write_addr.substring(dot_pos + 1).toInt();
-      if (addr_index < addr_cnt && param_index < KWS306L_PARAM_CNT)
+      byte addr_index, param_index;
+      if (addr_cnt && parseByteField(write_addr, 0, dot_pos, addr_cnt - 1, addr_index) &&
+          parseByteField(write_addr, dot_pos + 1, write_addr.length(), KWS306L_PARAM_CNT - 1, param_index) &&
+          publishing_register != ((addr_index << 8) | param_index))
       {
         if (KWS306L_data_params[param_index].param_type == KWS306L_TYPE_RW)
         {
           // Convert value from engineering units to raw
-          float eng_value = val.toFloat();
-          uint16_t raw_value = param_index == KWS306L_IDX_RELAY_STATUS
-                                   ? (eng_value != 0 ? 1 : 0)
-                                   : (uint16_t)(eng_value / KWS306L_data_params[param_index].koef);
+          String val = input;
+          val.trim();
+          char *end;
+          float eng_value = strtof(val.c_str(), &end);
+          if (!val.length() || end != val.c_str() + val.length() || !isfinite(eng_value) || eng_value < 0)
+            return;
+          float raw = eng_value / KWS306L_data_params[param_index].koef;
+          if (!isfinite(raw) || raw > UINT16_MAX)
+            return;
+          if (param_index == KWS306L_IDX_RELAY_STATUS && eng_value != 0 && eng_value != 1 && eng_value != 255)
+            return;
+          uint16_t raw_value = param_index == KWS306L_IDX_RELAY_STATUS ? (eng_value != 0) : (uint16_t)raw;
           if (write_single_register(addr_index, param_index, raw_value))
           {
             to_debug(2, "KWS-306L RW parameter written:", KWS306L_data_params[param_index].name);
@@ -1748,10 +1997,13 @@ void KWS306LModel::dataIn(String addr, String val)
             data[addr_index][param_index] = raw_value;
             data_send_local_data[addr_index][param_index] = raw_value;
             String echo_addr = url + ".write." + String(addr_index) + "." + String(param_index);
+            const uint16_t previous = publishing_register;
+            publishing_register = (addr_index << 8) | param_index;
             if (param_index == KWS306L_IDX_RELAY_STATUS)
               ModelSetLocalStart(echo_addr, raw_value != 0 ? "1" : "0");
             else
               ModelSetLocalStart(echo_addr, eng_value);
+            publishing_register = previous;
           }
         }
       }
@@ -1767,9 +2019,9 @@ void KWS306L_Model_init()
 void KWS306LModel::haDiscovery(bool remove)
 {
 #if defined(HA_DISCOVERY) && defined(MQTT_CLIENT)
-  if (!out_addr.startsWith("m"))
+  if (!out_addr.text().startsWith("m"))
     return;
-  String topic = out_addr.substring(1);
+  String topic = out_addr.text().substring(1);
   for (byte i = 0; i < addr_cnt; i++)
   {
     for (byte j = 0; j < KWS306L_PARAM_CNT; j++)

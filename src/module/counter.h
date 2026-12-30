@@ -46,10 +46,13 @@ private:
   bool load();
   bool save();
   bool configJson();
+  void writeSettings(JsonDocument &root);
+  JsonObject addOutput(JsonArray array, const char *suffix, const char *title);
   void init();
   bool saveValue(double value);
   void retain();
   void inc_count();
+  void publishExternal(const SignalAddress &address, const char *suffix, const String &value);
 
   byte is_loading = 2;
   bool value_loaded = false;
@@ -65,10 +68,10 @@ private:
   float rate_samples[MAX_AVERAGE_SAMPLES];
   byte rate_sample_pos = 0;
   byte rate_sample_count = 0;
-  String addr_counter = "";
-  String addr_reacalc = "";
-  String addr_rate = "";
-  String addr_rate_raw = "";
+  SignalAddress addr_counter = "";
+  SignalAddress addr_reacalc = "";
+  SignalAddress addr_rate = "";
+  SignalAddress addr_rate_raw = "";
   String total_unit = "";
   String rate_unit = "";
   String rate_raw_unit = "CPM";
@@ -113,10 +116,6 @@ CounterModule::CounterModule(uint8_t pin, String name_, int mode, byte configInd
   name = name_;
   url = "counter-" + String(pin);
 
-  addr_counter = "m/" + url + "/counter";
-  addr_reacalc = "m/" + url + "/reacalc";
-  addr_rate = "m/" + url + "/rate";
-  addr_rate_raw = "m/" + url + "/rate_raw";
 
 #ifdef COUNTER_INTERVAL
   const int defaultInterval[] = COUNTER_INTERVAL;
@@ -198,126 +197,41 @@ bool CounterModule::configJson()
   JSON["title"] = name;
   JSON["url"] = "/" + url;
 
+  static const struct {
+    const char *type;
+    const char *title;
+    const char *name;
+    bool readonly;
+  } fields[] = {
+    {"hidden", "", "url", false},
+    {"text", "Pulses since boot", "count", false},
+    {"text", "Saved total", "reacalc", false},
+    {"input", "Set saved total", "reculc_set", false},
+    {"input", "Sample interval, s", "interval", false},
+    {"input", "Total divider", "division", false},
+    {"input", "CPM per output unit", "rate_division", false},
+    {"input", "Average samples (window = samples × interval)", "average_samples", false},
+    {"text", "Current raw rate, CPM", "rate_raw", false},
+    {"text", "Current averaged rate, CPM", "rate_average", false},
+    {"text", "Rejected short pulses", "rejected_pulses", false},
+    {"input", "Minimum pulses per sample", "min_delta", false},
+    {"input", "Maximum pulses per sample", "max_delta", false},
+    {"text", "Pulse count address", "addr_counter", true},
+    {"text", "Saved total address", "addr_reacalc", true},
+    {"input", "Save after pulse change", "min_delta_to_save", false},
+    {"input", "Save idle timeout, s", "min_time_to_save", false},
+    {"input", "Minimum save interval, s", "save_min_s", false},
+    {"input", "Maximum unsaved time, s (0 = legacy)", "save_max_s", false},
+    {"input", "Maximum unsaved pulses (0 = legacy)", "save_max_pulses", false},
+  };
+  for (const auto &field : fields)
   {
     JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "hidden";
-    data["title"] = "";
-    data["name"] = "url";
-  }
-  {
-    JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "text";
-    data["title"] = "Pulses since boot";
-    data["name"] = "count";
-  }
-  {
-    JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "text";
-    data["title"] = "Saved total";
-    data["name"] = "reacalc";
-  }
-  {
-    JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "input";
-    data["title"] = "Set saved total";
-    data["name"] = "reculc_set";
-  }
-  {
-    JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "input";
-    data["title"] = "Sample interval, s";
-    data["name"] = "interval";
-  }
-  {
-    JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "input";
-    data["title"] = "Total divider";
-    data["name"] = "division";
-  }
-  {
-    JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "input";
-    data["title"] = "CPM per output unit";
-    data["name"] = "rate_division";
-  }
-  {
-    JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "input";
-    data["title"] = "Average samples (window = samples × interval)";
-    data["name"] = "average_samples";
-  }
-  {
-    JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "text";
-    data["title"] = "Current raw rate, CPM";
-    data["name"] = "rate_raw";
-  }
-  {
-    JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "text";
-    data["title"] = "Current averaged rate, CPM";
-    data["name"] = "rate_average";
-  }
-  {
-    JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "text";
-    data["title"] = "Rejected short pulses";
-    data["name"] = "rejected_pulses";
-  }
-  {
-    JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "input";
-    data["title"] = "Minimum pulses per sample";
-    data["name"] = "min_delta";
-  }
-  {
-    JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "input";
-    data["title"] = "Maximum pulses per sample";
-    data["name"] = "max_delta";
-  }
-  {
-    JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "addr_in";
-    data["title"] = "addr_counter"; // адрес для отправки количества импульсов
-    data["name"] = "addr_counter";
-  }
-  {
-    JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "addr_in";
-    data["title"] = "addr_reacalc"; // адрес для отправки пересчитанного значения
-    data["name"] = "addr_reacalc";
-  }
-  {
-    JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "input";
-    data["title"] = "Save after pulse change";
-    data["name"] = "min_delta_to_save";
-  }
-  {
-    JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "input";
-    data["title"] = "Save idle timeout, s";
-    data["name"] = "min_time_to_save";
-  }
-
-  {
-    JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "input";
-    data["title"] = "Minimum save interval, s";
-    data["name"] = "save_min_s";
-  }
-  {
-    JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "input";
-    data["title"] = "Maximum unsaved time, s (0 = legacy)";
-    data["name"] = "save_max_s";
-  }
-  {
-    JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "input";
-    data["title"] = "Maximum unsaved pulses (0 = legacy)";
-    data["name"] = "save_max_pulses";
+    data["type"] = field.type;
+    data["title"] = field.title;
+    if (field.readonly)
+      data["readonly"] = true;
+    data["name"] = field.name;
   }
 
   StorageWrite stats(StoragePages);
@@ -548,10 +462,8 @@ void CounterModule::inc_count()
   _count++;
 }
 
-bool CounterModule::save()
+__attribute__((noinline)) void CounterModule::writeSettings(JsonDocument &root)
 {
-  DynamicJsonDocument root(1024);
-
   root["interval"] = interval;
   root["division"] = division;
   root["rate_division"] = rate_division;
@@ -565,6 +477,13 @@ bool CounterModule::save()
   root["save_max_pulses"] = save_max_pulses;
   root["addr_counter"] = addr_counter;
   root["addr_reacalc"] = addr_reacalc;
+}
+
+bool CounterModule::save()
+{
+  DynamicJsonDocument root(1024);
+
+  writeSettings(root);
   root["addr_rate"] = addr_rate;
   root["addr_rate_raw"] = addr_rate_raw;
 
@@ -593,9 +512,13 @@ bool CounterModule::load()
     save_min_s = save_max_s = save_max_pulses = 0;
   use_limits = save_max_s && save_max_pulses;
   loadStr(addr_counter, "addr_counter", root);
+  if (addr_counter == "m/" + url + "/counter") addr_counter.clear();
   loadStr(addr_reacalc, "addr_reacalc", root);
+  if (addr_reacalc == "m/" + url + "/reacalc") addr_reacalc.clear();
   loadStr(addr_rate, "addr_rate", root);
+  if (addr_rate == "m/" + url + "/rate") addr_rate.clear();
   loadStr(addr_rate_raw, "addr_rate_raw", root);
+  if (addr_rate_raw == "m/" + url + "/rate_raw") addr_rate_raw.clear();
 
   if (interval < MIN_INTERVAL)
     interval = MIN_INTERVAL;
@@ -624,6 +547,13 @@ static String counter_total_text(double value)
   return text;
 }
 
+void CounterModule::publishExternal(const SignalAddress &address, const char *suffix, const String &value)
+{
+  String target = address.text();
+  if (target.length() && (target[0] != 'l' || !SignalAddress::localCode(target, url + suffix)))
+    pub_value(std::move(target), value);
+}
+
 void CounterModule::loop()
 {
   if (is_loading > 0)
@@ -638,8 +568,8 @@ void CounterModule::loop()
       }
       const String total = counter_total_text(reacalc);
       if (total.length())
-        pub_value(addr_reacalc, total);
-      pub_value(addr_counter, String(_count));
+        publishExternal(addr_reacalc, ".reacalc", total);
+      publishExternal(addr_counter, ".counter", String(_count));
 
       ModelSetLocalStart(url + ".counter", String(_count));
       if (total.length())
@@ -713,10 +643,10 @@ bool CounterModule::sensor()
 
   const String total = counter_total_text(reacalc);
   if (total.length())
-    pub_value(addr_reacalc, total);
-  pub_value(addr_counter, String(_count));
-  pub_value(addr_rate_raw, String(rate_raw));
-  pub_value(addr_rate, String(rate));
+    publishExternal(addr_reacalc, ".reacalc", total);
+  publishExternal(addr_counter, ".counter", String(_count));
+  publishExternal(addr_rate_raw, ".rate_raw", String(rate_raw));
+  publishExternal(addr_rate, ".rate", String(rate));
 
   ModelSetLocalStart(url + ".counter", String(_count));
   if (total.length())
@@ -763,15 +693,31 @@ bool CounterModule::config_http(String url_)
 
   DynamicJsonDocument root(2048);
 
-  if (server.hasArg("interval"))
+  if (server.method() == HTTP_POST && server.hasArg("interval"))
   {
+    bool seen_counter = false, seen_total = false;
+    for (int i = 0; i < server.args(); ++i)
+    {
+      String key = server.argName(i);
+      if (key == "addr_counter[]" || key == "addr_reacalc[]" ||
+          (key == "addr_counter" && (seen_counter || !addr_counter.matches(server.arg(i)))) ||
+          (key == "addr_reacalc" && (seen_total || !addr_reacalc.matches(server.arg(i)))))
+      {
+        server.send(400, "application/json", "{\"err\":\"Counter addresses are read-only.\"}");
+        return true;
+      }
+      if (key == "addr_counter") seen_counter = true;
+      if (key == "addr_reacalc") seen_total = true;
+    }
     const float newDivision = StringToFloat(server.arg("division"));
     const bool correct = server.arg("reculc_set").length() > 0;
     double total = 0;
     int pause = counter_limit("save_min_s", save_min_s);
     int age = counter_limit("save_max_s", save_max_s);
     int limit = counter_limit("save_max_pulses", save_max_pulses);
-    if (!isfinite(newDivision) || newDivision <= 0 || pause < 0 || age < 0 ||
+    const int new_average_samples = counter_limit("average_samples", average_samples);
+    if (new_average_samples < 1 || new_average_samples > MAX_AVERAGE_SAMPLES ||
+        !isfinite(newDivision) || newDivision <= 0 || pause < 0 || age < 0 ||
         pause > 2147483 || age > 2147483 || limit < 0 || ((age == 0) != (limit == 0)) ||
         (correct && !counter_parse_total(server.arg("reculc_set").c_str(), total)))
     {
@@ -814,10 +760,7 @@ bool CounterModule::config_http(String url_)
 
     division = newDivision;
     rate_division = StringToFloat(server.arg("rate_division"));
-    byte new_average_samples = StringToInt(server.arg("average_samples"));
     if (rate_division == 0) rate_division = 1;
-    if (new_average_samples < 1) new_average_samples = 1;
-    if (new_average_samples > MAX_AVERAGE_SAMPLES) new_average_samples = MAX_AVERAGE_SAMPLES;
     if (new_average_samples != average_samples)
     {
       average_samples = new_average_samples;
@@ -829,25 +772,11 @@ bool CounterModule::config_http(String url_)
     max_delta = StringToInt(server.arg("max_delta"));
     min_delta_to_save = StringToInt(server.arg("min_delta_to_save"));
     min_time_to_save = StringToInt(server.arg("min_time_to_save"));
-    addr_counter = server.arg("addr_counter");
-    addr_reacalc = server.arg("addr_reacalc");
   }
 
   root["title"] = name;
   root["url"] = "/" + url;
-  root["interval"] = interval;
-  root["division"] = division;
-  root["rate_division"] = rate_division;
-  root["average_samples"] = average_samples;
-  root["min_delta"] = min_delta;
-  root["max_delta"] = max_delta;
-  root["min_delta_to_save"] = min_delta_to_save;
-  root["min_time_to_save"] = min_time_to_save;
-  root["save_min_s"] = save_min_s;
-  root["save_max_s"] = save_max_s;
-  root["save_max_pulses"] = save_max_pulses;
-  root["addr_counter"] = addr_counter;
-  root["addr_reacalc"] = addr_reacalc;
+  writeSettings(root);
   root["count"] = _count;
   if (value_loaded)
     counter_set_total(root.as<JsonObject>(), "reacalc", reacalc);
@@ -858,7 +787,7 @@ bool CounterModule::config_http(String url_)
   root["rate"] = rate;
   root["rejected_pulses"] = _rejected_pulses;
 
-  if (server.hasArg("interval"))
+  if (server.method() == HTTP_POST && server.hasArg("interval"))
   {
     if (!save())
     {
@@ -876,6 +805,15 @@ bool CounterModule::config_http(String url_)
   return true;
 }
 
+__attribute__((noinline)) JsonObject CounterModule::addOutput(JsonArray array, const char *suffix, const char *title)
+{
+  JsonObject data = array.createNestedObject();
+  data["code"] = url + suffix;
+  data["title"] = name + title;
+  data["type"] = "in.analog";
+  return data;
+}
+
 void CounterModule::val(JsonDocument &root)
 {
   JsonObject data = root.createNestedObject();
@@ -884,18 +822,12 @@ void CounterModule::val(JsonDocument &root)
 
   JsonArray array2 = data.createNestedArray("data");
   {
-    JsonObject data = array2.createNestedObject();
-    data["code"] = url + ".counter";
-    data["title"] = name + " pulses since boot";
-    data["type"] = "in.analog";
+    JsonObject data = addOutput(array2, ".counter", " pulses since boot");
     data["val"] = _count;
     data["mqtt"] = addr_counter;
   }
   {
-    JsonObject data = array2.createNestedObject();
-    data["code"] = url + ".reacalc";
-    data["title"] = name + " saved total";
-    data["type"] = "in.analog";
+    JsonObject data = addOutput(array2, ".reacalc", " saved total");
     if (value_loaded)
       counter_set_total(data, "val", reacalc);
     else
@@ -903,19 +835,13 @@ void CounterModule::val(JsonDocument &root)
     data["mqtt"] = addr_reacalc;
   }
   {
-    JsonObject data = array2.createNestedObject();
-    data["code"] = url + ".rate";
-    data["title"] = name + " average";
-    data["type"] = "in.analog";
+    JsonObject data = addOutput(array2, ".rate", " average");
     data["val"] = rate;
     data["unit"] = rate_unit;
     data["mqtt"] = addr_rate;
   }
   {
-    JsonObject data = array2.createNestedObject();
-    data["code"] = url + ".rate_raw";
-    data["title"] = name + " raw CPM";
-    data["type"] = "in.analog";
+    JsonObject data = addOutput(array2, ".rate_raw", " raw CPM");
     data["val"] = rate_raw;
     data["unit"] = rate_raw_unit;
     data["mqtt"] = addr_rate_raw;

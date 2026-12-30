@@ -16,6 +16,7 @@ using std::isfinite;
 #include <cstring>
 using String = std::string;
 using Disk = std::map<String,String>;
+#include "address_storage.h"
 Disk disk;
 std::vector<Disk> cuts;
 uint64_t clockUs;
@@ -29,6 +30,16 @@ struct File {
   explicit File(String p): path(p) {}
   operator bool() const { return !path.empty(); }
   size_t size() { return disk[path].size(); }
+  bool available() { return pos < size(); }
+  String readStringUntil(char delim) {
+    String line;
+    while (available()) {
+      char value=disk[path][pos++];
+      if (value==delim) break;
+      line+=value;
+    }
+    return line;
+  }
   int read() { return pos < size() ? int(disk[path][pos++]) : -1; }
   size_t readBytes(char* buf, size_t n) {
     if (failRead && path == "/state") return 0;
@@ -86,6 +97,7 @@ struct FloorHeatingConfig {
   bool summer_mode=false, with_master=true;
   int zone_count=1, version=1;
 };
+using byte = uint8_t;
 void to_debug(int,const char*) {}
 void to_debug(int,const char*,const String&) {}
 // Exercise the real file operations independently of the scheduler fault stubs.
@@ -127,7 +139,7 @@ struct FloorHeatingModel : StoredHeating {
   void startup();
   void removeZone(int zi);
   bool agg_valid=true;
-  void dataIn(String local_addr, String v);
+  void dataIn(const String &local_addr, const String &v);
   void requestSave(bool=false);
   void flushPendingSave();
   bool save() { configs++; return false; }
@@ -380,15 +392,38 @@ int main() {
   checkDelete();
   checkBinding();
   checkMigration();
+  disk.clear();
+  const String path="/config/pid-0.json";
+  DynamicJsonDocument doc(1024);
+  doc["addr"]="lcounter-23.reacalc";
+  assert(saveJsonFileAtomic(path,doc));
+  const auto original=disk[path];
+  assert(original.find("[-701,")!=String::npos);
+  const auto count=writes;
+  assert(saveJsonFileAtomic(path,doc) && count==writes);
+  doc["addr"]="lgpio.3";
+  full=true;
+  assert(!saveJsonFileAtomic(path,doc) && disk[path]==original);
+  full=false;
+  failRename=renames+2;
+  assert(!saveJsonFileAtomic(path,doc) && disk[path]==original);
+  failRename=0;
+  assert(saveJsonFileAtomic(path,doc) && disk[path+".bak"]==original);
+  disk[path]="{";
+  bool recovered=false;
+  assert(loadJsonFile(path,doc,&recovered) && recovered && doc["addr"]=="lcounter-23.reacalc");
+  assert(saveJsonFileAtomic(path,doc,StorageOther,recovered) && disk[path+".bak"]==original);
   std::cout<<"backup boot, malformed primary and migration failure passed"<<std::endl;
 }
 '''
 if __name__=='__main__':
     path = ROOT/'src/base/config_f.h'
-    body = part(path,'class JsonFileComparison','\n#endif')
+    body = part(path,'inline bool loadJsonFile','\n#endif')
+    # The complete OneWire JSONL transaction (including old row preservation,
+    # packed storage and write/rename failures) is covered by test_onewire_settings.py.
     heating = part(ROOT/'src/module/floor_heating.h','void FloorHeatingModel::requestSave','void FloorHeatingModel::loop()')
     floor = ROOT/'src/module/floor_heating.h'
-    heating += 'void FloorHeatingModel::dataIn(String local_addr,String v) {\n'+part(floor,'  if (local_addr == "floor_heating.summer_command"', '  if (local_addr.startsWith("floor_heating.z"))')+'}\n'
+    heating += 'void FloorHeatingModel::dataIn(const String &local_addr,const String &v) {\n'+part(floor,'  if (local_addr == "floor_heating.summer_command"', '  if (local_addr.startsWith("floor_heating.z"))')+'}\n'
     heating += 'void FloorHeatingModel::startup() {\n'+part(floor,'    // Read both backup names','    config_ok = true;')+'}\n'
     delete = part(floor,'  if (server.hasArg("delete_zone"))', '  if (server.hasArg("save_zone"))')
     heating += 'void FloorHeatingModel::removeZone(int zi) { DynamicJsonDocument reply(512); auto applyConfig=[](){};\n'

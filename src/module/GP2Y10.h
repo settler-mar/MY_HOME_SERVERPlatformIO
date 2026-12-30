@@ -16,7 +16,7 @@ public:
   void val(JsonDocument& root);
 
 private:
-  unsigned long prev_period;
+  unsigned long prev_period = 0;
   bool load();
   bool save();
   bool configJson();
@@ -27,12 +27,13 @@ private:
   float calcVoltage = 0;
   float dustDensity = 0;
   
-  String voMeasured_adr = "";
-  String calcVoltage_adr = "";
-  String dustDensity_adr = ""; 
+  SignalAddress voMeasured_adr;
+  SignalAddress calcVoltage_adr;
+  SignalAddress dustDensity_adr;
 
   int interval = 15;
 
+  bool recovered = false;
   bool led_active = false;
 };
 
@@ -47,9 +48,6 @@ void GP2Y10_Model::init() {
   pinMode(GP2Y10_PINS_LED, OUTPUT);
   pinMode(GP2Y10_PINS_ANALOG, INPUT);
 
-  voMeasured_adr = "m/"+url + "/voMeasured";
-  calcVoltage_adr = "m/"+url + "/calcVoltage";
-  dustDensity_adr = "m/"+url + "/dustDensity";
 
   configJson();
   load();
@@ -58,12 +56,19 @@ void GP2Y10_Model::init() {
 }
 
 bool GP2Y10_Model::load() {
-  tryLoad("GP2Y10", "/config/" + url + ".json", JSON, 1024);
+  DynamicJsonDocument JSON(1024);
+  if (!loadJsonFile("/config/" + url + ".json", JSON, &recovered)) {
+    to_debug(3, "GP2Y10", "config file missing or invalid");
+    return false;
+  }
 
   interval = JSON["interval"] | 15;
-  voMeasured_adr = JSON["voMeasured_adr"] | voMeasured_adr;
-  calcVoltage_adr = JSON["calcVoltage_adr"] | calcVoltage_adr;
-  dustDensity_adr = JSON["dustDensity_adr"] | dustDensity_adr;
+  voMeasured_adr = JSON["voMeasured_adr"] | voMeasured_adr.text();
+  if (voMeasured_adr.matches("m/" + url + "/voMeasured")) voMeasured_adr.clear();
+  calcVoltage_adr = JSON["calcVoltage_adr"] | calcVoltage_adr.text();
+  if (calcVoltage_adr.matches("m/" + url + "/calcVoltage")) calcVoltage_adr.clear();
+  dustDensity_adr = JSON["dustDensity_adr"] | dustDensity_adr.text();
+  if (dustDensity_adr.matches("m/" + url + "/dustDensity")) dustDensity_adr.clear();
 
   return true;
 }
@@ -77,13 +82,11 @@ bool GP2Y10_Model::save() {
   JSON["calcVoltage_adr"] = calcVoltage_adr;
   JSON["dustDensity_adr"] = dustDensity_adr;
 
-  File configFile = FileFS.open("/config/" + url + ".json", "w");
-  if (!configFile) {
-    to_debug(3, "Failed to open config file for writing");
+  if (!saveJsonFileAtomic("/config/" + url + ".json", JSON, StorageOther, recovered)) {
+    to_debug(3, "GP2Y10", "Failed to save JSON file atomically");
     return false;
   }
-  serializeJson(JSON, configFile);
-  configFile.close();
+  recovered = false;
   return true;
 }
 
@@ -111,17 +114,17 @@ bool GP2Y10_Model::configJson() {
     data["name"] = "dustDensity";
   }{
     JsonObject data = JSON["data"].createNestedObject();
-    data["title"] = voMeasured_adr;
+    data["title"] = "Raw signal publication";
     data["type"] = "addr_in";
     data["name"] = "voMeasured_adr";
   } {
     JsonObject data = JSON["data"].createNestedObject();
-    data["title"] = calcVoltage_adr;
+    data["title"] = "Voltage publication";
     data["type"] = "addr_in";
     data["name"] = "calcVoltage_adr";
   } {
     JsonObject data = JSON["data"].createNestedObject();
-    data["title"] = dustDensity_adr;
+    data["title"] = "Dust density publication";
     data["type"] = "addr_in";
     data["name"] = "dustDensity_adr";
   } {
@@ -147,8 +150,11 @@ bool GP2Y10_Model::config_http(String url_) {
   if (server.hasArg("interval")) {
     Serial.println("get new data");
     voMeasured_adr = server.arg("voMeasured_adr");
+    if (voMeasured_adr.matches("m/" + url + "/voMeasured")) voMeasured_adr.clear();
     calcVoltage_adr = server.arg("calcVoltage_adr");
+    if (calcVoltage_adr.matches("m/" + url + "/calcVoltage")) calcVoltage_adr.clear();
     dustDensity_adr = server.arg("dustDensity_adr");
+    if (dustDensity_adr.matches("m/" + url + "/dustDensity")) dustDensity_adr.clear();
 
     interval = StringToInt(server.arg("interval"));
     if (interval < MIN_INTERVAL)
@@ -228,19 +234,19 @@ void GP2Y10_Model::val(JsonDocument& root) {
     data["code"] = url + ".measured";
     data["type"] = "in.analog";
     data["val"] = voMeasured;
-    data["mqtt"] = voMeasured_adr;
+    if (voMeasured_adr.route() != SignalAddress::Route::Unknown) data["mqtt"] = voMeasured_adr;
   } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".voltage";
     data["type"] = "in.analog";
     data["val"] = calcVoltage;
-    data["mqtt"] = calcVoltage_adr;
+    if (calcVoltage_adr.route() != SignalAddress::Route::Unknown) data["mqtt"] = calcVoltage_adr;
   } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".density";
     data["type"] = "in.analog";
     data["val"] = dustDensity;
-    data["mqtt"] = dustDensity_adr;
+    if (dustDensity_adr.route() != SignalAddress::Route::Unknown) data["mqtt"] = dustDensity_adr;
   }
 }
 

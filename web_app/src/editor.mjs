@@ -1,5 +1,5 @@
 import { checkRewrite } from './rule-json.mjs'
-import { buildCatalog } from './signals.mjs'
+import { buildCatalog, ruleOutputs } from './signals.mjs'
 import { buildDiagrams } from './diagrams.mjs'
 
 const json = JSON.stringify;
@@ -17,19 +17,53 @@ function references(item) {
   return json({ ...item, mode_param: item.mode_param.map(read) });
 }
 
+function ruleId(group, i) {
+  return group.mode_href?.[i]?.replace(/^\/?#/, '') || group.id + '-' + group.mode_type[i] + ':id=' + i;
+}
+
+export function ruleSlot(group, i) {
+  return 'rs_next' in group ? Number(ruleId(group, i).split('=')[1]) : i;
+}
+
+export function ruleTypeAvailable(group, type) {
+  type = Number(type);
+  return Number.isInteger(type) && type >= 1 && type <= 16 &&
+    (!('rs_types' in group) || !!(group.rs_types & (1 << (type - 1))));
+}
+
 export function checkGroup(group) {
   if (!/^rewriter-\d+$/.test(group?.id) || !Array.isArray(group.mode) ||
       ['mode_type', 'mode_param', 'mode_href', 'mode_name'].some(key =>
         (key in group || key === 'mode_type' || key === 'mode_param') &&
         (!Array.isArray(group[key]) || group[key].length !== group.mode.length)))
     throw Error('Неполная группа правил');
+  if ('rs_types' in group && (!Number.isInteger(group.rs_types) || group.rs_types < 1 || group.rs_types > 65535))
+    throw Error('Неверный список типов правил');
+  const stable = 'rs_next' in group;
+  const used = new Set();
+  if (stable && (!Number.isInteger(group.rs_next) || group.rs_next < 0 || group.rs_next > 256 ||
+      !group.mode_href || typeof group.rs_revision !== 'string' || !group.rs_revision ||
+      !group.rs_channels || typeof group.rs_channels !== 'object' || Array.isArray(group.rs_channels)))
+    throw Error('Неполная карта номеров правил');
   group.mode.forEach((value, i) => {
     const type = group.mode_type[i];
+    const slot = ruleSlot(group, i);
     if (typeof value !== 'string' || !['number','string'].includes(typeof type) || !/^\d+$/.test(type) ||
-        (group.mode_href && group.mode_href[i].replace(/^\/?#/, '') !== group.id + '-' + type + ':id=' + i))
+        (stable && (!Number.isInteger(slot) || slot < 0 || slot >= group.rs_next || used.has(slot))) ||
+        (group.mode_href && group.mode_href[i].replace(/^\/?#/, '') !== group.id + '-' + type + ':id=' + slot))
       throw Error('Неверный номер или адрес правила ' + i);
-    read(group.mode_param[i]);
+    if ('rs_types' in group && !ruleTypeAvailable(group, type)) throw Error('Недоступный тип правила ' + type);
+    const params = read(group.mode_param[i]);
+    used.add(slot);
+    if (stable && Number(type) === 9) {
+      const ids = group.rs_channels[slot];
+      if (!Array.isArray(ids) || ids.length !== (params.values_out || []).filter(Boolean).length ||
+          new Set(ids).size !== ids.length || ids.some(n => !Number.isInteger(n) || n < 0 || n > 63))
+        throw Error('Неверные номера каналов правила ' + slot);
+    }
   });
+  if (stable && Object.keys(group.rs_channels).length !== group.mode_type.filter(t => Number(t) === 9).length)
+    throw Error('Лишние номера каналов');
 }
 
 export function addressOK(name, value) {
@@ -38,6 +72,7 @@ export function addressOK(name, value) {
 
 export function project(profile, group) {
   checkGroup(group);
+  const stable = 'rs_next' in group;
   // The ESP compares only the file being saved. Other groups may have new references.
   const multiple = profile.rules.length !== 1 || profile.rules[0].id !== group.id;
   let base = copy(group);
@@ -63,9 +98,11 @@ export function project(profile, group) {
   function graph() {
     const start = firstShift();
     let values = profile.values;
-    if (values && Number.isFinite(start)) {
+    if (values && (stable || Number.isFinite(start))) {
+      const active = stable && new Set(state.group.mode.map((_, i) => ruleId(state.group, i)));
       const keep = field => {
         const code = String(field?.code || '');
+        if (stable) return !code.startsWith(group.id + '-') || active.has(code.split('.')[0]);
         return !code.startsWith(group.id + '-') || !(Number(/:id=(\d+)/.exec(code)?.[1]) >= start);
       };
       values = values.filter(keep).map(item => Array.isArray(item?.data) ?
@@ -91,13 +128,15 @@ export function project(profile, group) {
   function create(type, operation = 0) {
     if (![1,2,15,16].includes(type) || !Number.isInteger(operation) || operation < 0 ||
         operation > (type === 15 ? 8 : 7)) throw Error('Неизвестная операция');
+    if (!ruleTypeAvailable(state.group, type)) throw Error('Тип правила отключён в прошивке');
     const next = copy(state.group);
     const i = next.mode.length;
-    if (i >= 255) throw Error('Нет свободных номеров');
+    if (stable ? next.rs_next >= 256 : i >= 255) throw Error('Нет свободных номеров');
     const params = { addr_out: '' };
     if (type === 15) Object.assign(params, { operation, interval_ms: 1000, low: 0, high: 1 });
     if (type === 16) Object.assign(params, { operation, input2: '' });
-    const id = next.id + '-' + type + ':id=' + i;
+    const id = next.id + '-' + type + ':id=' + (stable ? next.rs_next++ : i);
+    if (stable) params.addr_out = 'l' + id;
     next.mode.push('');
     next.mode_type.push(type);
     next.mode_param.push(json(params));
@@ -120,6 +159,8 @@ export function project(profile, group) {
       if (!['addr_out','out_left','out_right','input2','temp_addr','check','val','delay',
         'low','high','interval_ms','operation','values_out','values'].includes(key)) throw Error('Неизвестное поле');
       if (json(params[key]) === json(value)) continue;
+      if (stable && type === 9 && ['values','values_out'].includes(key))
+        throw Error('Для изменения каналов используйте обычную форму');
       if (['addr_out','out_left','out_right','input2','temp_addr','values_out','values'].includes(key)) {
         const list = Array.isArray(value) ? value : [value];
         list.forEach((item, j) => {
@@ -163,12 +204,16 @@ export function project(profile, group) {
     const next = copy(state.group);
     const type = Number(next.mode_type[i]);
     if (!Number.isInteger(i) || !(type >= 1 && type <= 16)) throw Error('Блок доступен только для чтения');
-    const id = j => next.id + '-' + next.mode_type[j] + ':id=' + j;
+    const slot = ruleSlot(next, i);
+    const draft = stable && slot >= base.rs_next;
+    if (draft) next.rs_next--;
+    if (stable) delete next.rs_channels[slot];
     const positions = { ...state.positions };
     const shifted = new Map();
     for (let j = i; j < next.mode.length; j++) {
-      const old = id(j);
-      const replacement = j === i ? '' : old.replace(/=\d+$/, '=' + (j - 1));
+      if (stable && !draft && j !== i) break;
+      const old = ruleId(next, j);
+      const replacement = j === i ? '' : old.replace(/=\d+$/, '=' + (ruleSlot(next, j) - 1));
       shifted.set('l' + old, replacement && 'l' + replacement);
       if (positions[old] && replacement) positions[replacement] = positions[old];
       delete positions[old];
@@ -188,10 +233,20 @@ export function project(profile, group) {
     const origins = state.origins.slice();
     for (const column of [next.mode, next.mode_type, next.mode_param, next.mode_name, next.mode_href, origins])
       column?.splice(i, 1);
+    if (stable) {
+      for (const ref of references(next).match(/lrewriter-\d+-\d+:id=\d+/g) || [])
+        if (shifted.get(ref) === '') throw Error('Сначала измените ссылку ' + ref + ' в обычной форме');
+    }
     next.mode.forEach((address, j) => {
       const raw = next.mode_param[j];
       const params = read(raw);
       const before = json(params);
+      if (!stable) {
+        for (const key of ['feedback','next_addr','error_addr']) {
+          const value = params[key];
+          if (remap(value) !== value) throw Error('Сначала измените ссылку ' + value + ' в обычной форме');
+        }
+      }
       next.mode[j] = remap(address);
       const kind = Number(next.mode_type[j]);
       if (!(kind >= 1 && kind <= 16)) {
@@ -200,6 +255,7 @@ export function project(profile, group) {
         return;
       }
       const keys = ['addr_out','if_v1','if_v2'];
+      if (stable && kind === 1) keys.push('feedback','next_addr','error_addr');
       if (kind === 10) keys.push('input2','out_left','out_right');
       if (kind === 16) keys.push('input2');
       if (kind === 12) keys.push('temp_addr');
@@ -209,6 +265,8 @@ export function project(profile, group) {
         const replace = (value, channel) => {
           if (key === 'values' && ![1,2].includes(Number(params.values_method?.[channel]))) return value;
           const result = remap(value);
+          if (stable && result !== value && (key === 'values' || key === 'values_out'))
+            throw Error('Для изменения каналов используйте обычную форму');
           if (result !== value && !result && key === 'values_out')
             throw Error('Сначала отключите выход канала ' + value);
           if (result !== value && !result && key.startsWith('if_'))
@@ -226,7 +284,7 @@ export function project(profile, group) {
   function disconnect(i, edge) {
     const current = state.group;
     const type = Number(current.mode_type[i]);
-    const id = 'r:' + current.id + '-' + current.mode_type[i] + ':id=' + i;
+    const id = 'r:' + ruleId(current, i);
     const incoming = edge.to === id;
     const signal = incoming ? edge.from : edge.to;
     if ((!incoming && edge.from !== id) || !signal.startsWith('s:')) throw Error('Связь не найдена');
@@ -241,7 +299,14 @@ export function project(profile, group) {
     }
     const keys = incoming ? (type === 12 ? ['temp_addr'] : [10,16].includes(type) ? ['input2'] : []) :
       (type === 10 ? ['addr_out','out_left','out_right'] : ['addr_out']);
-    for (const key of keys) if (params[key] === address) { count++; changes[key] = ''; }
+    const own = ruleOutputs('l' + ruleId(current,i),type);
+    if (!incoming && (Object.values(own).includes(address) ||
+        (type === 9 && address.startsWith('l' + ruleId(current,i) + '.ch_'))))
+      throw Error('Встроенный выход. Выберите связь со стороны получателя');
+    for (const key of keys) if (params[key] === address) {
+      count++;
+      changes[key] = stable && own[key] || '';
+    }
     const key = incoming ? 'values' : 'values_out';
     if (type === 9 && Array.isArray(params[key])) {
       const list = params[key].slice();
@@ -276,53 +341,56 @@ export function project(profile, group) {
     base.mode.forEach((value, i) => {
       if (kept.has(i)) return;
       previousRules ??= buildDiagrams(buildCatalog({ rules: [base] }));
-      chains.push('Удалён #' + i + ' · ' + chain(previousRules[i]));
-      changes.push('Удалён блок #' + i + ' · ' + value);
+      const slot = ruleSlot(base, i);
+      chains.push('Удалён #' + slot + ' · ' + chain(previousRules[i]));
+      changes.push('Удалён блок #' + slot + ' · ' + value);
     });
-    if (kept.size && changes.length) warnings.push('Проверьте адреса перенумерованных блоков во внешних автоматизациях');
+    if (stable && changes.length) warnings.push('После записи удалённый номер останется в резерве. Откат недоступен');
+    else if (kept.size && changes.length) warnings.push('Проверьте адреса перенумерованных блоков во внешних автоматизациях');
     next.mode.forEach((address, i) => {
       const original = state.origins[i];
       const old = [base.mode[original], base.mode_type[original], base.mode_param[original]];
       const row = [address, next.mode_type[i], next.mode_param[i]];
       const same = json(old) === json(row);
-      if (same && original === i) return;
-      const id = next.mode_href?.[i]?.replace(/^\/?#/, '') || next.id + '-' + Number(row[1]) + ':id=' + i;
-      const prefix = original === null ? 'Добавлен ' : original === i ? '' : '#' + original + ' → ';
-      chains.push(prefix + '#' + i + ' · ' + chain(rules.get(id)));
+      if (same && (stable || original === i)) return;
+      const id = ruleId(next, i);
+      const slot = ruleSlot(next, i);
+      const prefix = original === null ? 'Добавлен ' : stable || original === i ? '' : '#' + original + ' → ';
+      chains.push(prefix + '#' + slot + ' · ' + chain(rules.get(id)));
       if (same) {
         changes.push('Новый номер #' + original + ' → #' + i);
         return;
       }
-      changes.push('#' + i + '   ' + json(old) + ' → ' + json(row));
-      if (!input.test(address)) errors.push('Вход #' + i + ' не подключён');
+      changes.push('#' + slot + '   ' + json(old) + ' → ' + json(row));
+      if (!input.test(address)) errors.push('Вход #' + slot + ' не подключён');
       const params = read(row[2]);
       const type = Number(row[1]);
       const validInt = (value, max) => value === undefined || (Number.isInteger(value) && value >= 0 && value <= max);
       if ((type === 15 || type === 16) && !validInt(params.operation, type === 15 ? 8 : 7))
-        errors.push('Неверная операция #' + i);
+        errors.push('Неверная операция #' + slot);
       if (type === 15 && !validInt(params.interval_ms, 2147483647))
-        errors.push('Неверный интервал #' + i);
+        errors.push('Неверный интервал #' + slot);
       if (type === 12 && !params.temp_addr && read(old[2]).temp_addr)
-        warnings.push('Блок #' + i + ' использует температуру по умолчанию 19 °C');
+        warnings.push('Блок #' + slot + ' использует температуру по умолчанию 19 °C');
       const inputs = [address, params.input2, params.temp_addr];
       const outputs = [params.addr_out, params.out_left, params.out_right];
       if (type === 9 && Array.isArray(params.values_out)) params.values_out.forEach((out, j) => {
         outputs.push(out);
         if (out && [1,2].includes(Number(params.values_method?.[j]))) inputs.push(params.values?.[j]);
         if (out && [1,2].includes(Number(params.values_method?.[j])) && !addressOK('values', params.values?.[j]))
-          errors.push('Не задан вход #' + i + ' канала ' + j);
+          errors.push('Не задан вход #' + slot + ' канала ' + j);
       });
-      if ([10,16].includes(Number(row[1])) && !addressOK('input2', params.input2)) errors.push('Нет второго входа #' + i);
+      if ([10,16].includes(Number(row[1])) && !addressOK('input2', params.input2)) errors.push('Нет второго входа #' + slot);
       for (const port of new Set(inputs)) {
         if (typeof port !== 'string' || !port.startsWith('m')) continue;
         if (new TextEncoder().encode(port.slice(1)).length < 4)
-          errors.push('Правило #' + i + ' · тема MQTT короче 4 байт');
-        if (profile.mqtt !== 'connected') warnings.push('Правило #' + i + ' · нет связи MQTT');
+          errors.push('Правило #' + slot + ' · тема MQTT короче 4 байт');
+        if (profile.mqtt !== 'connected') warnings.push('Правило #' + slot + ' · нет связи MQTT');
       }
       if (outputs.some(port => port?.[0] === 'm') && profile.mqtt !== 'connected')
-        warnings.push('Правило #' + i + ' · выход MQTT недоступен');
+        warnings.push('Правило #' + slot + ' · выход MQTT недоступен');
       if ([1,2,15,16].includes(Number(row[1])) && !addressOK('addr_out', params.addr_out) && !Number(params.publish_value))
-        errors.push('Нет выхода #' + i);
+        errors.push('Нет выхода #' + slot);
     });
     for (const rule of diagrams) if (rule.feedback.length) errors.push('Цикл · ' + rule.id + ' → ' + rule.feedback.join(', '));
     return { changes, errors, warnings, chains };
@@ -331,12 +399,17 @@ export function project(profile, group) {
   async function save(write, rollback = false) {
     if (busy || (rollback ? !previous || dirty() : !dirty() || preview().errors.length))
       throw Error('Запись недоступна');
-    const next = rollback ? previous.group : state.group;
+    const next = rollback ? copy(previous.group) : state.group;
+    if (rollback && stable) {
+      next.rs_next = base.rs_next;
+      next.rs_revision = base.rs_revision;
+    }
     busy = true;
     try {
       const live = await write(copy(base), copy(next), rollback ? null : state.origins.slice());
       const positions = rollback ? previous.positions : state.positions;
-      previous = rollback || (multiple && next.mode.length > base.mode.length) ?
+      const deleted = stable && base.mode.some((_, i) => !state.origins.includes(i));
+      previous = rollback || deleted || (multiple && next.mode.length > base.mode.length) ?
         null : { group: base, positions: basePositions };
       staleFrom = firstShift();
       base = live || next;
@@ -348,6 +421,7 @@ export function project(profile, group) {
   const dirty = () => json(base) !== json(state.group);
   return {
     graph, create, update, remove, disconnect, move, preview, save, dirty,
+    row: id => state.group.mode.findIndex((_, i) => ruleId(state.group, i) === id),
     snapshot: () => copy(state.group),
     positions: () => copy(state.positions),
     restore: positions => { basePositions = positions; state = { ...state, positions }; },

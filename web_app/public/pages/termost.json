@@ -1,0 +1,23 @@
+{
+  "type": "form",
+  "title": "Thermostat · Kitchen",
+  "url": "/termost",
+  "ports": true,
+  "types": {
+    "trace": [
+      {"type":"signal","name":"@parent","title":"Signal","direction":"in","kinds":["temperature","numeric"],"empty":"Select a signal"}
+    ]
+  },
+  "data": [
+    {"type":"hidden","name":"ports_revision","title":false},
+    {"type":"signal","title":"Temperature sensor","name":"source","direction":"in","kinds":["temperature","numeric"]},
+    {"type":"signal","title":"Setpoint source","name":"target","direction":"in","kinds":["temperature","numeric"],"empty":"Set manually"},
+    {"type":"input","title":"Manual setpoint, °C","name":"setpoint","unless":"target","number":{"step":"any"}},
+    {"type":"input","title":"Switching hysteresis, °C","name":"hysteresis","number":{"min":0,"step":"any"}},
+    {"type":"select","title":"Control mode","name":"mode","variant":{"heat":"Heating","cool":"Cooling"}},
+    {"type":"input","name":"interval_","title":"Update interval","number":{"min":1,"step":1}},
+    {"type":"signal","title":"Control output","name":"output","direction":"out","kinds":["command"]},
+    {"type":"signal","title":"Trigger input","name":"trigger","direction":"in","kinds":["event"],"empty":"Select a signal"},
+    {"type":"multiinput","title":"Chart signals","name":"monitor","subtype":"trace","maxLine":16}
+  ]
+}

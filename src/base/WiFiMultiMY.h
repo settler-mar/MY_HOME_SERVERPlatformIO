@@ -32,6 +32,11 @@ struct Config_wifi
 Config_wifi wifi_cfg[WIFI_CONFIG_MAX];
 byte wifi_cnt;
 
+#if defined(ESP8266) && defined(WIFI_DIRECT_CONNECT)
+bool loadWifiPhyPreference(WiFiPhyMode_t& mode);
+void saveWifiPhyPreference(const String& ssid, WiFiPhyMode_t mode);
+#endif
+
 class WiFiMultiMY
 {
 private:
@@ -44,6 +49,11 @@ private:
   byte led_state = 0;
 #endif
   int skiped_status_check = 0;
+#if defined(ESP8266) && defined(WIFI_DIRECT_CONNECT)
+  WiFiPhyMode_t directPhyMode = WIFI_PHY_MODE_11G;
+  uint32_t directConnectedAt = 0;
+  bool directPreferencePending = false;
+#endif
 
 public:
   WiFiMultiMY()
@@ -59,9 +69,32 @@ public:
 #endif
   }
 
+#if defined(ESP8266) && defined(WIFI_DIRECT_CONNECT)
+  void startDirectConnect()
+  {
+    if (WiFi.status() == WL_CONNECTED)
+      return;
+    firstConnect = false;
+    currentNetworkIndex = -1;
+    if (wifi_cnt && WiFi.getPhyMode() != directPhyMode)
+      WiFi.setPhyMode(directPhyMode);
+    for (byte i = 0; i < wifi_cnt; ++i)
+      wifi_cfg[i].sort = i;
+    connectToNextNetwork();
+  }
+#endif
+
   void set_mode(WiFiMode newMode)
   {
     mode = newMode;
+#if defined(ESP8266) && defined(WIFI_DIRECT_CONNECT)
+    if (mode == WIFI_STA)
+    {
+      WiFi.persistent(false);
+      if (firstConnect && wifi_cnt)
+        loadWifiPhyPreference(directPhyMode);
+    }
+#endif
     WiFi.mode(mode);
     if (mode == WIFI_AP)
     {
@@ -96,6 +129,18 @@ public:
     }
     else
     {
+#if defined(ESP8266) && defined(WIFI_DIRECT_CONNECT)
+      WiFi.setAutoReconnect(true);
+      WiFi.setSleepMode(WIFI_NONE_SLEEP);
+      static WiFiEventHandler disconnected = WiFi.onStationModeDisconnected(
+          [](const WiFiEventStationModeDisconnected& event) {
+            Serial.printf("WiFi disconnect reason=%u uptime=%lu\n", event.reason, millis());
+          });
+      static WiFiEventHandler associated = WiFi.onStationModeConnected(
+          [](const WiFiEventStationModeConnected& event) {
+            Serial.printf("WiFi associated channel=%u uptime=%lu\n", event.channel, millis());
+          });
+#endif
       to_debug(2, "WiFi", "STA begin");
     }
   }
@@ -112,6 +157,7 @@ public:
     if (timer_counter)
       timer_counter--;
 
+#if !defined(ESP8266) || !defined(WIFI_DIRECT_CONNECT)
     if (wifiIsConnected)
     {
       skiped_status_check++;
@@ -121,6 +167,7 @@ public:
 
       to_debug(1, "WiFi status:", "...");
     }
+#endif
 
     skiped_status_check = 0;
     if (WiFi.status() == WL_CONNECTED)
@@ -130,18 +177,39 @@ public:
       {
         onStationModeConnected();
         onStationModeGotIP();
-#ifndef WIFI_POWER
+#if !defined(WIFI_POWER) && (!defined(ESP8266) || !defined(WIFI_DIRECT_CONNECT))
         setWiFiPower(WiFi.RSSI());
 #endif
         wifiIsConnected = true;
+#if defined(ESP8266) && defined(WIFI_DIRECT_CONNECT)
+        directConnectedAt = millis();
+        directPreferencePending = true;
+#endif
 #ifdef WIFI_STATUS_LED
         digitalWrite(WIFI_STATUS_LED, LOW);
         led_state = 1;
 #endif
       };
+#if defined(ESP8266) && defined(WIFI_DIRECT_CONNECT)
+      if (directPreferencePending && millis() - directConnectedAt >= 90000)
+      {
+        directPreferencePending = false;
+        saveWifiPhyPreference(WiFi.SSID(), WiFi.getPhyMode());
+      }
+#endif
       return;
     }
     delay(10);
+
+#if defined(ESP8266) && defined(WIFI_DIRECT_CONNECT)
+    if (wifiIsConnected)
+    {
+      onStationModeDisconnected(currentNetworkIndex);
+      // Give SDK auto-reconnect time before trying the next saved network.
+      timer_counter = WIFI_CONNECT_TIMEOUT >> (WIFI_TIMER_BITS - 1);
+      return;
+    }
+#endif
 
     // Если есть подключение к сети, то ждем
     if (currentNetworkIndex >= 0)
@@ -173,11 +241,13 @@ public:
     // Если нет подключения к сети, то пробуем подключиться к известной c максимальным сигналом
     WiFi.mode(WIFI_STA);
     delay(100);
+#if !defined(ESP8266) || !defined(WIFI_DIRECT_CONNECT)
 // Устанавливаем мощность передатчика
 #ifdef WIFI_POWER
     set_wifi_power(WIFI_POWER);
 #else
     set_wifi_power(60);
+#endif
 #endif
 
     // Формируем список сетей для подключения
@@ -185,6 +255,9 @@ public:
       return;
     firstConnect = false;
 
+#if defined(ESP8266) && defined(WIFI_DIRECT_CONNECT)
+    startDirectConnect();
+#else
     to_debug(2, "Start scan networks");
     ETS_GPIO_INTR_DISABLE();
     timer_counter = WIFI_SCAN_TIMEOUT >> (WIFI_TIMER_BITS - 1);
@@ -242,6 +315,7 @@ public:
     }
     connectToNextNetwork();
     // ETS_GPIO_INTR_ENABLE();
+#endif
   }
 
 private:
@@ -327,6 +401,9 @@ private:
       if (wifi_cfg[i].sort == currentNetworkIndex)
       {
         // connectToNetwork(wifi_cfg[i].ssid, wifi_cfg[i].password);
+#if defined(ESP8266) && defined(WIFI_DIRECT_CONNECT)
+        WiFi.begin(wifi_cfg[i].ssid, wifi_cfg[i].password);
+#else
         WiFi.disconnect();
 #ifdef ESP32
         char *ssid;
@@ -334,6 +411,7 @@ private:
         WiFi.begin(wifi_cfg[i].ssid.c_str(), wifi_cfg[i].password.c_str(), wifi_cfg[i].channel);
 #else
         WiFi.begin(wifi_cfg[i].ssid, wifi_cfg[i].password, wifi_cfg[i].channel);
+#endif
 #endif
         to_debug(2, "Start connecting to ", wifi_cfg[i].ssid);
         WiFi.status();
@@ -346,6 +424,10 @@ private:
       }
     }
     to_debug(2, "No more networks to connect to.");
+#if defined(ESP8266) && defined(WIFI_DIRECT_CONNECT)
+    if (wifi_cnt)
+      directPhyMode = directPhyMode == WIFI_PHY_MODE_11G ? WIFI_PHY_MODE_11N : WIFI_PHY_MODE_11G;
+#endif
     WiFi.softAPdisconnect();
     WiFi.disconnect();
     WiFi.mode(WIFI_OFF);

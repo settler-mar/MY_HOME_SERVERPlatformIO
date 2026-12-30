@@ -7,17 +7,29 @@ public:
   }
   bool _isIntParam(String name);
   void _dataIn(String val_s);
-  void _dataInAll(String addr, String val_s);
+  void _dataInAll(const String &addr, const String &val_s) override;
   void _loadParams(const String &, JsonDocument &r) override;
   String _getParams();
 
   void getVal(JsonDocument &root);
 
 private:
-  bool portsReady(JsonVariantConst r) const override {
-    return copied(r["input2"], input2) && copied(r["out_left"], out_left) && copied(r["out_right"], out_right);
+  bool extraOutput(const char *input, const char *suffix, JsonVariantConst params, const byte *) const override {
+    if (suffix && (!strcmp(suffix, ".val") || !strcmp(suffix, ".left") || !strcmp(suffix, ".right"))) return true;
+    return (params.containsKey("out_left") ? params["out_left"] == input : out_left.matches(input)) ||
+           (params.containsKey("out_right") ? params["out_right"] == input : out_right.matches(input));
   }
-  String input2 = "";
+#ifdef LOCAL_ADDRESS_ID
+  bool validRoutes(JsonVariantConst params) const override {
+    return ReSenderMod::validRoutes(params) &&
+           validRoute(params.isNull() ? out_left.text() : params["out_left"].as<String>(), ".left") &&
+           validRoute(params.isNull() ? out_right.text() : params["out_right"].as<String>(), ".right");
+  }
+#endif
+  bool portsReady(JsonVariantConst r) const override {
+    return input2.copied(r["input2"]) && out_left.copied(r["out_left"]) && out_right.copied(r["out_right"]);
+  }
+  SignalAddress input2;
   float val = 0;
   float val2 = 0;
   float val_left = 0;
@@ -25,8 +37,8 @@ private:
   byte mode = 0;
   byte mode_v1 = 0;
   byte mode_v2 = 0;
-  String out_left = "";
-  String out_right = "";
+  SignalAddress out_left;
+  SignalAddress out_right;
 
   String result = "";
 };
@@ -48,9 +60,9 @@ void RSDiferent::_loadParams(const String &, JsonDocument &r)
   loadInt(mode, "mode", r);
   loadInt(mode_v1, "mode_v1", r);
   loadInt(mode_v2, "mode_v2", r);
-  loadStr(input2, "input2", r);
-  loadStr(out_left, "out_left", r);
-  loadStr(out_right, "out_right", r);
+  input2.load(r, "input2");
+  out_left.load(r, "out_left");
+  out_right.load(r, "out_right");
 }
 
 String RSDiferent::_getParams()
@@ -60,18 +72,18 @@ String RSDiferent::_getParams()
   varToDict(mode, "mode", params);
   varToDict(mode_v1, "mode_v1", params);
   varToDict(mode_v2, "mode_v2", params);
-  varToDict(input2, "input2", params);
-  varToDict(out_left, "out_left", params);
-  varToDict(out_right, "out_right", params);
+  varToDict(input2.text(), "input2", params);
+  varToDict(out_left.text(), "out_left", params);
+  varToDict(out_right.text(), "out_right", params);
 
   String out;
   serializeJson(params, out);
   return out;
 }
 
-void RSDiferent::_dataInAll(String addr, String val_s)
+void RSDiferent::_dataInAll(const String &addr, const String &val_s)
 {
-  if (addr == input2)
+  if (input2.matches(addr))
   {
     val2 = StringToFloat(val_s);
   }
@@ -106,42 +118,34 @@ void RSDiferent::_dataIn(String val_s)
     result = "-";
   if (mode == 0)
     result = String(val_left - val_right);
-  if (mode == 1)
+  else if (mode == 1 && val_right != 0)
     result = String(val_left / val_right);
 
-  send(addr_out, result);
-  send(out_left, String(val_left));
-  send(out_right, String(val_right));
-  ModelSetLocalStart(url + ".val", result);
-  ModelSetLocalStart(url + ".left", val_left);
-  ModelSetLocalStart(url + ".right", val_right);
+  sendOutput(addr_out, result, url + ".val");
+  sendOutput(out_left, String(val_left), url + ".left");
+  sendOutput(out_right, String(val_right), url + ".right");
 }
 
 void RSDiferent::getVal(JsonDocument &root)
 {
-  JsonObject data = root.createNestedObject();
-  data["title"] = name + " " + String(index);
-  data["href"] = "/#" + url;
+  JsonObject data = valueGroup(root);
   JsonArray array2 = data.createNestedArray("data");
   {
     JsonObject data = array2.createNestedObject();
     data["type"] = "in.analog";
     data["val"] = result;
-    data["code"] = url + ".val";
-    data["mqtt"] = addr_out;
+    valueRoute(data, url + ".val", addr_out);
   }
   {
     JsonObject data = array2.createNestedObject();
     data["type"] = "in.analog";
     data["val"] = val_left;
-    data["code"] = url + ".left";
-    data["mqtt"] = out_left;
+    valueRoute(data, url + ".left", out_left);
   }
   {
     JsonObject data = array2.createNestedObject();
     data["type"] = "in.analog";
     data["val"] = val_right;
-    data["code"] = url + ".right";
-    data["mqtt"] = out_right;
+    valueRoute(data, url + ".right", out_right);
   }
 }

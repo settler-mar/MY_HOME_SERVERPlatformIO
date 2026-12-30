@@ -1,5 +1,6 @@
 {
   "type": "form",
+  "ports": true,
   "data": [
     {
       "type": "text",
@@ -7,9 +8,17 @@
       "name": "val"
     },
     {
-      "type": "addr_in",
-      "title": "addr",
-      "name": "addr"
+      "type": "signal",
+      "title": "Signal source",
+      "name": "addr",
+      "direction": "in",
+      "empty": "Not selected",
+      "preserve": true,
+      "kinds": [
+        "numeric",
+        "temperature",
+        "text"
+      ]
     },
     {
       "type": "input",

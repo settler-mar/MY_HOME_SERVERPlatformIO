@@ -39,7 +39,6 @@ HARDWARE_HINTS = {
     "counter":     "Interrupt-driven pulse counter → stored value + rate.",
     "crone":       "Cron-expression scheduler, publishes on a timetable.",
     "dht":         "DHT11 / DHT22 temperature + humidity sensor (1-wire).",
-    "dimer":       "AC phase-cut dimmer output.",
     "encoderMy":   "Rotary encoder input.",
     "ENS160":      "ENS160 air-quality sensor (eCO2, TVOC, AQI).",
     "fpm_control": "FPM10a optical fingerprint sensor (UART).",
@@ -58,7 +57,6 @@ HARDWARE_HINTS = {
     "pca9685_":    "PCA9685 16-ch PWM driver (I2C).",
     "pid":         "PID loop (process variable → actuator).",
     "progressbar": "Progress-bar module.",
-    "radio_":      "Si4703 / TEA FM radio tuner.",
     "rc433":       "433 MHz RF transmit/receive.",
     "rdm6300":     "RDM6300 125 kHz RFID reader (UART).",
     "resender":    "Forwards messages between addresses with conditions / logic.",
@@ -72,9 +70,7 @@ HARDWARE_HINTS = {
     "tm1637":      "TM1637 4-digit 7-segment display.",
     "vl53l0x":     "VL53L0X time-of-flight distance sensor (I2C).",
     "watch_dog":   "Software/hardware watchdog.",
-    "ws2812":      "WS2812B / NeoPixel LED strip.",
     "ws_didgi":    "7-segment digit renderer on WS2812 strip.",
-    "ws_efect":    "WS2812 strip effects.",
     "ws_indicator":"Status indicator on WS2812 strip.",
 }
 

@@ -3,30 +3,36 @@
   "data": [
     {
       "type": "text",
-      "title": "Local adress analog",
+      "title": "Local analog address",
       "name": "addr_analog"
     },
     {
-      "type": "addr_in",
-      "title": "adress analog",
-      "name": "mqtt_analog"
+      "type": "signal",
+      "title": "Position source",
+      "name": "mqtt_analog",
+      "direction": "in",
+      "preserve": true,
+      "empty": "Not selected"
     },
     {
       "type": "text",
-      "title": "Local adress didgital",
+      "title": "Local digital address",
       "name": "addr_d"
     },
     {
-      "type": "addr_in",
-      "title": "addr логического состояния на выходе",
-      "name": "mqtt_d"
+      "type": "signal",
+      "title": "On/off source",
+      "name": "mqtt_d",
+      "direction": "in",
+      "preserve": true,
+      "empty": "Not selected"
     },
     {
       "name": "mode",
       "type": "select",
       "title": "Mode",
       "variant": {
-        "0": "Triger",
+        "0": "Trigger",
         "1": "Pulse"
       },
       "width": "80px"
@@ -55,5 +61,6 @@
       "type": "hidden",
       "name": "id"
     }
-  ]
+  ],
+  "ports": true
 }

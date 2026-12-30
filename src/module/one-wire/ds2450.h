@@ -2,11 +2,22 @@ class ds2450 : public OWModule {
 public:
   ds2450(OneWire ds_, byte* addr_, JsonVariant& conf) : OWModule(ds_, addr_, conf) {
     if (conf.containsKey("mqtt")) {
-      mqtt = conf["mqtt"].as<String>();
+      JsonString text = conf["mqtt"].as<JsonString>();
+      valid = text.c_str() && text.size() == strlen(text.c_str()) && mqtt.set(text.c_str());
     }
 
-    local_name = "ds_analog." + String(getAddr(1)) + ":" + String(getAddr(6)) + ":" + String(getAddr(7));
+    uint32_t period;
+    if (conf.containsKey("interval")) {
+      if (owNumber(conf["interval"], INT_MAX / T_PERIOD, period))
+        interval = period < MIN_INTERVAL ? 3 : period;
+      else valid = false;
+    }
+    local_name = "lds_analog." + String(getAddr(1)) + ":" + String(getAddr(6)) + ":" + String(getAddr(7));
+  }
 
+  uint32_t portId() const override { return local_name.localId(); }
+
+  void startDevice() override {
     selectThis();
     ds_write(0x55); //DS2450_WRITE_COMMAND
     ds_write(0x1c); //DS2450_VCC_CONTROL_BYTE_ADDR_LO
@@ -32,54 +43,54 @@ public:
     }  
 }
 
-  virtual void setParamsServer();
-  virtual void configParams(JsonVariant&, byte is_local = 255);
-  virtual void saveParams(File);
+  bool stageParams(JsonVariant&, JsonVariant&, bool&) override;
+  void applyParams(JsonVariantConst row) override { interval = row["interval"].as<int>(); }
+  bool configParams(JsonVariant&, byte is_local = 255) override;
+  bool saveParams(File) override;
   virtual void loop();
   virtual void val(JsonVariant& /*,JsonDocument&*/);
 
 private:
   void getAnalog();
   void convertAnalog();
-  float value[4];
-  int interval;
+  float value[4] = {};
+  int interval = 3;
 
-  String mqtt;
-  String local_name;
+  SignalAddress mqtt;
+  SignalAddress local_name;
 };
 
-void ds2450::setParamsServer() {
-  mqtt = server.arg("mqtt");
-
-  interval = StringToInt(server.arg("interval"));
-  if (interval < MIN_INTERVAL)
-    interval = 3;
+bool ds2450::stageParams(JsonVariant& row, JsonVariant& response, bool& changed) {
+  return owStageInterval(row, response, changed, interval);
 }
 
-void ds2450::configParams(JsonVariant& c, byte is_local) {
-  c["mqtt"] = mqtt;
+bool ds2450::configParams(JsonVariant& c, byte is_local) {
+  c["interval"] = interval;
 
   if (is_local) {
-    c["local_name"] = local_name;
+    String code = local_name.code();
+    if (!code.length() || !c["local_name"].set(code)) return false;
 
     JsonArray data = c.createNestedArray("val");
     for (byte i = 0; i < 4; i++) {
       data.add(value[i]);
     }  
 }
+  return writeRoute(c, mqtt);
 }
 
-void ds2450::saveParams(File configFile) {
+bool ds2450::saveParams(File configFile) {
   DynamicJsonDocument root_(1024);
-  JsonVariant root = root_.createNestedObject("t");
+  root_.to<JsonObject>();
+  JsonVariant root = root_.as<JsonVariant>();
 
-  JsonArray data = root.createNestedArray("addr");
-  getAddr(data);
+  getAddr(root);
 
-  configParams(root, 0);
+  if (!configParams(root, 0)) return false;
 
-  serializeJson(root, configFile);
-  configFile.println();
+  if (!SignalStore::write(root_, configFile) || configFile.println() != 2)
+    return false;
+  return true;
 }
 
 void ds2450::convertAnalog() {
@@ -109,7 +120,7 @@ void ds2450::getAnalog() {
 }
 
 void ds2450::loop() {
-  byte temp_period = (t_sec % (interval * T_PERIOD));
+  const uint32_t temp_period = t_sec % (uint32_t(interval) * T_PERIOD);
 
   if (temp_period == 0) {
     convertAnalog();
@@ -120,8 +131,8 @@ void ds2450::loop() {
   getAnalog();
 
   for (byte i = 0; i < 4; i++) {
-    pub_value(mqtt + "." + String(i), String(value[i]));
-    ModelSetLocalStart(local_name + "." + String(i), value[i]);
+    pub_value(mqtt.text() + "." + String(i), String(value[i]));
+    ModelSetLocalStart(local_name.code() + "." + String(i), value[i]);
   }
 }
 
@@ -131,12 +142,15 @@ void ds2450::val(JsonVariant& root) {
 
   for (byte i = 0; i < 4; i++) {
     JsonObject data = array.createNestedObject();
-    data["code"] = local_name + "." + String(i);
+    data["code"] = local_name.code() + "." + String(i);
     data["type"] = "in.analog";
     data["val"] = value[i];
     data["min"] = 0;
     data["max"] = 5.1;
     data["units"] = "V";
-    data["mqtt"] = mqtt + "." + String(i);
+    data["mqtt"] = mqtt.text() + "." + String(i);
+    JsonObject port = data.createNestedObject("port");
+    port["direction"] = "in";
+    port["kind"] = "numeric";
   }
 }

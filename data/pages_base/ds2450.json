@@ -8,16 +8,14 @@
       "prefix": "Code: "
     },
     {
-      "type": "addr_out",
-      "title": "adress",
-      "name": "mqtt",
-      "default": "/room1/temp"
+      "type": "text",
+      "title": "Legacy publication prefix",
+      "name": "mqtt"
     },
     {
       "type": "input",
-      "title": "Интервал обновления (в секундах. Минимум 3.)",
-      "name": "interval",
-      "default": 5
+      "title": "Update interval (s)",
+      "name": "interval"
     },
     {
       "type": "hidden",

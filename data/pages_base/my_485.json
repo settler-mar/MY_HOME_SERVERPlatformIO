@@ -7,7 +7,6 @@
       {"type": "parent", "title": "Address"},
       {"type": "select", "title": "Type", "name": "device_type", "variant": {"0": "Air Control", "1": "Curtain", "2": "NT18B07 (8-channel)", "3": "NT38D01 (1-channel)", "4": "Modbus Relay"}},
       {"type": "input", "title": "Name", "name": "name"},
-      {"type": "input", "title": "MQTT Prefix", "name": "mqtt_prefix"},
       {"type": "hidden", "name": "href_name"},
       {"type": "href", "title": "Open", "name": "href", "description": "href_name"}
     ]
@@ -25,12 +24,12 @@
         {"type": "text", "title": "Total response wait (ms)", "name": "bus_wait_ms", "readonly": true},
         {"type": "text", "title": "Curtain commands queued", "name": "queue_depth", "readonly": true},
         {"type": "text", "title": "Commands rejected by full queue", "name": "queue_full", "readonly": true},
-        {"type": "button", "title": false, "value": "Normal Operation", "vars": {"command": 0, "mode": 0}},
-        {"type": "button", "title": false, "value": "Wait for New Devices", "vars": {"command": 0, "mode": 1}},
-        {"type": "button", "title": false, "value": "Scan RS-485 addresses 1-254", "vars": {"command": 7}},
-        {"type": "button", "title": false, "value": "Scan Modbus relay boards 1-254", "vars": {"command": 10}},
-        {"type": "button", "title": false, "value": "Enable factory address assignment", "vars": {"command": 9, "factory_address_mode": 1}},
-        {"type": "button", "title": false, "value": "Disable factory address assignment", "vars": {"command": 9, "factory_address_mode": 0}}
+        {"type": "button", "actionGroup": "Bus mode", "title": false, "value": "Normal", "vars": {"command": 0, "mode": 0}},
+        {"type": "button", "actionGroup": "Bus mode", "title": false, "value": "Discovery", "vars": {"command": 0, "mode": 1}},
+        {"type": "button", "actionGroup": "Scan addresses 1–254", "title": false, "value": "RS-485 devices", "vars": {"command": 7}},
+        {"type": "button", "actionGroup": "Scan addresses 1–254", "title": false, "value": "Modbus relays", "vars": {"command": 10}},
+        {"type": "button", "actionGroup": "Factory address assignment", "title": false, "value": "Enable", "vars": {"command": 9, "factory_address_mode": 1}},
+        {"type": "button", "actionGroup": "Factory address assignment", "title": false, "value": "Disable", "vars": {"command": 9, "factory_address_mode": 0}}
       ]
     },
     {

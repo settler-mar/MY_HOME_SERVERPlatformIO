@@ -249,19 +249,52 @@ export function render_grid(pageName, data, values, url) {
 
       let out = document.createElement('table');
       out.appendChild(tbl_head);
-      for (let key in json) {
+      function addRow(key, value) {
         let tr = document.createElement('tr');
         out.appendChild(tr);
         let td = document.createElement('td');
         td.innerText = key;
         tr.appendChild(td);
         td = document.createElement('td');
-        td.innerText = json[key];
+        td.innerText = value;
         tr.appendChild(td);
       }
+      function addWifiRows(status) {
+        const channel = Number(status.wifi_channel || json.wifi_channel);
+        const mode = status.wifi_phy_mode || json.wifi_phy_mode;
+        const source = status.wifi_phy_mode ? status.wifi_phy_source : json.wifi_phy_source;
+        if (Number.isInteger(channel) && channel > 0 && channel <= 196) {
+          addRow('Канал Wi-Fi', channel);
+        }
+        if (/^802\.11(?:a|b|g|n|ac|ax)$/.test(mode)) {
+          const label = source === 'configured' ? 'Настроенный режим PHY Wi-Fi' :
+            source === 'negotiated' ? 'Согласованный режим PHY Wi-Fi' : 'Режим PHY Wi-Fi';
+          addRow(label, mode);
+        }
+      }
 
+      for (const key of Object.keys(json)) {
+        if (key !== 'wifi_channel' && key !== 'wifi_phy_mode' && key !== 'wifi_phy_source') {
+          addRow(key, json[key]);
+        }
+      }
       info_list.appendChild(out);
     info_list.classList.add('show');
+      if (json.wifi_phy_mode && json.wifi_channel) {
+        addWifiRows({});
+      } else if (json.ssid) {
+        getPost('/status', '', function (text) {
+          let status;
+          try {
+            status = JSON.parse(text);
+          } catch {
+            status = {};
+          }
+          addWifiRows(status || {});
+        }, 'POST', () => addWifiRows({}), 0);
+      } else {
+        addWifiRows({});
+      }
     }, 'GET')
 
   })

@@ -1,5 +1,6 @@
 {
   "type": "form",
+  "ports": true,
   "data": [
     {
       "type": "input",
@@ -48,11 +49,6 @@
       "type": "addr_in",
       "title": "Dot type addr",
       "name": "dot_addr"
-    },
-    {
-      "type": "addr_in",
-      "title": "Установка стиля цвета",
-      "name": "addr_color_mode"
     },
     {
       "type": "select",

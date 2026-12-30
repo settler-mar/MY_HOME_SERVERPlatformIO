@@ -7,6 +7,8 @@
  * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
  */
 
+#include "sensor_publication_settings.h"
+
 class Bmp180Model : public BaseModule {
 public:
   Bmp180Model(uint8_t addr_, String name_ = "BMP180");
@@ -16,7 +18,9 @@ public:
   void val(JsonDocument& root);
 
 private:
-  unsigned long prev_period;
+  bool recovered = false;
+  bool settingsInvalid = false;
+  unsigned long prev_period = 0;
   void configJson();
   void init();
   String baseJson = "/pages_base/bmp180.json";
@@ -27,36 +31,16 @@ private:
 
   Adafruit_BMP085 bme;
 
-  String mqtt_temp;
-  String mqtt_pre;
+  SignalAddress mqtt_temp;
+  SignalAddress mqtt_pre;
 
-  boolean active;
+  boolean active = false;
   int interval;
 };
 
 void Bmp180Model::configJson() {
-  File configFile = FileFS.open(baseJson, "r");
-  if (!configFile) {
-    to_debug(3, "Failed to open json file");
-    return;
-  }
-
-  size_t size = configFile.size();
-  std::unique_ptr<char[]> buf(new char[size]);
-  configFile.readBytes(buf.get(), size);
-
-  DynamicJsonDocument JSON(1024);
-  deserializeJson(JSON, buf.get());
-
-  JSON["title"] = name;
-  JSON["url"] = "/" + url;
-
-  configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile) {
-    to_debug(3, "Failed to open JSON file for writing");
-    return;
-  }serializeJson(JSON, configFile);
-  return;
+  if (!SensorPublicationSettings::generatePage(baseJson, url, name))
+    to_debug(3, "Failed to generate JSON page");
 }
 
 void Bmp180Model::init() {
@@ -68,36 +52,16 @@ void Bmp180Model::init() {
   }
 
   interval = 3;
-  mqtt_temp = "/home/" + url + "/temp";
-  mqtt_pre = "/home/" + url + "/pre";
 
   configJson();
 
-  DynamicJsonDocument root(1024);
-
-  File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile) {
-    File configFile = FileFS.open("/bmp180.json", "r");
-    if (!configFile) {
-      to_debug(3, "Failed to open bmp180 config file for reding");
-      return;
-    }
-  }
-
-  String line = configFile.readStringUntil('\n');
-  deserializeJson(root, line);
-  if (root.isNull()) {
-    to_debug(3, "bmp180 read cofig", "parseObject() failed");
-  }
-  else {
-    mqtt_temp = root["mqtt_temp"].as<String>();
-    mqtt_pre = root["mqtt_pre"].as<String>();
-
-    interval = StringToInt(root["interval"].as<String>());
-    if (interval < MIN_INTERVAL)
-      interval = 3;
-    active = true;
-  }
+  const SensorPublicationSettings::Route routes[] = {{"mqtt_temp", mqtt_temp}, {"mqtt_pre", mqtt_pre}};
+  active = SensorPublicationSettings::load("/config/" + url + ".json", routes,
+                                           recovered, settingsInvalid, &interval, MIN_INTERVAL, "/bmp180.json");
+  if (mqtt_temp.matches("/home/" + url + "/temp")) mqtt_temp.clear();
+  if (mqtt_pre.matches("/home/" + url + "/pre")) mqtt_pre.clear();
+  if (!active)
+    to_debug(3, "Bmp180Model read config", "Missing or invalid settings");
 
   to_debug(2, "BMP180(" + PrintBytes(addr) + ") init", String(name));
 }
@@ -117,46 +81,22 @@ Bmp180Model::Bmp180Model(uint8_t addr_, String name_) {
 bool Bmp180Model::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
+  if (!SensorPublicationSettings::ready(settingsInvalid))
+    return true;
 
-  DynamicJsonDocument root(1024);
-
-  if (server.hasArg("interval")) {
-    mqtt_temp = server.arg("mqtt_temp");
-    mqtt_pre = server.arg("mqtt_pre");
-    interval = StringToInt(server.arg("interval"));
-    if (interval < MIN_INTERVAL)
-      interval = 3;
-    active = true;
-  }
-
-  root["mqtt_temp"] = mqtt_temp;
-  root["mqtt_pre"] = mqtt_pre;
-  root["interval"] = interval;
-
-  if (server.hasArg("interval")) {
-    File configFile = FileFS.open("/config/" + url + ".json", "w");
-    if (!configFile) {
-      to_debug(3, "Failed to open config file for writing");
-      root["err"] = "Data updated error.";
-    }
-    else {
-      serializeJson(root, configFile);
-      configFile.close();
-      root["msg"] = "Data updated.";
-    }
-  }
+  DynamicJsonDocument root(1536);
+  const SensorPublicationSettings::Route routes[] = {{"mqtt_temp", mqtt_temp}, {"mqtt_pre", mqtt_pre}};
+  if (!SensorPublicationSettings::writeRoutes(root, routes))
+    return true;
 
   root["val_temp"] = temp;
   root["val_pre"] = pre;
 
-#ifdef LOACAL_DO
   root["local_name_temp"] = url + ".temp";
   root["local_name_pre"] = url + ".pre";
-#endif
 
-  String out;
-  serializeJson(root, out);
-  server.send(200, "text/html", out);
+  SensorPublicationSettings::updatePeriod("/config/" + url + ".json", root, routes, interval,
+                                          MIN_INTERVAL, recovered, &active);
   return true;
 }
 
@@ -187,13 +127,13 @@ void Bmp180Model::val(JsonDocument& root) {
     data["code"] = url + ".temp";
     data["type"] = "in.analog";
     data["val"] = temp;
-    data["mqtt"] = mqtt_temp;
+    if (!settingsInvalid && mqtt_temp.route() != SignalAddress::Route::Unknown) data["mqtt"] = mqtt_temp;
   } {
     JsonObject data = array2.createNestedObject();
     data["code"] = url + ".pre";
     data["type"] = "in.analog";
     data["val"] = pre;
-    data["mqtt"] = mqtt_pre;
+    if (!settingsInvalid && mqtt_pre.route() != SignalAddress::Route::Unknown) data["mqtt"] = mqtt_pre;
   }
 }
 

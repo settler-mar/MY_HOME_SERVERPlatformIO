@@ -18,6 +18,7 @@ public:
   void val(JsonDocument& root);
 
 private:
+  bool recovered = false;
   RCSwitch rc433 = RCSwitch();
 
   void configJson();
@@ -27,7 +28,7 @@ private:
   float interval = 0.5;
   int time = 0;
 
-  String mqtt;
+  SignalAddress mqtt;
 };
 
 void RC433Model::configJson() {
@@ -59,29 +60,19 @@ RC433Model::RC433Model(uint8_t p, String name_) {
   name = name_;
   pin = p;
   url = "rc433-" + String(pin);
-  mqtt = "/rc433";
   configJson();
 
   rc433.enableReceive(pin);
 
   DynamicJsonDocument root(1024);
 
-  File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile) {
-    File configFile = FileFS.open("/rs433.json", "r");
-    if (!configFile) {
-      to_debug(3, "Failed to open RC433 config file for reding");
-      return;
-    }  
-}
-
-  String line = configFile.readStringUntil('\n');
-  deserializeJson(root, line);
-  if (root.isNull()) {
+  const String path = "/config/" + url + ".json";
+  if (!loadJsonFile(path, root, &recovered) && (FileFS.exists(path) || !loadJsonFile("/rs433.json", root))) {
     to_debug(3, "RC433 read cofig", "parseObject() failed");
   }
   else {
-    mqtt = root["mqtt"].as<String>();
+    loadStr(mqtt, "mqtt", root);
+    if (mqtt == "/rc433") mqtt.clear();
     interval = StringToFloat(root["interval"].as<String>());
   }
 
@@ -95,7 +86,10 @@ bool RC433Model::config_http(String url_) {
   DynamicJsonDocument root(1024);
 
   if (server.hasArg("id")) {
-    mqtt = server.arg("mqtt");
+    if (server.hasArg("mqtt")) {
+      mqtt = server.arg("mqtt");
+      if (mqtt == "/rc433") mqtt.clear();
+    }
     interval = StringToFloat(server.arg("interval"));
   }
 
@@ -103,17 +97,12 @@ bool RC433Model::config_http(String url_) {
   root["interval"] = interval;
 
   if (server.hasArg("id")) {
-    File configFile = FileFS.open("/config/" + url + ".json", "w");
-    if (!configFile) {
-      to_debug(3, "Failed to open config file for writing");
-      root["err"] = "Data updated error.";
-    }
-    else {
-      serializeJson(root, configFile);
-      configFile.close();
+    if (saveJsonFileAtomic("/config/" + url + ".json", root, StorageOther, recovered)) {
+      recovered = false;
       root["msg"] = "Data updated.";
-    }  
-}
+    } else
+      root["err"] = "Data updated error.";
+  }
 
   root["val"] = value;
   root["id"] = url;
@@ -160,7 +149,7 @@ void RC433Model::val(JsonDocument& root) {
   data["code"] = url;
   data["type"] = "in.analog";
   data["val"] = value;
-  data["mqtt"] = mqtt;
+  if (mqtt.route() != SignalAddress::Route::Unknown) data["mqtt"] = mqtt;
 }
 
 void RC433Model_init() {

@@ -20,7 +20,7 @@ static void addStorageStatus(JsonDocument& reply) {
     checkedAgo = storageInfoReady ? storageSeconds() - storageInfoCheckedAt : 0;
   }
 #else
-  // FSInfo on ESP8266 LittleFS reads cached values and returns in microseconds.
+  // LittleFS info scans the filesystem. Reuse its result for five minutes.
   static uint32_t cachedTotal, cachedUsed, checkedAt;
   static bool checkedOnce, cachedValid;
   const uint32_t now = storageSeconds();

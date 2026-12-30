@@ -1,6 +1,7 @@
 {
   "type": "form",
   "url": "modes",
+  "ports": true,
   "types": {
     "mode": [
       {
@@ -9,8 +10,11 @@
         "name": "@parent"
       },
       {
-        "type": "addr_out",
-        "title": "addr to",
+        "type": "signal",
+        "title": "Command target",
+        "direction": "out",
+        "empty": "Not selected",
+        "preserve": true,
         "name": "addr_to"
       },
       {
@@ -26,8 +30,12 @@
       "name": "id"
     },
     {
-      "type": "addr_in",
-      "title": "date addres",
+      "type": "signal",
+      "title": "Time source",
+      "direction": "in",
+      "kinds": ["numeric", "text"],
+      "empty": "Not selected",
+      "preserve": true,
       "name": "time_addr"
     },
     {

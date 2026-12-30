@@ -22,13 +22,32 @@ public:
   void loopSecond();
   bool config_http(String url);
   void val(JsonDocument& root);
-  void dataIn(String, String, String, byte);
+  void dataIn(const String &, const String &) override;
+#ifdef MQTT_CLIENT
+  void collectMqtt(MqttTopicSet &out) override {
+    out.add(set_addr);
+  }
+#endif
 
 private:
+  enum OutputIndex { TimeOut, TimeShortOut, DateOut, DateTimeOut, TimestampOut, TempOut, OutputCount };
+  struct Output {
+    const char *key;
+    const char *local;
+    SignalAddress TIME_Module::*address;
+    const char *legacy;
+  };
+  static const Output outputs[OutputCount];
+  void writeOutputs(JsonDocument &root, bool local);
+  void writeSettings(JsonDocument &root, const SignalAddress &addr, byte summer, byte timeZone,
+                     const String &serverName, unsigned long interval);
+  JsonObject addOutput(JsonArray array, OutputIndex index);
+  bool recovered = false;
+  bool migrationPending = false;
   void configJson();
   void load();
   void init();
-  boolean save();
+  boolean save(JsonDocument &root);
   void parseDateTime(String);
   unsigned int parseTime(String, unsigned int);
   unsigned int parseDate(String, unsigned int);
@@ -41,13 +60,13 @@ private:
   byte summer_time = 1;
   byte zone = 2 * 60;
 
-  String time_addr = "m/clock/time";
-  String time_short_addr = "m/clock/time_short";
-  String date_addr = "m/clock/date";
-  String datetime_addr = "m/clock/datetime";
-  String timestamp_addr = "m/clock/timestamp";
-  String set_addr = "m/clock/set";
-  String temp_addr = "m/clock/temp";
+  SignalAddress time_addr;
+  SignalAddress time_short_addr;
+  SignalAddress date_addr;
+  SignalAddress datetime_addr;
+  SignalAddress timestamp_addr;
+  SignalAddress set_addr;
+  SignalAddress temp_addr;
   String server_url = "pool.ntp.org";
 
   String old_time_short = "";
@@ -67,6 +86,15 @@ private:
   uRTCLib rtc;
   void updateRTC();
 #endif
+};
+
+const TIME_Module::Output TIME_Module::outputs[OutputCount] = {
+  {"time_addr", "lclock.time", &TIME_Module::time_addr, "m/clock/time"},
+  {"time_short_addr", "lclock.time_sh", &TIME_Module::time_short_addr, "m/clock/time_short"},
+  {"date_addr", "lclock.date", &TIME_Module::date_addr, "m/clock/date"},
+  {"datetime_addr", "lclock.datetime", &TIME_Module::datetime_addr, "m/clock/datetime"},
+  {"timestamp_addr", "lclock.timestamp", &TIME_Module::timestamp_addr, "m/clock/timestamp"},
+  {"temp_addr", "lclock.temp", &TIME_Module::temp_addr, "m/clock/temp"},
 };
 
 TIME_Module::TIME_Module() {
@@ -233,66 +261,51 @@ void TIME_Module::parseDateTime(String str) {
 }
 
 void TIME_Module::load() {
-  File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile) {
-    to_debug(3, "Failed to open Clock config file for reding");
-    return;
-  }
-
   DynamicJsonDocument root(1024);
-
-  String line = configFile.readStringUntil('\n');
-  deserializeJson(root, line);
-  if (root.isNull()) {
+  if (!loadJsonFile("/config/" + url + ".json", root, &recovered)) {
     to_debug(3, "Clock read cofig", "parseObject() failed");
     return;
   }
 
-  time_addr = root["time_addr"].as<String>();
-  time_short_addr = root["time_short_addr"].as<String>();
-  date_addr = root["date_addr"].as<String>();
-  datetime_addr = root["datetime_addr"].as<String>();
-  timestamp_addr = root["timestamp_addr"].as<String>();
-  set_addr = root["set_addr"].as<String>();
-  server_url = root["server"].as<String>();
-  temp_addr = root["temp_addr"].as<String>();
-  summer_time = StringToInt(root["summer_time"].as<String>());
+  bool migrated = root.containsKey("legacy_set_mqtt");
+  root.remove("legacy_set_mqtt");
+  for (const Output &output : outputs) {
+    SignalAddress &address = this->*output.address;
+    loadStr(address, output.key, root);
+    if (address == output.legacy || address == output.legacy + 1) {
+      address.clear();
+      root[output.key] = "";
+      migrated = true;
+    }
+  }
+  loadStr(set_addr, "set_addr", root);
+  if (set_addr == "m/clock/set" || set_addr == "/clock/set") {
+    set_addr.clear();
+    root["set_addr"] = "";
+    migrated = true;
+  }
+  loadStr(server_url, "server", root);
+  loadInt(summer_time, "summer_time", root);
   if (summer_time > 2 or summer_time < 0)
     summer_time = 1;
-  zone = StringToInt(root["time_zone"].as<String>());
-  updateInterval = StringToInt(root["updateInterval"].as<String>());
+  loadInt(zone, "time_zone", root);
+  loadInt(updateInterval, "updateInterval", root);
+  if (migrated) {
+    if (!save(root)) {
+      migrationPending = true;
+      to_debug(3, "Failed to migrate clock settings");
+    }
+  }
 }
 
-bool TIME_Module::save() {
-  DynamicJsonDocument root(1024);
-
-  root["time_addr"] = time_addr;
-  root["time_short_addr"] = time_short_addr;
-  root["date_addr"] = date_addr;
-  root["datetime_addr"] = datetime_addr;
-  root["timestamp_addr"] = timestamp_addr;
-  root["set_addr"] = set_addr;
-  root["summer_time"] = summer_time;
-  root["time_zone"] = zone;
-  root["server"] = server_url;
-  root["updateInterval"] = updateInterval;
-#if (TIME_C > 0)
-  root["temp_addr"] = temp_addr;
-#endif
-
-  File configFile = FileFS.open("/config/" + url + ".json", "w");
-  if (!configFile) {
-    to_debug(3, "Failed to open config file for writing");
+bool TIME_Module::save(JsonDocument &root) {
+  if (!saveJsonFileAtomic("/config/" + url + ".json", root, StorageOther, recovered))
     return false;
-  }
-  else {
-    serializeJson(root, configFile);
-    configFile.close();
-  }
-
-  init();
+  recovered = false;
+  migrationPending = false;
   return true;
 }
+
 /*
 void TIME_Module::printRTC(){
   Serial.print("RTC DateTime: ");
@@ -318,6 +331,9 @@ void TIME_Module::printRTC(){
 }*/
 
 void TIME_Module::init() {
+#ifdef MQTT_CLIENT
+  mqttRequestTopics();
+#endif
   timeClient.setPoolServerName(StringToCharH(server_url));
   timeClient.setUpdateInterval(updateInterval * 60);
   timeClient.hasSammerTime = summer_time;
@@ -413,69 +429,124 @@ void TIME_Module::loop() {
   }
 }
 
+__attribute__((noinline)) void TIME_Module::writeOutputs(JsonDocument &root, bool local) {
+  for (byte i = 0; i < (TIME_C > 0 ? OutputCount : TempOut); ++i) {
+    const Output &output = outputs[i];
+    if (local)
+      root[output.key] = output.local;
+    else
+      root[output.key] = this->*output.address;
+  }
+}
+
+__attribute__((noinline)) void TIME_Module::writeSettings(JsonDocument &root, const SignalAddress &addr,
+    byte summer, byte timeZone, const String &serverName, unsigned long interval) {
+  root["set_addr"] = addr;
+  root["summer_time"] = summer;
+  root["time_zone"] = timeZone;
+  root["server"] = serverName;
+  root["updateInterval"] = interval;
+}
+
 bool TIME_Module::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
 
   DynamicJsonDocument root(2048);
 
-  if (server.hasArg("summer_time")) {
-    time_addr = server.arg("time_addr");
-    time_short_addr = server.arg("time_short_addr");
-    date_addr = server.arg("date_addr");
-    datetime_addr = server.arg("datetime_addr");
-    timestamp_addr = server.arg("timestamp_addr");
-    set_addr = server.arg("set_addr");
-    server_url = server.arg("server");
-#if (TIME_C > 0)
-    temp_addr = server.arg("temp_addr");
-#endif
-    summer_time = StringToInt(server.arg("summer_time"));
-    if (summer_time > 2 or summer_time < 0)
-      summer_time = 1;
-    zone = StringToInt(server.arg("time_zone"));
-    updateInterval = StringToInt(server.arg("updateInterval"));
+  const bool settings = server.method() == HTTP_POST && server.hasArg("summer_time");
+  if (server.method() == HTTP_POST) {
+    byte seen = 0;
+    for (int i = 0; i < server.args(); ++i) {
+      String key = server.argName(i);
+      bool array = key.endsWith("[]");
+      if (array)
+        key.remove(key.length() - 2);
+      for (byte j = 0; j < OutputCount; ++j) {
+        const Output &output = outputs[j];
+        if (key != output.key)
+          continue;
+        const String value = server.arg(i);
+        if (array || (seen & (1 << j)) ||
+            (!(this->*output.address).matches(value) && value != output.local)) {
+          server.send(400, "application/json", "{\"err\":\"Clock addresses are read-only.\"}");
+          return true;
+        }
+        seen |= 1 << j;
+        break;
+      }
+    }
   }
 
-  if (server.hasArg("set") && server.arg("set") != "") {
+  bool saved = false;
+  if (settings) {
+    SignalAddress nextSet;
+    bool valid = nextSet.tryCopy(set_addr);
+    if (server.hasArg("set_addr")) {
+      String addr = server.arg("set_addr");
+      if (addr == "m/clock/set" || addr == "/clock/set") addr = "";
+      valid = nextSet.set(addr);
+    }
+    String nextServer = server.hasArg("server") ? server.arg("server") : server_url;
+    byte nextSummer = StringToInt(server.arg("summer_time"));
+    if (nextSummer > 2) nextSummer = 1;
+    byte nextZone = server.hasArg("time_zone") ? StringToInt(server.arg("time_zone")) : zone;
+    unsigned long nextInterval = server.hasArg("updateInterval") ? StringToInt(server.arg("updateInterval")) : updateInterval;
+
+    writeOutputs(root, false);
+    writeSettings(root, nextSet, nextSummer, nextZone, nextServer, nextInterval);
+    if (valid && save(root)) {
+      set_addr = std::move(nextSet);
+      server_url = std::move(nextServer);
+      summer_time = nextSummer;
+      zone = nextZone;
+      updateInterval = nextInterval;
+      saved = true;
+      init();
+    }
+    root.clear();
+  }
+
+  if ((!settings || saved) && server.hasArg("set") && server.arg("set") != "") {
     parseDateTime(server.arg("set"));
     timeClient.fixedTime();
   }
 
   //задаем параметры с хначениями в массив
+  writeOutputs(root, true);
+  writeSettings(root, set_addr, summer_time, zone, server_url, updateInterval);
   root["time"] = timeClient.getFormattedTime();
-  root["time_addr"] = time_addr;
-  root["time_short_addr"] = time_short_addr;
   root["date"] = timeClient.getFormattedDate();
-  root["date_addr"] = date_addr;
-  root["datetime_addr"] = datetime_addr;
   root["datetime"] = timeClient.getFormattedDate() + " " + timeClient.getFormattedTime();
-  root["timestamp_addr"] = datetime_addr;
   root["timestamp"] = timeClient.getTimestamp();
   root["set"] = "";
-  root["set_addr"] = set_addr;
-  root["summer_time"] = summer_time;
-  root["time_zone"] = zone;
-  root["server"] = server_url;
-  root["updateInterval"] = updateInterval;
 #if (TIME_C > 0)
-  root["temp_addr"] = temp_addr;
   root["temp_val"] = rtc.temp() / 100;
 #endif
 
-  if (server.hasArg("summer_time")) {
-    if (save()) {
+  if (settings) {
+    if (saved)
       root["msg"] = "Data updated.";
-    }
-    else {
+    else
       root["err"] = "Data updated error.";
-    }
   }
+  if (migrationPending) root["err"] = "Clock migration not saved.";
 
   String out;
   serializeJson(root, out);
   server.send(200, "text/html", out);
   return true;
+}
+
+__attribute__((noinline)) JsonObject TIME_Module::addOutput(JsonArray array, OutputIndex index) {
+  const Output &output = outputs[index];
+  JsonObject data = array.createNestedObject();
+  data["code"] = output.local + 1;
+  data["type"] = "in.text";
+  const SignalAddress &address = this->*output.address;
+  if (address.route() != SignalAddress::Route::Unknown)
+    data["mqtt"] = address;
+  return data;
 }
 
 void TIME_Module::val(JsonDocument& root) {
@@ -485,50 +556,19 @@ void TIME_Module::val(JsonDocument& root) {
 
   timeClient.fixedTime();
 
-  JsonArray array2 = data.createNestedArray("data"); {
-    JsonObject data = array2.createNestedObject();
-    data["code"] = url + ".time";
-    data["type"] = "in.text";
-    data["val"] = timeClient.getFormattedTime();
-    data["mqtt"] = time_addr;
-  } {
-    JsonObject data = array2.createNestedObject();
-    data["code"] = url + ".time_sh";
-    data["type"] = "in.text";
-    data["val"] = timeClient.getFormattedTime().substring(0, 5);
-    data["mqtt"] = time_short_addr;
-  } {
-    JsonObject data = array2.createNestedObject();
-    data["code"] = url + ".date";
-    data["type"] = "in.text";
-    data["val"] = timeClient.getFormattedDate();
-    data["mqtt"] = date_addr;
-  } {
-    JsonObject data = array2.createNestedObject();
-    data["code"] = url + ".datetime";
-    data["type"] = "in.text";
-    data["val"] = timeClient.getFormattedDate() + " " + timeClient.getFormattedTime();
-    data["mqtt"] = datetime_addr;
-  } {
-    JsonObject data = array2.createNestedObject();
-    data["code"] = url + ".timestamp";
-    data["type"] = "in.text";
-    data["val"] = timeClient.getTimestamp();
-    data["mqtt"] = timestamp_addr;
-  }
+  JsonArray array2 = data.createNestedArray("data");
+  addOutput(array2, TimeOut)["val"] = timeClient.getFormattedTime();
+  addOutput(array2, TimeShortOut)["val"] = timeClient.getFormattedTime().substring(0, 5);
+  addOutput(array2, DateOut)["val"] = timeClient.getFormattedDate();
+  addOutput(array2, DateTimeOut)["val"] = timeClient.getFormattedDate() + " " + timeClient.getFormattedTime();
+  addOutput(array2, TimestampOut)["val"] = timeClient.getTimestamp();
 #if (TIME_C > 1)
-  {
-    JsonObject data = array2.createNestedObject();
-    data["code"] = url + ".temp";
-    data["type"] = "in.text";
-    data["val"] = rtc.temp() / 100;
-    data["mqtt"] = temp_addr;
-  }
+  addOutput(array2, TempOut)["val"] = rtc.temp() / 100;
 #endif
-  }
+}
 
-void TIME_Module::dataIn(String addr, String val, String addr08, byte j) {
-  if (addr == set_addr) {
+void TIME_Module::dataIn(const String &addr, const String &val) {
+  if (!set_addr.empty() && set_addr.matches(addr)) {
     parseDateTime(val);
     return;
   }

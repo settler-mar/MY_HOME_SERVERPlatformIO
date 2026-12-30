@@ -34,6 +34,7 @@ size_t heap_caps_get_largest_free_block(int) { return 30000; }
 struct Tcp { bool live = true; bool connected() { return live; } } tcp, lost;
 enum Status { WSC_NOT_CONNECTED, WSC_HEADER, WSC_CONNECTED };
 struct WSclient_t {
+  uint8_t num = 0;
   Tcp *tcp = nullptr;
   Status status = WSC_NOT_CONNECTED;
   int delivered = 0;
@@ -42,6 +43,7 @@ struct WSclient_t {
 struct Server {
   WSclient_t _clients[WEBSOCKETS_SERVER_CLIENT_MAX];
   int disconnected = 0;
+  Server() { for (uint8_t i = 0; i < WEBSOCKETS_SERVER_CLIENT_MAX; ++i) _clients[i].num = i; }
   void disconnect(uint8_t) { ++disconnected; }
   void clientDisconnect(WSclient_t *client) { client->tcp = nullptr; }
   bool sendFrame(WSclient_t *client, int, uint8_t *, size_t, bool, bool headerToPayload) {
@@ -59,10 +61,11 @@ for signature in ('clientIsConnected(WSclient_t *', 'broadcastTXT(uint8_t *', 'b
     method = section(server, 'bool WebSocketsServerCore::' + signature, '\n}')
     code += method.replace('WebSocketsServerCore::', '') + '\n}\n'
 code += '};\nstruct Device : Server {\n'
-code += section(main, '  bool broadcastReady()', '  void beginInitialSnapshot()')
-code += section(main, '  bool sendingBroadcast =', '  WSclient_t *snapshotClient')
-code += '  void beginInitialSnapshot() {}\n  bool endInitialSnapshot(bool ok) { return ok; }\n} webSocket;\n'
-code += 'bool sendInitialSocketValues(uint8_t) { return true; }\nvoid connected(uint8_t num) {\n'
+code += section(main, '  bool broadcastReady()', '  void beginInitialSnapshot(')
+code += section(main, '  void beginInitialSnapshot(', '  bool endInitialSnapshot(')
+code += section(main, '  static_assert(WEBSOCKETS_SERVER_CLIENT_MAX <= 8', '  WSclient_t *snapshotClient')
+code += '  bool endInitialSnapshot(bool ok) { batchingSnapshot = false; return ok; }\n} webSocket;\n'
+code += 'uint16_t queuedSocketMessages() { return 0; }\nbool sendInitialSocketValues(uint8_t) { return true; }\nvoid connected(uint8_t num) {\n'
 code += section(tasks, '    if (!webSocket.broadcastReady())', '#else')
 code += section(tasks, '    if (!sent)\n      webSocket.disconnect(num);', '  }break;')
 code += r'''
@@ -75,32 +78,32 @@ int main() {
   active.tcp = joining.tcp = other.tcp = &tcp;
   active.status = other.status = WSC_CONNECTED;
   joining.status = WSC_HEADER;
-  bool sent = webSocket.sendBroadcast(frame, 3);
+  bool sent = webSocket.sendQueuedBroadcast(frame, 3, 0, 4);
   assert(active.delivered == 1 && other.delivered == 1 && joining.delivered == 0);
   joining.status = WSC_CONNECTED;
   clock_ms += 99;
   connected(1);
   printf("Broadcast success=%d, disconnects at 99 ms=%d\n", sent, webSocket.disconnected);
   if (!sent || webSocket.disconnected) return 1;
-  assert(webSocket.sendBroadcast(frame, 3));
+  assert(webSocket.sendQueuedBroadcast(frame, 3, 0, 4));
   assert(active.delivered == 2 && other.delivered == 2 && joining.delivered == 1);
   auto &stale = webSocket._clients[3];
   stale.tcp = &lost;
   lost.live = false;
   stale.status = WSC_CONNECTED;
-  assert(webSocket.sendBroadcast(frame, 3));
+  assert(webSocket.sendQueuedBroadcast(frame, 3, 0, 4));
   assert(stale.tcp == nullptr && stale.delivered == 0 && webSocket.broadcastReady());
   assert(active.delivered == 3 && other.delivered == 3 && joining.delivered == 2);
   clock_ms = UINT32_MAX - 10;
   active.fail = true;
-  assert(!webSocket.sendBroadcast(frame, 3));
+  assert(!webSocket.sendQueuedBroadcast(frame, 3, 0, 4));
   assert(joining.delivered == 3 && other.delivered == 4);
   clock_ms += 99;
   assert(!webSocket.broadcastReady());
   ++clock_ms;
   assert(webSocket.broadcastReady());
   active.status = joining.status = other.status = WSC_HEADER;
-  assert(webSocket.sendBroadcast(frame, 3) && webSocket.broadcastReady());
+  assert(webSocket.sendQueuedBroadcast(frame, 3, 1, 4) && webSocket.broadcastReady());
   assert(active.delivered == 3 && other.delivered == 4 && joining.delivered == 3);
   puts("PASS: stale TCP cleanup, mixed clients, handshake only, real write failure, rollover");
 }

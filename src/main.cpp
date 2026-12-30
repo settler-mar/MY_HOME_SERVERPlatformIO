@@ -20,6 +20,9 @@
 #include "Ticker.h"
 
 #include "../config.h"
+#if defined(ESP8266) && !defined(SYSTEM_STATUS)
+#define SYSTEM_STATUS
+#endif
 #include "base/debug_scope.h"
 #include "base/pre.h"
 
@@ -31,10 +34,57 @@
 #if defined(ESP32) && defined(TWO_CORE)
 #include <lwip/sockets.h>
 #include <esp_heap_caps.h>
+#include <new>
 
 class DeviceWebSocketsServer : public WebSocketsServer {
 public:
   using WebSocketsServer::WebSocketsServer;
+
+  __attribute__((noinline)) void loop() {
+    if (!_runnning)
+      return;
+
+    WEBSOCKETS_YIELD();
+    if (_server->hasClient()) {
+      auto *tcp = new (std::nothrow) WEBSOCKETS_NETWORK_CLASS(_server->accept());
+      if (tcp) {
+        auto *client = handleNewClient(tcp);
+        if (client) {
+          // A reused slot must not inherit an old queued frame.
+          pendingBroadcast &= ~clientBit(client->num);
+          queuedSkip[client->num] = 0;
+          auto &upgrade = upgrades[client->num];
+          clearUpgrade(upgrade);
+          upgrade.started = millis();
+          // WebSockets 2.7.3 can reuse an authorization header from a prior TCP client.
+          client->base64Authorization = "";
+        }
+      }
+    }
+
+    size_t budget = 4096;
+    for (auto &client : _clients) {
+      if (clientIsConnected(&client)) {
+        if (client.status == WSC_HEADER) {
+          readUpgrade(&client, budget);
+        } else if (client.tcp->available() > 0) {
+          if (client.status == WSC_CONNECTED)
+            handleWebsocket(&client);
+          else
+            WebSockets::clientDisconnect(&client, 1002);
+        }
+        if (client.tcp && client.status != WSC_NOT_CONNECTED) {
+          handleHBPing(&client);
+          if (client.tcp && client.status != WSC_NOT_CONNECTED)
+            handleHBTimeout(&client);
+        }
+      }
+      auto &upgrade = upgrades[client.num];
+      if (client.status != WSC_HEADER && (upgrade.received || upgrade.started))
+        clearUpgrade(upgrade);
+      WEBSOCKETS_YIELD();
+    }
+  }
 
   bool broadcastReady() {
     const uint32_t now = millis();
@@ -53,25 +103,17 @@ public:
     return !broadcastLowHeap;
   }
 
-  bool sendBroadcast(char *frame, size_t length) {
-    sendingBroadcast = true;
-    bool sent = true;
-    for (auto &client : _clients) {
-      // TCP can be connected before the WebSocket handshake completes.
-      if (clientIsConnected(&client) && client.status == WSC_CONNECTED &&
-          !sendFrame(&client, WSop_text, reinterpret_cast<uint8_t *>(frame), length, true, true))
-        sent = false;
-      WEBSOCKETS_YIELD();
-    }
-    sendingBroadcast = false;
-    if (!sent) {
-      broadcastBackoff = true;
-      broadcastRetryMs = millis();
-    }
-    return sent;
+  bool sendQueuedBroadcast(char *frame, size_t length, uint8_t attempt, uint8_t maxAttempts) {
+    if (attempt == 0)
+      pendingBroadcast = allBroadcastClients;
+    sendBroadcast(frame, length, pendingBroadcast, attempt + 1 >= maxAttempts, attempt == 0);
+    return pendingBroadcast == 0;
   }
 
-  void beginInitialSnapshot() {
+  void beginInitialSnapshot(uint8_t num, uint16_t queued) {
+    // Keep the pending FIFO for existing peers, not for the joining client.
+    pendingBroadcast &= ~clientBit(num);
+    queuedSkip[num] = queued;
     batchingSnapshot = true;
   }
 
@@ -105,8 +147,111 @@ protected:
   }
 
 private:
+  struct Upgrade {
+    String line;
+    uint32_t started = 0;
+    uint16_t received = 0;
+  };
+  Upgrade upgrades[WEBSOCKETS_SERVER_CLIENT_MAX];
+
+  void clearUpgrade(Upgrade &upgrade) {
+    upgrade.line = static_cast<const char *>(nullptr);
+    upgrade.started = 0;
+    upgrade.received = 0;
+  }
+
+  __attribute__((noinline)) void readUpgrade(WSclient_t *client, size_t &budget) {
+    auto &upgrade = upgrades[client->num];
+    constexpr uint32_t timeoutMs = 5000;
+    constexpr uint16_t maxHeader = 4096;
+    constexpr size_t maxLine = 1024;
+    constexpr size_t maxRead = 1024;
+    if (millis() - upgrade.started >= timeoutMs) {
+      clientDisconnect(client);
+      return;
+    }
+
+    // Read only bytes that are ready. Keep a partial line for the next loop.
+    int available = client->tcp->available();
+    if (available > static_cast<int>(maxRead))
+      available = maxRead;
+    if (available > static_cast<int>(budget))
+      available = budget;
+    while (available-- > 0 && client->status == WSC_HEADER) {
+      const int value = client->tcp->read();
+      if (value < 0)
+        break;
+      --budget;
+      ++upgrade.received;
+      if (millis() - upgrade.started >= timeoutMs) {
+        clientDisconnect(client);
+        return;
+      }
+      if (value == '\n') {
+        handleHeader(client, &upgrade.line);
+        if (client->status != WSC_HEADER)
+          return;
+        upgrade.line = "";
+      } else if (upgrade.line.length() >= maxLine || !upgrade.line.concat(static_cast<char>(value))) {
+        clientDisconnect(client);
+        return;
+      }
+      if (upgrade.received >= maxHeader) {
+        clientDisconnect(client);
+        return;
+      }
+    }
+  }
+
+  static_assert(WEBSOCKETS_SERVER_CLIENT_MAX <= 8, "Broadcast client mask");
+  static constexpr uint8_t allBroadcastClients = (1U << WEBSOCKETS_SERVER_CLIENT_MAX) - 1U;
+  uint8_t pendingBroadcast = 0;
+  uint16_t queuedSkip[WEBSOCKETS_SERVER_CLIENT_MAX] = {};
+
+  static uint8_t clientBit(uint8_t num) {
+    return 1U << num;
+  }
+
+  bool sendBroadcast(char *frame, size_t length, uint8_t &pending, bool lastAttempt, bool first = false) {
+    sendingBroadcast = true;
+    bool sent = true;
+    for (auto &client : _clients) {
+      const uint8_t bit = clientBit(client.num);
+      if (first && queuedSkip[client.num]) {
+        --queuedSkip[client.num];
+        pending &= ~bit;
+        continue;
+      }
+      if (!(pending & bit))
+        continue;
+      if (!clientIsConnected(&client) || client.status != WSC_CONNECTED) {
+        pending &= ~bit;
+      } else {
+        broadcastWriteFailed = false;
+        if (sendFrame(&client, WSop_text, reinterpret_cast<uint8_t *>(frame), length, true, true)) {
+          pending &= ~bit;
+        } else {
+          sent = false;
+          if (lastAttempt || broadcastWriteFailed) {
+            pending &= ~bit;
+            // Do not try to write a close frame to a failed or full socket.
+            clientDisconnect(&client);
+          }
+        }
+      }
+      WEBSOCKETS_YIELD();
+    }
+    sendingBroadcast = false;
+    if (!sent) {
+      broadcastBackoff = true;
+      broadcastRetryMs = millis();
+    }
+    return sent;
+  }
+
   bool batchingSnapshot = false;
   bool sendingBroadcast = false;
+  bool broadcastWriteFailed = false;
   bool broadcastBackoff = false;
   bool broadcastLowHeap = false;
   uint32_t broadcastRetryMs = 0;
@@ -124,8 +269,11 @@ private:
 
   size_t writeToSocket(WSclient_t *client, const uint8_t *out, size_t size) {
     const int fd = client->tcp->fd();
-    if (fd < 0)
+    if (fd < 0) {
+      if (sendingBroadcast)
+        broadcastWriteFailed = true;
       return 0;
+    }
 
     // Bound retries while lwIP drains its send buffer.
     constexpr uint32_t writeTimeoutMs = 500;
@@ -156,6 +304,8 @@ private:
     Serial.printf("WebSocket write failed: errno=%d sent=%u/%u\n",
                   socketError, static_cast<unsigned>(written), static_cast<unsigned>(size));
     lwip_shutdown(fd, SHUT_RDWR);
+    if (sendingBroadcast)
+      broadcastWriteFailed = true;
     return 0;
   }
 };
@@ -244,10 +394,6 @@ SoftwareSerial SoftwareSerial0 SoftwareSerialPortPins0;
 
 #ifdef WATCH_DOG
 #include "module/watch_dog.h"
-#endif
-
-#ifdef WS2812_PINS
-#include "module/ws2812.h"
 #endif
 
 #ifdef WS_DIDGI_PINS
@@ -362,10 +508,6 @@ SoftwareSerial SoftwareSerial0 SoftwareSerialPortPins0;
 #include "module/rdm6300.h"
 #endif
 
-#ifdef radio
-#include "module/radio_.h"
-#endif
-
 #ifdef ADS1115_ADDR
 #include "Adafruit_ADS1015.h"
 #include "module/ads1115.h"
@@ -382,10 +524,6 @@ SoftwareSerial SoftwareSerial0 SoftwareSerialPortPins0;
 
 #ifdef VL53L0X_
 #include "module/vl53l0x.h"
-#endif
-
-#ifdef DIMER_ZC
-#include "module/dimer.h"
 #endif
 
 #if defined(GPIO_EXP) || defined(DIDGI_PINS)
@@ -653,10 +791,6 @@ void initModel()
 #if defined(HA_DISCOVERY) && defined(MQTT_CLIENT)
   HA_Discovery_Model_init();
 #endif
-#ifdef WS2812_PINS
-  WS2812Model_init();
-#endif
-
 #ifdef WS_DIDGI_PINS
   WS_DIDGI_Model_init();
 #endif
@@ -745,20 +879,12 @@ void initModel()
   RDM6300Model_init();
 #endif
 
-#ifdef radio
-  RADIO_init();
-#endif
-
 #ifdef ADS1115_ADDR
   ADS1115_init();
 #endif
 
 #ifdef MCP4017_INIT
   MCP4017_init();
-#endif
-
-#ifdef DIMER_ZC
-  DIMER_Model_init();
 #endif
 
 #if defined(GPIO_EXP) || defined(DIDGI_PINS)
@@ -1032,6 +1158,15 @@ void setup()
 #endif
   }
 
+#ifdef PANEL_SIGNAL_MIGRATION
+  {
+    SignalStore::panelAliases = false;
+    DynamicJsonDocument rules(10000);
+    SignalStore::panelAliases = loadJsonFile("/config/rewriter-0.json", rules) &&
+                               SignalStore::panelLayout(rules.as<JsonVariantConst>());
+    SignalStore::panelChannel2 = rules.is<JsonArray>() ? rules.size() == 3 : rules["configs"].size() == 3;
+  }
+#endif
   bootStageMark(BOOT_CONFIG);
   if (!loadConfig())
   {
@@ -1043,6 +1178,18 @@ void setup()
   set_host(config.hostname);
 #endif
   to_debug(3, "Hostname ", config.hostname);
+
+#if defined(ESP8266) && defined(WIFI_DIRECT_CONNECT)
+  if (!debug_mode && wifi_cnt && config.network_priority != NETWORK_PRIORITY_ETH_ONLY)
+  {
+    wifiMulti.set_mode(WIFI_STA);
+    wifiMulti.startDirectConnect();
+    // Let the radio associate before initializing the display and sensors.
+    unsigned long wifiStart = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - wifiStart < 8000)
+      delay(20);
+  }
+#endif
 
   bootStageMark(BOOT_GLOBAL);
   init_global();
@@ -1232,6 +1379,18 @@ void sensorDo()
 #ifdef MQTT_CLIENT
 void loopMQTT()
 {
+  mqttReceiveTopics();
+  if (!config.mqtt_enabled || mqttReconnect)
+  {
+    mqttReconnect = false;
+    if (mqtt_connect || mqtt.connected()) {
+      mqtt.disconnect();
+      mqttResetTopics();
+    }
+    mqtt_connect = false;
+    mqtt_last_connect_attempt = 0;
+    return;
+  }
   bool was_connected = mqtt_connect;
   mqtt.loop();
   mqtt_connect = mqtt.connected();
@@ -1240,6 +1399,7 @@ void loopMQTT()
   {
     if (was_connected)
     {
+      mqttResetTopics();
       mqtt_last_connect_attempt = 0;
       mqtt_reconnect_interval = MQTT_RECONNECT_INTERVAL_MS;
     }
@@ -1256,12 +1416,7 @@ void loopMQTT()
     }
   }
   else
-  {
-    if (subsribe == 0)
-    {
-      mqtt_subscribe();
-    }
-  }
+    mqtt_subscribe();
 }
 #endif
 
@@ -1304,6 +1459,9 @@ void loopProcessing()
   reportHeapFailurePhase("modules");
 #endif
   server.handleClient();
+#ifdef MQTT_CLIENT
+  mqttRefreshTopics();
+#endif
 #if defined(ESP32) && defined(HEAP_FAILURE_DIAGNOSTICS)
   reportHeapFailurePhase("http");
 #endif
@@ -1412,5 +1570,8 @@ void loop()
   loopMain();
   supervisorMarkMain();
   supervisorFeedTask();
+#if defined(ESP8266) && defined(WIFI_DIRECT_CONNECT)
+  delay(1);
+#endif
 #endif
 }

@@ -17,7 +17,8 @@ public:
   void val(JsonDocument& root);
 
 private:
-  unsigned long prev_period;
+  bool recovered = false;
+  unsigned long prev_period = 0;
   void configJson();
   void init();
   String baseJson = "/pages_base/bh1750.json";
@@ -27,34 +28,23 @@ private:
 
   BH1750 bme;
 
-  String mqtt;
-  boolean active;
+  SignalAddress mqtt;
+  boolean active = false;
   int interval;
 };
 
 void BH1750Model::configJson() {
-  File configFile = FileFS.open(baseJson, "r");
-  if (!configFile) {
-    to_debug(3, "Failed to open json file");
+  DynamicJsonDocument JSON(1024);
+  if (!loadJsonFile(baseJson, JSON) || !JSON.is<JsonObject>()) {
+    to_debug(3, "Failed to read BH1750 page");
     return;
   }
-
-  size_t size = configFile.size();
-  std::unique_ptr<char[]> buf(new char[size]);
-  configFile.readBytes(buf.get(), size);
-
-  DynamicJsonDocument JSON(1024);
-  deserializeJson(JSON, buf.get());
 
   JSON["title"] = name;
   JSON["url"] = "/" + url;
 
-  configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile) {
-    to_debug(3, "Failed to open JSON file for writing");
-    return;
-  }serializeJson(JSON, configFile);
-  return;
+  if (!saveJsonFileAtomic("/pages/" + url + ".json", JSON))
+    to_debug(3, "Failed to save BH1750 page");
 }
 
 void BH1750Model::init() {
@@ -70,25 +60,17 @@ void BH1750Model::init() {
   }
 
   interval = 3;
-  mqtt = "/home/" + url;
 
   configJson();
 
   DynamicJsonDocument root(1024);
 
-  File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile) {
-    to_debug(3, "Failed to open BH1750 config file for reding");
-    return;
-  }
-
-  String line = configFile.readStringUntil('\n');
-  deserializeJson(root, line);
-  if (root.isNull()) {
+  if (!loadJsonFile("/config/" + url + ".json", root, &recovered)) {
     to_debug(3, "BH1750 read cofig", "parseObject() failed");
   }
   else {
-    mqtt = root["mqtt"].as<String>();
+    loadStr(mqtt, "mqtt", root);
+    if (mqtt.matches("/home/" + url)) mqtt.clear();
     interval = StringToInt(root["interval"].as<String>());
     if (interval < MIN_INTERVAL)
       interval = 3;
@@ -116,32 +98,39 @@ bool BH1750Model::config_http(String url_) {
 
   DynamicJsonDocument root(1024);
 
-  if (server.hasArg("interval")) {
-    mqtt = server.arg("mqtt");
-    interval = StringToInt(server.arg("interval"));
-    if (interval < MIN_INTERVAL)
-      interval = 3;
-    active = true;
+  const bool post = server.method() == HTTP_POST;
+  const bool update = post && server.hasArg("interval");
+  if (post && ((server.hasArg("mqtt") && !mqtt.matches(server.arg("mqtt"))) ||
+      (server.hasArg("addr_out") && server.arg("addr_out") != "l" + url))) {
+    server.send(400, "application/json", "{\"err\":\"Light address is read-only.\"}");
+    return true;
   }
 
   root["mqtt"] = mqtt;
-  root["interval"] = interval;
+  int nextInterval = interval;
+  if (update) {
+    nextInterval = StringToInt(server.arg("interval"));
+    if (nextInterval < MIN_INTERVAL)
+      nextInterval = 3;
+  }
+  root["interval"] = nextInterval;
 
-  if (server.hasArg("interval")) {
-    File configFile = FileFS.open("/config/" + url + ".json", "w");
-    if (!configFile) {
-      to_debug(3, "Failed to open config file for writing");
+  if (update) {
+    if (saveJsonFileAtomic("/config/" + url + ".json", root, StorageOther, recovered)) {
+      recovered = false;
+      interval = nextInterval;
+      active = true;
+      root["msg"] = "Data updated.";
+    } else {
+      root["interval"] = interval;
       root["err"] = "Data updated error.";
     }
-    else {
-      serializeJson(root, configFile);
-      configFile.close();
-      root["msg"] = "Data updated.";
-    }  
-}
+  }
 
+  root.remove("mqtt");
   root["val"] = lux;
   root["local_name"] = url;
+  root["addr_out"] = "l" + url;
 
   String out;
   serializeJson(root, out);
@@ -170,7 +159,8 @@ void BH1750Model::val(JsonDocument& root) {
   data["units"] = "lux";
   data["min"] = 0;
   data["max"] = 65535;
-  data["mqtt"] = mqtt;
+  if (mqtt.route() != SignalAddress::Route::Unknown)
+    data["mqtt"] = mqtt;
 }
 
 void BH1750Model_init() {

@@ -33,6 +33,13 @@ struct GPIO_EXP_STRUCT
 class GPIO_EXP_Model : public BaseModule
 {
 public:
+#ifdef MQTT_CLIENT
+  void collectMqtt(MqttTopicSet &out) override
+  {
+    if (role != UINT16_MAX)
+      out.add(mqtt, "/#");
+  }
+#endif
   GPIO_EXP_Model(GPIO_EXP_STRUCT);
 #ifdef DIDGI_PINS
   GPIO_EXP_Model();
@@ -41,11 +48,12 @@ public:
   bool config_http(String url);
   String valStr();
 
-  void dataIn(String, String, String, byte);
+  void dataIn(const String &, const String &, const String &, byte);
   bool canGetLocalValue() { return true; };
   String getLocalValue(String addr);
 
 private:
+  bool recovered = false;
   void startupInit();
   void configJson();
   void init();
@@ -76,7 +84,7 @@ private:
   word default_mode = 0;
 
   word last_satate = 0;
-  String mqtt;
+  SignalAddress mqtt;
 
 #ifdef UN_drebizg
   word last_satate_dreb[UN_drebizg];
@@ -134,10 +142,7 @@ void GPIO_EXP_Model::configJson()
 void GPIO_EXP_Model::init()
 {
 
-  if ((~role) != 0)
-  {
-    subscribe_value(mqtt + "/#");
-  }
+  mqttRequestTopics();
   update_role();
 #ifdef DIDGI_PINS
   if (type == TYPE_DIDGI)
@@ -192,13 +197,6 @@ void GPIO_EXP_Model::update_status()
 
 void GPIO_EXP_Model::save()
 {
-  File configFile = FileFS.open("/config/gpio" + PrintBytes(addr) + ".json", "w");
-  if (!configFile)
-  {
-    to_debug(3, "Failed to open GPIO_EXP_ config file for writing");
-    return;
-  }
-
   DynamicJsonDocument root(1024);
 
   root["mqtt"] = mqtt;
@@ -206,8 +204,11 @@ void GPIO_EXP_Model::save()
   root["role"] = role;
   root["mode"] = mode;
 
-  serializeJson(root, configFile);
-  configFile.close();
+  if (!saveJsonFileAtomic("/config/gpio" + PrintBytes(addr) + ".json", root, StorageOther, recovered)) {
+    to_debug(3, "Failed to write config file");
+    return;
+  }
+  recovered = false;
 
   init();
 }
@@ -216,7 +217,6 @@ GPIO_EXP_Model::GPIO_EXP_Model(GPIO_EXP_STRUCT data)
 {
   url = "gpio-" + PrintBytes(data.addr);
 
-  mqtt = "/didgital/" + url;
 
   addr = data.addr;
   name = data.name;
@@ -253,7 +253,6 @@ GPIO_EXP_Model::GPIO_EXP_Model()
   url = "gpio";
 #endif
 
-  mqtt = "/didgital/" + url;
 
 #ifdef DIDGI_CONFIG_ADDR
   addr = DIDGI_CONFIG_ADDR;
@@ -280,6 +279,7 @@ GPIO_EXP_Model::GPIO_EXP_Model()
   type = TYPE_DIDGI;
 
   constexpr byte PINS[] = DIDGI_PINS;
+  static_assert(COUNT(PINS) <= COUNT(pins_list), "Too many DIDGI pins");
   pin_cnt = COUNT(PINS);
   for (byte i = 0; i < pin_cnt; i++)
   {
@@ -320,23 +320,14 @@ void GPIO_EXP_Model::load()
 {
   DynamicJsonDocument root(1024);
 
-  File configFile = FileFS.open("/config/gpio" + PrintBytes(addr) + ".json", "r");
-  if (!configFile)
-  {
-    Serial.println("Failed to open gpio config file for reding");
-    return;
-  }
-
-  String line = configFile.readStringUntil('\n');
-  // Serial.println(line);
-  deserializeJson(root, line);
-  if (root.isNull())
+  if (!loadJsonFile("/config/gpio" + PrintBytes(addr) + ".json", root, &recovered))
   {
     Serial.println("parseObject() failed");
     return;
   }
 
-  mqtt = root["mqtt"].as<String>();
+  loadStr(mqtt, "mqtt", root);
+  if (mqtt == "/didgital/" + url) mqtt.clear();
 
   role = StringToWord(root["role"].as<String>());
   invert = StringToWord(root["invert"].as<String>());
@@ -349,16 +340,25 @@ bool GPIO_EXP_Model::config_http(String url_)
     return false;
 
   DynamicJsonDocument root(1024);
+  const bool write = server.method() == HTTP_POST && server.hasArg("id");
 
-  if (server.hasArg("id"))
+  if (server.method() == HTTP_POST)
   {
-
-    mqtt = server.arg("mqtt");
-    if (role != 65535)
+    bool seen_mqtt = false;
+    for (int i = 0; i < server.args(); ++i)
     {
-      subscribe_value(mqtt + "/#");
+      String key = server.argName(i);
+      if (key == "mqtt[]" || (key == "mqtt" && (seen_mqtt || !mqtt.matches(server.arg(i)))))
+      {
+        server.send(400, "application/json", "{\"err\":\"MQTT address is read-only.\"}");
+        return true;
+      }
+      if (key == "mqtt") seen_mqtt = true;
     }
+  }
 
+  if (write)
+  {
     role = 0;
     invert = 0;
     mode = 0;
@@ -430,13 +430,13 @@ bool GPIO_EXP_Model::config_http(String url_)
     val = val * 2;
   }
 
-  root["mqtt"] = mqtt;
   root["id"] = "gpio";
   root["local_name"] = url;
 
-  if (server.hasArg("id"))
+  if (write)
   {
     save();
+    mqttRequestTopics();
     root["msg"] = "Data updated.";
   }
 
@@ -463,17 +463,13 @@ void GPIO_EXP_Model::loop()
         if (timer[j] >= pulse_perion)
         {
           timer[j] = 0;
-          // mcp.digitalWrite(j, LOW);
+          last_satate &= ~val;
           write(last_satate ^ invert);
-          ModelSetLocalStart(url + "." + String(j), 0);
-          if (j > 0)
-          {
-            last_satate = last_satate & (65535 - (1 << j));
+          String address = url + "." + String(j);
+          if (rememberLocalPublication(address, "0")) {
+            ModelRefreshLocalStart(address, "0");
+            ModelSendSocket(address, "0");
           }
-          else
-          {
-            last_satate = last_satate & (65534);
-          };
         }
       }
       val = val * 2;
@@ -526,7 +522,7 @@ void GPIO_EXP_Model::loop()
       {
         out = (val & last_satate) ? 255 : 0;
         // to_debug(3,"Send "+String(j),out);
-        pub_value(mqtt + "/" + String(j), String(out));
+        if (!mqtt.empty()) pub_value(mqtt.text() + "/" + String(j), String(out));
 
         ModelSetLocalStart(url + "." + String(j), out);
       }
@@ -537,109 +533,58 @@ void GPIO_EXP_Model::loop()
 
 void GPIO_EXP_Model::updateOutPin(byte j, String val_s, byte inv, byte is_local)
 {
-  word role_t = role;
-  if (j < 127)
-  {
-    role_t = role_t >> j;
-  }
-  if (role_t & 1)
+  if (j >= pin_cnt || j >= 16 || (role & (1U << j)))
     return;
 
-  byte val = StringToInt(val_s);
+  byte val;
+  if (!parseByteField(val_s, 0, val_s.length(), 255, val))
+    return;
   val = val ? 1 : 0;
-  if (j < 127)
-  {
-    last_satate = last_satate & (65535 - (1 << j));
-    if (val == 1)
-    {
-      last_satate = last_satate + (1 << j);
-    }
-  }
+  if (val)
+    last_satate |= 1U << j;
   else
-  {
-    last_satate = last_satate & 65534;
-    if (val == 1)
-    {
-      last_satate = last_satate + 1;
-    }
-  };
+    last_satate &= ~(1U << j);
 
   val = val ^ inv;
   write(last_satate ^ invert);
-  if (!is_local)
-  {
-    ModelSetLocalStart(url + "." + String(j), (val & 1) == 0 ? 0 : 255);
-  }
-
-  val = ((val & 1) == 0 ? LOW : HIGH);
-  // Serial.println(val);
-  // Serial.println(" ");
-  // mcp.digitalWrite(j, val);
+  if (is_local)
+    rememberLocalPublication(url + "." + String(j), val_s);
 
   if (val)
-  {
     timer[j] = 0;
-    // mcp_status=mcp_status|(1<<j);
-  }
-  else
-  {
-    // mcp_status=(mcp_status|(1<<j))^(1<<j);
-  }
 }
 
-void GPIO_EXP_Model::dataIn(String addr, String val, String addr08, byte j)
+void GPIO_EXP_Model::dataIn(const String &addr, const String &val, const String &addr08, byte j)
 {
-  if (addr08 != "l" + url && addr08 != mqtt)
+  if (j >= pin_cnt || j >= 16)
     return;
-  // Serial.print("dataIn didgi: ");
-  // Serial.print(addr);
-  // Serial.print(" ");
-  // Serial.print(val);
-  // Serial.print(" ");
-  // Serial.print(addr08);
-  // Serial.print(" ");
-  // Serial.println(j);
+  bool local = addr08 == "l" + url;
+  if (!local && addr08 != mqtt)
+    return;
 
-  byte local = (addr08 != "l" + url ? 1 : 0);
-
-  word inv = invert;
-  if (local)
-  {
-    if (j < 127)
-    {
-      inv = inv >> j;
-    }
-    inv = inv & 1;
-  }
-  else
-  {
-    inv = 0;
-  }
-
-  updateOutPin(j, val, (inv == 1 ? 1 : 0), local);
+  updateOutPin(j, val, local ? 0 : (invert >> j) & 1, local);
 }
 
 String GPIO_EXP_Model::getLocalValue(String addr)
 {
-  if (!addr.startsWith(url))
-  {
+  byte index;
+  if (!addr.startsWith(url) || addr.length() <= url.length() || addr[url.length()] != '.' ||
+      !parseByteField(addr, url.length() + 1, addr.length(), 15, index) || index >= pin_cnt)
     return "";
-  }
-  byte index = StringToInt(addr.substring(url.length() + 1));
-  if (index < 0 || index >= pin_cnt)
-  {
-    return "";
-  }
   return String((last_satate & (1 << index)) ? 255 : 0);
 }
 
 String GPIO_EXP_Model::valStr()
 {
   String out = "{\"href\":\"/#" + url + "\",\"title\":\"" + name + "\",\"data\":[";
+  const bool hasRoute = mqtt.route() != SignalAddress::Route::Unknown;
   word val = 1;
   for (int j = 0; j < pin_cnt; j++)
   {
-    out += "{\"code\":\"" + url + "." + String(j) + "\",\"type\":\"" + ((val & role) ? "in" : "out") + ".didgi\",\"val\":\"" + ((last_satate & val) ? 255 : 0) + "\",\"mqtt\":\"" + mqtt + "/" + String(j) + "\"}";
+    out += "{\"code\":\"" + url + "." + String(j) + "\",\"type\":\"" + ((val & role) ? "in" : "out") + ".didgi\",\"val\":\"" + String((last_satate & val) ? 255 : 0) + "\"";
+    if (hasRoute)
+      out += ",\"mqtt\":\"" + mqtt.text() + "/" + String(j) + "\"";
+    out += "}";
     val = val * 2;
     if (j < pin_cnt - 1)
     {
@@ -677,7 +622,7 @@ String GPIO_EXP_Model::valStr()
     {
       data["val"] = 0;
     }
-    data["mqtt"] = mqtt + "/" + String(j);
+    if (mqtt.route() != SignalAddress::Route::Unknown) data["mqtt"] = mqtt.text() + "/" + String(j);
 
     val = val * 2;
   }

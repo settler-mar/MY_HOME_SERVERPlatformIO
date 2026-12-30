@@ -65,16 +65,37 @@
     .sys-window-btn {
       padding: 3px 12px; font-size: 12px; color: #49647a; background: transparent;
       border: none; cursor: pointer; border-left: 1px solid #e1eaf0;
+      white-space: nowrap; line-height: 1.2;
       &:first-child { border-left: none; }
       &.is-on { background: #334654; color: white; }
+    }
+  }
+
+  .sys-groups {
+    margin-top: 10px; overflow-x: auto;
+    table {
+      width: 100%; border-collapse: collapse; font-size: 13px;
+      th, td {
+        padding: 6px 10px; text-align: right; border-top: 1px solid #e1eaf0;
+        white-space: nowrap;
+      }
+      th { color: #8a9aa6; font-weight: normal; font-size: 11px; background: #f6f8fa; border-top: none; }
+      th:first-child, td:first-child { text-align: left; }
+      tbody tr.zero td { color: #a9b5bf; }
+      tbody tr.warn td:first-child { color: #854f0b; }
+      td strong { color: $ink; font-weight: 500; }
     }
   }
 
   .sys-plots {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
     margin-bottom: 12px;
+    &.single-plot { grid-template-columns: minmax(0, 1fr); }
     > div { background: white; border: 1px solid $line; border-radius: 8px; padding: 12px 14px; }
+    > div[hidden] { display: none; }
     span { display: inline-block; margin-left: 12px; font-size: 12px; }
+    span[hidden] { display: none; }
+    small[hidden] { display: none; }
     span:before { content: ''; display: inline-block; width: 16px; margin: 0 5px 3px 0; }
     .sys-solid:before { border-top: 2px solid #1462bb; }
     .sys-dash:before { border-top: 2px dashed #ae490f; }
@@ -105,8 +126,10 @@
       gap: 12px; padding: 7px 0 7px;
     }
     > div strong { flex-shrink: 0; text-align: right; }
+    &[data-id="hardware"] > div strong { min-width: 0; flex-shrink: 1; }
   }
   small { display: block; margin-top: 10px; color: #49647a; }
+  small[data-id="ota-note"][hidden] { display: none; }
 
   .timing {
     .timing-head {

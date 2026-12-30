@@ -16,7 +16,7 @@ function diagrams(rules, values = []) {
 const block = fixture('rewriter-0');
 const sample = diagrams([block], fixture('values'));
 assert.deepEqual(sample.map(rule => rule.id), block.mode_href.map(href => href.slice(1)));
-assert.deepEqual(sample.map(rule => rule.outputs.length), [4, 2, 2, 4, 19]);
+assert.deepEqual(sample.map(rule => rule.outputs.length), [4, 3, 3, 4, 19]);
 assert.deepEqual(sample[1].inputs, ['lanalog-33', 'lrewriter-0-11:id=0']);
 assert.ok(sample[2].outputs.includes('ltds_out'));
 assert.deepEqual(sample[3].inputs, ['lcounter-18.reacalc_dif', 'lcounter-23.reacalc_dif']);
@@ -64,9 +64,9 @@ const partial = diagrams([{
 assert.deepEqual(partial[0].inputs, ['lb', own]);
 assert.deepEqual(partial[0].feedback, [own]);
 assert.deepEqual(partial[1].inputs, ['la', 'lfoo']);
-assert.deepEqual(partial[1].outputs, []);
+assert.deepEqual(partial[1].outputs, ['lrewriter-0-1:id=1']);
 assert.deepEqual(partial[2].inputs, []);
-assert.deepEqual(partial[2].outputs, ['lout']);
+assert.deepEqual(partial[2].outputs, ['lrewriter-0-1:id=2','lout']);
 assert.ok(partial[3].outputs.includes('lrewriter-0-11:id=3.valid'));
 
 const timing = diagrams([{
@@ -89,5 +89,5 @@ const large = Array.from({ length: 40 }, (_, group) => ({
 }));
 const rows = diagrams(large);
 assert.equal(rows.length, 1200);
-assert.ok(rows.every((rule, i) => rule.outputs[0] === 'lout.' + Math.floor(i / 30) + '.' + i % 30));
+assert.ok(rows.every((rule, i) => rule.outputs[1] === 'lout.' + Math.floor(i / 30) + '.' + i % 30));
 console.log('ReSender diagrams passed:', sample.length, 'fixture rules,', data.length, 'edge cases,', rows.length, 'large profile');

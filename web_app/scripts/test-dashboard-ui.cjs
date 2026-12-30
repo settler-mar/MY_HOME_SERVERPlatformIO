@@ -113,7 +113,10 @@ async function test() {
   assert.equal(wide(), false);
   width.click();
   assert.equal(get('.dash-tabs a'), null);
-  menuRequest.reply(JSON.stringify([{ url: '/#status', title: 'status' }, {
+  assert.equal(doc.querySelectorAll('#menu a[href="#system"]').length, 1);
+  assert.equal(get('#menu a[href="#system"]').textContent, 'System');
+  assert.ok(get('.dash-status a[href="#system"]'));
+  menuRequest.reply(JSON.stringify([{ url: '/#status', title: 'status' }, { url: '/#system', title: 'System' }, {
     url: '/#config', title: 'Config', items: [{ url: '#rewriter-2', title: 'Rules' }]
   }]));
   assert.equal(doc.querySelectorAll('#menu a[href="#system"]').length, 1);
@@ -134,11 +137,11 @@ async function test() {
   assert.equal(expanded(), 'false');
   assert.ok(get('.dash-tabs a[href="#diagrams"]'));
   assert.ok(get('.dash-status a[href="#system"]'));
-  assert.equal(cards().length, 24);
-  assert.equal(doc.querySelectorAll('.dash-star').length, 24);
+  assert.equal(cards().length, original.length);
+  assert.equal(doc.querySelectorAll('.dash-star').length, original.length);
   assert.deepEqual(cards().map(card => card.querySelector('.item_title').getAttribute('href')),
     original.map(item => item.href || null));
-  assert.equal(original.flatMap(item => item.data || item).filter(x => x.type?.startsWith('out.')).length, 16);
+  assert.equal(original.flatMap(item => item.data || item).filter(x => x.type?.startsWith('out.')).length, 18);
   assert.match(get('.dash-status').textContent, /0 %.*27 %.*80 КиБ/);
   const input = get('.grid_wrap input');
   get('.dash-tabs button').click();
@@ -194,6 +197,6 @@ async function test() {
   assert.deepEqual(commands, ['demo.relay#1', 'demo.relay#0']);
   assert.deepEqual(errors, []);
   assert.ok(!assets.some(path => /signals|diagram|system/.test(path)));
-  console.log('Dashboard OK: 24 cards, 16 outputs, 2 actions, 2 messages, reconnect, retry, cleanup');
+  console.log('Главная страница. Карточек ' + original.length + ', выходов 18. Связь и повторная загрузка проверены.');
 }
 test().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => window.close());

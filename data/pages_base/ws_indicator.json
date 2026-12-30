@@ -2,13 +2,13 @@
   "type": "form",
   "data": [
     {
-      "type": "color",
-      "title": "Color",
-      "name": "color"
+      "type": "addr_in",
+      "title": "Color address prefix",
+      "name": "color_addr"
     },
     {
       "name": "addr_br",
-      "title": "Удаленная установка яркости",
+      "title": "Brightness address prefix",
       "type": "addr_in"
     }
   ]

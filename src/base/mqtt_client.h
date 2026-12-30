@@ -1,4 +1,7 @@
+#include "mqtt_topics.h"
+
 bool mqtt_connect = false;
+static bool mqttReconnect = false;
 static uint32_t mqttAttempts;
 unsigned long mqtt_last_connect_attempt = 0;
 unsigned long mqtt_reconnect_interval = MQTT_RECONNECT_INTERVAL_MS;
@@ -27,6 +30,7 @@ struct MqttStatsGuard {};
 
 bool mqttPublish(const String &topic, const String &data, bool retained = false)
 {
+  if (!config.mqtt_enabled) return false;
   const bool ok = mqtt.publish(topic, data, retained, 0);
   const uint32_t second = millis() / 1000UL;
   MqttStatsGuard guard;
@@ -73,21 +77,8 @@ void appendMqttStats(String &out, bool close = false)
 
 void updateMQTT(String mqtt_str, String val_s)
 {
-  int i = 0;
-  byte val;
-  String mqtt_str08 = "";
-  val = StringToInt(val_s);
-  byte j = mqtt_str.lastIndexOf("/");
-
-  if (j > 0 && mqtt_str.length() - 4 < j)
-  { // что б ограничить 2-мя знаками
-    mqtt_str08 = mqtt_str.substring(0, j);
-    j = StringToInt(mqtt_str.substring(j + 1));
-  }
-  else
-  {
-    j = -1;
-  }
+  String mqtt_str08;
+  byte j = splitChannel(mqtt_str, '/', mqtt_str08);
   DataSetStart("m" + mqtt_str, val_s, "m" + mqtt_str08, j);
 }
 
@@ -118,6 +109,7 @@ void mqtt_pub_retained(String mqtt_addr, String data)
 
 void messageReceived(String &topic, String &payload)
 {
+  if (!config.mqtt_enabled) return;
   {
     MqttStatsGuard guard;
     ++mqttStats.received;
@@ -127,31 +119,97 @@ void messageReceived(String &topic, String &payload)
   updateMQTT(topic, payload);
 }
 
+// Темы собирает processing task. Подписки выполняет network task.
+static MqttTopicSet *mqttPendingTopics = nullptr;
+static MqttTopicSet mqttTopics;
+static bool mqttTopicsDirty = true;
+static bool mqttTopicsReady = false;
+static bool mqttTopicsSynced = false;
+#ifdef ESP32
+static portMUX_TYPE mqttTopicsLock = portMUX_INITIALIZER_UNLOCKED;
+struct MqttTopicsGuard {
+  MqttTopicsGuard() { portENTER_CRITICAL(&mqttTopicsLock); }
+  ~MqttTopicsGuard() { portEXIT_CRITICAL(&mqttTopicsLock); }
+};
+#else
+struct MqttTopicsGuard {};
+#endif
+
+void mqttRequestTopics() {
+  MqttTopicsGuard guard;
+  mqttTopicsDirty = true;
+}
+
+bool mqttTakeTopicsRequest() {
+  MqttTopicsGuard guard;
+  const bool dirty = mqttTopicsDirty;
+  mqttTopicsDirty = false;
+  return dirty;
+}
+
+void mqttSubmitTopics(MqttTopicSet *topics) {
+  MqttTopicSet *old;
+  {
+    MqttTopicsGuard guard;
+    old = mqttPendingTopics;
+    mqttPendingTopics = topics;
+  }
+  delete old;
+}
+
+void mqttReceiveTopics() {
+  MqttTopicSet *topics;
+  {
+    MqttTopicsGuard guard;
+    topics = mqttPendingTopics;
+    mqttPendingTopics = nullptr;
+  }
+  if (!topics) return;
+  mqttTopics.replace(*topics);
+  delete topics;
+  mqttTopicsReady = true;
+  mqttTopicsSynced = false;
+}
+
+void mqttResetTopics() {
+  mqttTopics.resetSession();
+  mqttTopicsSynced = false;
+  subsribe = 0;
+}
+
 void mqtt_subscribe()
 {
-  to_debug(2);
-  to_debug(2, "Mqtt subscribe:");
-  for (int i = 0; i < mqtt_count; i++)
-  {
-    to_debug(2, String(i) + ") ", mqtt_output[i]);
-
-    if (mqtt_output[i].length() > 2 && mqtt_connect)
-    {
-      mqtt.subscribe(mqtt_output[i]);
+  if (!mqttTopicsReady) return;
+  if (!mqttTopicsSynced) {
+    const auto result = mqttTopics.syncStep(mqtt);
+    if (result == MqttTopicSet::Sync::Failed) {
+      // MQTTClient закрывает соединение при отрицательном ACK или ошибке.
+      mqtt_connect = false;
+      mqttResetTopics();
+      mqtt_last_connect_attempt = millis();
+      mqtt_reconnect_interval = min(mqtt_reconnect_interval * 2UL,
+                                    MQTT_RECONNECT_MAX_INTERVAL_MS);
+      {
+        MqttStatsGuard guard;
+        ++mqttStats.errors;
+      }
+      to_debug(2, "MQTT subscription failed");
+      return;
     }
+    mqttTopicsSynced = result == MqttTopicSet::Sync::Complete;
+    if (!mqttTopicsSynced) return;
+    mqtt_reconnect_interval = MQTT_RECONNECT_INTERVAL_MS;
   }
-  if (config.mqtt_topic_on_connect != "")
-  {
-    // send ip to mqtt
-    mqttPublish(config.mqtt_topic_on_connect + "/" + config.name, config.my_ip);
-  }
-  to_debug(2);
+  if (subsribe) return;
+  const String connected = config.mqtt_topic_on_connect.text();
+  if (connected.length())
+    mqttPublish(connected + "/" + config.name, config.my_ip);
   subsribe = 1;
 }
 
 void mqtt_init()
 {
-  subsribe = 0;
+  mqttResetTopics();
   mqtt_last_connect_attempt = millis();
 
   to_debug(3);
@@ -206,36 +264,8 @@ void mqtt_init()
   mqtt_connect = mqtt.connected();
   if (mqtt_connect)
   {
-    mqtt_reconnect_interval = MQTT_RECONNECT_INTERVAL_MS;
     MqttStatsGuard guard;
     ++mqttStats.connections;
   }
   to_debug(3);
-}
-
-void mqtt_add_out(String txt)
-{
-  if (txt.length() < 4)
-    return;
-  Serial.print("Subscribe add: ");
-  Serial.println(txt);
-  for (int i = 0; i < mqtt_count; i++)
-  {
-    if (mqtt_output[i] == txt)
-    {
-      return;
-    }
-  }
-  if (mqtt_count >= COUNT(mqtt_output))
-  {
-    to_debug(2, "MQTT subscription limit reached", String(COUNT(mqtt_output)));
-    return;
-  }
-  mqtt_output[mqtt_count] = txt;
-  if (mqtt_connect && txt.length() > 2)
-  {
-    mqtt.subscribe(txt);
-  }
-  mqtt_count++;
-  return;
 }

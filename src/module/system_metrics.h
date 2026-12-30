@@ -62,6 +62,40 @@ static uint32_t processing_us = UINT32_MAX;
 static uint32_t main_us = UINT32_MAX;
 static LoopWindow processingWindow, mainWindow;
 
+#ifdef ESP8266
+// Wall time inside the two application loops, not CPU utilisation.
+class AppBusySample {
+public:
+  int percent = -1;
+
+  void record(uint32_t started, uint32_t now) {
+    if (!ready) {
+      start = started;
+      ready = true;
+    }
+    const uint32_t interval = now - start;
+    if (interval > 60000000UL) {
+      percent = -1;
+      start = now;
+      busy = 0;
+      return;
+    }
+    busy += now - started;
+    if (interval < 5000000UL) return;
+    percent = (uint64_t(busy) * 100 + interval / 2) / interval;
+    if (percent > 100) percent = 100;
+    start = now;
+    busy = 0;
+  }
+
+private:
+  bool ready = false;
+  uint32_t start = 0, busy = 0;
+};
+
+static AppBusySample appBusy;
+#endif
+
 class SystemLoopTimer {
 public:
   SystemLoopTimer(uint32_t &result) : duration_us(result), started_us(micros()) {}
@@ -70,6 +104,9 @@ public:
     const uint32_t elapsed = now - started_us;
     __atomic_store_n(&duration_us, elapsed, __ATOMIC_RELAXED);
     (&duration_us == &processing_us ? processingWindow : mainWindow).record(now, elapsed);
+#ifdef ESP8266
+    appBusy.record(started_us, now);
+#endif
   }
 
 private:

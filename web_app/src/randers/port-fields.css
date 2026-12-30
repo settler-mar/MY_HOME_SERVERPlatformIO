@@ -1,0 +1,65 @@
+.fixed-output {
+  display:block; margin-bottom:10px; color:#17384a; overflow-wrap:anywhere;
+  font:15px/1.5 monospace; user-select:text;
+}
+button.port-choice {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  margin:0; width:100%; min-width:150px; max-width:100%; padding:7px 10px;
+  color:#17384a; background:white; border:1px solid #a9bfce; border-radius:6px;
+  font:16px/1.3 system-ui,sans-serif; text-align:left; overflow-wrap:anywhere; cursor:pointer;
+}
+button.port-choice::after { content:"▾"; color:#387021; }
+button.port-choice[aria-expanded=true] { border-color:#4c9019; }
+.port-options[popover] {
+  position:fixed; margin:0; padding:8px; box-sizing:border-box; overflow:hidden;
+  border:1px solid #aac3d2; border-radius:9px; background:white; color:#17384a;
+  box-shadow:0 8px 24px #112d4233; font:15px/1.35 system-ui,sans-serif;
+}
+.port-options:popover-open { display:flex; flex-direction:column; gap:6px; }
+.port-options input[type=search] { width:100%; font-size:16px; padding:9px; flex:none; }
+.port-options [role=listbox] { overflow:auto; overscroll-behavior:contain; }
+.port-options strong { display:block; padding:5px 8px; font-size:13px; color:#427414; }
+.port-options [role=option] { padding:7px 9px; border-radius:5px; cursor:pointer; overflow-wrap:anywhere; }
+.port-options small { display:block; color:#526778; font-size:12px; }
+.port-options [aria-selected=true] { background:#e7f5de; }
+.port-options [role=option]:hover,.port-options .focus { background:#daeaf5; }
+.radio span[data-gpio]::after { content:attr(data-gpio); }
+
+/* Номер канала занимает одну строку. Прокрутку сохраняет обёртка таблицы. */
+.multiinput .bits_checkbox {min-width:max-content; gap:3px}
+.multiinput .bits_checkbox .radio {flex:none; white-space:nowrap}
+.multiinput .bits_checkbox .radio > span {
+  display:inline-flex; align-items:center; justify-content:center;
+  min-width:36px; min-height:34px; box-sizing:border-box; white-space:nowrap;
+  overflow-wrap:normal; word-break:normal;
+}
+
+.action-row, .action-row fieldset {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+  min-width:0; margin:0; padding:0; border:0;
+}
+.action-row {padding:12px; background:white; border-radius:8px; gap:14px}
+.action-row:has(fieldset) {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(310px,1fr));
+  background:transparent; padding:0; gap:12px;
+}
+.action-row:has(> fieldset:only-child) {grid-template-columns:minmax(0,1fr)}
+@media (max-width:360px) {
+  .action-row:has(fieldset) {grid-template-columns:minmax(0,1fr)}
+}
+.action-row fieldset {
+  background:white; border:1px solid #b8cddc;
+  border-radius:8px; padding:11px 12px 12px;
+}
+.action-row fieldset legend {float:left; width:100%; padding:0; margin:0}
+.action-row legend {font:600 14px/1.5 system-ui,sans-serif; color:#395567; margin-bottom:6px}
+.action-row input:is([type=submit], [type=button]) {
+  flex:1 0 auto; width:auto; max-width:100%; margin:0; padding:8px 12px;
+  font-size:15px; min-height:39px; white-space:normal; color:#174763;
+  background:#f5fafc; border:1px solid #b0c7d4;
+}
+.action-row input:is([type=submit], [type=button]):hover {background:#e0eef5}
+.multiinput#out th {word-break:normal; overflow-wrap:normal}
+
+.action-row .action-field { flex:1 1 12em; min-width:0; margin:0; padding:0; }
+.action-row:has(.action-field) fieldset { align-items:flex-end; }

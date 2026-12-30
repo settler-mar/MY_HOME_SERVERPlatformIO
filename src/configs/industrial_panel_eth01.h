@@ -1,4 +1,5 @@
 #define CONFIG_FILE "industrial_panel_eth01"
+#define PANEL_SIGNAL_MIGRATION
 
 // Wireless-Tag WT32-ETH01 / LAN8720 RMII. Ethernet only, DHCP by default.
 #define NETWORK_ETHERNET_ONLY
@@ -81,9 +82,9 @@
 #define ADS1115_SPIKE_CHANNEL 2
 #define ADS1115_SPIKE_THRESHOLD_MV 250
 #define RESENDER {"Panel recalc"}
-#define RESENDER_DEFAULT_CONFIG R"json([{"type":3,"addr":"lads1115-48.3","param":{"addr_out":"lpanel.pressure","in_min":0.5,"in_max":4.5,"out_min":0,"out_max":12.2366,"publish_value":1,"unit":"atm"}},{"type":14,"addr":"lpanel.geiger.rate_sample","param":{"addr_out":"lpanel.geiger.radiation","depth":12,"trim_lo":4,"trim_hi":4,"publish_value":1,"unit":"µSv/h"}}])json"
+#define RESENDER_DEFAULT_CONFIG R"json([{"type":3,"addr":[-701,1744879618],"param":{"addr_out":[-701,2415919953],"in_min":0.5,"in_max":4.5,"out_min":0,"out_max":12.2366,"publish_value":1,"unit":"atm"}},{"type":14,"addr":[-701,604618798],"param":{"addr_out":[-701,2415939153],"depth":12,"trim_lo":4,"trim_hi":4,"publish_value":1,"unit":"µSv/h"}}])json"
 // AIN2: 100 psi = 6.8046 atm; входные напряжения калибруются в Panel recalc.
-#define RESENDER_DEFAULT_EXTRA_RULE R"json({"type":3,"addr":"lads1115-48.2","param":{"addr_out":"lpanel.pressure_ch2","in_min":0.5,"in_max":4.5,"out_min":0,"out_max":6.8046,"publish_value":1,"unit":"atm"}})json"
+#define RESENDER_DEFAULT_EXTRA_RULE R"json({"type":3,"addr":[-701,1744863234],"param":{"addr_out":[-701,2415952721],"in_min":0.5,"in_max":4.5,"out_min":0,"out_max":6.8046,"publish_value":1,"unit":"atm"}})json"
 // Transport-neutral: {state_topic, name, unit, device_class}. Picked up by
 // the EntityRegistry; HA Discovery (and any future bridge) publishes it.
 #define RESENDER_OUTPUTS { \
@@ -105,7 +106,7 @@
 #define COUNTER_DIVISION {205.83333f, 1.0f, 1.0f}
 #define COUNTER_RATE_DIVISION {205.83333f, 1.0f, 175.0f}
 // Geiger: emit per-sample rate (no counter-side averaging). A ReSender
-// trim_mean filter picks it up at lpanel.geiger.rate_sample, keeps a window
+// trim_mean filter picks it up at lcounter-39.rate, keeps a window
 // of 12 samples, drops the 4 lowest and 4 highest outliers, and publishes the
 // averaged middle (4 samples over a 60 s window) to MQTT.
 #define COUNTER_AVERAGE_SAMPLES {1, 1, 1}
@@ -113,8 +114,8 @@
 #define COUNTER_ADDR_RECALC {"mmy_home/panel/water/in_total", "mmy_home/panel/water/hygienic_shower_total", "mmy_home/panel/geiger/total_pulses"}
 // Geiger goes to a local address so the trim_mean ReSender can filter it
 // before it hits MQTT. See RESENDER_DEFAULT_CONFIG above.
-#define COUNTER_ADDR_RATE {"mmy_home/panel/water/in_flow", "mmy_home/panel/water/hygienic_shower_flow", "lpanel.geiger.rate_sample"}
-#define COUNTER_ADDR_RATE_RAW {"lpanel.water.in_ppm", "lpanel.water.hygienic_shower_ppm", "mmy_home/panel/geiger/cpm"}
+#define COUNTER_ADDR_RATE {"mmy_home/panel/water/in_flow", "mmy_home/panel/water/hygienic_shower_flow", "lcounter-39.rate"}
+#define COUNTER_ADDR_RATE_RAW {"lcounter-35.rate_raw", "lcounter-36.rate_raw", "mmy_home/panel/geiger/cpm"}
 #define COUNTER_TOTAL_UNIT {"L", "L", "pulses"}
 #define COUNTER_RATE_UNIT {"L/min", "L/min", "µSv/h"}
 #define COUNTER_RATE_RAW_UNIT {"pulses/min", "pulses/min", "CPM"}

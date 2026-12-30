@@ -7,6 +7,10 @@
  * @generated-doc — regenerate with `python3 dev_tool/add_module_docs.py`
  */
 
+#include "my_485/meter_form.h"
+#ifdef LOCAL_ADDRESS_ID
+#include "my_485/meter_slots.h"
+#endif
 #ifdef RS485_SHARED_BUS
 #include "base/rs485_shared.h"
 #endif
@@ -263,13 +267,17 @@ class TACModel : public BaseModule
 {
 
 public:
+#ifdef MQTT_CLIENT
+  void collectMqtt(MqttTopicSet &out) override;
+#endif
   TACModel();
   void loopFast();
   void loop();
   void haDiscovery(bool remove);
   bool config_http(String url_);
-  String valStr();
-  void dataIn(String addr, String val);
+  const String *valueTableTitle() override { return &name; }
+  bool socketValuesPage(JsonDocument &root, size_t page) override;
+  void dataIn(const String &addr, const String &val);
   bool canGetLocalValue() { return true; };
   String getLocalValue(String addr);
 
@@ -279,12 +287,19 @@ private:
   bool configJson();
   bool save();
   bool load();
+#ifdef LOCAL_ADDRESS_ID
+  byte slot_owner[TAC11xx_MAX_CNT] = {};
+  bool slot_error = false;
+#endif
+  bool readSettings(JsonDocument &root);
+  void writeSettings(JsonDocument &root);
 
   uint16_t calculateCRC(uint8_t *data, uint8_t length);
   bool check_crc(uint8_t *data, uint8_t length);
   void send_request(byte addr, byte func, byte *data, byte length);
   bool read_int(byte addr_index, byte param_index);
   bool read_next_param();
+  bool read_offline_param();
   void process_value(byte addr_index, byte param_index, TAC11xx_data_params_struct *param);
   bool periodic_param_due(byte addr_index, byte param_index, bool shared);
 #if defined(TAC11xx_SHARED_PARAM_MASK) && defined(TAC11xx_DEFAULT_SHARED_GROUPS)
@@ -300,7 +315,6 @@ private:
   void set_smart_idle_values(byte addr_index);
 #endif
   bool write_relay(byte addr_index, bool state);
-  void subscribe_relay_commands();
 
   void set_online(byte addr_index, bool online);
   void reset_meter(byte i);
@@ -310,9 +324,18 @@ private:
   bool save_failed = false;
   uint32_t save_failed_ms = 0;
 
+  uint32_t bus_revision = random(1, 0x7fffffff);
+#ifdef RS485_SHARED_BUS
+  bool ownsBusAddress(byte address) override {
+    for (byte i = 0; i < addr_cnt; i++)
+      if (addr_list[i] == address) return true;
+    return false;
+  }
+#endif
   byte addr_list[TAC11xx_MAX_CNT];
   byte device_type[TAC11xx_MAX_CNT];
   byte addr_cnt = 0;
+  byte publishing_relay = 255;
   byte params_settings[TAC11xx_MAX_CNT][TAC11xx_PARAM_CNT];
   int data[TAC11xx_MAX_CNT][TAC11xx_PARAM_CNT];
   int data_send_data[TAC11xx_MAX_CNT][TAC11xx_PARAM_CNT];
@@ -335,7 +358,7 @@ private:
 #endif
   byte try_offline_check = 3;
 
-  String out_addr;
+  SignalAddress out_addr;
 
   int read_period = TAC11xx_READ_PERIOD;
   byte chech_offline_by_param = 0;
@@ -347,6 +370,7 @@ private:
   byte offline_addr_index = 0;
 #endif
   bool read_cycle_complete = false;
+  bool read_offline_first = false;
   uint32_t read_cycle_count = 0;
   uint32_t next_read_ms = 0;
 #ifndef ENABLE_ADAPTIVE_METER_POLL
@@ -354,7 +378,7 @@ private:
 #endif
 
   bool has_addr_send = false;
-  String addr_send = "ltac_send";
+  SignalAddress addr_send = "ltac11xx.send";
   bool has_new_offline = false;
 };
 
@@ -387,7 +411,6 @@ TACModel::TACModel()
   to_debug(2, "Power meters model created");
   name = "Power meters";
   url = "tac11xx";
-  out_addr = "ltac_pub";
 #ifdef TAC11xx_DEFAULT_OUT_ADDR
   out_addr = TAC11xx_DEFAULT_OUT_ADDR;
 #endif
@@ -447,21 +470,41 @@ TACModel::TACModel()
     to_debug(2, "Serial TACxxx started");
   }
 
+#ifdef LOCAL_ADDRESS_ID
+  if (!load())
+  {
+    const String path = "/config/" + url + ".json";
+    if (FileFS.exists(path) || FileFS.exists(path + ".bak"))
+    {
+      addr_cnt = 0;
+      slot_error = true;
+    }
+  }
+#else
   load();
-  subscribe_relay_commands();
+#endif
+  mqttRequestTopics();
   test_has_addr_send();
 }
 
-void TACModel::subscribe_relay_commands()
+#ifdef MQTT_CLIENT
+void TACModel::collectMqtt(MqttTopicSet &out)
 {
-  if (!out_addr.startsWith("m"))
+  if (!out_addr.mqtt())
     return;
   for (byte i = 0; i < addr_cnt; i++)
   {
-    if (device_type[i] == TAC11XX_DEVICE_KWS303L)
-      subscribe_value(out_addr + "/" + String(i) + "/relay/set");
+    if (device_type[i] != TAC11XX_DEVICE_KWS303L) continue;
+    char suffix[20];
+    int length = snprintf(suffix, sizeof(suffix), "/%u/relay/set", (unsigned)i);
+    if (length < 0 || length >= (int)sizeof(suffix)) {
+      out.fail();
+      return;
+    }
+    out.add(out_addr, suffix);
   }
 }
+#endif
 
 void TACModel::test_has_addr_send()
 {
@@ -566,13 +609,15 @@ bool TACModel::configJson()
   }
   {
     JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "addr_out";
+    data["type"] = "text";
+    data["readonly"] = true;
     data["title"] = "Out addr";
     data["name"] = "out_addr";
   }
   {
     JsonObject data = JSON["data"].createNestedObject();
-    data["type"] = "addr_in";
+    data["type"] = "text";
+    data["readonly"] = true;
     data["title"] = "Command get value (only by command)";
     data["name"] = "addr_send";
   }
@@ -628,15 +673,44 @@ bool TACModel::load()
 {
   tryLoad("Power meters load config", "/config/" + url + ".json", root, 32768);
 
+  return readSettings(root);
+}
+
+bool TACModel::readSettings(JsonDocument &root)
+{
+#ifdef LOCAL_ADDRESS_ID
+  // Пустой объект сохраняет настройки профиля.
+  if (!root.containsKey("tac")) return root.is<JsonObject>() && root.size() == 0;
+#endif
   if (root.containsKey("tac"))
   {
     JsonArray tac_params = root["tac"];
+    if (tac_params.isNull() || tac_params.size() > TAC11xx_MAX_CNT) return false;
+    byte occupied[31] = {};
+    for (JsonObjectConst row : tac_params)
+    {
+      byte address;
+      String value = row["addr"].as<String>();
+      if (!parseByteField(value, 0, value.length(), 247, address)) return false;
+      if (!address) continue;
+      byte mask = 1U << (address & 7);
+      if ((occupied[address >> 3] & mask) || otherBusOwner(address)) return false;
+      occupied[address >> 3] |= mask;
+    }
+#ifdef LOCAL_ADDRESS_ID
+    byte order[TAC11xx_MAX_CNT];
+    if (!loadMeterSlots(root, tac_params, slot_owner, order)) return false;
+#endif
     addr_cnt = min((size_t)TAC11xx_MAX_CNT, tac_params.size());
     bool legacy_config = false;
     bool migrate_poll_periods = (root["config_version"] | 0) < 5;
     for (byte i = 0; i < addr_cnt; i++)
     {
+#ifdef LOCAL_ADDRESS_ID
+      JsonObject item = tac_params[order[i]];
+#else
       JsonObject item = tac_params[i];
+#endif
       addr_list[i] = item["addr"];
       if (item.containsKey("device_type"))
       {
@@ -706,7 +780,9 @@ bool TACModel::load()
 #endif
   }
   loadStr(out_addr, "out_addr", root);
+  if (out_addr == "ltac_pub") out_addr.clear();
   loadStr(addr_send, "addr_send", root);
+  if (addr_send == "ltac_send") addr_send = "ltac11xx.send";
   loadIntMin(read_period, "read_period", root, T_PERIOD);
   loadIntMin(try_offline_check, "try_offline_check", root, 2);
   loadInt(chech_offline_by_param, "chech_offline_by_param", root);
@@ -724,15 +800,36 @@ bool TACModel::load()
 bool TACModel::save()
 {
   DynamicJsonDocument root(32768);
+  writeSettings(root);
+  trySave("Power meters save config", "/config/" + url + ".json", root);
+  need_save = false;
+  return true;
+}
+
+void TACModel::writeSettings(JsonDocument &root)
+{
+#ifdef LOCAL_ADDRESS_ID
+  root["slot_version"] = 1;
+#endif
   JsonArray tac_params = root.createNestedArray("tac");
-  if (addr_cnt < 1)
+#ifndef LOCAL_ADDRESS_ID
+  if (addr_cnt < 1) {
     addr_cnt = 1;
-  if (addr_cnt > TAC11xx_MAX_CNT)
+    mqttRequestTopics();
+  }
+  if (addr_cnt > TAC11xx_MAX_CNT) {
     addr_cnt = TAC11xx_MAX_CNT;
+    mqttRequestTopics();
+  }
+#endif
   for (byte i = 0; i < addr_cnt; i++)
   {
     JsonObject item = tac_params.createNestedObject();
     item["addr"] = addr_list[i];
+#ifdef LOCAL_ADDRESS_ID
+    item["slot"] = i;
+    item["slot_owner"] = addr_list[i] ? addr_list[i] : slot_owner[i];
+#endif
     item["device_type"] = device_type[i];
 #if defined(TAC11xx_SHARED_PARAM_MASK) && defined(TAC11xx_DEFAULT_SHARED_GROUPS)
     item["group"] = shared_group[i];
@@ -752,9 +849,6 @@ bool TACModel::save()
 #endif
   root["chech_offline_period"] = chech_offline_period;
   root["config_version"] = 5;
-  trySave("Power meters save config", "/config/" + url + ".json", root);
-  need_save = false;
-  return true;
 }
 
 uint16_t TACModel::calculateCRC(uint8_t *data, uint8_t length)
@@ -813,7 +907,8 @@ void TACModel::send_request(byte addr, byte func, byte *data, byte length)
 
 bool TACModel::write_relay(byte addr_index, bool state)
 {
-  if (addr_index >= addr_cnt || device_type[addr_index] != TAC11XX_DEVICE_KWS303L)
+  if (addr_index >= addr_cnt || !addr_list[addr_index] || addr_list[addr_index] > 247 ||
+      device_type[addr_index] != TAC11XX_DEVICE_KWS303L)
     return false;
 #ifdef RS485_SHARED_BUS
   RS485SharedGuard busGuard;
@@ -826,18 +921,15 @@ bool TACModel::write_relay(byte addr_index, bool state)
   byte request_data[] = {0x00, 0x3F, 0x00, state ? (byte)1 : (byte)0};
   send_request(addr_list[addr_index], TAC11xx_WRITE_SINGLE, request_data, sizeof(request_data));
 
-  byte try_cnt = 8;
-  while (!TAC11xx_SERIAL.available() && try_cnt--)
-    delay(100);
-  if (try_cnt == 0)
-    return false;
-
   byte response[8];
   byte pos = 0;
-  while (TAC11xx_SERIAL.available() && pos < sizeof(response))
+  uint32_t started = millis();
+  while (millis() - started < 800 && pos < sizeof(response))
   {
-    TAC11xx_SERIAL.readBytes(&response[pos], 1);
-    pos++;
+    if (TAC11xx_SERIAL.available())
+      response[pos++] = TAC11xx_SERIAL.read();
+    else
+      delay(1);
   }
   if (pos != sizeof(response) || !check_crc(response, pos))
     return false;
@@ -858,15 +950,18 @@ bool TACModel::write_relay(byte addr_index, bool state)
 #endif
   data_send_local_data[addr_index][TAC11xx_RELAY_PARAM] = data[addr_index][TAC11xx_RELAY_PARAM];
   data_send_data[addr_index][TAC11xx_RELAY_PARAM] = data[addr_index][TAC11xx_RELAY_PARAM];
+  const byte previous = publishing_relay;
+  publishing_relay = addr_index;
   ModelSetLocalStart(url + ".write." + String(addr_index) + "." + String(TAC11xx_RELAY_PARAM), state ? "1" : "0");
-  pub_value(out_addr + "." + String(addr_index) + "." + String(TAC11xx_RELAY_PARAM), state ? "1" : "0");
-  pub_value(out_addr + "/" + String(addr_index) + "/relay/state", state ? "1" : "0");
+  publishing_relay = previous;
+  if (!out_addr.empty()) pub_value(out_addr.text() + "." + String(addr_index) + "." + String(TAC11xx_RELAY_PARAM), state ? "1" : "0");
+  if (!out_addr.empty()) pub_value(out_addr.text() + "/" + String(addr_index) + "/relay/state", state ? "1" : "0");
   return true;
 }
 
 bool TACModel::read_int(byte addr_index, byte param_index)
 {
-  if (addr_index >= addr_cnt or addr_list[addr_index] == 0)
+  if (addr_index >= addr_cnt || !addr_list[addr_index] || addr_list[addr_index] > 247)
     return false;
   TAC11xx_data_params_struct *param = TAC11xx_get_param(device_type[addr_index], param_index);
   if (param == nullptr)
@@ -906,11 +1001,9 @@ bool TACModel::read_int(byte addr_index, byte param_index)
   {
     return false;
   }
-#ifdef ENABLE_ADAPTIVE_METER_POLL
   if (response[0] != addr_list[addr_index] || response[1] != TAC11xx_GET_INT ||
       response[2] != 2 * param->addr[3] || pos != response[2] + 5)
     return false;
-#endif
 
   if (response[2] == 0 || response[2] > 4 || pos < response[2] + 5)
     return false;
@@ -933,7 +1026,10 @@ void TACModel::process_value(byte addr_index, byte param_index, TAC11xx_data_par
     data_send_local_data[addr_index][param_index] = data[addr_index][param_index];
     String local_addr = url + (param_index == TAC11xx_RELAY_PARAM ? ".write." : ".") +
                         String(addr_index) + "." + String(param_index);
+    const byte previous = publishing_relay;
+    publishing_relay = param_index == TAC11xx_RELAY_PARAM ? addr_index : previous;
     ModelSetLocalStart(local_addr, data[addr_index][param_index] * param->koef);
+    publishing_relay = previous;
   }
   if ((params_settings[addr_index][param_index] == TAC11xx_PARAM_MODE_REALTIME ||
        params_settings[addr_index][param_index] == TAC11xx_PARAM_MODE_20_CYCLES ||
@@ -943,9 +1039,9 @@ void TACModel::process_value(byte addr_index, byte param_index, TAC11xx_data_par
     data_send_data[addr_index][param_index] = data[addr_index][param_index];
     String value = param_index == TAC11xx_RELAY_PARAM ? String(data[addr_index][param_index]) :
                                                        String(data[addr_index][param_index] * param->koef, 3);
-    pub_value_retained(out_addr + "." + String(addr_index) + "." + String(param_index), value);
+    if (!out_addr.empty()) pub_value_retained(out_addr.text() + "." + String(addr_index) + "." + String(param_index), value);
     if (param_index == TAC11xx_RELAY_PARAM)
-      pub_value_retained(out_addr + "/" + String(addr_list[addr_index]) + "/relay/state", value);
+      if (!out_addr.empty()) pub_value_retained(out_addr.text() + "/" + String(addr_index) + "/relay/state", value);
   }
 }
 
@@ -1306,7 +1402,7 @@ void TACModel::set_online(byte addr_index, bool online)
   else
   {
     ModelSetLocalStart(url + ".online." + String(addr_index), is_online[addr_index] ? 255 : 0);
-    pub_value_retained(out_addr + ".online." + String(addr_index), is_online[addr_index] ? 255 : 0);
+    if (!out_addr.empty()) pub_value_retained(out_addr.text() + ".online." + String(addr_index), is_online[addr_index] ? 255 : 0);
     is_online_send[addr_index] = 150;
   }
 }
@@ -1317,10 +1413,74 @@ bool TACModel::config_http(String url_)
     return false;
   // DynamicJsonDocument root(4048);
 
-  if (server.hasArg("url"))
+  if (server.method() == HTTP_POST && server.hasArg("url"))
   {
     String value_t;
     String name_t;
+    if (server.arg("bus_revision") != String(bus_revision))
+    {
+      server.send(409, "application/json", "{\"err\":\"Reload meter settings\"}");
+      return true;
+    }
+    if (!validMeterForm(true, TAC11xx_MAX_CNT, TAC11xx_PARAM_CNT, this, out_addr, addr_send))
+    {
+      server.send(400, "application/json", "{\"err\":\"Invalid meter settings\"}");
+      return true;
+    }
+#ifdef LOCAL_ADDRESS_ID
+    if (slot_error)
+    {
+      server.send(409, "application/json", "{\"err\":\"METER_SLOT_CONFLICT\"}");
+      return true;
+    }
+    DynamicJsonDocument draft(32768);
+    writeSettings(draft);
+    JsonArray rows = draft["tac"];
+    if (draft.overflowed() || rows.size() != addr_cnt)
+    {
+      server.send(503, "application/json", "{\"err\":\"METER_CONFIG_SIZE\"}");
+      return true;
+    }
+    const char *error = prepareMeterSlots<TAC11xx_MAX_CNT, TAC11xx_PARAM_CNT>(draft, rows, true);
+    if (error)
+    {
+      server.send(409, "application/json", String("{\"err\":\"") + error + "\"}");
+      return true;
+    }
+#ifdef TAC11xx_REQUIRE_TOTAL_ACTIVE_ENERGY
+    for (JsonObject row : rows)
+      row["param_" + String(TAC11xx_TOTAL_ACTIVE_ENERGY_PARAM)] = 1;
+#endif
+#if defined(ENABLE_ADAPTIVE_METER_POLL) && !defined(MY_485)
+    const RetrySchedule previousRetry = retrySchedule;
+    if (!readRetrySettings()) return true;
+    saveRetrySettings(draft);
+    retrySchedule = previousRetry;
+#endif
+    if (!saveJsonFileAtomic("/config/" + url + ".json", draft))
+    {
+      server.send(500, "application/json", "{\"err\":\"METER_SAVE_FAILED\"}");
+      return true;
+    }
+    for (byte i = 0; i < rows.size(); ++i)
+      if (i >= addr_cnt || rows[i]["addr"] != addr_list[i])
+      {
+        reset_meter(i);
+        is_init = false;
+      }
+    if (!readSettings(draft))
+    {
+      server.send(409, "application/json", "{\"err\":\"METER_SLOT_CONFLICT\"}");
+      return true;
+    }
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+    offline_poll.reset();
+#endif
+    read_addr_index = 0;
+    read_param_index = 0;
+    read_offline_first = false;
+    need_save = false;
+#else
 #ifdef ENABLE_ADAPTIVE_METER_POLL
 #if !defined(MY_485)
     if (!readRetrySettings()) return true;
@@ -1331,6 +1491,7 @@ bool TACModel::config_http(String url_)
     byte previous_type[TAC11xx_MAX_CNT];
     memcpy(previous_type, device_type, sizeof(previous_type));
 #endif
+    const byte old_count = addr_cnt;
     addr_cnt = 0;
     byte device_type_cnt = 0;
 #if defined(TAC11xx_SHARED_PARAM_MASK) && defined(TAC11xx_DEFAULT_SHARED_GROUPS)
@@ -1338,35 +1499,27 @@ bool TACModel::config_http(String url_)
 #endif
     byte param_cnt[TAC11xx_PARAM_CNT];
 
-    out_addr = server.arg("out_addr");
-    addr_send = server.arg("addr_send");
-    read_period = server.arg("read_period").toInt();
-    try_offline_check = server.arg("try_offline_check").toInt();
+    if (server.hasArg("read_period")) read_period = server.arg("read_period").toInt();
+    if (server.hasArg("try_offline_check")) try_offline_check = server.arg("try_offline_check").toInt();
     if (try_offline_check < 2)
       try_offline_check = 2;
-    chech_offline_by_param = server.arg("chech_offline_by_param").toInt();
-    chech_offline_period = server.arg("chech_offline_period").toInt();
+    if (server.hasArg("chech_offline_by_param")) chech_offline_by_param = server.arg("chech_offline_by_param").toInt();
+    if (server.hasArg("chech_offline_period")) chech_offline_period = server.arg("chech_offline_period").toInt();
 #ifdef ENABLE_ADAPTIVE_METER_POLL
     offline_poll.reset();
     read_addr_index = 0;
     read_param_index = 0;
+    read_offline_first = false;
 #endif
 
-    for (byte j = 0; j < TAC11xx_PARAM_CNT; j++)
+    memset(param_cnt, 0, sizeof(param_cnt));
+    for (byte i = old_count; i < TAC11xx_MAX_CNT; i++)
     {
-      param_cnt[j] = 0;
-
-      for (byte i = 0; i < TAC11xx_MAX_CNT; i++)
-      {
-        params_settings[i][j] = 0;
-        if (j == 0)
-        {
-          device_type[i] = TAC11XX_DEVICE_TAC;
+      memset(params_settings[i], 0, sizeof(params_settings[i]));
+      device_type[i] = TAC11XX_DEVICE_TAC;
 #if defined(TAC11xx_SHARED_PARAM_MASK) && defined(TAC11xx_DEFAULT_SHARED_GROUPS)
-          shared_group[i] = 0;
+      shared_group[i] = 0;
 #endif
-        }
-      }
     }
 
     for (int i = 0; i < server.args(); i++)
@@ -1432,12 +1585,15 @@ bool TACModel::config_http(String url_)
       params_settings[i][TAC11xx_TOTAL_ACTIVE_ENERGY_PARAM] = 1;
 #endif
 
-    save_failed = false;
     need_save = true;
-    subscribe_relay_commands();
+#endif
+    save_failed = false;
+    ++bus_revision;
+    mqttRequestTopics();
   }
 
   String out = "{";
+  out += "\"bus_revision\":\"" + String(bus_revision) + "\",";
   out += "\"title\":\"" + name + "\",";
   out += "\"url\":\"/" + url + "\",";
   out += "\"tpl\":\"table\",";
@@ -1517,6 +1673,39 @@ void TACModel::loop()
     save_failed_ms = millis();
 }
 
+bool TACModel::read_offline_param()
+{
+#ifdef ENABLE_ADAPTIVE_METER_POLL
+  if (is_init && chech_offline_by_param < TAC11xx_PARAM_CNT && chech_offline_period)
+  {
+    const uint32_t period_ms = (uint32_t)chech_offline_period * (1000 / T_PERIOD);
+    byte i = offline_poll.nextDue(millis(), period_ms, addr_cnt, is_online, [this](byte index) {
+      return addr_list[index] && TAC11xx_get_param(device_type[index], chech_offline_by_param) != nullptr;
+    }, period_ms * addr_cnt);
+    if (i < addr_cnt)
+    {
+      set_online(i, read_int(i, chech_offline_by_param));
+      return true;
+    }
+  }
+#else
+  uint32_t now = millis();
+  if (is_init && addr_cnt > 0 && chech_offline_period != 0 && chech_offline_by_param != 255 &&
+      (int32_t)(now - next_offline_check_ms) >= 0)
+  {
+    byte addr_index = offline_addr_index++;
+    if (offline_addr_index >= addr_cnt)
+      offline_addr_index = 0;
+    bool requested = !is_online[addr_index] && TAC11xx_get_param(device_type[addr_index], chech_offline_by_param) != nullptr;
+    if (requested)
+      set_online(addr_index, read_int(addr_index, chech_offline_by_param));
+    next_offline_check_ms = millis() + (uint32_t)chech_offline_period * (1000 / T_PERIOD);
+    return requested;
+  }
+#endif
+  return false;
+}
+
 void TACModel::loopFast()
 {
 #ifdef RS485_SHARED_BUS
@@ -1524,11 +1713,17 @@ void TACModel::loopFast()
   if (rs485SharedBus.isBusy())
     return;
 #endif
+  // После основного запроса даём ход проверке недоступных устройств.
+  const bool checked_offline = read_offline_first;
+  bool requested = checked_offline && read_offline_param();
+  read_offline_first = false;
   uint32_t now = millis();
-  if ((int32_t)(now - next_read_ms) >= 0)
+  if (!requested && (int32_t)(now - next_read_ms) >= 0)
   {
-    if (read_next_param())
+    requested = read_next_param();
+    if (requested)
     {
+      read_offline_first = true;
       if (read_cycle_complete)
       {
         read_cycle_complete = false;
@@ -1561,31 +1756,8 @@ void TACModel::loopFast()
     }
   }
 
-#ifdef ENABLE_ADAPTIVE_METER_POLL
-  if (is_init && chech_offline_by_param < TAC11xx_PARAM_CNT && chech_offline_period)
-  {
-    const uint32_t period_ms = (uint32_t)chech_offline_period * (1000 / T_PERIOD);
-    byte i = offline_poll.nextDue(millis(), period_ms, addr_cnt, is_online, [this](byte index) {
-      return addr_list[index] && TAC11xx_get_param(device_type[index], chech_offline_by_param) != nullptr;
-    }, period_ms * addr_cnt);
-    if (i < addr_cnt)
-      set_online(i, read_int(i, chech_offline_by_param));
-  }
-#else
-  now = millis();
-  if (is_init && addr_cnt > 0 && chech_offline_period != 0 && chech_offline_by_param != 255 &&
-      (int32_t)(now - next_offline_check_ms) >= 0)
-  {
-    byte addr_index = offline_addr_index++;
-    if (offline_addr_index >= addr_cnt)
-      offline_addr_index = 0;
-    if (!is_online[addr_index] && TAC11xx_get_param(device_type[addr_index], chech_offline_by_param) != nullptr)
-    {
-      set_online(addr_index, read_int(addr_index, chech_offline_by_param));
-    }
-    next_offline_check_ms = millis() + (uint32_t)chech_offline_period * (1000 / T_PERIOD);
-  }
-#endif
+  if (!requested && !checked_offline)
+    read_offline_param();
   if (has_addr_send && has_new_offline)
   {
     for (byte i = 0; i < addr_cnt; i++)
@@ -1599,7 +1771,7 @@ void TACModel::loopFast()
           {
             data_send_data[i][j] = data[i][j];
             String value = j == TAC11xx_RELAY_PARAM ? String(data[i][j]) : String(data[i][j] * param->koef, 3);
-            pub_value_retained(out_addr + "." + String(i) + "." + String(j), value);
+            if (!out_addr.empty()) pub_value_retained(out_addr.text() + "." + String(i) + "." + String(j), value);
           }
         }
       }
@@ -1609,24 +1781,24 @@ void TACModel::loopFast()
 
 String TACModel::getLocalValue(String addr)
 {
-  if (!addr.startsWith(url))
-  {
+  if (!addr.startsWith(url + ".") || !addr_cnt)
     return "";
-  }
-  addr = addr.substring(url.length() + 1);
-  if (addr.indexOf('.') == -1)
-  {
+  const size_t start = url.length() + 1;
+  const int dot = addr.indexOf('.', start);
+  byte addr_index, param_index;
+  if (dot < 0)
     return "";
-  }
-  byte addr_index = addr.substring(0, addr.indexOf('.')).toInt();
-  if (addr_index >= addr_cnt)
-    return "";
-  addr = addr.substring(addr.indexOf('.') + 1);
-  if (addr == "online")
-  {
+  if (addr.substring(start, dot) == "online") {
+    if (!parseByteField(addr, dot + 1, addr.length(), addr_cnt - 1, addr_index))
+      return "";
     return is_online[addr_index] ? "255" : "0";
   }
-  byte param_index = addr.toInt();
+  if (!parseByteField(addr, start, dot, addr_cnt - 1, addr_index))
+    return "";
+  if (addr.substring(dot + 1) == "online")
+    return is_online[addr_index] ? "255" : "0";
+  if (!parseByteField(addr, dot + 1, addr.length(), TAC11xx_PARAM_CNT - 1, param_index))
+    return "";
   TAC11xx_data_params_struct *param = TAC11xx_get_param(device_type[addr_index], param_index);
   if (param == nullptr)
   {
@@ -1634,59 +1806,48 @@ String TACModel::getLocalValue(String addr)
   }
   return String(data[addr_index][param_index] * param->koef);
 }
-String TACModel::valStr()
+bool TACModel::socketValuesPage(JsonDocument &root, size_t page)
 {
-  String out = "{\"title\":\"" + name + "\",\"href\":\"/#" + url + "\",\"tpl\":\"table\",\"data\":[";
-  // JsonObject d = root.createNestedObject();
-  // d["title"] = name;
-  // d["href"] = "/#" + url;
-  // d["tpl"] = "table";
-  // JsonArray array2 = d.createNestedArray("data");
-  for (byte i = 0; i < addr_cnt; i++)
-  {
-    if (i > 0)
-    {
-      out += ",";
+  const size_t columns = TAC11xx_PARAM_CNT + 2;
+  if (page / columns >= addr_cnt) return false;
+  const byte i = page / columns;
+  const int j = int(page % columns) - 2;
+  if (j == -2) {
+    root["title"] = "Device";
+    root["type"] = "in.text";
+    root["val"] = TAC11xx_device_name(device_type[i]);
+  }
+  else if (j == -1) {
+    root["title"] = "Online";
+    root["type"] = "in.digital";
+    root["code"] = url + ".online." + String(i);
+    root["val"] = is_online[i] ? "255" : "0";
+  }
+  else {
+    auto *param = TAC11xx_get_param(device_type[i], j);
+    if (!param || (!params_settings[i][j] && chech_offline_by_param != j)) return true;
+    const bool relay = j == TAC11xx_RELAY_PARAM;
+    const bool writable = relay;
+    root["title"] = param->name;
+    root["code"] = url + (writable ? ".write." : ".") + String(i) + "." + String(j);
+    if (relay) {
+      root["type"] = "out.digital";
+      root["val"] = data[i][j] ? "255" : "0";
     }
-    {
-      out += "{\"type\":\"in.text\",\"title\":\"Device\",\"val\":\"" + String(TAC11xx_device_name(device_type[i])) +
-             "\",\"column\":" + String(i) +
-             ",\"row\":-2},";
-      out += "{\"code\":\"" + url + ".online." + String(i) +
-             "\",\"type\":\"in.didgi\",\"title\":\"Online\",\"val\":" + (is_online[i] ? "\"255\"" : "\"0\"") +
-             ",\"column\":" + String(i) +
-             ",\"row\":-1}";
-    }
-    for (byte j = 0; j < TAC11xx_PARAM_CNT; j++)
-    {
-      TAC11xx_data_params_struct *param = TAC11xx_get_param(device_type[i], j);
-      if (param != nullptr && ((params_settings[i][j] != 0) || (chech_offline_by_param == j)))
-      {
-        if (j == TAC11xx_RELAY_PARAM)
-        {
-          out += ",{\"code\":\"" + url + ".write." + String(i) + "." + String(j) +
-                 "\",\"type\":\"out.didgi\",\"title\":\"" + param->name +
-                 "\",\"val\":" + (data[i][j] != 0 ? "\"255\"" : "\"0\"") +
-                 ",\"column\":" + String(i) +
-                 ",\"row\":" + String(j) + "}";
-        }
-        else
-        {
-          out += ",{\"code\":\"" + url + "." + String(i) + "." + String(j) +
-                 "\",\"type\":\"in.analog\",\"title\":\"" + param->name +
-                 "\",\"val\":" + String(data[i][j] * param->koef) +
-                 ",\"unit\":\"" + param->unit +
-                 "\",\"koef\":" + String(param->koef) +
-                 ",\"column\":" + String(i) +
-                 ",\"row\":" + String(j) + "}";
-        }
-      }
+    else {
+      root["type"] = writable ? "out.analog" : "in.analog";
+      // Keep the two decimal places used by the previous table.
+      root["val"] = serialized(String(data[i][j] * param->koef));
+      root["unit"] = param->unit;
+      root["koef"] = serialized(String(param->koef));
     }
   }
-  return out + "]}";
+  root["column"] = i;
+  root["row"] = j;
+  return true;
 }
 
-void TACModel::dataIn(String addr, String val)
+void TACModel::dataIn(const String &addr, const String &input)
 {
   if (addr == addr_send)
   {
@@ -1699,7 +1860,7 @@ void TACModel::dataIn(String addr, String val)
         {
           data_send_data[i][j] = data[i][j];
           String value = j == TAC11xx_RELAY_PARAM ? String(data[i][j]) : String(data[i][j] * param->koef, 3);
-          pub_value(out_addr + "." + String(i) + "." + String(j), value);
+          if (!out_addr.empty()) pub_value(out_addr.text() + "." + String(i) + "." + String(j), value);
         }
       }
     }
@@ -1712,11 +1873,13 @@ void TACModel::dataIn(String addr, String val)
     int dot_pos = write_addr.indexOf('.');
     if (dot_pos > 0)
     {
-      byte addr_index = write_addr.substring(0, dot_pos).toInt();
-      byte param_index = write_addr.substring(dot_pos + 1).toInt();
-      if (addr_index < addr_cnt && param_index == TAC11xx_RELAY_PARAM &&
+      byte addr_index, param_index;
+      if (addr_cnt && parseByteField(write_addr, 0, dot_pos, addr_cnt - 1, addr_index) &&
+          parseByteField(write_addr, dot_pos + 1, write_addr.length(), TAC11xx_PARAM_CNT - 1, param_index) &&
+          publishing_relay != addr_index && param_index == TAC11xx_RELAY_PARAM &&
           device_type[addr_index] == TAC11XX_DEVICE_KWS303L)
       {
+        String val = input;
         val.trim();
         val.toUpperCase();
         bool result = false;
@@ -1737,8 +1900,9 @@ void TACModel::dataIn(String addr, String val)
   for (byte i = 0; i < addr_cnt; i++)
   {
     if (device_type[i] != TAC11XX_DEVICE_KWS303L ||
-        addr != out_addr + "/" + String(i) + "/relay/set")
+        addr != out_addr.text() + "/" + String(i) + "/relay/set")
       continue;
+    String val = input;
     val.trim();
     val.toUpperCase();
     if (val == "1" || val == "255" || val == "ON" || val == "TRUE")
@@ -1757,9 +1921,9 @@ void TAC11xx_Model_init()
 void TACModel::haDiscovery(bool remove)
 {
 #if defined(HA_DISCOVERY) && defined(MQTT_CLIENT)
-  if (!out_addr.startsWith("m"))
+  if (!out_addr.text().startsWith("m"))
     return;
-  String topic = out_addr.substring(1);
+  String topic = out_addr.text().substring(1);
   for (byte i = 0; i < addr_cnt; i++)
   {
     for (byte j = 0; j < TAC11xx_PARAM_CNT; j++)

@@ -74,8 +74,8 @@ struct String : std::string {
 struct { std::string my_ip; } config;
 void to_debug(int, const char*, std::string) {}
 void pub_value_t(const char*, String) {}
-struct Address { int length() const { return 1; } };
-struct Source { Address load_addr, supply_addr, relative_addr; std::string name, enable_addr; uint16_t stale_s = 120; };
+struct Address { int length() const { return 1; } std::string text() const { return "lenable"; } };
+struct Source { Address load_addr, supply_addr, relative_addr, enable_addr; std::string name; uint16_t stale_s = 120; };
 struct Runtime {
  bool active = true, has_load = true, has_supply = true, has_relative = true;
  uint32_t load_ms = 1000, supply_ms = 1000, relative_ms = 1000;

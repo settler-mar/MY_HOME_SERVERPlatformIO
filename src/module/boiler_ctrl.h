@@ -38,30 +38,30 @@ enum FloorBoilerManagerTurbo : uint8_t {
 
 struct FloorBoilerManagerSourceConfig {
   String name;
-  String enable_addr;
-  String supply_addr;
-  String load_addr;
-  String relative_addr;
-  String turbo_addr;
-  String quality_addr;
+  SignalAddress enable_addr;
+  SignalAddress supply_addr;
+  SignalAddress load_addr;
+  SignalAddress relative_addr;
+  SignalAddress turbo_addr;
+  SignalAddress quality_addr;
   uint16_t stale_s;
   bool enabled;
 };
 
 struct FloorBoilerManagerConfig {
-  String out_enable_addr;
-  String out_supply_addr;
-  String out_relative_addr;
-  String state_enable_addr;
-  String state_supply_addr;
-  String state_relative_addr;
-  String state_turbo_addr;
-  String state_mode_addr;
-  String state_quality_addr;
-  String feedback_enable_addr;
-  String feedback_supply_addr;
-  String feedback_mode_addr;
-  String feedback_turbo_addr;
+  SignalAddress out_enable_addr;
+  SignalAddress out_supply_addr;
+  SignalAddress out_relative_addr;
+  SignalAddress state_enable_addr;
+  SignalAddress state_supply_addr;
+  SignalAddress state_relative_addr;
+  SignalAddress state_turbo_addr;
+  SignalAddress state_mode_addr;
+  SignalAddress state_quality_addr;
+  SignalAddress feedback_enable_addr;
+  SignalAddress feedback_supply_addr;
+  SignalAddress feedback_mode_addr;
+  SignalAddress feedback_turbo_addr;
   String enable_on_value;
   String enable_off_value;
   float supply_min_c;
@@ -110,9 +110,12 @@ struct FloorBoilerManagerSourceRuntime {
 
 class FloorBoilerManagerModel : public BaseModule {
 public:
+#ifdef MQTT_CLIENT
+  void collectMqtt(MqttTopicSet &out) override;
+#endif
   FloorBoilerManagerModel();
   void loopSecond();
-  void dataIn(String addr, String val);
+  void dataIn(const String &addr, const String &val);
   bool config_http(String url);
   void val(JsonDocument& root);
   void haDiscovery(bool remove);
@@ -128,7 +131,6 @@ private:
   void parseConfig(JsonDocument& root, FloorBoilerManagerConfig& out) const;
   void serializeConfig(JsonDocument& root) const;
   void applyConfig();
-  void subscribeAll();
   bool parseNumber(const String& val, float& out) const;
   bool fresh(uint32_t stamp, uint32_t now_ms, uint16_t stale_s) const;
   bool sourceActive(uint8_t i, uint32_t now_ms) const;
@@ -243,8 +245,8 @@ void FloorBoilerManagerModel::setDefaults(FloorBoilerManagerConfig& c) const {
   // Verified physical transport from 192.168.1.222.  These two legacy
   // addresses retain their saved spelling so the existing link keeps working;
   // all new logical heating addresses are lowercase.
-  c.out_enable_addr = "lBOILER_TRANSPORT.enable";
-  c.out_supply_addr = "lBOILER_TRANSPORT.temperature";
+  c.out_enable_addr = "lboiler_transport.enable";
+  c.out_supply_addr = "lboiler_transport.temperature";
   c.out_relative_addr = "";
   c.state_enable_addr = "lboiler_ctrl.enable";
   c.state_supply_addr = "lboiler_ctrl.temperature";
@@ -294,15 +296,15 @@ void FloorBoilerManagerModel::setDefaults(FloorBoilerManagerConfig& c) const {
   c.sources[0].enabled = true;
   c.sources[1].name = "remote";
   // The floor controller sends its aggregate request to the arbiter through
-  // MY_HOME receive channels lrfh.*.  The old efloor_heating.* addresses were
+  // MY_HOME receive channels lfloor_heating.remote.*.  The old efloor_heating.* addresses were
   // never populated by the paired-node channel map, so remote demand was
   // silently ignored by the master.
-  c.sources[1].enable_addr = "lrfh.be";
-  c.sources[1].supply_addr = "lrfh.bt";
-  c.sources[1].load_addr = "lrfh.hl";
-  c.sources[1].relative_addr = "lrfh.dp";
-  c.sources[1].turbo_addr = "lrfh.tu";
-  c.sources[1].quality_addr = "lrfh.q";
+  c.sources[1].enable_addr = "lfloor_heating.remote.enable";
+  c.sources[1].supply_addr = "lfloor_heating.remote.supply";
+  c.sources[1].load_addr = "lfloor_heating.remote.heat_load";
+  c.sources[1].relative_addr = "lfloor_heating.remote.demand_percent";
+  c.sources[1].turbo_addr = "lfloor_heating.remote.turbo";
+  c.sources[1].quality_addr = "lfloor_heating.remote.quality";
   c.sources[1].enabled = true;
 }
 
@@ -413,6 +415,7 @@ void FloorBoilerManagerModel::parseConfig(JsonDocument& root, FloorBoilerManager
 }
 
 void FloorBoilerManagerModel::serializeConfig(JsonDocument& root) const {
+  root["version"] = cfg.version;
   root["summer_mode"] = cfg.summer_mode;
   varToDict(cfg.out_enable_addr, "out_enable_addr", root);
   varToDict(cfg.out_supply_addr, "out_supply_addr", root);
@@ -527,33 +530,33 @@ bool FloorBoilerManagerModel::load() {
     if (!f)
       continue;
     DynamicJsonDocument root(FBM_JSON_BUF);
-    DeserializationError e = deserializeJson(root, f);
+    bool loaded = SignalStore::read(root, f);
     f.close();
-    if (e)
+    if (!loaded)
       continue;
 
     uint8_t stored_version = root["version"] | 0;
     FloorBoilerManagerConfig tmp;
     setDefaults(tmp);
     parseConfig(root, tmp);
-    // The remote request must use the MY_HOME receive addresses.
-    bool repair_remote = tmp.source_count < 2;
-    if (repair_remote) tmp.source_count = 2;
-    repair_remote = repair_remote || tmp.sources[1].name != "remote" ||
-        tmp.sources[1].enable_addr != "lrfh.be" ||
-        tmp.sources[1].supply_addr != "lrfh.bt" ||
-        tmp.sources[1].relative_addr != "lrfh.dp" ||
-        tmp.sources[1].turbo_addr != "lrfh.tu" ||
-        tmp.sources[1].quality_addr != "lrfh.q" || !tmp.sources[1].enabled;
+    // Only legacy files require the remote MY_HOME receive addresses.
+    const bool repair_remote = stored_version < FBM_CONFIG_VERSION &&
+        (tmp.source_count < 2 || tmp.sources[1].name != "remote" ||
+        tmp.sources[1].enable_addr != "lfloor_heating.remote.enable" ||
+        tmp.sources[1].supply_addr != "lfloor_heating.remote.supply" ||
+        tmp.sources[1].relative_addr != "lfloor_heating.remote.demand_percent" ||
+        tmp.sources[1].turbo_addr != "lfloor_heating.remote.turbo" ||
+        tmp.sources[1].quality_addr != "lfloor_heating.remote.quality" || !tmp.sources[1].enabled);
     if (repair_remote) {
-      tmp.sources[1].enable_addr = "lrfh.be";
-      tmp.sources[1].supply_addr = "lrfh.bt";
-      tmp.sources[1].relative_addr = "lrfh.dp";
-      tmp.sources[1].turbo_addr = "lrfh.tu";
-      tmp.sources[1].quality_addr = "lrfh.q";
+      if (tmp.source_count < 2) tmp.source_count = 2;
+      tmp.sources[1].enable_addr = "lfloor_heating.remote.enable";
+      tmp.sources[1].supply_addr = "lfloor_heating.remote.supply";
+      tmp.sources[1].relative_addr = "lfloor_heating.remote.demand_percent";
+      tmp.sources[1].turbo_addr = "lfloor_heating.remote.turbo";
+      tmp.sources[1].quality_addr = "lfloor_heating.remote.quality";
       tmp.sources[1].enabled = true;
-      tmp.version = FBM_CONFIG_VERSION;
     }
+    if (stored_version < FBM_CONFIG_VERSION) tmp.version = FBM_CONFIG_VERSION;
     String verr;
     if (!validate(tmp, verr)) {
       to_debug(3, "FBM invalid cfg", verr);
@@ -564,7 +567,7 @@ bool FloorBoilerManagerModel::load() {
       saveState();
     if (attempt == 1)
       to_debug(2, "FBM restored config from backup");
-    if ((stored_version < FBM_CONFIG_VERSION || repair_remote || attempt == 1) && !save())
+    if (stored_version && (stored_version < FBM_CONFIG_VERSION || attempt == 1) && !save())
       to_debug(3, "FBM migration save failed", "using migrated config in memory");
     return true;
   }
@@ -611,48 +614,22 @@ void FloorBoilerManagerModel::applyConfig() {
   turbo_state = FBM_TURBO_OFF;
   turbo_change_s = 0;
   target_enable = false;
-  subscribeAll();
+  mqttRequestTopics();
 }
 
-void FloorBoilerManagerModel::subscribeAll() {
-  subscribe_value("lboiler_ctrl.summer_mode");
-  subscribe_value("boiler_ctrl.summer_mode");
-  subscribe_value("lfloor_heating.normal_request");
-  subscribe_value("floor_heating.normal_request");
-  subscribe_value("lrfh.nr");
+#ifdef MQTT_CLIENT
+void FloorBoilerManagerModel::collectMqtt(MqttTopicSet &out) {
   for (uint8_t i = 0; i < cfg.source_count; i++) {
     if (!cfg.sources[i].enabled) continue;
-    if (cfg.sources[i].enable_addr.length()) {
-      subscribe_value(cfg.sources[i].enable_addr);
-      if (cfg.sources[i].enable_addr[0] == 'l')
-        subscribe_value(cfg.sources[i].enable_addr.substring(1));
-    }
-    if (cfg.sources[i].supply_addr.length()) {
-      subscribe_value(cfg.sources[i].supply_addr);
-      if (cfg.sources[i].supply_addr[0] == 'l')
-        subscribe_value(cfg.sources[i].supply_addr.substring(1));
-    }
-    if (cfg.sources[i].load_addr.length()) {
-      subscribe_value(cfg.sources[i].load_addr);
-      if (cfg.sources[i].load_addr[0] == 'l') subscribe_value(cfg.sources[i].load_addr.substring(1));
-    }
-    if (cfg.sources[i].relative_addr.length()) {
-      subscribe_value(cfg.sources[i].relative_addr);
-      if (cfg.sources[i].relative_addr[0] == 'l')
-        subscribe_value(cfg.sources[i].relative_addr.substring(1));
-    }
-    if (cfg.sources[i].turbo_addr.length()) {
-      subscribe_value(cfg.sources[i].turbo_addr);
-      if (cfg.sources[i].turbo_addr[0] == 'l')
-        subscribe_value(cfg.sources[i].turbo_addr.substring(1));
-    }
-    if (cfg.sources[i].quality_addr.length()) {
-      subscribe_value(cfg.sources[i].quality_addr);
-      if (cfg.sources[i].quality_addr[0] == 'l')
-        subscribe_value(cfg.sources[i].quality_addr.substring(1));
-    }
+    out.add(cfg.sources[i].enable_addr);
+    out.add(cfg.sources[i].supply_addr);
+    out.add(cfg.sources[i].load_addr);
+    out.add(cfg.sources[i].relative_addr);
+    out.add(cfg.sources[i].turbo_addr);
+    out.add(cfg.sources[i].quality_addr);
   }
 }
+#endif
 
 bool FloorBoilerManagerModel::parseNumber(const String& val, float& out) const {
   if (val.length() == 0)
@@ -665,13 +642,13 @@ bool FloorBoilerManagerModel::parseNumber(const String& val, float& out) const {
   return *end == '\0';
 }
 
-void FloorBoilerManagerModel::dataIn(String addr, String val) {
+void FloorBoilerManagerModel::dataIn(const String &addr, const String &val) {
   if (!addr.length())
     return;
   if (addr == "lfloor_heating.normal_request" || addr == "floor_heating.normal_request" ||
-      addr == "lrfh.nr") {
+      addr == "lfloor_heating.remote.normal_request") {
     if (val != "0" && val != "1" && val != "255") return;
-    const uint8_t index = addr == "lrfh.nr" ? 1 : 0;
+    const uint8_t index = addr == "lfloor_heating.remote.normal_request" ? 1 : 0;
     normal_request[index] = val != "0";
     normal_request_ms[index] = millis() ? millis() : 1;
     return;
@@ -810,7 +787,7 @@ void FloorBoilerManagerModel::compute(uint32_t now_s) {
   float relative = 0.0f;
 
   const bool local_request_fresh = fresh(normal_request_ms[0], now_ms, 15);
-  const bool remote_request_fresh = sourceValueFresh("lrfh.nr", normal_request_ms[1], now_ms, 15);
+  const bool remote_request_fresh = sourceValueFresh("lfloor_heating.remote.normal_request", normal_request_ms[1], now_ms, 15);
   maintenance_mode = local_request_fresh && remote_request_fresh &&
       !normal_request[0] && !normal_request[1];
 
@@ -819,7 +796,7 @@ void FloorBoilerManagerModel::compute(uint32_t now_s) {
     if (active != rt[i].active) {
       to_debug(2, "BOILER_CTRL source",
                config.my_ip + " zone=aggregate source=" + cfg.sources[i].name +
-               " addr=" + cfg.sources[i].enable_addr + " active=" + String(active ? 1 : 0) +
+               " addr=" + cfg.sources[i].enable_addr.text() + " active=" + String(active ? 1 : 0) +
                " reason=" + (active ? "fresh_demand" : "no_demand_or_stale") +
                " hold_s=" + String(hold_until_s > now_s ? hold_until_s - now_s : 0));
       rt[i].active = active;
@@ -1022,10 +999,10 @@ void FloorBoilerManagerModel::publish() {
       pub_value_t(cfg.state_enable_addr, target_enable ? "1" : "0");
     if (cfg.feedback_enable_addr.length())
       pub_value_t(cfg.feedback_enable_addr, target_enable ? "1" : "0");
-    if (cfg.state_enable_addr.startsWith("l"))
-      ModelRefreshLocalStart(cfg.state_enable_addr.substring(1), target_enable ? "1" : "0");
-    if (cfg.feedback_enable_addr.startsWith("l") && cfg.feedback_enable_addr != cfg.state_enable_addr)
-      ModelRefreshLocalStart(cfg.feedback_enable_addr.substring(1), target_enable ? "1" : "0");
+    if (cfg.state_enable_addr.text().startsWith("l"))
+      ModelRefreshLocalStart(cfg.state_enable_addr.text().substring(1), target_enable ? "1" : "0");
+    if (cfg.feedback_enable_addr.text().startsWith("l") && cfg.feedback_enable_addr != cfg.state_enable_addr)
+      ModelRefreshLocalStart(cfg.feedback_enable_addr.text().substring(1), target_enable ? "1" : "0");
     // Public HA-bridge code; always kept in sync on state change.
     pub_value_t("lboiler_ctrl.heating_enable", target_enable ? "1" : "0");
     last_pub_enable = target_enable;
@@ -1229,6 +1206,49 @@ bool FloorBoilerManagerModel::config_http(String url_) {
   if (url_ != "/" + url)
     return false;
   DynamicJsonDocument reply(FBM_JSON_BUF * 2);
+  bool write = false;
+  for (int i = 0; i < server.args(); i++) {
+    String key = server.argName(i);
+    if (key == "save_settings" || key == "save_sources" || key == "raw_json") {
+      if (write || server.method() != HTTP_POST || (key == "raw_json" && server.args() != 1)) {
+        server.send(400, "application/json", "{\"err\":\"Submit one boiler operation by POST.\"}");
+        return true;
+      }
+      write = true;
+    }
+    if (!key.startsWith("out_") && !key.startsWith("state_") && !key.startsWith("feedback_"))
+      continue;
+    bool invalid = key.endsWith("[]");
+    for (int j = 0; j < i; j++)
+      if (key == server.argName(j)) invalid = true;
+    if (invalid) {
+      server.send(400, "application/json", "{\"err\":\"Invalid output address.\"}");
+      return true;
+    }
+  }
+  auto checkOutputs = [&](FloorBoilerManagerConfig& next, const JsonDocument* incoming) {
+#define FBM_HTTP_ADDR(field) \
+    if (incoming) { \
+      if (!incoming->containsKey(#field)) next.field = cfg.field; \
+      else if (!(*incoming)[#field].is<const char*>()) return false; \
+    } else if (server.hasArg(#field)) next.field = server.arg(#field); \
+    if (cfg.field.length() && next.field != cfg.field) return false
+    FBM_HTTP_ADDR(out_enable_addr);
+    FBM_HTTP_ADDR(out_supply_addr);
+    FBM_HTTP_ADDR(out_relative_addr);
+    FBM_HTTP_ADDR(state_enable_addr);
+    FBM_HTTP_ADDR(state_supply_addr);
+    FBM_HTTP_ADDR(state_relative_addr);
+    FBM_HTTP_ADDR(state_turbo_addr);
+    FBM_HTTP_ADDR(state_mode_addr);
+    FBM_HTTP_ADDR(state_quality_addr);
+    FBM_HTTP_ADDR(feedback_enable_addr);
+    FBM_HTTP_ADDR(feedback_supply_addr);
+    FBM_HTTP_ADDR(feedback_mode_addr);
+    FBM_HTTP_ADDR(feedback_turbo_addr);
+#undef FBM_HTTP_ADDR
+    return true;
+  };
   if (server.hasArg("save_settings")) {
     FloorBoilerManagerConfig next = cfg;
 #define FBM_HTTP_STR(field) if (server.hasArg(#field)) next.field = server.arg(#field)
@@ -1236,19 +1256,10 @@ bool FloorBoilerManagerModel::config_http(String url_) {
 #define FBM_HTTP_FLOAT(field) if (server.hasArg(#field)) next.field = server.arg(#field).toFloat()
     if (server.hasArg("summer_mode")) next.summer_mode = server.arg("summer_mode").toInt() != 0;
     if (server.hasArg("enabled")) next.enabled = server.arg("enabled").toInt() != 0;
-    FBM_HTTP_STR(out_enable_addr);
-    FBM_HTTP_STR(out_supply_addr);
-    FBM_HTTP_STR(out_relative_addr);
-    FBM_HTTP_STR(state_enable_addr);
-    FBM_HTTP_STR(state_supply_addr);
-    FBM_HTTP_STR(state_relative_addr);
-    FBM_HTTP_STR(state_turbo_addr);
-    FBM_HTTP_STR(state_mode_addr);
-    FBM_HTTP_STR(state_quality_addr);
-    FBM_HTTP_STR(feedback_enable_addr);
-    FBM_HTTP_STR(feedback_supply_addr);
-    FBM_HTTP_STR(feedback_mode_addr);
-    FBM_HTTP_STR(feedback_turbo_addr);
+    if (!checkOutputs(next, nullptr)) {
+      server.send(400, "application/json", "{\"err\":\"Output address is read-only.\"}");
+      return true;
+    }
     FBM_HTTP_STR(enable_on_value);
     FBM_HTTP_STR(enable_off_value);
     FBM_HTTP_FLOAT(supply_min_c);
@@ -1295,15 +1306,14 @@ bool FloorBoilerManagerModel::config_http(String url_) {
       next.sources[i].stale_s = 120;
       next.sources[i].enabled = false;
     }
-    uint8_t idx[BOILER_CTRL_MAX_SOURCES] = {0};
     uint8_t name_i = 0, en_i = 0, en_a = 0, su_a = 0, re_a = 0, lo_a = 0, tu_a = 0, qu_a = 0, st_i = 0;
-    (void)idx;
     for (int i = 0; i < server.args(); i++) {
       String a = server.argName(i);
       String v = server.arg(i);
       if ((a == "source" || a == "source[]") && name_i < BOILER_CTRL_MAX_SOURCES)
         next.sources[name_i++].name = v;
-      else if ((a == "source_enabled" || a == "source_enabled[]") && en_i < BOILER_CTRL_MAX_SOURCES)
+      else if ((a == "source_enabled" || a == "source_enabled[]") && en_i < BOILER_CTRL_MAX_SOURCES &&
+               (v == "0" || v == "1"))
         next.sources[en_i++].enabled = v.toInt() != 0;
       else if ((a == "source_enable_addr" || a == "source_enable_addr[]") && en_a < BOILER_CTRL_MAX_SOURCES)
         next.sources[en_a++].enable_addr = v;
@@ -1322,7 +1332,17 @@ bool FloorBoilerManagerModel::config_http(String url_) {
         if (s == 0) s = 120;
         if (s > 7200) s = 7200;
         next.sources[st_i++].stale_s = (uint16_t)s;
+      } else if (a == "source" || a == "source[]" || a.startsWith("source_")) {
+        server.send(400, "application/json", "{\"err\":\"Invalid source field or too many rows.\"}");
+        return true;
       }
+    }
+    const bool clear = server.hasArg("clear_sources");
+    if ((clear ? server.args() != 2 || server.arg("clear_sources") != "1" : !name_i) ||
+        en_i != name_i || en_a != name_i || su_a != name_i || re_a != name_i ||
+        lo_a != name_i || tu_a != name_i || qu_a != name_i || st_i != name_i) {
+      server.send(400, "application/json", "{\"err\":\"Check all source columns.\"}");
+      return true;
     }
     next.source_count = name_i;
     String verr;
@@ -1334,7 +1354,10 @@ bool FloorBoilerManagerModel::config_http(String url_) {
         applyConfig();
         reply["msg"] = "Sources saved";
         reply["refresh"] = true;
-      } else reply["err"] = "save failed";
+      } else {
+        mqttRequestTopics();
+        reply["err"] = "save failed";
+      }
     }
   }
   if (server.hasArg("raw_json")) {
@@ -1346,6 +1369,10 @@ bool FloorBoilerManagerModel::config_http(String url_) {
       FloorBoilerManagerConfig tmp;
       setDefaults(tmp);
       parseConfig(incoming, tmp);
+      if (!checkOutputs(tmp, &incoming)) {
+        server.send(400, "application/json", "{\"err\":\"Output address is read-only.\"}");
+        return true;
+      }
       String verr;
       if (!validate(tmp, verr)) reply["err"] = verr;
       else {
@@ -1354,7 +1381,10 @@ bool FloorBoilerManagerModel::config_http(String url_) {
           config_ok = true;
           applyConfig();
           reply["msg"] = "saved";
-        } else reply["err"] = "save failed";
+        } else {
+          mqttRequestTopics();
+          reply["err"] = "save failed";
+        }
       }
     }
   }
@@ -1517,7 +1547,7 @@ void FloorBoilerManagerModel::val(JsonDocument& root) {
 
 void FloorBoilerManagerModel::haDiscovery(bool remove) {
 #if defined(HA_DISCOVERY) && defined(MQTT_CLIENT)
-  if (!cfg.state_supply_addr.startsWith("m"))
+  if (!cfg.state_supply_addr.text().startsWith("m"))
     return;
   String devId = url;
   devId.replace("-", "_");
@@ -1528,7 +1558,7 @@ void FloorBoilerManagerModel::haDiscovery(bool remove) {
   }
   DynamicJsonDocument p(512);
   p["name"] = String(name) + " target supply";
-  p["state_topic"] = cfg.state_supply_addr.substring(1);
+  p["state_topic"] = cfg.state_supply_addr.text().substring(1);
   p["unit_of_measurement"] = "°C";
   p["device_class"] = "temperature";
   p["icon"] = "mdi:boiler";

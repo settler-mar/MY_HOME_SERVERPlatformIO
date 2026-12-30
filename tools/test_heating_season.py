@@ -20,11 +20,10 @@ floor = (ROOT / 'src/module/floor_heating.h').read_text()
 boiler = (ROOT / 'src/module/boiler_ctrl.h').read_text()
 valve = function(floor, 'void FloorHeatingModel::driveValve(')
 # Isolate the season branch before the unrelated source-demand parser.
-command = boiler.split('void FloorBoilerManagerModel::dataIn(String addr, String val) {', 1)[1]
+command = boiler.split('void FloorBoilerManagerModel::dataIn(const String &addr, const String &val) {', 1)[1]
 command = command.split('  if (!config_ok || !cfg.enabled)', 1)[0]
-floor_command = floor.split('void FloorHeatingModel::dataIn(String addr, String v) {', 1)[1]
+floor_command = floor.split('void FloorHeatingModel::dataIn(const String &addr, const String &v) {', 1)[1]
 floor_command = floor_command.split('  if (local_addr.startsWith("floor_heating.z"))', 1)[0]
-floor_command = floor_command.replace('local_addr.startsWith("l")', 'local_addr.compare(0, 1, "l") == 0')
 floor_command = floor_command.replace('local_addr.remove(0, 1)', 'local_addr.erase(0, 1)')
 code = r'''
 #include <algorithm>
@@ -85,7 +84,7 @@ struct FloorHeatingModel {
   bool config_ok = true, agg_valid = true;
   int saves = 0;
   void requestSave() { ++saves; }
-  void dataIn(String addr, String v);
+  void dataIn(const String &addr, const String &v);
   void driveValve(const FloorHeatingZone&, FloorHeatingZoneRuntime&);
   const char* valveState(const FloorHeatingZoneRuntime&) const;
   int32_t valveMotionSeconds(const FloorHeatingZoneRuntime&) const;
@@ -99,11 +98,11 @@ struct FloorBoilerManagerModel {
   bool saveState() { ++saves; return persist_ok; }
   void applyConfig() { ++applies; }
   void loopSecond() { ++loops; }
-  void dataIn(String addr, String val);
+  void dataIn(const String &addr, const String &val);
 };
 '''
-code += '\nvoid FloorHeatingModel::dataIn(String addr, String v) {' + floor_command + '}\n'
-code += valve + '\nvoid FloorBoilerManagerModel::dataIn(String addr, String val) {' + command + '}\n'
+code += '\nvoid FloorHeatingModel::dataIn(const String &addr, const String &v) {' + floor_command + '}\n'
+code += valve + '\nvoid FloorBoilerManagerModel::dataIn(const String &addr, const String &val) {' + command + '}\n'
 code += function(floor, 'const char* FloorHeatingModel::valveState(') + '\n'
 code += function(floor, 'int32_t FloorHeatingModel::valveMotionSeconds(') + '\n'
 code += function(floor, 'void FloorHeatingModel::updateMaintenance(') + '\n'

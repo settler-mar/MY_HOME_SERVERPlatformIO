@@ -12,28 +12,36 @@ class CRONE : public BaseModule
 public:
   CRONE(String _name);
   bool config_http(String url);
-  void dataIn(String, String);
+  void dataIn(const String &, const String &);
 
 private:
   void configJson();
   void load();
-  void init();
-  boolean save();
+  int applyConfig(JsonDocument &, bool persist);
   void test_chron(String);
   void test_chron_str(String);
-  boolean testValue(byte, String);
-  boolean parsePattren(byte);
+  static bool testValue(int, const String &, byte min = 0, byte max = 255);
+  static bool readNumber(const char *&, byte &);
+  static bool parsePattern(const String &, String *);
 
   bool isLeapYear(int year);
   int daysInMonth(int month, int year);
   String convertUnixTimeToString(unsigned long time);
 
-  String time_addr = "lclock.timestamp";
+  SignalAddress time_addr = "lclock.timestamp";
   byte mode_cnt = 0;
-  String pattern[maxLineCount];
-  String pattern_d[maxLineCount][6];
-  String addr_out[maxLineCount];
-  String vals[maxLineCount];
+  struct Task {
+    String pattern;
+    String fields[6];
+    SignalAddress addr;
+    String val;
+  };
+  std::unique_ptr<Task[]> tasks;
+  bool recovered = false;
+  bool settingsInvalid = false;
+  bool migrationPending = false;
+  static constexpr size_t configCapacity = JSON_OBJECT_SIZE(2) + JSON_ARRAY_SIZE(maxLineCount) +
+    maxLineCount * JSON_OBJECT_SIZE(3) + 2048;
 
   unsigned long prev_time_value = 0;
 };
@@ -45,173 +53,209 @@ CRONE::CRONE(String _name)
 
   configJson();
   load();
-  init();
 }
 
 void CRONE::configJson()
 {
-  File configFile = FileFS.open("/pages_base/crone.json", "r");
-  if (!configFile)
+  DynamicJsonDocument JSON(3072);
+  if (!loadJsonFile("/pages_base/crone.json", JSON) || !JSON.is<JsonObject>())
   {
-    to_debug(3, "Failed to open json file");
+    to_debug(3, "Failed to read CRONE page");
     return;
   }
-
-  size_t size = configFile.size();
-  std::unique_ptr<char[]> buf(new char[size]);
-  configFile.readBytes(buf.get(), size);
-
-  DynamicJsonDocument JSON(2048);
-  deserializeJson(JSON, buf.get());
 
   JSON["title"] = name;
   JSON["url"] = "/" + url;
 
   setMaxListLen(JSON, maxLineCount);
 
-  configFile = FileFS.open("/pages/" + url + ".json", "w");
-  if (!configFile)
-  {
-    to_debug(3, "Failed to open JSON file for writing");
-    return;
-  }
-  serializeJson(JSON, configFile);
-  return;
+  if (!saveJsonFileAtomic("/pages/" + url + ".json", JSON))
+    to_debug(3, "Failed to save CRONE page");
 }
 
 void CRONE::load()
 {
-  File configFile = FileFS.open("/config/" + url + ".json", "r");
-  if (!configFile)
+  DynamicJsonDocument root(configCapacity);
+  bool fromBackup = false;
+  const String path = "/config/" + url + ".json";
+  const bool loaded = loadJsonFile(path, root, &fromBackup);
+  recovered = fromBackup;
+  if (!loaded || applyConfig(root, false) != 200)
   {
-    to_debug(3, "Failed to open WS-DIDGI config file for reding");
+    settingsInvalid = FileFS.exists(path) || FileFS.exists(path + ".bak");
+    if (settingsInvalid) to_debug(3, "Invalid CRONE settings; scheduler disabled");
     return;
-  }
-
-  DynamicJsonDocument root(2024);
-
-  String line = configFile.readStringUntil('\n');
-  deserializeJson(root, line);
-  if (root.isNull())
-  {
-    to_debug(3, "WS didgi read cofig", "parseObject() failed");
-    return;
-  }
-
-  time_addr = root["time_addr"].as<String>();
-
-  mode_cnt = root["tasks"].size();
-  for (byte i = 0; i < mode_cnt; i++)
-  {
-    JsonObject task = root["tasks"][i];
-    pattern[i] = task["pattern"].as<String>();
-    addr_out[i] = task["addr"].as<String>();
-    vals[i] = task["val"].as<String>();
-    parsePattren(i);
   }
 }
 
-bool CRONE::save()
+int CRONE::applyConfig(JsonDocument &root, bool persist)
 {
-  Serial.println("Save CRONE");
-  DynamicJsonDocument root(2048);
+  if (root.overflowed() || !root.is<JsonObject>() ||
+      (root.containsKey("tasks") && !root["tasks"].is<JsonArray>()) ||
+      root["tasks"].size() > maxLineCount)
+    return 400;
 
-  // генерируем массив
-  root["time_addr"] = time_addr;
-  JsonArray tasks = root.createNestedArray("tasks");
-
-  for (int j = 0; j < mode_cnt; j++)
+  SignalAddress input;
+  if (root.containsKey("time_addr"))
   {
-    if (pattern[j] == "" && j == mode_cnt - 1)
-      continue;
-    JsonObject data = tasks.createNestedObject();
-    data["pattern"] = pattern[j];
-    if (pattern[j] != "" && not parsePattren(j))
-    {
-      to_debug(3, "Error parse pattern", pattern[j]);
-      return false;
+    JsonString addr = root["time_addr"].as<JsonString>();
+    if (addr.isNull() || addr.size() != strlen(addr.c_str())) return 400;
+    if (!input.set(addr.c_str())) return 500;
+  }
+  else if (!input.tryCopy(time_addr)) return 500;
+
+  JsonArray rows = root["tasks"].as<JsonArray>();
+  byte count = rows.size();
+  bool migrated = false;
+  if (count && rows[count - 1]["pattern"] == "" &&
+      rows[count - 1]["addr"] == "" && rows[count - 1]["val"] == "")
+  {
+    rows.remove(--count);
+  }
+  std::unique_ptr<Task[]> next(count ? new (std::nothrow) Task[count] : nullptr);
+  if (count && !next) return 500;
+
+  for (byte i = 0; i < count; i++)
+  {
+    JsonObject row = rows[i].as<JsonObject>();
+    JsonString pattern = row["pattern"].as<JsonString>();
+    JsonString addr = row["addr"].as<JsonString>();
+    JsonString val = row["val"].as<JsonString>();
+    if (pattern.isNull() || pattern.size() != strlen(pattern.c_str()) ||
+        addr.isNull() || addr.size() != strlen(addr.c_str()) ||
+        (!val.isNull() && val.size() != strlen(val.c_str())) ||
+        (val.isNull() && !row["val"].is<double>() && !row["val"].is<bool>()))
+      return 400;
+
+#ifdef WS_DIDGI_PINS
+    if (!strcmp(addr.c_str(), "lws-didgi.color_")) {
+      if (!row["addr"].set("lws-didgi.color")) return 500;
+      addr = row["addr"].as<JsonString>();
+      migrated = true;
     }
-    data["addr"] = addr_out[j];
-    data["val"] = vals[j];
+#endif
+    Task &task = next[i];
+    task.pattern = pattern.c_str();
+    task.val = val.isNull() ? row["val"].as<String>() : String(val.c_str());
+    if (task.pattern.length() != pattern.size() ||
+        (val.isNull() ? !task.val.length() : task.val.length() != val.size()) ||
+        !task.addr.set(addr.c_str()))
+      return 500;
+    if (!parsePattern(task.pattern, task.fields)) return 400;
   }
 
-  trySave("Crone save config", "/config/" + url + ".json", root);
+  if (persist || migrated)
+  {
+    if (!saveJsonFileAtomic("/config/" + url + ".json", root, StorageOther, recovered))
+    {
+      if (persist) return 500;
+      migrationPending = true;
+      to_debug(3, "Failed to migrate CRONE settings");
+    }
+    else
+    {
+      recovered = false;
+      migrationPending = false;
+    }
+  }
 
-  init();
-  return true;
-}
-
-void CRONE::init()
-{
-  Serial.println("Save init");
+  time_addr = std::move(input);
+  tasks = std::move(next);
+  mode_cnt = count;
+  return 200;
 }
 
 bool CRONE::config_http(String url_)
 {
   if (url_ != "/" + url)
     return false;
-
-  DynamicJsonDocument root(1024);
-
-  if (server.hasArg("id"))
+  if (settingsInvalid)
   {
-    time_addr = server.arg("time_addr");
-
-    mode_cnt = 0;
-    byte cnt_a = 0;
-    byte cnt_b = 0;
-    String value_t;
-    String name_t;
-
-    for (byte i = 0; i < server.args(); i++)
-    {
-      value_t = server.arg(i);
-      name_t = server.argName(i);
-
-      if (name_t == "mode" || name_t == "mode[]")
-      {
-        pattern[mode_cnt] = value_t;
-        mode_cnt++;
-        continue;
-      }
-
-      if (name_t == "mode_addr_to" || name_t == "mode_addr_to[]")
-      {
-        addr_out[cnt_a] = value_t;
-        cnt_a++;
-      }
-
-      if (name_t == "mode_val" || name_t == "mode_val[]")
-      {
-        vals[cnt_b] = value_t;
-        cnt_b++;
-      }
-    }
-    if (save())
-    {
-      root["msg"] = "Data updated.";
-    }
-    else
-    {
-      root["err"] = "Data updated error.";
-    }
+    server.send(409, "application/json", "{\"err\":\"Invalid stored CRONE settings.\"}");
+    return true;
   }
 
+  DynamicJsonDocument root(configCapacity);
+
+  if (server.method() == HTTP_POST && server.hasArg("id"))
+  {
+    const char *keys[] = {"mode", "mode_addr_to", "mode_val"};
+    const char *arrayKeys[] = {"mode[]", "mode_addr_to[]", "mode_val[]"};
+    const char *fields[] = {"pattern", "addr", "val"};
+    root["time_addr"] = "";
+    JsonArray rows = root.createNestedArray("tasks");
+    byte counts[3] = {};
+    int inputs = 0;
+    bool valid = true;
+    for (int i = 0; valid && i < server.args(); i++)
+    {
+      String key = server.argName(i);
+      String value = server.arg(i);
+      if (value.length() != strlen(value.c_str()))
+      {
+        valid = false;
+        break;
+      }
+      if (key == "time_addr")
+      {
+        valid = ++inputs == 1 && root["time_addr"].set(value);
+        continue;
+      }
+      for (byte j = 0; j < 3; j++)
+      {
+        if (key != keys[j] && key != arrayKeys[j]) continue;
+        byte index = counts[j]++;
+        if (index >= maxLineCount)
+        {
+          valid = false;
+          break;
+        }
+        if (index == rows.size())
+        {
+          JsonObject row = rows.createNestedObject();
+          for (byte k = 0; k < 3; k++) row[fields[k]] = "";
+        }
+        valid = rows[index][fields[j]].set(value);
+        break;
+      }
+    }
+
+    int status = valid && inputs == 1 && counts[1] == counts[0] && counts[2] == counts[0]
+      ? applyConfig(root, true) : 400;
+    if (status != 200)
+    {
+      server.send(status, "application/json", "{\"err\":\"Data updated error.\"}");
+      return true;
+    }
+    root.clear();
+    root["msg"] = "Data updated.";
+  }
+
+  if (migrationPending) root["err"] = "CRONE migration not saved.";
   root["id"] = url;
-  root["time_addr"] = time_addr;
+  String input = time_addr.text();
+  root["time_addr"] = input;
   JsonArray mode_ = root.createNestedArray("mode");
   JsonArray mode_addr = root.createNestedArray("mode_addr_to");
   JsonArray mode_val = root.createNestedArray("mode_val");
+  bool valid = input.length() == time_addr.length();
 
   for (byte i = 0; i < mode_cnt; i++)
   {
-    mode_.add(pattern[i]);
-    mode_addr.add(addr_out[i]);
-    mode_val.add(vals[i]);
+    String addr = tasks[i].addr.text();
+    valid = valid && addr.length() == tasks[i].addr.length();
+    mode_.add(tasks[i].pattern);
+    mode_addr.add(addr);
+    mode_val.add(tasks[i].val);
   }
 
   String out;
-  serializeJson(root, out);
+  const size_t expected = valid && !root.overflowed() ? measureJson(root) : 0;
+  if (!expected || serializeJson(root, out) != expected || out.length() != expected)
+  {
+    server.send(500, "application/json", "{\"err\":\"Failed to read task list.\"}");
+    return true;
+  }
   server.send(200, "text/html", out);
   return true;
 }
@@ -226,33 +270,28 @@ void CRONE::val(JsonDocument& root){
   //data["mqtt"]=addr;
 }*/
 
-boolean CRONE::parsePattren(byte i)
+bool CRONE::parsePattern(const String &pattern, String *fields)
 {
-  byte k = 0;
-  String pat = pattern[i];
-  int p = pat.indexOf(" ");
-  while (p > 0)
+  static const byte mins[] = {0, 0, 0, 1, 1, 0};
+  static const byte maxs[] = {59, 59, 23, 31, 12, 6};
+  int start = 0;
+  for (byte i = 0; i < 6; i++)
   {
-    pattern_d[i][k] = pat.substring(0, p);
-    pat = pat.substring(p + 1);
-    p = pat.indexOf(" ");
-    k++;
-    if (p <= 0)
-    {
-      pattern_d[i][k] = pat;
-      break;
-    }
-    if (k > 4)
+    int end = pattern.indexOf(' ', start);
+    if ((i == 5) != (end < 0)) return false;
+    if (end < 0) end = pattern.length();
+    if (end <= start) return false;
+    fields[i] = pattern.substring(start, end);
+    if (fields[i].length() != size_t(end - start) || !testValue(-1, fields[i], mins[i], maxs[i]))
       return false;
+    start = end + 1;
   }
-  if (k != 5)
-    return false;
   return true;
-};
+}
 
-void CRONE::dataIn(String addr, String val)
+void CRONE::dataIn(const String &addr, const String &val)
 {
-  if (addr == time_addr)
+  if (time_addr.matches(addr))
   {
     test_chron(val);
     return;
@@ -324,9 +363,13 @@ void CRONE::test_chron_str(String str)
   }
 
   // 01-01-1970 02:00:56
-  for (byte k = 0; k < 3; k++)
+  byte m = 0, d = 0;
+  for (byte k = 0; k < 5; k++)
   {
-    byte t = StringToInt(str.substring(i + 7 - k * 3, i + 9 - k * 3));
+    int pos = k < 3 ? i + 7 - k * 3 : (k - 3) * 3;
+    byte t = StringToInt(str.substring(pos, pos + 2));
+    if (k == 3) d = t;
+    if (k == 4) m = t;
     boolean t_st = false;
     for (byte j = 0; j < mode_cnt; j++)
     {
@@ -334,30 +377,7 @@ void CRONE::test_chron_str(String str)
       {
         continue;
       }
-      st[j] = st[j] and testValue(t, pattern_d[j][k]);
-      t_st = t_st or st[j];
-    }
-    if (not t_st)
-      return;
-  }
-  byte m, d;
-  for (byte k = 0; k < 2; k++)
-  {
-    byte t = StringToInt(str.substring(k * 3, k * 3 + 2));
-    if (k == 0)
-    {
-      d = t;
-    }
-    else
-    {
-      m = t;
-    }
-    boolean t_st = false;
-    for (byte j = 0; j < mode_cnt; j++)
-    {
-      if (!st[j])
-        continue;
-      st[j] = st[j] and testValue(t, pattern_d[j][k + 3]);
+      st[j] = testValue(t, tasks[j].fields[k]);
       t_st = t_st or st[j];
     }
     if (not t_st)
@@ -370,84 +390,66 @@ void CRONE::test_chron_str(String str)
   {
     if (!st[j])
       continue;
-    if (testValue(wd, pattern_d[j][5]))
+    if (testValue(wd, tasks[j].fields[5]))
     {
-      pub_value_t(addr_out[j], vals[j]);
+      pub_value_t(tasks[j].addr, tasks[j].val);
     }
   }
 }
 
-boolean CRONE::testValue(byte t, String patern)
+bool CRONE::readNumber(const char *&p, byte &value)
 {
-  if (patern == "*")
-    return true; // *
-  if (patern.length() < 3)
-    return StringToInt(patern) == t; // единичная цифра
-
-  // наличие запятой
-  int p = patern.indexOf(",");
-  if (p > 0)
+  unsigned n = 0;
+  if (*p < '0' || *p > '9') return false;
+  do
   {
-    while (p > 0)
-    {
-      byte n = StringToInt(patern.substring(0, p));
-      if (n == t)
-        return true;
-      patern = patern.substring(p + 1);
-      p = patern.indexOf(",");
-    }
-    return false;
+    n = n * 10 + *p++ - '0';
+    if (n > 255) return false;
   }
+  while (*p >= '0' && *p <= '9');
+  value = n;
+  return true;
+}
 
-  // наличие периода
-  int slesh = patern.indexOf("/");
-  byte period = 1;
-  if (slesh > 0)
-  {
-    period = StringToInt(patern.substring(slesh + 1));
-    patern = patern.substring(0, slesh);
-  }
-
-  // для */5
-  if (patern == "*")
-    return (t % period) == 0;
-
-  // наличие дипазона
-  int defis = patern.indexOf("-");
-  if (defis > 0)
-  {
-    byte a = StringToInt(patern.substring(0, defis));
-    if (t < a)
-      return false;
-    byte b = StringToInt(patern.substring(defis + 1));
-    if (t > b)
-      return false;
-    t -= a;
-    if (period > 1)
-    {
-      return (t % period) == 0;
-    }
-    else
-    {
-      return true;
-    }
-  }
+bool CRONE::testValue(int t, const String &pattern, byte min, byte max)
+{
+  const char *p = pattern.c_str();
+  byte a = 0, b = 0, period = 1;
+  bool wildcard = *p == '*';
+  bool range = false;
+  if (wildcard) ++p;
   else
   {
-    byte a = StringToInt(patern);
-    if (period > 1)
+    if (!readNumber(p, a) || a < min || a > max) return false;
+    if (*p == ',')
     {
-      if (t < a)
-        return false;
-      t -= a;
-      return (t % period) == 0;
+      bool match = t == a;
+      do
+      {
+        ++p;
+        if (!readNumber(p, a) || a < min || a > max) return false;
+        match = match || t == a;
+      }
+      while (*p == ',');
+      return !*p && (t < 0 || match);
     }
-    else
+    if (*p == '-')
     {
-      return a == t;
+      ++p;
+      if (!readNumber(p, b) || b < a || b > max) return false;
+      range = true;
     }
   }
-  return false;
+  if (*p == '/')
+  {
+    ++p;
+    if (!readNumber(p, period) || !period) return false;
+  }
+  if (*p) return false;
+  if (t < 0) return true;
+  if (wildcard) return t % period == 0;
+  if (t < a || (range && t > b)) return false;
+  return (range || period > 1) ? (t - a) % period == 0 : t == a;
 }
 
 void CRONE_Model_init()

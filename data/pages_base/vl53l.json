@@ -14,13 +14,8 @@
       "name": "local_name"
     },
     {
-      "type": "addr_out",
-      "title": "Addr",
-      "name": "addr"
-    },
-    {
       "type": "input",
-      "title": "Интервал обновления (в секундах)",
+      "title": "Update interval (s, 0 = off)",
       "name": "interval"
     }
   ]

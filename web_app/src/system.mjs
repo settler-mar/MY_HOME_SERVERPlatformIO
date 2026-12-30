@@ -11,6 +11,38 @@ export function number(value) {
   return Number.isFinite(value) && value >= 0 ? value : null;
 }
 
+export function percent(value) {
+  return number(value) !== null && value <= 100 ? value : null;
+}
+
+export function uint32(value) {
+  return Number.isInteger(value) && value >= 0 && value <= 0xffffffff ? value : null;
+}
+
+export function hardwareInfo(status) {
+  const data = {};
+  for (const key of ['cpu_freq_mhz', 'flash_size_bytes', 'sketch_size_bytes']) {
+    if (uint32(status[key])) data[key] = status[key];
+  }
+  if (uint32(status.sketch_free_bytes) !== null) data.sketch_free_bytes = status.sketch_free_bytes;
+  if (status.chip_model !== 'ESP8266') {
+    for (const slot of ['running', 'next']) {
+      const size = 'ota_' + slot + '_size_bytes';
+      const label = 'ota_' + slot + '_label';
+      if (!uint32(status[size])) continue;
+      data[size] = status[size];
+      if (typeof status[label] === 'string' && /^[A-Za-z0-9_.-]{1,16}$/.test(status[label])) data[label] = status[label];
+    }
+  }
+  if (typeof status.sdk_version === 'string' && /^v?\d+\.\d+(?:\.\d+)?[A-Za-z0-9.+_()\- ]{0,64}$/.test(status.sdk_version))
+    data.sdk_version = status.sdk_version;
+  return data;
+}
+
+export function rssiDbm(value) {
+  return Number.isInteger(value) && value >= -0x80000000 && value <= 0x7fffffff ? value : null;
+}
+
 export function fragmentation(free, largest) {
   if (!number(free) || number(largest) === null || largest > free) return null;
   return Math.round(1000 * (1 - largest / free)) / 10;
@@ -26,6 +58,7 @@ export function mqttStats(values) {
 // Only export known measurements. Never pass through a device response.
 export function systemSnapshot(info, infoTime, status, statusTime, now) {
   const result = { created_ms: now };
+  const esp8266 = status.chip_model === 'ESP8266' || info.flash_chip_revision === 'ESP8266';
   function collect(data, time, limit, keys) {
     const age = Math.max(0, now - time);
     const part = { received_ms: time, age_ms: age, stale: age > limit };
@@ -36,16 +69,23 @@ export function systemSnapshot(info, infoTime, status, statusTime, now) {
   }
   const pool = key => ['free', 'min', 'largest', 'total'].map(s => key + '_' + s);
   if (infoTime != null) {
-    result.info = collect(info, infoTime, 22500, [...pool('dma_heap'), 'run_time', 'mqtt_attempts',
-      'loop_core0_stack_min', 'loop_core1_stack_min', 'internal_heap_largest']);
+    result.info = collect(info, infoTime, 22500, ['run_time', 'mqtt_attempts', 'internal_heap_largest',
+      ...(!esp8266 ? [...pool('dma_heap'), 'loop_core0_stack_min', 'loop_core1_stack_min'] : [])]);
     if (typeof info.version === 'string' && /^\d+\.\d+\.\d+(-\d+)?$/.test(info.version)) result.info.version = info.version;
     const heap = infoStatus(info).heap;
     if (heap && Number.isSafeInteger(+heap)) result.info.heap = +heap;
   }
   if (statusTime != null) {
-    const data = collect(status, statusTime, 7500, [...pool('internal_heap'), ...pool('psram'),
+    const data = collect(status, statusTime, 7500, [...pool('internal_heap'), ...(!esp8266 ? pool('psram') : []),
       'loop_processing_us', 'loop_main_us', 'boot_stage', 'http_requests', 'http_last_us',
-      'http_peak_us', 'publication_queue_full', 'socket_queue_full', 'mqtt_attempts']);
+      'http_peak_us', 'publication_queue_full', 'socket_queue_full', 'mqtt_attempts', 'loop_stack_min']);
+    Object.assign(data, hardwareInfo(esp8266 ? { ...status, chip_model: 'ESP8266' } : status));
+    for (const key of ['publication_address_errors', 'web_socket_clients']) {
+      if (uint32(status[key]) !== null) data[key] = status[key];
+    }
+    if (rssiDbm(status.rssi_dbm) !== null) data.rssi_dbm = status.rssi_dbm;
+    if (esp8266 && percent(status.app_busy_percent) !== null) data.app_busy_percent = status.app_busy_percent;
+    if (status.internal_heap_min_sampled === true) data.internal_heap_min_sampled = true;
     if (typeof status.uptime === 'string' && /^\d+ s$/.test(status.uptime)) {
       const seconds = parseInt(status.uptime, 10);
       if (Number.isSafeInteger(seconds)) data.uptime_s = seconds;
@@ -66,13 +106,16 @@ export function systemSnapshot(info, infoTime, status, statusTime, now) {
     }
     for (const key of ['reset_reason', 'heap'])
       if (/^\d+$/.test(status[key]) && Number.isSafeInteger(+status[key])) data[key] = +status[key];
+    if (status.chip_model === 'ESP8266' && ['Power On', 'Hardware Watchdog', 'Exception', 'Software Watchdog',
+      'Software/System restart', 'Deep-Sleep Wake', 'External System', 'Unknown'].includes(status.reset_reason))
+      data.reset_reason = status.reset_reason;
     for (const key of ['processing_60s', 'main_60s']) {
       const values = status[key];
       if (Array.isArray(values) && values.length === 4 && values.every(n => number(n) !== null))
         data[key] = values.slice();
     }
-    if (Array.isArray(status.cpu_percent))
-      data.cpu_percent = status.cpu_percent.slice(0, 2).map(n => number(n) !== null && n <= 100 ? n : null);
+    if (!esp8266 && Array.isArray(status.cpu_percent))
+      data.cpu_percent = status.cpu_percent.slice(0, 2).map(percent);
     result.status = data;
   }
   return result;
@@ -81,27 +124,42 @@ export function systemSnapshot(info, infoTime, status, statusTime, now) {
 // Без SYSTEM_STATUS прошивка передаёт свободный heap и время работы в /info.
 export function infoStatus(info) {
   const status = {};
+  if (info.flash_chip_revision === 'ESP8266') {
+    status.chip_model = 'ESP8266';
+    status.chip_cores = 1;
+  }
   if (Number.isInteger(info.mqtt_attempts) && info.mqtt_attempts >= 0) status.mqtt_attempts = info.mqtt_attempts;
   if (mqttStats(info.mqtt_stats)) status.mqtt_stats = info.mqtt_stats;
   if (number(info.internal_heap_largest) !== null) status.internal_heap_largest = info.internal_heap_largest;
   const heap = /^(\d+)(?:\/(\d+))?$/.exec(info.flash_heap);
-  if (heap) status.heap = heap[1];
+  if (heap) {
+    status.heap = heap[1];
+    if (status.chip_model === 'ESP8266' && Number.isSafeInteger(+heap[1])) status.internal_heap_free = +heap[1];
+  }
   if (number(info.run_time) !== null) status.uptime = Math.floor(info.run_time / 1000) + ' s';
   return status;
 }
 
+export function cpuCoreCount(status) {
+  if (status.chip_model === 'ESP8266') return 1;
+  if ([1, 2].includes(status.chip_cores)) return status.chip_cores;
+  if (Array.isArray(status.cpu_percent) && status.cpu_percent.length)
+    return Math.min(2, status.cpu_percent.length);
+  return null;
+}
+
 export function sample(status, time) {
-  const cpu = index => {
-    const value = Array.isArray(status.cpu_percent) ? number(status.cpu_percent[index]) : null;
-    return value !== null && value <= 100 ? value : null;
-  };
+  const esp8266 = status.chip_model === 'ESP8266';
+  const cpu = index => !esp8266 && Array.isArray(status.cpu_percent) ? percent(status.cpu_percent[index]) : null;
   const bytes = number(status.internal_heap_free);
-  return { time, cpu0: cpu(0), cpu1: cpu(1), ram: bytes === null ? null : bytes / 1024 };
+  return { time, cpu0: cpu(0), cpu1: cpuCoreCount(status) === 2 ? cpu(1) : null,
+    ram: bytes === null ? null : bytes / 1024,
+    ...(esp8266 ? { appBusy: percent(status.app_busy_percent) } : {}) };
 }
 
 // Трёхуровневое хранилище: res0 — исходные 5-с точки за 5 мин, res1 — 30-с бакеты за 30 мин,
 // res2 — 60-с бакеты за 60 мин. Бакет хранит min/max/avg по каждому ряду.
-const HISTORY_SERIES = ['cpu0', 'cpu1', 'ram'];
+const HISTORY_SERIES = ['cpu0', 'cpu1', 'ram', 'appBusy'];
 const HISTORY_LAYERS = [
   { key: 'res0', bucketMs: 0, keepMs: 300000, maxPoints: 90 },
   { key: 'res1', bucketMs: 30000, keepMs: 1800000, maxPoints: 90 },

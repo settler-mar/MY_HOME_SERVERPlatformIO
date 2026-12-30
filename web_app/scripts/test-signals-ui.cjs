@@ -252,9 +252,16 @@ async function run() {
   find('[data-node="r:rewriter-0-9:id=4"]').click();
   action('Настроить');
   const channel = find('dialog [name="values_out[]"]');
+  const fixed = channel.closest('label').querySelector('.fixed-output');
+  assert.equal(fixed.textContent,'lrewriter-0-9:id=4.ch_0');
+  assert.equal(channel.value,'lcounter_k');
   channel.value = '';
-  assert.equal(channel.checkValidity(), false);
-  channel.value = 'ltest';
+  channel.dispatchEvent(new window.Event('input', { bubbles: true }));
+  assert.equal(channel.checkValidity(), true);
+  action('Проверить изменения');
+  assert.match(find('dialog output').textContent, /"lcounter_k" → "lrewriter-0-9:id=4\.ch_0"/);
+  find('dialog form button[type=button]').click();
+  assert.equal(fixed.textContent,'lrewriter-0-9:id=4.ch_0');
   find('dialog [name="values[]"]').value = '';
   channel.dispatchEvent(new window.Event('input', { bubbles: true }));
   action('Проверить изменения');
@@ -287,9 +294,10 @@ async function run() {
   assert.equal(selected(), 's:lx20');
   for (const id of ['s:lx19', 'r:rewriter-0-1:id=19', 's:lx20', 'r:rewriter-0-1:id=20', 's:lx21'])
     assert.ok(find('.linked[data-node="' + id + '"]'), id);
-  assert.equal(all('.world svg > path').length, 14);
-  action('Раскрыть · скрыто связей 1985');
-  assert.equal(all('.world svg > path').length, 54);
+  // У каждого правила есть вход и постоянный выход. У 999 правил есть дополнительный маршрут.
+  assert.equal(all('.world svg > path').length, 7 * 3);
+  action('Раскрыть · скрыто связей ' + (2999 - 7 * 3));
+  assert.equal(all('.world svg > path').length, 27 * 3);
   action('+');
   const position = find('.world').style.transform;
   const reads = requests.length;
