@@ -1,0 +1,345 @@
+{
+  "type": "group",
+  "title": "Custom Modbus RTU · Scanner",
+  "url": "/my_485_custom_scan",
+  "sub-menu": "/pages/my_485_custom_nav.json",
+  "data": [
+    {
+      "type": "form",
+      "title": "Read-only scanner",
+      "submit": false,
+      "data": [
+        {
+          "type": "text",
+          "name": "bus",
+          "title": "UART",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "serviceStatus",
+          "title": "Service window",
+          "readonly": true
+        },
+        {
+          "type": "select",
+          "name": "scanBaud",
+          "title": "Baud rate",
+          "variant": {
+            "0": "Current UART",
+            "9600": "9600",
+            "19200": "19200",
+            "38400": "38400",
+            "57600": "57600",
+            "115200": "115200",
+            "1": "All supported speeds"
+          }
+        },
+        {
+          "type": "select",
+          "name": "scanFormat",
+          "title": "UART format (data / parity / stop)",
+          "variant": {
+            "0": "8N1 — None, 1 stop",
+            "1": "8N2 — None, 2 stop",
+            "2": "8E1 — Even, 1 stop",
+            "3": "8E2 — Even, 2 stop",
+            "4": "8O1 — Odd, 1 stop",
+            "5": "8O2 — Odd, 2 stop",
+            "6": "All supported formats"
+          }
+        },
+        {
+          "type": "select",
+          "name": "serviceConfirmed",
+          "title": "Confirm exclusive service window",
+          "variant": {
+            "0": "No",
+            "1": "Yes — allow different UART settings"
+          }
+        },
+        {
+          "type": "select",
+          "name": "scanPage",
+          "title": "Result mode",
+          "variant": {
+            "1": "Complete page (up to 8 responses)",
+            "0": "Continuous range (last 8 responses)"
+          }
+        },
+        {
+          "type": "text",
+          "name": "pageHelp",
+          "title": "Result mode",
+          "readonly": true
+        },
+        {
+          "type": "select",
+          "name": "addressMode",
+          "title": "Address search",
+          "variant": {
+            "0": "Custom range",
+            "1": "All addresses (1–247)"
+          }
+        },
+        {
+          "type": "input",
+          "name": "firstAddress",
+          "title": "First address",
+          "number": {
+            "min": 1,
+            "max": 247,
+            "step": 1
+          },
+          "visibleWhen": {
+            "addressMode": 0
+          }
+        },
+        {
+          "type": "input",
+          "name": "lastAddress",
+          "title": "Last address",
+          "number": {
+            "min": 1,
+            "max": 247,
+            "step": 1
+          },
+          "visibleWhen": {
+            "addressMode": 0
+          }
+        },
+        {
+          "type": "input",
+          "name": "scanTemplateId",
+          "title": "Template ID (0 = manual; address scan uses its control register)",
+          "number": {
+            "min": 0,
+            "max": 255,
+            "step": 1
+          }
+        },
+        {
+          "type": "select",
+          "name": "fc",
+          "title": "Read function",
+          "variant": {
+            "1": "01 · Coils",
+            "2": "02 · Discrete inputs",
+            "3": "03 · Holding registers",
+            "4": "04 · Input registers"
+          }
+        },
+        {
+          "type": "input",
+          "name": "firstReg",
+          "title": "First offset (DEC or 0xHEX)"
+        },
+        {
+          "type": "input",
+          "name": "registerAddress",
+          "title": "Register scan address",
+          "number": {
+            "min": 1,
+            "max": 247,
+            "step": 1
+          }
+        },
+        {
+          "type": "input",
+          "name": "lastReg",
+          "title": "Last offset (DEC or 0xHEX)"
+        },
+        {
+          "type": "input",
+          "name": "timeoutMs",
+          "title": "Timeout (ms)",
+          "number": {
+            "min": 50,
+            "max": 1000,
+            "step": 1
+          }
+        },
+        {
+          "type": "button",
+          "title": false,
+          "value": "Scan devices",
+          "actionGroup": "Actions",
+          "vars": {
+            "command": "scan_devices"
+          }
+        },
+        {
+          "type": "button",
+          "title": false,
+          "value": "Scan registers",
+          "actionGroup": "Actions",
+          "vars": {
+            "command": "scan_registers"
+          }
+        },
+        {
+          "type": "button",
+          "title": false,
+          "value": "Next address page",
+          "actionGroup": "Actions",
+          "vars": {
+            "command": "next_devices"
+          }
+        },
+        {
+          "type": "button",
+          "title": false,
+          "value": "Next register page",
+          "actionGroup": "Actions",
+          "vars": {
+            "command": "next_registers"
+          }
+        },
+        {
+          "type": "button",
+          "title": false,
+          "value": "Cancel",
+          "actionGroup": "Actions",
+          "vars": {
+            "command": "scan_cancel"
+          },
+          "color": "red"
+        },
+        {
+          "type": "button",
+          "title": false,
+          "value": "Refresh",
+          "actionGroup": "Actions",
+          "vars": {
+            "command": "refresh"
+          }
+        },
+        {
+          "type": "text",
+          "name": "scanControl",
+          "title": "Applied control register",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "scanSpeed",
+          "title": "Last scan speed",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "progress",
+          "title": "Progress",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "summary",
+          "title": "Result",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "counts",
+          "title": "Counters",
+          "readonly": true
+        }
+      ],
+      "sections": [
+        {
+          "title": "Device address search",
+          "fields": [
+            "addressMode",
+            "firstAddress",
+            "lastAddress"
+          ],
+          "compact": true
+        },
+        {
+          "title": "Register search",
+          "fields": [
+            "registerAddress",
+            "lastReg"
+          ],
+          "compact": true
+        },
+        {
+          "title": "Read request",
+          "fields": [
+            "scanTemplateId",
+            "fc",
+            "firstReg",
+            "timeoutMs"
+          ],
+          "compact": true
+        },
+        {
+          "title": "UART settings and result mode",
+          "fields": [
+            "scanBaud",
+            "scanFormat",
+            "serviceConfirmed",
+            "scanPage"
+          ],
+          "compact": true
+        }
+      ],
+      "draft": false
+    },
+    {
+      "type": "table",
+      "name": "results",
+      "title": "Responders (current page or recent results)",
+      "data": [
+        {
+          "type": "text",
+          "name": "address",
+          "title": "Address",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "baud",
+          "title": "Baud",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "format",
+          "title": "UART format",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "register",
+          "title": "Offset",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "raw",
+          "title": "Raw value",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "status",
+          "title": "Result",
+          "readonly": true
+        },
+        {
+          "type": "href",
+          "name": "href",
+          "title": "Open",
+          "description": "action"
+        },
+        {
+          "type": "href",
+          "name": "addParameter",
+          "title": "Template",
+          "description": "addText"
+        }
+      ]
+    }
+  ]
+}

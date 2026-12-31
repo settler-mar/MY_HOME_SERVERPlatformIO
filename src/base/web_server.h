@@ -191,8 +191,15 @@ String getContentType(const HttpFileType *type)
   return type ? type->mime : "text/plain";
 }
 
+#ifdef MY_HOME_RESOURCE_PROFILE
+static bool resourcePrivate(const String &path);
+#endif
+
 bool handleFileRead(String path)
 {
+#ifdef MY_HOME_RESOURCE_PROFILE
+  if (resourcePrivate(path)) return false;
+#endif
   to_debug(3, "handleFileRead: ", path);
   if (path.endsWith("/"))
     path += "index.html";
@@ -330,6 +337,8 @@ bool httpGuardRequest()
 static void counterInvalidateArchive(const String &path);
 #endif
 
+#include "resource_update.h"
+
 void handleFileUpload()
 {
 #ifdef ESP_auth_def
@@ -357,6 +366,9 @@ void handleFileUpload()
       filename = "/" + filename;
     if (!filename.startsWith("/") || filename == temp)
       return;
+#ifdef MY_HOME_RESOURCE_PROFILE
+    if (resourcePrivate(filename)) return;
+#endif
     if (filename.startsWith("/config/") || filename.startsWith("/screen/")) {
       target = filename;
       if (target != filename) return;
@@ -397,6 +409,9 @@ void handleFileDelete()
   if (server.args() == 0)
     return server.send(500, "text/plain", "BAD ARGS");
   String path = server.arg(0);
+#ifdef MY_HOME_RESOURCE_PROFILE
+  if (resourcePrivate(path)) return server.send(400, "text/plain", "BAD PATH");
+#endif
   Serial.println("handleFileDelete: " + path);
   if (path == "/")
     return server.send(500, "text/plain", "BAD PATH");
@@ -417,6 +432,9 @@ void handleFileCreate()
   if (server.args() == 0)
     return server.send(500, "text/plain", "BAD ARGS");
   String path = server.arg(0);
+#ifdef MY_HOME_RESOURCE_PROFILE
+  if (resourcePrivate(path)) return server.send(400, "text/plain", "BAD PATH");
+#endif
   Serial.println("handleFileCreate: " + path);
   if (path == "/")
     return server.send(500, "text/plain", "BAD PATH");
@@ -1332,6 +1350,13 @@ void server_init()
 
   to_debug(3, "WEB SERVER on port 80");
   server.on("/", indexPage);
+
+#ifdef MY_HOME_RESOURCE_PROFILE
+  server.on("/resource/info", HTTP_GET, resourceInfo);
+  server.on("/resource/file", HTTP_GET, resourcePlan);
+  server.on("/resource/file", HTTP_POST, resourceUploadFinish, resourceUpload);
+  server.on("/resource/forms-verified", HTTP_POST, resourceFormsVerified);
+#endif
 
 #ifdef FILE_EDIT
   // first callback is called after the request has ended with all parsed arguments

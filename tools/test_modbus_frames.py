@@ -19,7 +19,7 @@ void delay(int ms){now+=ms;}
 static int publications;
 void ModelSetLocalStart(String, const char*){++publications;}
 void pub_value(String, const char*){++publications;}
-struct Address {String text(){return "mtest";}};
+struct Address {String text(){return "mtest";} bool empty() const {return false;}};
 struct SerialMock {
   std::vector<byte> frame;
   uint32_t start=0, first=0, gap=0;

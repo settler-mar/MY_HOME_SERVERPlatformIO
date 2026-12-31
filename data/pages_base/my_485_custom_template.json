@@ -1,0 +1,329 @@
+{
+  "type": "group",
+  "title": "Custom Modbus RTU · Template",
+  "url": "/my_485_custom_template",
+  "sub-menu": "/pages/my_485_custom_nav.json",
+  "data": [
+    {
+      "type": "form",
+      "title": "Template definition",
+      "submit": false,
+      "data": [
+        {
+          "type": "text",
+          "name": "templateId",
+          "title": "ID",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "dependents",
+          "title": "Dependent devices",
+          "readonly": true
+        },
+        {
+          "type": "input",
+          "name": "name",
+          "title": "Name"
+        },
+        {
+          "type": "select",
+          "name": "controlFc",
+          "title": "Control function",
+          "variant": {
+            "1": "01 · Coils",
+            "2": "02 · Discrete inputs",
+            "3": "03 · Holding registers",
+            "4": "04 · Input registers"
+          }
+        },
+        {
+          "type": "input",
+          "name": "controlReg",
+          "title": "Control offset (DEC or 0xHEX)"
+        },
+        {
+          "type": "button",
+          "title": false,
+          "value": "Save definition",
+          "actionGroup": "Actions",
+          "vars": {
+            "command": "save_definition"
+          }
+        },
+        {
+          "type": "button",
+          "title": false,
+          "value": "Delete unused template",
+          "actionGroup": "Actions",
+          "vars": {
+            "command": "delete_template"
+          },
+          "color": "red"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "name": "parameters",
+      "title": "Parameters",
+      "data": [
+        {
+          "type": "text",
+          "name": "channel",
+          "title": "Channel",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "name",
+          "title": "Name",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "type",
+          "title": "Type",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "access",
+          "title": "Access",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "read",
+          "title": "Read FC / offset",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "write",
+          "title": "Write FC / offset",
+          "readonly": true
+        },
+        {
+          "type": "href",
+          "name": "href",
+          "title": "Edit",
+          "description": "action"
+        }
+      ]
+    },
+    {
+      "type": "form",
+      "title": "Parameter definition",
+      "submit": false,
+      "data": [
+        {
+          "type": "input",
+          "name": "paramChannel",
+          "title": "Channel ID",
+          "number": {
+            "min": 1,
+            "max": 63,
+            "step": 1
+          }
+        },
+        {
+          "type": "input",
+          "name": "paramName",
+          "title": "Name"
+        },
+        {
+          "type": "input",
+          "name": "unit",
+          "title": "Unit"
+        },
+        {
+          "type": "select",
+          "name": "access",
+          "title": "Access",
+          "variant": {
+            "R": "Read only",
+            "RW": "Read and write",
+            "W": "Write only"
+          }
+        },
+        {
+          "type": "select",
+          "name": "readFc",
+          "title": "Read FC",
+          "variant": {
+            "1": "01 · Coils",
+            "2": "02 · Discrete inputs",
+            "3": "03 · Holding registers",
+            "4": "04 · Input registers"
+          }
+        },
+        {
+          "type": "input",
+          "name": "readReg",
+          "title": "Read offset (DEC or 0xHEX)"
+        },
+        {
+          "type": "select",
+          "name": "type",
+          "title": "Data type",
+          "variant": {
+            "BOOL": "BOOL",
+            "BIT": "BIT",
+            "U16": "U16",
+            "S16": "S16",
+            "U32": "U32",
+            "S32": "S32",
+            "FLOAT32": "FLOAT32"
+          }
+        },
+        {
+          "type": "select",
+          "name": "order",
+          "title": "Byte order",
+          "variant": {
+            "ABCD": "ABCD",
+            "BADC": "BADC",
+            "CDAB": "CDAB",
+            "DCBA": "DCBA"
+          }
+        },
+        {
+          "type": "input",
+          "name": "bit",
+          "title": "Bit",
+          "number": {
+            "min": 0,
+            "max": 15,
+            "step": 1
+          }
+        },
+        {
+          "type": "input",
+          "name": "scale",
+          "title": "Scale",
+          "number": {
+            "step": "any"
+          }
+        },
+        {
+          "type": "input",
+          "name": "offset",
+          "title": "Offset",
+          "number": {
+            "step": "any"
+          }
+        },
+        {
+          "type": "select",
+          "name": "writeFc",
+          "title": "Write FC",
+          "variant": {
+            "5": "05 · Coil",
+            "6": "06 · Register",
+            "16": "16 · Registers"
+          }
+        },
+        {
+          "type": "input",
+          "name": "writeReg",
+          "title": "Write offset (DEC or 0xHEX)"
+        },
+        {
+          "type": "input",
+          "name": "minimum",
+          "title": "Minimum",
+          "number": {
+            "step": "any"
+          }
+        },
+        {
+          "type": "input",
+          "name": "maximum",
+          "title": "Maximum",
+          "number": {
+            "step": "any"
+          }
+        },
+        {
+          "type": "input",
+          "name": "step",
+          "title": "Step",
+          "number": {
+            "step": "any"
+          }
+        },
+        {
+          "type": "select",
+          "name": "confirmation",
+          "title": "Confirmation",
+          "variant": {
+            "Protocol": "Protocol",
+            "Readback": "Readback"
+          }
+        },
+        {
+          "type": "button",
+          "title": false,
+          "value": "Save parameter",
+          "actionGroup": "Actions",
+          "vars": {
+            "command": "save_parameter"
+          }
+        },
+        {
+          "type": "button",
+          "title": false,
+          "value": "Delete parameter",
+          "actionGroup": "Actions",
+          "vars": {
+            "command": "delete_parameter"
+          },
+          "color": "red"
+        }
+      ],
+      "sections": [
+        {
+          "title": "Reading",
+          "fields": [
+            "readFc",
+            "readReg",
+            "type",
+            "order",
+            "bit",
+            "scale",
+            "offset"
+          ],
+          "compact": true
+        },
+        {
+          "title": "Writing (RW / W only)",
+          "fields": [
+            "writeFc",
+            "writeReg",
+            "minimum",
+            "maximum",
+            "step",
+            "confirmation"
+          ],
+          "compact": true,
+          "collapsed": true
+        }
+      ]
+    },
+    {
+      "type": "form",
+      "title": "Export JSON",
+      "submit": false,
+      "data": [
+        {
+          "type": "input",
+          "name": "templateJson",
+          "title": "Copy JSON",
+          "isJson": true
+        }
+      ],
+      "draft": false
+    }
+  ]
+}

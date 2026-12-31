@@ -1149,6 +1149,9 @@ void setup()
   }
   else
   {
+#ifdef MY_HOME_RESOURCE_PROFILE
+    resourceRecover();
+#endif
 #ifdef ESP8266
     FSInfo fs_info;
     FileFS.info(fs_info);
@@ -1291,6 +1294,9 @@ void setup()
 
   bootStageMark(BOOT_SERVER);
   server_init();
+#ifdef MY_HOME_RESOURCE_PROFILE
+  if (start_s) resourceFormsBooted();
+#endif
   to_debug(3, "server start");
 
 #if defined(Multicast) || defined(NetBios) || defined(LLMNR) || defined(SSDP_MODE)

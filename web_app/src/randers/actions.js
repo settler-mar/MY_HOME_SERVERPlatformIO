@@ -1,8 +1,9 @@
 // Объединяем только соседние команды в пределах одной секции.
 export function groupActions(form) {
-  const selector = ':scope > [data-action-group], :scope > .form-section > [data-action-group]';
-  for (const first of form.querySelectorAll(selector)) {
-    if (!first.parentElement) continue;
+  const controls = [...form.children].flatMap(el =>
+    el.classList.contains('form-section') ? [...el.children] : [el]);
+  for (const first of controls) {
+    if (!first.parentElement || !first.hasAttribute('data-action-group')) continue;
     const labels = [];
     for (let item = first; item?.hasAttribute('data-action-group'); item = item.nextElementSibling)
       labels.push(item);

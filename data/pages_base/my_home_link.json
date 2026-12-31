@@ -72,7 +72,7 @@
         {"type": "text", "title": "Authenticated", "name": "authenticated"},
         {"type": "text", "title": "Last seen, s", "name": "last_seen"},
         {"type": "text", "title": "Failovers", "name": "failovers"},
-        {"type": "button", "title": "Action", "value": "Remove", "vars": {"command": 3}}
+        {"type": "button", "title": "Action", "value": "Remove", "color": "red", "vars": {"command": 3}}
       ]
     },
     {

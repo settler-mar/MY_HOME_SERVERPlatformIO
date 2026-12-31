@@ -13,10 +13,8 @@
 .fpm-actions input[type=number] {width:105px}
 .fpm-actions input[type=button] {
   width:auto; max-width:none; margin:0; padding:9px 16px; min-height:39px;
-  color:#174763; background:#f5fafc; border-color:#b0c7d4;
 }
-.fpm-actions input[data-command="1"] {color:white; background:#407815; border-color:#407815}
-.fpm-actions input[data-command="2"] {color:#a02f28; border-color:#e1b0aa; background:#fff9f8; margin-left:auto}
+.fpm-actions input[data-command="2"] {margin-left:auto}
 .fpm-actions input[type=button]:hover {filter:brightness(.92)}
 .fpm-status,.fpm-heading span {font-size:14px; color:#475f70}
 .fpm-status {margin-top:10px; overflow-wrap:anywhere}

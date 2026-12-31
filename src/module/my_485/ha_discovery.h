@@ -137,6 +137,9 @@ void MY_485_Model::publishAllCurtainDiscovery() {
 }
 
 void MY_485_Model::haDiscovery(bool remove) {
+#if MY_485_CUSTOM_MODBUS_ENABLED
+  customRuntimeDiscovery(remove);
+#endif
   for (RS485Device* dev = devices; dev; dev = dev->next) {
     if (dev->device_type == RS485_DEVICE_CURTAIN) {
       if (remove) removeCurtainDiscovery(dev);

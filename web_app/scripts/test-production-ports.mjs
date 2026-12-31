@@ -16,7 +16,7 @@ const source = ['utils.js','randers/form.js','randers/fpm.js','randers/actions.j
 window.posts = [];
 const api = window.eval(source + `
   function require(){return {signalSelect,layoutFpm,groupActions}}
-  function getPost(url,body){window.posts.push([url,new URLSearchParams(body)])}
+  function getPost(url,body,done){window.posts.push([url,new URLSearchParams(body)]);done('{}')}
   ;({render_form,render_command_form,serialize_form})
 `);
 const group = {id:'rewriter-0',mode:[],mode_type:[],mode_param:[],mode_href:[],rs_revision:5};
@@ -551,7 +551,7 @@ const channelForm = api.render_form('my_home_link',{...link.data.find(s => s.dat
 const kept = send(channelForm);
 assert.equal(kept.get('channel_action'),'keep');
 assert.equal(kept.get('channel_address'),'lold');
-assert.equal(kept.size,12);
+assert.equal([...kept].length,12);
 const newRow = channelForm.querySelectorAll('tbody tr')[1];
 newRow.querySelector('[name=channel]').value = 243;
 newRow.querySelector('[name=channel_channel_id]').value = 10;
@@ -559,4 +559,4 @@ newRow.querySelector('[name=channel_direction]').value = 0;
 const added = send(channelForm);
 assert.deepEqual(added.getAll('channel_address'),['lold','llink.243.10.rx']);
 assert.equal(added.get('row_count'),'2');
-assert.equal(added.size,19);
+assert.equal([...added].length,19);

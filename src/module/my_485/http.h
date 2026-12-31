@@ -352,6 +352,9 @@ bool MY_485_Model::config_http_device() {
 // --------------------------- /my_485 (список/команды) ---------------------------
 
 bool MY_485_Model::config_http(String url_) {
+#if MY_485_CUSTOM_MODBUS_ENABLED
+  if (config_http_custom(url_)) return true;
+#endif
   if (url_ == "/" + url + "_device"   || url_ == "/" + url + "_nt38d01" ||
       url_ == "/" + url + "_relay"   || url_ == "/" + url + "_curtain"  ||
       url_ == "/" + url + "_air_control")
@@ -384,6 +387,10 @@ bool MY_485_Model::config_http(String url_) {
     }
 
     if (command == 0) {
+#if MY_485_CUSTOM_MODBUS_ENABLED
+      if (custom_read.ownsBus() || custom_read.phase == CustomModbusRead::Phase::Noise)
+        return my485SendErr(root, "Custom Modbus is busy");
+#endif
       // Переключение режима.
       if (server.hasArg("mode")) {
         int selected;
@@ -392,6 +399,9 @@ bool MY_485_Model::config_http(String url_) {
         mode = selected;
       } else
         mode = (mode == 0) ? 1 : 0;
+#if MY_485_CUSTOM_MODBUS_ENABLED
+      if (custom_read.phase == CustomModbusRead::Phase::Queued) customReadCancel();
+#endif
 
       clearPendingRequest();
       command_queue_head = command_queue_tail = command_queue_count = 0;

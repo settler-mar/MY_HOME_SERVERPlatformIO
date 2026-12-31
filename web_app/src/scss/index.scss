@@ -907,6 +907,9 @@ table a:hover {
   &.no_title, & + form { margin-top: 12px; }
 }
 
+// Conditional form fields must not occupy a grid cell.
+.label[hidden], .action-row input[hidden] { display: none; }
+
 .form-section {
   min-width: 0;
   margin: 0 0 10px;
@@ -923,6 +926,23 @@ table a:hover {
   > legend { padding: 0 5px; }
   > summary { padding: 12px 0; cursor: pointer; }
   > .label:last-child { margin-bottom: 10px; }
+}
+
+// Opt-in compact JSON sections. Complex fields keep the full available width.
+.form-section.compact-fields:not(details), details.form-section.compact-fields[open] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 6px;
+  align-items: start;
+  padding-bottom: 6px;
+  > summary, > .label:has(table, textarea, .multiinput_wrap, .action-row) {
+    grid-column: 1 / -1;
+  }
+  > .label { min-width: 0; margin: 0; }
+  > .label > select { max-width: 100%; }
+  @media (max-width: 600px) {
+    grid-template-columns:repeat(auto-fit, minmax(145px, 1fr));
+  }
 }
 
 .group-addr {
@@ -1091,11 +1111,11 @@ button {
   padding: 10px;
   color: white;
   margin: 16px auto 8px;
-  background: $blue;
+  background: $active;
   font-size: 15px;
   text-align: center;
   width: 100%;
-  border: 1px solid $blue;
+  border: 1px solid $active;
   border-radius: 6px;
   line-height: normal;
   max-width: 240px;
@@ -1103,9 +1123,14 @@ button {
   &:disabled { cursor: default; }
 }
 
-input[type=submit] { background: $active; border-color: $active; }
-input[type=submit]:hover { background: #315e0a; }
-input[type=button]:hover { background: #094471; }
+:is(input,button)[data-button-color=green] { background: $active; border-color: $active; }
+:is(input,button)[data-button-color=blue] { background: $blue; border-color: $blue; }
+:is(input,button)[data-button-color=red] { background: #b42318; border-color: #b42318; }
+:is(input,button)[data-button-color=gray] { background: #526575; border-color: #526575; }
+:is(input,button)[data-button-color=orange] { background: #a64b0a; border-color: #a64b0a; }
+input[type=submit]:hover:not(:disabled), input[type=button]:hover:not(:disabled), button:hover:not(:disabled) {
+  filter: brightness(.9);
+}
 
 input[type="submit"].mini_form,
 input[type="button"].mini_form {

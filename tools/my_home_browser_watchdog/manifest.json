@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "MY_HOME Watchdog",
+  "version": "1.0.0",
+  "description": "Контроль одного чата MY_HOME каждые 120 секунд.",
+  "permissions": ["alarms", "storage"],
+  "background": {"service_worker": "background.js"},
+  "action": {"default_title": "MY_HOME Watchdog: нажмите для запуска или остановки"},
+  "content_scripts": [{
+    "matches": ["https://chatgpt.com/g/g-p-7af09a54f8808191b467e529fee705ef*/c/6b32cb4f-ae30-83eb-832b-b441f0077bf5*"],
+    "js": ["policy.js", "content.js"],
+    "run_at": "document_idle"
+  }]
+}

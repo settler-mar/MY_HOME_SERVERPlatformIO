@@ -1,6 +1,7 @@
 import { meterSettings, resetMeters } from './meter-settings.mjs';
 import { busSettings, resetBuses } from './bus-settings.mjs';
 import { heatingSettings, resetHeating } from './heating-settings.mjs';
+import { modbusSettings, resetModbus } from './modbus-settings.mjs';
 // Стенд хранит значения в текущей вкладке. Команды не покидают браузер.
 const prefix = 'my-home.dev.settings.';
 const number = (name, title, min, max, step = 1) => ({ type: 'input', name, title, number: { min, max, step } });
@@ -129,11 +130,12 @@ export function resetSettings() {
   resetMeters();
   resetBuses();
   resetHeating();
+  resetModbus();
   for (const id of devices.keys()) sessionStorage.removeItem(prefix+id);
 }
 
 export function deviceSettings(path,body,search='') {
-  const custom = meterSettings(path,body) || busSettings(path,body,search) || heatingSettings(path,body,search);
+  const custom = modbusSettings(path,body,search) || meterSettings(path,body) || busSettings(path,body,search) || heatingSettings(path,body,search);
   if (custom) return custom;
   const schema = path.startsWith('/pages/') && path.endsWith('.json');
   const id = schema ? path.slice(7,-5) : path.slice(1);

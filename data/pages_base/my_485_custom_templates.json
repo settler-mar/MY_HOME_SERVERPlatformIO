@@ -1,0 +1,117 @@
+{
+  "type": "group",
+  "title": "Custom Modbus RTU · Templates",
+  "url": "/my_485_custom_templates",
+  "sub-menu": "/pages/my_485_custom_nav.json",
+  "data": [
+    {
+      "type": "table",
+      "name": "templates",
+      "title": "Template library",
+      "data": [
+        {
+          "type": "text",
+          "name": "id",
+          "title": "ID",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "name",
+          "title": "Name",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "parameters",
+          "title": "Parameters",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "devices",
+          "title": "Devices",
+          "readonly": true
+        },
+        {
+          "type": "href",
+          "name": "href",
+          "title": "Edit",
+          "description": "action"
+        }
+      ]
+    },
+    {
+      "type": "form",
+      "title": "Create or copy",
+      "submit": false,
+      "data": [
+        {
+          "type": "input",
+          "name": "newId",
+          "title": "New template ID",
+          "number": {
+            "min": 1,
+            "max": 255,
+            "step": 1
+          }
+        },
+        {
+          "type": "input",
+          "name": "newName",
+          "title": "Name"
+        },
+        {
+          "type": "input",
+          "name": "sourceId",
+          "title": "Source ID",
+          "number": {
+            "min": 1,
+            "max": 255,
+            "step": 1
+          }
+        },
+        {
+          "type": "button",
+          "title": false,
+          "value": "Create template",
+          "actionGroup": "Actions",
+          "vars": {
+            "command": "create_template"
+          }
+        },
+        {
+          "type": "button",
+          "title": false,
+          "value": "Copy template",
+          "actionGroup": "Actions",
+          "vars": {
+            "command": "copy_template"
+          }
+        }
+      ]
+    },
+    {
+      "type": "form",
+      "title": "Import JSON",
+      "submit": false,
+      "data": [
+        {
+          "type": "input",
+          "name": "templateJson",
+          "title": "Template JSON",
+          "isJson": true
+        },
+        {
+          "type": "button",
+          "title": false,
+          "value": "Import as new template",
+          "actionGroup": "Actions",
+          "vars": {
+            "command": "import_template"
+          }
+        }
+      ]
+    }
+  ]
+}

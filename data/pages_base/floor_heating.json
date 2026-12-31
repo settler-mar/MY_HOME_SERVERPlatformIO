@@ -56,7 +56,7 @@
         "unknown": ["?", "Нет данных"]
       }},
       {"type": "href", "title": "Настройка", "name": "href", "description": "href_name"},
-      {"type": "button", "title": "Удаление", "value": "Удалить", "vars": {"delete_zone": 1}}
+      {"type": "button", "title": "Удаление", "value": "Удалить", "color": "red", "vars": {"delete_zone": 1}}
     ]},
     {"type": "form", "title": "Добавление зоны", "submit": false, "data": [
       {"type": "submit", "title": false, "value": "Добавить новую зону", "vars": {"add_zone": 1}}

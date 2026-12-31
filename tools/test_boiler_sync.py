@@ -145,7 +145,7 @@ code += floor[floor.index('enum FloorHeatingZoneState'):floor.index('enum FloorH
 code += floor[floor.index('enum FloorHeatingBlock'):floor.index('#define FH_MANUAL_MAX_S')]
 code += r'''
 void check_floor_safety(bool expected, bool with_master=true, const char* result_addr="",
-                        int master_result=1, bool result_fresh=true) {
+                        int master_result=1, bool result_fresh=true, uint8_t initial_block=FH_BLK_NONE) {
  struct { bool summer_mode; bool with_master; String master_result_addr; } cfg{false, with_master, result_addr};
  auto masterResultFresh = [=](uint32_t) { return result_fresh; };
  uint32_t now_ms=millis();
@@ -153,6 +153,7 @@ void check_floor_safety(bool expected, bool with_master=true, const char* result
  bool boiler_feedback_configured=false, boiler_feedback_fresh=false, boiler_feedback_enable=false;
  uint32_t now_s=millis()/1000;
  struct { bool valve_cmd=true; uint8_t state=FH_ZS_HEATING, block=FH_BLK_NONE; uint32_t state_since_s=0; } r;
+ r.block=initial_block;
 '''
 gate_start = floor.index('  bool master_online = true;')
 gate_end = floor.index('\n\n  // One common reference', gate_start)
@@ -160,7 +161,10 @@ code += floor[gate_start:gate_end] + '\n'
 code += function(floor, '    if (!boiler_allows_heat && r.valve_cmd)') + '\n'
 code += r'''
  assert(r.valve_cmd==expected && force_relays_off==!expected);
- if(!expected) assert(r.block==FH_BLK_SAFE && r.state==FH_ZS_WAIT_CLOSE);
+ if(!expected) {
+  assert(r.block==(initial_block==FH_BLK_SAFE ? FH_BLK_SAFE : FH_BLK_BOILER_INTERLOCK));
+  assert(r.state==FH_ZS_WAIT_CLOSE);
+ }
 }
 '''
 code += r'''
@@ -266,6 +270,7 @@ int main() {
  check_floor_safety(true,true,"lmaster.result",1);
  check_floor_safety(true,true,"lmaster.result",2);
  check_floor_safety(false,true,"lmaster.result",0);
+ check_floor_safety(false,true,"lmaster.result",0,true,FH_BLK_SAFE);
  check_floor_safety(false,true,"lmaster.result",1,false);
  now_ms+=21000; assert(!link_model.receiveOnline("lfloor_heating.summer_command"));
  check_floor_safety(false);

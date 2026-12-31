@@ -35,7 +35,7 @@
     ]},
     {"type": "form", "submit": false, "data": [
       {"type": "hidden", "title": false, "name": "id"},
-      {"type": "button", "title": false, "value": "Remove device", "vars": {"command": 2}}
+      {"type": "button", "title": false, "value": "Remove device", "color": "red", "vars": {"command": 2}}
     ]}
   ]
 }

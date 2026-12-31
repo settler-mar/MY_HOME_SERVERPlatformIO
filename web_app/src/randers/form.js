@@ -1,6 +1,6 @@
 import './fpm.css';
 import './port-fields.css';
-import {arrayToQueryString, serialize_form, addClassWithCalback} from '../utils.js'
+import {arrayToQueryString, serialize_form, formSnapshot, buttonColor, addClassWithCalback} from '../utils.js'
 import {getPost} from '../ajax.js'
 import spa_page from '../spa.js';
 import {color_check} from './custom_elements/color_check.js';
@@ -16,6 +16,7 @@ const form_element_map = {
   "hidden": (root, el, values) => {
     let input = document.createElement('input');
     input.type = "hidden";
+    input.dataset.draftIgnore = "";
     input.name = el.name;
     let val = values[el.name];
     if (el._index !== undefined) val = val[el._index] ?? '';
@@ -51,7 +52,7 @@ const form_element_map = {
           textarea.name = el.name;
           textarea.classList.add('popup_editor');
           root.appendChild(textarea);
-          textarea.onblur = function () {
+          textarea.oninput = textarea.onblur = function () {
             input.value = this.value;
           }
           textarea.onfocusout = textarea.onblur;
@@ -139,12 +140,13 @@ const form_element_map = {
   "submit": (root, el, values) => {
     let input = document.createElement('input');
     input.type = "submit";
+    buttonColor(input, el.color);
     input.value = el.title || el.value || 'Save';
     if (el.class) input.classList.add(el.class);
     root.appendChild(input);
     if (el.vars) {
       input.onclick = function (e) {
-        form_submit.bind(root.closest('form'))(e, JSON.parse(JSON.stringify(el.vars)))
+        form_submit.bind(root.closest('form'))(e, JSON.parse(JSON.stringify(el.vars)), el.draft !== false)
       }
     }
     return input;
@@ -152,6 +154,7 @@ const form_element_map = {
   "button": (root, el, values) => {
     let input = document.createElement('input');
     input.type = el.actionGroup ? "button" : "submit";
+    buttonColor(input, el.color);
     input.value = el.title || el.value || 'Save';
     if (el.class) input.classList.add(el.class);
     root.appendChild(input);
@@ -161,7 +164,7 @@ const form_element_map = {
           e.preventDefault();
           return;
         }
-        form_submit.bind(input.form)(e, JSON.parse(JSON.stringify(el.vars)))
+        form_submit.bind(input.form)(e, JSON.parse(JSON.stringify(el.vars)), el.draft !== false)
       }
     }
     return input;
@@ -290,15 +293,48 @@ function groupFormFields(form, sections, fields) {
     const collapsible = typeof section.collapsed === 'boolean';
     const block = document.createElement(collapsible ? 'details' : 'fieldset');
     block.className = 'form-section';
+    if (section.compact) block.classList.add('compact-fields');
     const heading = document.createElement(collapsible ? 'summary' : 'legend');
     heading.textContent = section.title;
     if (collapsible) {
       block.open = !section.collapsed;
       block.addEventListener('invalid', () => { block.open = true; }, true);
     }
+    form.insertBefore(block, members[0]);
     block.append(heading, ...members);
-    form.append(block);
   }
+}
+
+// JSON visibility rules are UI-only. Hidden controls retain their submitted values.
+function bindFieldVisibility(form, fields) {
+  if (!fields.length) return;
+  const refresh = () => {
+    for (const {row, rule, controls} of fields) {
+      const target = form.contains(row) ? row : controls[0]?.element;
+      if (!target) continue;
+      const visible = Object.entries(rule).every(([name, expected]) => {
+        const source = form.elements.namedItem(name);
+        if (!source) return false;
+        const value = source.type === 'checkbox' && !source.checked ? '' : source.value;
+        const allowed = Array.isArray(expected) ? expected : [expected];
+        return allowed.some(item => String(item) === value);
+      });
+      target.hidden = !visible;
+      // Disable native validation, not serialization, while the field is hidden.
+      for (const control of controls) {
+        if (!visible && !control.hidden) {
+          control.disabled = control.element.disabled;
+          control.element.disabled = true;
+        } else if (visible && control.hidden) {
+          control.element.disabled = control.disabled;
+        }
+        control.hidden = !visible;
+      }
+    }
+  };
+  form.addEventListener('input', refresh);
+  form.addEventListener('change', refresh);
+  refresh();
 }
 
 function fixedAddress(field, path) {
@@ -316,6 +352,7 @@ function fixedAddress(field, path) {
 export function render_form(pageName, data, values, url) {
   let form = document.createElement('form');
   form.method = "post";
+  if (data.guardDrafts) form.guardDrafts = data.guardDrafts;
   form.action = /^\/rewriter-\d+-\d+$/.test(data.url) && values?.id != null ? data.url : url;
   if (/\/my_home_link(?:[?#]|$)/.test(form.action)) {
     form.action = '/my_home_link';
@@ -332,6 +369,7 @@ export function render_form(pageName, data, values, url) {
 
   const path = (url || data.url || '').split('?')[0];
   const fields = (data.data || []).filter(field => !fixedAddress(field, path));
+  const conditionalFields = [];
   if (fields.length) {
     for (let el of fields) {
       // Ранние шаблоны RS-485 не задают группу команд режима.
@@ -349,6 +387,11 @@ export function render_form(pageName, data, values, url) {
       form.appendChild(label);
 
       render_el(label, el, values, types);
+      if (el.visibleWhen && Object.keys(el.visibleWhen).length) {
+        const controls = [...label.querySelectorAll("input, select, textarea, button")]
+          .map(element => ({element, hidden:false, disabled:element.disabled}));
+        conditionalFields.push({row:label, rule:el.visibleWhen, controls});
+      }
       if (((el.actionGroup || process.env.NODE_ENV === 'development') && el.type === 'button' &&
           el.vars && !el.vars.save_settings && !el.vars.save_devices) ||
           (el.actionGroup && el.type === 'input'))
@@ -368,12 +411,15 @@ export function render_form(pageName, data, values, url) {
   if (data.submit !== false) {
     let submit = document.createElement('input');
     submit.type = "submit";
+    buttonColor(submit, data.color);
     submit.value = "Save";
     form.appendChild(submit);
   }
 
   if (process.env.NODE_ENV === 'development' && data.ports)
     require('./port-fields').configurePorts(form, data, values);
+  bindFieldVisibility(form, conditionalFields);
+  if (data.draft ?? (data.type !== 'command_form')) form.draftBaseline = formSnapshot(form);
   return form;
 }
 
@@ -560,12 +606,17 @@ function linkChannelsPost(form) {
   return [header, ...rows].map(arrayToQueryString).join('&');
 }
 
-function form_submit(e, outs = {}) {
+function form_submit(e, outs = {}, saveDraft = true) {
   if (e.preventDefault) e.preventDefault()
   let updateForm = true
   let post = ''
   let url = this.action
   let form = this;
+  if (form.classList.contains('loading')) return false;
+  if (form.guardDrafts?.some(id => [...document.getElementById(id)?.querySelectorAll('input:not([type=hidden])') || []].some(field => field.value))) {
+    linkAlert('Save or remove pending rows before continuing.');
+    return false;
+  }
   if (form.dataset.busRevision != null) outs.bus_revision = form.dataset.busRevision;
   if (form.linkConfig && !form.linkConfig.link_revision) {
     linkAlert('Плата не передала ревизию Link. Запись отменена.');
@@ -584,14 +635,16 @@ function form_submit(e, outs = {}) {
     }
   }
 
+  const sent = !saveDraft || form.draftBaseline === undefined ? undefined : formSnapshot(form);
   form.classList.add("loading");
   getPost(url, post, function (json) {
     form.classList.remove("loading");
     json = JSON.parse(json)
+    if (!json.err && sent !== undefined) form.draftBaseline = sent;
     if (json.slots != null && form.slotList)
       form.slotList.textContent = json.slots;
-    if (process.env.NODE_ENV === 'development' && json.openBus === '#my_485') location.hash = json.openBus;
-    if (process.env.NODE_ENV === 'development' && json.openRule && /^#rewriter-0-\d+:id=\d+$/.test(json.openRule))
+    if (form.isConnected && process.env.NODE_ENV === 'development' && json.openBus === '#my_485') location.hash = json.openBus;
+    if (form.isConnected && process.env.NODE_ENV === 'development' && json.openRule && /^#rewriter-0-\d+:id=\d+$/.test(json.openRule))
       location.hash = json.openRule;
     if (form.linkConfig && json.err) return linkAlert(json.err);
     if (form.linkConfig && outs.save_settings && json.link_revision)
@@ -615,10 +668,10 @@ function form_submit(e, outs = {}) {
         if (form.linkConfig) linkAlert(json.msg);
         else showAlert(json.msg);
       }
-      if (json.reload) {
+      if (!json.err && form.isConnected && json.reload) {
         location.reload();
       }
-      if (json.refresh) {
+      if (!json.err && form.isConnected && json.refresh) {
         spa_page.onhashchange();
       }
     }

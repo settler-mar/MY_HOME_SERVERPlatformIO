@@ -55,7 +55,7 @@
         {
           "type": "button",
           "name": "send",
-          "value": "remove one",
+          "value": "remove one", "color": "red",
           "vars": {
             "command": 0
           }
@@ -71,7 +71,7 @@
         {
           "type": "button",
           "name": "send",
-          "value": "clear all",
+          "value": "clear all", "color": "red",
           "vars": {
             "command": 2
           }

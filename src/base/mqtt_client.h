@@ -1,6 +1,13 @@
 #include "mqtt_topics.h"
 
 bool mqtt_connect = false;
+#if defined(ENABLE_MQTT_SESSION_GENERATION) || (defined(MY_485_CUSTOM_MODBUS) && !defined(DISABLE_MY_485_CUSTOM_MODBUS))
+// Session-scoped command protocols invalidate old tokens before reconnect.
+static uint32_t mqttSessionGeneration = 0;
+uint32_t mqttCurrentSessionGeneration() {
+  return __atomic_load_n(&mqttSessionGeneration, __ATOMIC_RELAXED);
+}
+#endif
 static bool mqttReconnect = false;
 static uint32_t mqttAttempts;
 unsigned long mqtt_last_connect_attempt = 0;
@@ -209,6 +216,9 @@ void mqtt_subscribe()
 
 void mqtt_init()
 {
+#if defined(ENABLE_MQTT_SESSION_GENERATION) || (defined(MY_485_CUSTOM_MODBUS) && !defined(DISABLE_MY_485_CUSTOM_MODBUS))
+  __atomic_add_fetch(&mqttSessionGeneration, 1U, __ATOMIC_RELAXED);
+#endif
   mqttResetTopics();
   mqtt_last_connect_attempt = millis();
 

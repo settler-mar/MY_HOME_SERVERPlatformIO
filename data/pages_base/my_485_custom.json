@@ -1,0 +1,172 @@
+{
+  "type": "group",
+  "title": "Custom Modbus RTU · Devices",
+  "url": "/my_485_custom",
+  "sub-menu": "/pages/my_485_custom_nav.json",
+  "data": [
+    {
+      "type": "form",
+      "title": "Bus status",
+      "submit": false,
+      "data": [
+        {
+          "type": "text",
+          "name": "status",
+          "title": "Status",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "bus",
+          "title": "UART",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "limits",
+          "title": "Limits",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "inputDrops",
+          "title": "Dropped input commands",
+          "readonly": true
+        },
+        {
+          "type": "href",
+          "name": "create_device",
+          "title": "New device",
+          "description": "create_device_text"
+        }
+      ],
+      "draft": false
+    },
+    {
+      "type": "form",
+      "title": "Bus operating speed",
+      "submit": false,
+      "data": [
+        {
+          "type": "text",
+          "name": "operatingAvailable",
+          "title": "Availability",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "operatingActual",
+          "title": "Actual baud",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "operatingTarget",
+          "title": "Target baud",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "operatingStatus",
+          "title": "Result",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "operatingMessage",
+          "title": "Bus status",
+          "readonly": true
+        },
+        {
+          "type": "select",
+          "name": "operatingBaud",
+          "title": "Saved polling speed (8N1)",
+          "variant": {
+            "0": "Board default",
+            "9600": "9600",
+            "19200": "19200",
+            "38400": "38400",
+            "57600": "57600",
+            "115200": "115200"
+          }
+        },
+        {
+          "type": "select",
+          "name": "operatingConfirmed",
+          "title": "Confirm exclusive operation",
+          "variant": {
+            "0": "No",
+            "1": "Yes — only Custom Modbus devices on this UART"
+          }
+        },
+        {
+          "type": "button",
+          "title": false,
+          "value": "Save operating speed",
+          "actionGroup": "Actions",
+          "vars": {
+            "command": "save_operating_baud"
+          }
+        },
+        {
+          "type": "button",
+          "title": false,
+          "value": "Refresh baud",
+          "actionGroup": "Actions",
+          "vars": {
+            "command": "refresh"
+          }
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "name": "devices",
+      "title": "Devices",
+      "data": [
+        {
+          "type": "text",
+          "name": "address",
+          "title": "Address",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "name",
+          "title": "Name",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "map",
+          "title": "Template",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "slot",
+          "title": "Slot",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "periodMs",
+          "title": "Poll (ms)",
+          "readonly": true
+        },
+        {
+          "type": "text",
+          "name": "write",
+          "title": "Write",
+          "readonly": true
+        },
+        {
+          "type": "href",
+          "name": "href",
+          "title": "Settings",
+          "description": "action"
+        }
+      ]
+    }
+  ]
+}

@@ -61,13 +61,6 @@
 |---|---|---|
 | `btn_max_list` | `3` |  |
 
-### `src/module/dimer.h`
-
-| Параметр | Значение | Описание |
-|---|---|---|
-| `DIMER_TIM_DIV` | `TIM_DIV256` |  |
-| `DIMER_TIM_T` | `10` | 80MGz/(16^TIM_DIV * 50Gz * 2 * 255 * 1.06) |
-
 ### `src/module/ENS160.h`
 
 | Параметр | Значение | Описание |
@@ -278,6 +271,12 @@
 |---|---|---|
 | `GS_LINE_IN_BATCH` | `10` |  |
 
+### `src/module/meter_retry.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `MY_HOME_METER_RETRY_H` | `` |  |
+
 ### `src/module/motor_step.h`
 
 | Параметр | Значение | Описание |
@@ -342,6 +341,12 @@
 |---|---|---|
 | `MY_485_RELAY_H` | `` |  |
 
+### `src/module/my_485/retry_settings.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `MY_HOME_RETRY_SETTINGS_H` | `` |  |
+
 ### `src/module/my_home_link.h`
 
 | Параметр | Значение | Описание |
@@ -351,14 +356,27 @@
 | `MY_HOME_LINK_MAX_CHANNELS` | `24` |  |
 | `MY_HOME_LINK_MAX_DISCOVERED` | `4` |  |
 | `MY_HOME_LINK_PACKET_SIZE` | `64` |  |
+| `MY_HOME_LINK_MQTT_ONLY_CHANNELS` | `0` |  |
 | `MY_HOME_LINK_MQTT_ONLY_CHANNELS` | `1` |  |
 | `MY_HOME_LINK_PORT` | `19777` |  |
+
+### `src/module/my_home_link_edit.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `MY_HOME_LINK_EDIT_H` | `` |  |
 
 ### `src/module/opentherm.h`
 
 | Параметр | Значение | Описание |
 |---|---|---|
 | `MY_HOME_OPENTHERM_H` | `` |  |
+
+### `src/module/opentherm_stats.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `MY_HOME_OPENTHERM_STATS_H` | `` |  |
 
 ### `src/module/pca9685_.h`
 
@@ -367,12 +385,6 @@
 | `PCA9685_MAX_VALUE` | `0xFFF` |  |
 | `PCA9685_FULL_ON` | `0xFFF` |  |
 | `PCA9685_FULL_OFF` | `0x0` |  |
-
-### `src/module/radio_.h`
-
-| Параметр | Значение | Описание |
-|---|---|---|
-| `FIX_BAND` | `RADIO_BAND_FM` |  |
 
 ### `src/module/reSender/base.h`
 
@@ -486,15 +498,6 @@
 | `TAC11xx_SMART_IDLE_ENERGY_PERIOD_MS` | `60000UL` |  |
 | `TAC11xx_SMART_IDLE_POWER_RAW` | `0` |  |
 
-### `src/module/ws2812.h`
-
-| Параметр | Значение | Описание |
-|---|---|---|
-| `color_cnt` | `5` |  |
-| `BASE_COLORS_CNT` | `10` |  |
-| `BLACK` | `0x000000` |  |
-| `WHITE` | `0xFFFFFF` |  |
-
 ### `src/module/ws_didgi.h`
 
 | Параметр | Значение | Описание |
@@ -584,7 +587,6 @@
 | `~~COUNTER_PINS~~` | `{5,18}` | счетчик импульсов mode: LOW - по ризкому укровню HIGH - по высокому уровню CHANGE - по любому изменению FALLING - по падению RISING - по нарастанию *(по умолчанию выключен)* |
 | `~~COUNTER_MODE~~` | `{CHANGE, CHANGE}` | счетчик импульсов mode: LOW - по ризкому укровню HIGH - по высокому уровню CHANGE - по любому изменению FALLING - по падению RISING - по нарастанию #define COUNTER_PINS {5,18} *(по умолчанию выключен)* |
 | `~~COUNTER_NAME~~` | `{"in","out"}` | счетчик импульсов mode: LOW - по ризкому укровню HIGH - по высокому уровню CHANGE - по любому изменению FALLING - по падению RISING - по нарастанию #define COUNTER_PINS {5,18} #define COUNTER_MODE {CHANGE, CHANGE} *(по умолчанию выключен)* |
-| `~~radio~~` | `2` | модуль радио приемника FM 1 - SI4703 2 - TEA5767 *(по умолчанию выключен)* |
 | `~~TM1637_PINS~~` | `{{12,14}}` | 4-digit 7-Segment *(по умолчанию выключен)* |
 | `~~TM1637_NAME~~` | `{"TM1637"}/**/` | 4-digit 7-Segment #define TM1637_PINS {{12,14}} *(по умолчанию выключен)* |
 | `~~ANALOG_PINS~~` | `{ A5, A6, A7}` | Аналоговые входы *(по умолчанию выключен)* |
@@ -612,12 +614,6 @@
 | `~~DIDGI_PINS~~` | `{0,4,5}` | esp32 #define DIDGI_PINS  { 4,16,0,17,18,5 } *(по умолчанию выключен)* |
 | `~~DIDGI_PINS~~` | `{32,0,33,25,26,27,14,12}` | esp32 #define DIDGI_PINS  { 4,16,0,17,18,5 } #define DIDGI_PINS  {0,4,5} *(по умолчанию выключен)* |
 | `~~DIDGI_PINS~~` | `{0,2}` | esp32 #define DIDGI_PINS  { 4,16,0,17,18,5 } #define DIDGI_PINS  {0,4,5} #define DIDGI_PINS  {32,0,33,25,26,27,14,12} *(по умолчанию выключен)* |
-| `~~DIMER_ZC~~` | `D5` | dimer 220V (в разработке) *(по умолчанию выключен)* |
-| `~~DIMER_OUT_CNT~~` | `1` | dimer 220V (в разработке) #define DIMER_ZC D5 *(по умолчанию выключен)* |
-| `~~DIMER_OUT_PINS~~` | `{D7}` | dimer 220V (в разработке) #define DIMER_ZC D5 #define DIMER_OUT_CNT 1 *(по умолчанию выключен)* |
-| `~~DIMER_OUT_PIN~~` | `D7` | dimer 220V (в разработке) #define DIMER_ZC D5 #define DIMER_OUT_CNT 1 #define DIMER_OUT_PINS {D7} *(по умолчанию выключен)* |
-| `~~DIMER_NAME~~` | `"Dimer"` | dimer 220V (в разработке) #define DIMER_ZC D5 #define DIMER_OUT_CNT 1 #define DIMER_OUT_PINS {D7} #define DIMER_OUT_PIN D7 *(по умолчанию выключен)* |
-| `~~DIMER_INTERRUPT_METHOD~~` | `RISING` | dimer 220V (в разработке) #define DIMER_ZC D5 #define DIMER_OUT_CNT 1 #define DIMER_OUT_PINS {D7} #define DIMER_OUT_PIN D7 #define DIMER_NAME "Dimer" *(по умолчанию выключен)* |
 | `~~SERVO_PINS~~` | `{0}` | Сервопривод *(по умолчанию выключен)* |
 | `~~SERVO_NAME~~` | `{"D0"}` | Сервопривод #define SERVO_PINS {0} *(по умолчанию выключен)* |
 | `~~ENCODER_CNT~~` | `1` | PinA PinB Name="encoder"; PinA with interapt *(по умолчанию выключен)* |
@@ -674,9 +670,6 @@
 | `~~RDM6300_NAME~~` | `"RDM6300*"/**/` | RFID считыватель #define RDM6300_  Serial2 *(по умолчанию выключен)* |
 | `~~WS_COLOR_ORDER~~` | `GRB` |  *(по умолчанию выключен)* |
 | `~~WS_CHIPSET~~` | `WS2811` | #define WS_COLOR_ORDER GRB *(по умолчанию выключен)* |
-| `~~WS2812_PINS~~` | `{D3}` |  *(по умолчанию выключен)* |
-| `~~WS2812_PINS~~` | `{}` | #define WS2812_PINS {D3} *(по умолчанию выключен)* |
-| `~~WS2812_NAME~~` | `"WS2812*"` | #define WS2812_PINS {D3} #define WS2812_PINS {} *(по умолчанию выключен)* |
 | `~~WS_DIDGI_PINS~~` | `D3` | Семсигметный вывод на основе WS2812 *(по умолчанию выключен)* |
 | `~~WS_DIDGI_PINS~~` | `23` | Семсигметный вывод на основе WS2812 #define WS_DIDGI_PINS D3 *(по умолчанию выключен)* |
 | `~~WS_DIDGI_NAME~~` | `"ws-Clock"` | Семсигметный вывод на основе WS2812 #define WS_DIDGI_PINS D3 #define WS_DIDGI_PINS 23 *(по умолчанию выключен)* |
@@ -695,7 +688,7 @@
 | `~~FPM_CONTROL_SERIAL~~` | `SoftwareSerial0` | Сканер отпечатков пальцев #define FPM_CONTROL "FPM" *(по умолчанию выключен)* |
 | `~~TAC11xx_SERIAL~~` | `Serial2` | Счетчик электроэнергии TAC11xx/21xx *(по умолчанию выключен)* |
 | `~~TAC11xx_MAX_CNT~~` | `3` | Счетчик электроэнергии TAC11xx/21xx #define TAC11xx_SERIAL Serial2 *(по умолчанию выключен)* |
-| `KWS306L_SERIAL` | `Serial2` | Счетчик электроэнергии KWS-306L (3-фазный, Modbus RTU) Протокол: Modbus RTU, 9600 8N1, RS-485 Поддерживает чтение измерений (R), настройки (RW) и команды (W) RW параметры читаются отдельно: при старте и каждые 60 секунд W команды (Clear Energy, Clear Timer) доступны как кнопки Пример: |
+| `KWS306L_SERIAL` | `Serial2` |  |
 | `KWS306L_MAX_CNT` | `1` |  |
 | `~~MY_485~~` | `"MY_485"` | Модуль RS-485 для работы с устройствами air_control *(по умолчанию выключен)* |
 | `~~MY_485_SERIAL~~` | `Serial2` | Модуль RS-485 для работы с устройствами air_control #define MY_485 "MY_485" *(по умолчанию выключен)* |
@@ -864,6 +857,7 @@
 | `BOILER_CTRL_SMALL_DEMAND_LOAD` | `1.0f` |  |
 | `BOILER_CTRL_SMALL_DEMAND_DELAY_S` | `180` |  |
 | `OPENTHERM` | `` | Dedicated OpenTherm transport on the exposed HMI/1-Wire header. |
+| `ENABLE_OT_STATS` | `` |  |
 | `OPENTHERM_IN_PIN` | `15` |  |
 | `OPENTHERM_OUT_PIN` | `16` |  |
 | `OPENTHERM_POLL_IDS` | `3, 5, 6, 15, 17, 25, 26, 33, 35, 48, 49, 56, 57, 115, 125` |  |
@@ -884,19 +878,24 @@
 | Параметр | Значение | Описание |
 |---|---|---|
 | `CONFIG_FILE` | `"industrial_panel_eth01"` |  |
+| `PANEL_SIGNAL_MIGRATION` | `` |  |
 | `NETWORK_ETHERNET_ONLY` | `` | Wireless-Tag WT32-ETH01 / LAN8720 RMII. Ethernet only, DHCP by default. |
 | `ETH_PHY_TYPE` | `ETH_PHY_LAN8720` |  |
 | `ETH_PHY_ADDR` | `1` |  |
 | `ETH_PHY_MDC` | `23` |  |
 | `ETH_PHY_MDIO` | `18` |  |
 | `ETH_PHY_POWER` | `16` |  |
-| `ETH_PHY_ENABLE_PIN` | `16` |  |
-| `ETH_CLK_MODE` | `ETH_CLOCK_GPIO17_OUT` |  |
+| `ETH_PHY_ENABLE_PIN` | `ETH_PHY_POWER` | GPIO16 enables the external RMII clock. Do not use it as a PHY reset. |
 | `ETH_BEGIN_POWER` | `-1` |  |
-| `ETH_BEGIN_CLK_MODE` | `ETH_CLOCK_GPIO17_OUT` |  |
+| `ETH_CLK_MODE` | `ETH_CLOCK_GPIO0_IN` |  |
 | `NETWORK_PRIORITY_DEFAULT` | `NETWORK_PRIORITY_ETH_ONLY` |  |
-| `~~ETH_PHY_PROBE~~` | `` | Diagnostic one-shot: toggles GPIO16 visibly and samples GPIO0 for RMII REF_CLK activity before ETH.begin(). Enable while chasing a dead PHY. 2026-11-13 probe on this board: GPIO0 ones=993/1000, 8 transitions -> no 50 MHz REF_CLK; LAN8720 or its 25 MHz crystal is dead, needs rework. *(по умолчанию выключен)* |
 | `WEB_VALUES_PAGE_CAPACITY` | `4096` |  |
+| `SYSTEM_STATUS` | `` |  |
+| `ENABLE_MODULE_TIMING` | `` |  |
+| `ENABLE_ADAPTIVE_METER_POLL` | `` |  |
+| `ENABLE_BOOT_STAGE` | `` |  |
+| `ENABLE_BOOT_RECOVERY` | `` |  |
+| `ENABLE_RECOVERY_OTA` | `` |  |
 | `RS485_SHARED_BUS` | `` | Shared automatic-direction RS485 bus. |
 | `TAC11xx_SERIAL` | `Serial2` |  |
 | `TAC11xx_MAX_CNT` | `15` |  |
@@ -944,8 +943,8 @@
 | `ADS1115_SPIKE_CHANNEL` | `2` |  |
 | `ADS1115_SPIKE_THRESHOLD_MV` | `250` |  |
 | `RESENDER` | `{"Panel recalc"}` |  |
-| `RESENDER_DEFAULT_CONFIG` | `R"json([{"type":3,"addr":"lads1115-48.3","param":{"addr_out":"lpanel.pressure","in_min":0.5,"in_max":4.5,"out_min":0,"out_max":12.2366,"publish_value":1,"unit":"atm"}},{"type":14,"addr":"lpanel.geiger.rate_sample","param":{"addr_out":"lpanel.geiger.radiation","depth":12,"trim_lo":4,"trim_hi":4,"publish_value":1,"unit":"µSv/h"}}])json"` |  |
-| `RESENDER_DEFAULT_EXTRA_RULE` | `R"json({"type":3,"addr":"lads1115-48.2","param":{"addr_out":"lpanel.pressure_ch2","in_min":0.5,"in_max":4.5,"out_min":0,"out_max":6.8046,"publish_value":1,"unit":"atm"}})json"` | AIN2: 100 psi = 6.8046 atm; входные напряжения калибруются в Panel recalc. |
+| `RESENDER_DEFAULT_CONFIG` | `R"json([{"type":3,"addr":[-701,1744879618],"param":{"addr_out":[-701,2415919953],"in_min":0.5,"in_max":4.5,"out_min":0,"out_max":12.2366,"publish_value":1,"unit":"atm"}},{"type":14,"addr":[-701,604618798],"param":{"addr_out":[-701,2415939153],"depth":12,"trim_lo":4,"trim_hi":4,"publish_value":1,"unit":"µSv/h"}}])json"` |  |
+| `RESENDER_DEFAULT_EXTRA_RULE` | `R"json({"type":3,"addr":[-701,1744863234],"param":{"addr_out":[-701,2415952721],"in_min":0.5,"in_max":4.5,"out_min":0,"out_max":6.8046,"publish_value":1,"unit":"atm"}})json"` | AIN2: 100 psi = 6.8046 atm; входные напряжения калибруются в Panel recalc. |
 | `RESENDER_OUTPUTS` | `{ \` | Transport-neutral: {state_topic, name, unit, device_class}. Picked up by the EntityRegistry; HA Discovery (and any future bridge) publishes it. |
 | `COUNTER_PINS` | `{35, 36, 39}` | Pulse inputs from the current schematic: two water meters and Geiger counter. GPIO35/36/39 are input-only; the board provides external input conditioning. |
 | `COUNTER_MODE` | `{FALLING, FALLING, FALLING}` |  |
@@ -955,11 +954,11 @@
 | `COUNTER_INTERVAL` | `{10, 10, 5}` |  |
 | `COUNTER_DIVISION` | `{205.83333f, 1.0f, 1.0f}` | House water input: 1235 pulses = 6 L, therefore 205.83333 pulses/L. |
 | `COUNTER_RATE_DIVISION` | `{205.83333f, 1.0f, 175.0f}` |  |
-| `COUNTER_AVERAGE_SAMPLES` | `{1, 1, 1}` | Geiger: emit per-sample rate (no counter-side averaging). A ReSender trim_mean filter picks it up at lpanel.geiger.rate_sample, keeps a window of 12 samples, drops the 4 lowest and 4 highest outliers, and publishes the averaged middle (4 samples over a 60 s window) to MQTT. |
+| `COUNTER_AVERAGE_SAMPLES` | `{1, 1, 1}` | Geiger: emit per-sample rate (no counter-side averaging). A ReSender trim_mean filter picks it up at lcounter-39.rate, keeps a window of 12 samples, drops the 4 lowest and 4 highest outliers, and publishes the averaged middle (4 samples over a 60 s window) to MQTT. |
 | `COUNTER_ADDR_COUNTER` | `{"mmy_home/panel/water/in_pulses", "mmy_home/panel/water/hygienic_shower_pulses", "mmy_home/panel/geiger/pulses"}` |  |
 | `COUNTER_ADDR_RECALC` | `{"mmy_home/panel/water/in_total", "mmy_home/panel/water/hygienic_shower_total", "mmy_home/panel/geiger/total_pulses"}` |  |
-| `COUNTER_ADDR_RATE` | `{"mmy_home/panel/water/in_flow", "mmy_home/panel/water/hygienic_shower_flow", "lpanel.geiger.rate_sample"}` | Geiger goes to a local address so the trim_mean ReSender can filter it before it hits MQTT. See RESENDER_DEFAULT_CONFIG above. |
-| `COUNTER_ADDR_RATE_RAW` | `{"lpanel.water.in_ppm", "lpanel.water.hygienic_shower_ppm", "mmy_home/panel/geiger/cpm"}` |  |
+| `COUNTER_ADDR_RATE` | `{"mmy_home/panel/water/in_flow", "mmy_home/panel/water/hygienic_shower_flow", "lcounter-39.rate"}` | Geiger goes to a local address so the trim_mean ReSender can filter it before it hits MQTT. See RESENDER_DEFAULT_CONFIG above. |
+| `COUNTER_ADDR_RATE_RAW` | `{"lcounter-35.rate_raw", "lcounter-36.rate_raw", "mmy_home/panel/geiger/cpm"}` |  |
 | `COUNTER_TOTAL_UNIT` | `{"L", "L", "pulses"}` |  |
 | `COUNTER_RATE_UNIT` | `{"L/min", "L/min", "µSv/h"}` |  |
 | `COUNTER_RATE_RAW_UNIT` | `{"pulses/min", "pulses/min", "CPM"}` |  |
@@ -982,6 +981,8 @@
 | `RESENDER_DEFAULT_CONFIG` | `"[]"` |  |
 | `ENABLE_RESENDER_TRACE` | `` |  |
 | `SYSTEM_STATUS` | `` | --- Общая шина RS-485: шторы MY_485 и счётчик KWS-303 ----------------------- Оба модуля используют один UART и общий арбитраж шины. |
+| `ENABLE_MODULE_TIMING` | `` |  |
+| `ENABLE_ADAPTIVE_METER_POLL` | `` |  |
 | `RS485_SHARED_BUS` | `` |  |
 | `MY_485` | `"MY_485"` |  |
 | `MY_485_SERIAL` | `Serial2` |  |
@@ -1015,6 +1016,9 @@
 |---|---|---|
 | `CONFIG_FILE` | `"rs485_gateway_eth01"` |  |
 | `NETWORK_ETHERNET_ONLY` | `` | Wireless-Tag WT32-ETH01 / LAN8720 RMII |
+| `ENABLE_BOOT_STAGE` | `` |  |
+| `ENABLE_BOOT_RECOVERY` | `` |  |
+| `ENABLE_RECOVERY_OTA` | `` |  |
 | `ETH_PHY_TYPE` | `ETH_PHY_LAN8720` |  |
 | `ETH_PHY_ADDR` | `1` |  |
 | `ETH_PHY_MDC` | `23` |  |
@@ -1037,12 +1041,14 @@
 | Параметр | Значение | Описание |
 |---|---|---|
 | `CONFIG_FILE` | `"wather_filter"` |  |
+| `USE_SDK_HAL_LOCKS` | `` | Use the same HardwareSerial and Wire layouts as the Arduino core under LTO. |
+| `DISABLE_SSDP` | `` |  |
 | `UN_drebizg` | `4` |  |
 | `TIME_C` | `0` |  |
 | `WIFI_STATUS_LED` | `5` |  |
 | `CRONE_NAME` | `"CRONE"` | Планировщик |
 | `MQTT_CLIENT` | `` |  |
-| `MQTT_BUFFER_SIZE` | `1024` | HA Discovery payloads run 300–800 bytes; the default 128-byte MQTT buffer drops them silently and HA never sees the entities. 1024 covers the biggest osmos payload with headroom. Applies on the next firmware flash — this env has no wifi_ota in platformio.ini, so OTA is not available. |
+| `MQTT_BUFFER_SIZE` | `1024` | HA Discovery payloads run 300–800 bytes; the default 128-byte MQTT buffer drops them silently and HA never sees the entities. 1024 covers the biggest osmos payload with headroom. |
 | `HA_DISCOVERY` | `` |  |
 | `NTC_INVALID_TEMPERATURE` | `19.0f` |  |
 | `ANALOG_PINS` | `{ A6, A5, A7}` | Аналоговые входы |
@@ -1064,7 +1070,8 @@
 | `COUNTER_RATE_RAW_UNIT` | `{"pulses/min", "pulses/min"}` |  |
 | `COUNTER_HA_DEVICE_CLASS` | `{"water", "water"}` |  |
 | `RESENDER` | `{"Resender"}` | Пересылка сообщений между адресами(можно с протакола в протакол) + простые условия + логика |
-| `RESENDER_DEFAULT_CONFIG` | `R"json([{"type":11,"addr":"lanalog-34","param":{"vcc":3.3,"val_a":2.108508173,"val_b":0.7979204727,"val_c":6.535076315,"r_bals":4300,"connect":1,"addr_out":""}},{"type":12,"addr":"lanalog-33","param":{"temp_addr":"lrewriter-0-11:id=0","addr_out":"ltds_in"}},{"type":14,"addr":"ltds_in","param":{"addr_out":"ltds_in_filtered","depth":10,"trim_lo":2,"trim_hi":4}},{"type":12,"addr":"lanalog-35","param":{"temp_addr":"lrewriter-0-11:id=0","addr_out":"ltds_out"}},{"type":14,"addr":"ltds_out","param":{"addr_out":"ltds_out_filtered","depth":10,"trim_lo":2,"trim_hi":4}},{"type":10,"addr":"lcounter-18.reacalc_dif","param":{"mode":1,"mode_v1":1,"mode_v2":2,"input2":"lcounter-23.reacalc_dif","out_left":"","out_right":"l","addr_out":"lcounter"}},{"type":9,"addr":"lcounter-18.reacalc","param":{"interval":100,"interval_type":0,"mehod":0,"mehod_fix_value":"255","mode":0,"values":["lcounter","lcounter-23.reacalc","lcounter-18.reacalc","lrewriter-0-10:id=3.right","ltds_in_filtered","ltds_out_filtered","lrewriter-0-11:id=0","lcounter-23.reacalc","lcounter-18.reacalc"],"values_out":["lcounter_k","lcounter_in","lcounter_out_dark","lcounter_out_clean","ltds__in","ltds__out","ltemp_in","lcounter-23.reacalc_dif","lcounter-18.reacalc_dif"],"values_method":[1,1,1,1,1,1,1,2,2],"values_method_fix_value":[0,0,0,0,0,0,0,0,0],"values_mode":[0,0,0,0,0,0,0,0,0],"addr_out":"l"}},{"type":1,"addr":"lrewriter-0-11:id=0","param":{"addr_out":"mmy_home/osmosis/temperature"}},{"type":1,"addr":"ltds_in_filtered","param":{"addr_out":"mmy_home/osmosis/tds/in"}},{"type":1,"addr":"ltds_out_filtered","param":{"addr_out":"mmy_home/osmosis/tds/out"}}])json"` |  |
+| `WATHER_FILTER_SIGNAL_MIGRATION` | `` |  |
+| `RESENDER_DEFAULT_CONFIG` | `R"json([{"type":11,"addr":[-701,470319106],"param":{"vcc":3.3,"val_a":2.108508173,"val_b":0.7979204727,"val_c":6.535076315,"r_bals":4300,"connect":1,"addr_out":""}},{"type":12,"addr":[-701,470302722],"param":{"temp_addr":[-701,2415922001],"addr_out":[-701,2415938641]}},{"type":14,"addr":[-701,2415938641],"param":{"addr_out":[-701,2415955537],"depth":10,"trim_lo":2,"trim_hi":4}},{"type":12,"addr":[-701,470335490],"param":{"temp_addr":[-701,2415922001],"addr_out":[-701,2415971409]}},{"type":14,"addr":[-701,2415971409],"param":{"addr_out":[-701,2415988305],"depth":10,"trim_lo":2,"trim_hi":4}},{"type":10,"addr":[-701,2416019468],"param":{"mode":1,"mode_v1":1,"mode_v2":2,"input2":[-701,2416019212],"out_left":"","out_right":"","addr_out":[-701,2416006481]}},{"type":9,"addr":[-701,604274770],"param":{"interval":100,"interval_type":0,"mehod":0,"mehod_fix_value":"255","mode":0,"values":[[-701,2416006481],[-701,604356690],[-701,604274770],[-701,2416006225],[-701,2415955537],[-701,2415988305],[-701,2415922001],[-701,604356690],[-701,604274770]],"values_out":[[-701,2416017420],[-701,2416017676],[-701,2416017932],[-701,2416018188],[-701,2416018444],[-701,2416018700],[-701,2416018956],[-701,2416019212],[-701,2416019468]],"values_method":[1,1,1,1,1,1,1,2,2],"values_method_fix_value":[0,0,0,0,0,0,0,0,0],"values_mode":[0,0,0,0,0,0,0,0,0],"addr_out":""}},{"type":1,"addr":[-701,2415922001],"param":{"addr_out":[-702,24,2198601756,281249681,2385585062,1155942532,17895216,1259410707]}},{"type":1,"addr":[-701,2415955537],"param":{"addr_out":[-702,21,2198601751,281249681,2385585062,887507076,13772360,5]}},{"type":1,"addr":[-701,2415988305],"param":{"addr_out":[-702,21,2198601752,281249681,2385585062,887507076,1296279112,189]}}])json"` |  |
 | `RESENDER_OUTPUTS` | `{ \` |  |
 
 ### `src/configs/wemos_d1_mini_opentherm.h`
@@ -1089,6 +1096,8 @@
 
 | Параметр | Значение | Описание |
 |---|---|---|
+| `LOCAL_ADDRESS_ID` | `` |  |
+| `RULE_SNAPSHOT_TEST` | `` |  |
 | `PUB_VALUE_T_MAX` | `64` |  |
 
 ### `src/base/base_module_pre.h`
@@ -1097,11 +1106,23 @@
 |---|---|---|
 | `WEB_VALUES_PAGE_CAPACITY` | `webValuesCapacity` |  |
 
+### `src/base/boot_recovery.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `MY_HOME_BOOT_RECOVERY_H` | `` |  |
+
+### `src/base/boot_stage.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `MY_HOME_BOOT_STAGE_H` | `` |  |
+
 ### `src/base/config.h`
 
 | Параметр | Значение | Описание |
 |---|---|---|
-| `VERSION` | `"3.9.5-6"` |  |
+| `VERSION` | `"3.10.1-52"` |  |
 | `FR_NAME` | `"MHOME"` |  |
 | `T_PERIOD` | `10` |  |
 | `UART_SPEAD` | `115200` |  |
@@ -1125,6 +1146,17 @@
 | Параметр | Значение | Описание |
 |---|---|---|
 | `CONVERT_TYPE` | `` |  |
+
+### `src/base/debug_scope.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `MY_HOME_DEBUG_SCOPE_H` | `` |  |
+| `MY_DEBUG_DEPTH` | `16` |  |
+| `MY_DEBUG_TASKS` | `2` |  |
+| `MY_DEBUG_TASKS` | `1` |  |
+| `MY_DEBUG_SAMPLES` | `16` |  |
+| `MY_DEBUG_OPERATIONS` | `8` |  |
 
 ### `src/base/define.h`
 
@@ -1215,6 +1247,12 @@
 | `RESENDER_TRACE` | `` |  |
 | `SOCKET_VALUE_CACHE_MAX` | `256` |  |
 
+### `src/base/module_timing.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `MY_HOME_MODULE_TIMING_H` | `` |  |
+
 ### `src/base/mqtt_client.h`
 
 | Параметр | Значение | Описание |
@@ -1232,6 +1270,18 @@
 | Параметр | Значение | Описание |
 |---|---|---|
 | `NETWORK_MANAGER_H` | `` |  |
+
+### `src/base/recovery_ota.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `MY_HOME_RECOVERY_OTA_H` | `` |  |
+
+### `src/base/recovery_panel.h`
+
+| Параметр | Значение | Описание |
+|---|---|---|
+| `MY_HOME_RECOVERY_PANEL_H` | `` |  |
 
 ### `src/base/retained_state.h`
 

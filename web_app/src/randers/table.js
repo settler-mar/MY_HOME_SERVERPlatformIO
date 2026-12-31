@@ -1,5 +1,5 @@
 import { getPost } from '../ajax.js'
-import { arrayToQueryString } from '../utils.js'
+import { arrayToQueryString, buttonColor } from '../utils.js'
 import spa_page from '../spa.js'
 
 const linkAlert = message => window.showAlert ? window.showAlert(message) : window.alert(message);
@@ -21,6 +21,7 @@ export function render_table(pageName, data, values, url, level = 0) {
     if (el.type == 'btn_action' && data.url) {
       let btn = document.createElement('button');
       btn.className = 'refresh';
+      buttonColor(btn, el.refreshColor);
       btn.innerHTML = el.thead || 'reload';
       btn.onclick = function () {
         load_data(tbody, data, url);
@@ -79,9 +80,11 @@ function render_tbody(tbody, values, data, url) {
         case 'button':
           let command = document.createElement('button');
           command.type = 'button';
+          buttonColor(command, el.color);
           command.innerHTML = el.value || el.title || 'Send';
           td.appendChild(command);
           command.onclick = function () {
+            if (tbody.classList.contains('loading')) return;
             let params = Object.assign({}, row, el.vars || {});
             for (let field of tr.querySelectorAll('input[name],select[name]')) {
               params[field.name] = field.value;
@@ -110,7 +113,7 @@ function render_tbody(tbody, values, data, url) {
               }
               if (link || (process.env.NODE_ENV === 'development' && response.refresh && url === '/my_485')) {
                 tbody.classList.remove('loading');
-                spa_page.onhashchange();
+                if (tbody.isConnected) spa_page.onhashchange();
               } else render_tbody(tbody, response, data, url);
             }, 'POST', link ? code => {
               tbody.classList.remove('loading');
@@ -128,14 +131,32 @@ function render_tbody(tbody, values, data, url) {
         case 'btn_action':
           let btn = document.createElement('button');
           btn.className = 'add';
+          buttonColor(btn, el.color);
           btn.innerHTML = el.name || 'add';
+          if (el.disabledField && row[el.disabledField]) {
+            btn.disabled = true;
+            btn.textContent = el.disabledText || 'Added';
+          }
           td.appendChild(btn);
           btn.onclick = function () {
             let target = document.getElementById(el.target || data.name);
+            if (!target) return;
             let lines = target.getElementsByTagName('tr')
             let line = lines[lines.length - 1];
+            if (el.key) {
+              const fields = [...target.querySelectorAll('[name]')].filter(field => field.name === el.key);
+              const key = fields[0];
+              if (!key) return;
+              const value = String(row[key.getAttribute('code')] ?? row[key.name] ?? '');
+              if (fields.some(field => field.value === value)) return linkAlert('Already selected.');
+              // Do not overwrite a filled or partially edited row at the limit.
+              line = [...target.querySelectorAll('tbody tr')].find(tr =>
+                [...tr.querySelectorAll('input:not([type=hidden])')].every(field => !field.value));
+              if (!line) return linkAlert('Selection is full. Save or remove a row.');
+            }
+            if (!line) return;
             for (let items of line.querySelectorAll('[name]')) {
-              items.value = row[items.getAttribute('code')] || row[items.name] || ''
+              items.value = row[items.getAttribute('code')] ?? row[items.name] ?? ''
               items.onchange();
             }
           }

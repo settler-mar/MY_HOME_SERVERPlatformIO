@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MY_HOME · Custom Modbus RTU</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="engine.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="header">
+    <div class="brand"><span class="mark">MH</span><div>MY_HOME <span class="subbrand"> / RS-485</span><small>Custom Modbus RTU</small></div></div>
+    <span class="simulation">SIMULATION · no physical bus</span>
+  </header>
+  <main>
+    <nav class="tabs" aria-label="Workspace">
+      <button data-tab="scan" class="active">Scan</button>
+      <button data-tab="templates">Templates</button>
+      <button data-tab="devices">Devices</button>
+      <button data-tab="diagnostics">Diagnostics</button>
+    </nav>
+    <div id="notice" role="status" aria-live="polite" hidden></div>
+    <section id="scan" class="page">
+      <div class="heading"><div><h1>Bus scanner</h1><p>Find devices and read registers. Scans never write.</p></div></div>
+      <article class="panel">
+        <h2>1. Device scan</h2>
+        <form id="device-scan" class="fields">
+          <label>First address<input name="start" type="number" min="1" max="247" value="1" required></label>
+          <label>Last address<input name="end" type="number" min="1" max="247" value="16" required></label>
+          <label>Baud rate<select name="baudrate" class="baud"></select></label>
+          <label>Parity<select name="parity" class="parity"></select></label>
+          <label>Stop bits<select name="stopBits" class="stopbits"></select></label>
+          <button class="primary" type="submit">Scan devices</button>
+        </form>
+        <div class="summary" id="device-summary">Set a range and UART mode. The demo bus contains several simulated devices.</div>
+        <div class="scroll"><table><thead><tr><th>Address</th><th>Status</th><th>Device</th><th>UART</th><th>Action</th></tr></thead><tbody id="device-results"></tbody></table></div>
+      </article>
+      <article class="panel">
+        <h2>2. Register scan</h2>
+        <form id="register-scan" class="fields">
+          <label>Device address<input name="address" type="number" min="1" max="247" value="1" required></label>
+          <label>Baud rate<select name="baudrate" class="baud"></select></label>
+          <label>Parity<select name="parity" class="parity"></select></label>
+          <label>Stop bits<select name="stopBits" class="stopbits"></select></label>
+          <label>Function<select name="fc"><option value="1">01 · Coils</option><option value="2">02 · Discrete inputs</option><option value="3" selected>03 · Holding registers</option><option value="4">04 · Input registers</option></select></label>
+          <label>First offset<input name="start" value="0" required></label>
+          <label>Last offset<input name="end" value="15" required></label>
+          <button class="primary" type="submit">Read registers</button>
+        </form>
+        <p class="hint">Offsets start at 0. Supports decimal and hexadecimal (0x). Maximum 128 offsets per scan.</p>
+        <div class="summary" id="register-summary">Choose an address or select a device from scan results.</div>
+        <div class="scroll"><table><thead><tr><th>Offset (DEC)</th><th>Offset (HEX)</th><th>Status</th><th>Raw (DEC)</th><th>Raw (HEX)</th><th>Action</th></tr></thead><tbody id="register-results"></tbody></table></div>
+      </article>
+    </section>
+    <section id="templates" class="page" hidden>
+      <div class="heading"><div><h1>Template library</h1><p>Define a model once. Reuse it for multiple device addresses.</p></div></div>
+      <article class="panel">
+        <div class="bar"><label class="grow">Template<select id="template-select"></select></label><button id="new-template">New</button><button id="copy-template">Copy</button><button id="import-template">Import JSON</button><button id="export-template">Export JSON</button><button class="danger" id="delete-template">Delete</button></div>
+        <input type="file" id="file-import" accept=".json,application/json" hidden>
+        <div id="template-count" class="hint"></div>
+      </article>
+      <article class="panel" id="template-editor">
+        <div class="bar"><h2>Model definition</h2><span id="template-state" class="tag">Saved</span></div>
+        <div id="model-fields" class="fields"></div>
+        <p id="model-dependencies" class="hint"></p>
+        <div class="bar"><h2>Parameters</h2><button id="new-param">+ Add parameter</button></div>
+        <div class="scroll"><table class="param-table"><thead><tr><th>Name / Unit</th><th>Access</th><th>Read FC / Offset</th><th>Write FC / Offset</th><th>Data type / Order</th><th>Scale / Offset</th><th>Min / Max</th><th></th></tr></thead><tbody id="param-rows"></tbody></table></div>
+        <div class="bar footer-actions"><button id="discard-template">Discard changes</button><button id="save-template" class="primary">Validate &amp; save</button></div>
+      </article>
+    </section>
+    <section id="devices" class="page" hidden>
+      <div class="heading"><div><h1>Device instances</h1><p>Assign saved templates to individual addresses.</p></div><button class="primary" id="new-device">+ Add device</button></div>
+      <article class="panel">
+        <div class="scroll"><table><thead><tr><th>Address</th><th>Name</th><th>Template</th><th>UART</th><th>Poll interval</th><th>Write</th><th>Action</th></tr></thead><tbody id="device-list"></tbody></table></div>
+      </article>
+      <article class="panel" id="device-editor" hidden>
+        <h2>Device settings</h2><form id="device-form" class="fields">
+          <label>Address<input type="number" name="address" min="1" max="247" required></label>
+          <label>Name<input name="name" maxlength="100" required></label>
+          <label>Template<select name="templateId" required></select></label>
+          <label>Baud rate<select class="baud" name="baudrate"></select></label>
+          <label>Parity<select class="parity" name="parity"></select></label>
+          <label>Stop bits<select class="stopbits" name="stopBits"></select></label>
+          <label>Poll interval (ms)<input type="number" min="1" name="pollMs" required></label>
+          <label>Timeout (ms)<input type="number" min="1" name="timeoutMs" required></label>
+          <label>Pause (ms)<input type="number" min="0" name="pauseMs" required></label>
+          <label>Retries<input type="number" min="0" max="10" name="retries" required></label>
+          <label class="checkbox"><input name="writeEnabled" type="checkbox"> Enable simulated writes</label>
+          <div class="bar"><button type="button" id="cancel-device">Cancel</button><button class="primary" type="submit">Save device</button></div>
+        </form>
+        <p class="hint">Timing settings are saved. Physical timing and automatic polling are not simulated.</p>
+      </article>
+      <article class="panel">
+        <div class="bar"><h2>Manual parameter test</h2><label class="grow">Device<select id="test-device"></select></label><button id="read-all" class="primary">Read all</button></div>
+        <div class="scroll"><table><thead><tr><th>Parameter</th><th>Access</th><th>Register</th><th>Value</th><th>Status</th><th>Test</th></tr></thead><tbody id="test-rows"></tbody></table></div>
+        <p class="hint">Write requires a saved writable parameter, enabled device, and confirmation. No actual bus is connected.</p>
+      </article>
+    </section>
+    <section id="diagnostics" class="page" hidden>
+      <div class="heading"><div><h1>Diagnostics</h1><p>Results from the simulated bus for this session.</p></div><button id="clear-diagnostics">Clear</button></div>
+      <div class="stats" id="diagnostic-stats"></div>
+      <article class="panel"><h2>Operation log</h2><div class="scroll"><table><thead><tr><th>Time</th><th>Operation</th><th>Address</th><th>Result</th><th>Details</th></tr></thead><tbody id="diagnostic-log"></tbody></table></div></article>
+    </section>
+  </main>
+  <footer>Offline prototype · Configuration stays in this browser if local storage is available.</footer>
+  <noscript>Enable JavaScript to use the simulator.</noscript>
+</body>
+</html>

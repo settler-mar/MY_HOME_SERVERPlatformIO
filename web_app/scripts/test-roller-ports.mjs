@@ -15,7 +15,7 @@ const source = ['utils.js','randers/form.js','randers/fpm.js','randers/actions.j
 window.posts = [];
 const api = window.eval(source + `
   function require(){return {signalSelect,layoutFpm,groupActions}}
-  function getPost(url,body){window.posts.push([url,new URLSearchParams(body)])}
+  function getPost(url,body,done){window.posts.push([url,new URLSearchParams(body)]);done('{}')}
   ;({render_form,render_command_form,serialize_form})
 `);
 

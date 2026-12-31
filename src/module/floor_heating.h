@@ -265,8 +265,8 @@ private:
   bool validate(const FloorHeatingConfig& c, String& err) const;
   void serializeConfig(JsonDocument& root) const;
   void parseConfig(JsonDocument& root, FloorHeatingConfig& out) const;
-  void applyConfig();
-  void resetRuntime();
+  void applyConfig(const FloorHeatingConfig* next = nullptr);
+  void resetRuntime(const FloorHeatingConfig* next = nullptr);
   bool parseTemp(const String& s, float lo, float hi, float& out) const;
   const char* boilerFeedbackState(uint32_t now_ms) const;
   bool masterResultFresh(uint32_t now_ms) const;
@@ -448,7 +448,7 @@ FloorHeatingModel::FloorHeatingModel() {
   }
 }
 
-void FloorHeatingModel::resetRuntime() {
+void FloorHeatingModel::resetRuntime(const FloorHeatingConfig* next) {
   maintenance_average_c = -1.0f;
   maintenance_setpoint_c = -1.0f;
   maintenance_heat = false;
@@ -471,12 +471,20 @@ void FloorHeatingModel::resetRuntime() {
     r.manual_until_s = 0;
     r.last_valve_open_s = 0;
     r.last_valve_pub_s = 0;
-    r.valve_motion_since_ms = 0;
-    r.valve_motion_total_ms = 0;
-    r.valve_motion_left_ms = 0;
-    r.valve_motion_open = false;
-    r.valve_motion_known = false;
-    r.valve_motion_started = false;
+    const FloorHeatingZone& zone = cfg.zones[i];
+    // Keep the estimate only while the actuator and its travel time match.
+    const bool same_valve = next && i < cfg.zone_count && i < next->zone_count &&
+        zone.valve_addr.length() && zone.valve_addr == next->zones[i].valve_addr &&
+        zone.valve_type == next->zones[i].valve_type &&
+        zone.valve_actuator_open_s == next->zones[i].valve_actuator_open_s;
+    if (!same_valve) {
+      r.valve_motion_since_ms = 0;
+      r.valve_motion_total_ms = 0;
+      r.valve_motion_left_ms = 0;
+      r.valve_motion_open = false;
+      r.valve_motion_known = false;
+      r.valve_motion_started = false;
+    }
     r.last_mqtt_sensor_pub_s = 0;
     r.last_calc_pub_s = 0;
     r.state = FH_ZS_DISABLED;
@@ -493,8 +501,12 @@ void FloorHeatingModel::resetRuntime() {
   }
 }
 
-void FloorHeatingModel::applyConfig() {
-  resetRuntime();
+void FloorHeatingModel::applyConfig(const FloorHeatingConfig* next) {
+  resetRuntime(next);
+  if (next) {
+    cfg = *next;
+    requestSave(true);
+  }
   maintenance_command = false;
   maintenance_command_ms = 0;
   maintenance_handover_until_s = 0;
@@ -2052,7 +2064,7 @@ void FloorHeatingModel::driveValve(const FloorHeatingZone& z,
       r.valve_motion_known = true;
   }
   const bool changed = !r.last_pub_valid || phys != r.last_pub_phys;
-  if (changed) {
+  if (!r.valve_motion_started || open != r.valve_motion_open) {
     // Пока исходное положение неизвестно, реверс требует полного хода.
     r.valve_motion_total_ms = r.valve_motion_known
                                  ? full_ms - min(full_ms, r.valve_motion_left_ms)
@@ -2060,7 +2072,7 @@ void FloorHeatingModel::driveValve(const FloorHeatingZone& z,
     r.valve_motion_left_ms = r.valve_motion_total_ms;
     r.valve_motion_since_ms = now_ms;
     r.valve_motion_open = open;
-    r.valve_motion_started = (r.last_pub_valid || open) && full_ms != 0;
+    r.valve_motion_started = true;
     if (!full_ms)
       r.valve_motion_known = true;
   }
@@ -2680,7 +2692,7 @@ const char* FloorHeatingModel::valveState(const FloorHeatingZoneRuntime& r) cons
     return "fault";
   if (r.valve_cmd && r.valve_motion_open && (r.maintenance_valve || r.exercise_active))
     return r.valve_motion_left_ms ? "maintenance_opening" : "maintenance_open";
-  if (r.valve_motion_left_ms && (r.valve_motion_known || r.valve_motion_started))
+  if (r.valve_motion_left_ms)
     return r.valve_motion_open ? "opening" : "closing";
   if (!r.valve_motion_known)
     return "unavailable";
@@ -2688,8 +2700,7 @@ const char* FloorHeatingModel::valveState(const FloorHeatingZoneRuntime& r) cons
 }
 
 int32_t FloorHeatingModel::valveMotionSeconds(const FloorHeatingZoneRuntime& r) const {
-  if (!r.valve_motion_known && !r.valve_motion_started &&
-      !(r.valve_cmd && r.valve_motion_open && (r.maintenance_valve || r.exercise_active)))
+  if (!r.valve_motion_started)
     return -1;
   return (r.valve_motion_left_ms + 999UL) / 1000UL;
 }
@@ -3017,10 +3028,8 @@ bool FloorHeatingModel::config_http(String url_) {
     } else {
       if (cfg.with_master != next.with_master || cfg.master_result_addr != next.master_result_addr)
         master_result_ms = 0;
-      cfg = next;
-      requestSave(true);
       config_ok = true;
-      applyConfig();
+      applyConfig(&next);
       agg_valid = false;
       reply["msg"] = "General settings applied; save pending (10s)";
       reply["refresh"] = true;
@@ -3046,10 +3055,8 @@ bool FloorHeatingModel::config_http(String url_) {
       next.zones[next.zone_count] = defaults.zones[0];
       next.zones[next.zone_count].name = "Zone " + String(next.zone_count + 1);
       next.zone_count++;
-      cfg = next;
-      requestSave(true);
       config_ok = true;
-      applyConfig();
+      applyConfig(&next);
       agg_valid = false;
       reply["msg"] = "Zone added; save pending (10s)";
       reply["refresh"] = true;
@@ -3077,10 +3084,8 @@ bool FloorHeatingModel::config_http(String url_) {
       if (!validate(next, verr)) {
         reply["err"] = verr;
       } else {
-        cfg = next;
-        requestSave(true);
         config_ok = true;
-        applyConfig();
+        applyConfig(&next);
         agg_valid = false;
         reply["msg"] = "Zone removed; save pending (10s)";
         reply["refresh"] = true;
@@ -3152,10 +3157,8 @@ bool FloorHeatingModel::config_http(String url_) {
       if (!validate(next, verr)) {
         reply["err"] = verr;
       } else {
-        cfg = next;
-        requestSave(true);
         config_ok = true;
-        applyConfig();
+        applyConfig(&next);
         agg_valid = false;
         reply["msg"] = "Zone applied; save pending (10s)";
         reply["refresh"] = true;
@@ -3236,10 +3239,8 @@ bool FloorHeatingModel::config_http(String url_) {
       if (!validate(tmp, verr)) {
         reply["err"] = verr;
       } else {
-        cfg = tmp;
-        requestSave(true);
         config_ok = true;
-        applyConfig();
+        applyConfig(&tmp);
         agg_valid = false;
         reply["msg"] = "Applied; save pending (10s)";
       }

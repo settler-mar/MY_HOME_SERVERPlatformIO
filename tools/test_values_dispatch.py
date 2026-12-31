@@ -36,7 +36,7 @@ struct {
 struct BaseModule {
   BaseModule *link = nullptr;
   String id, legacy;
-  bool ready = false;
+  bool ready = false, uniquePages = false;
   std::vector<String> pages;
   static String visits;
   String get_url(){return id;}
@@ -52,6 +52,7 @@ struct BaseModule {
   bool json(String path){return config_http(path);}
   void haDiscovery(bool remove){assert(remove);visits+=id;}
   const String *valueTableTitle(){return nullptr;}
+  bool uniqueValuesPage(size_t){return uniquePages;}
   String valStr(){return legacy;}
   bool socketValuesPage(JsonDocument& doc, size_t page){
     if(page >= pages.size()) return false;
@@ -148,6 +149,28 @@ int main(){
     printf("%u codes, %u bytes stored\n",n,keys.used);
     for(unsigned j=0;j<n;j++)assert(!add(j));
   }
+  // Large pages whose codes are unique do not consume the shared duplicate buffer.
+  a.legacy=R"({"code":"legacy.unique","val":1})";
+  b.pages.clear();
+  b.uniquePages=true;
+  c.pages={R"([{"code":"legacy.unique","val":2}])"};
+  for(unsigned dev=1;dev<=16;dev++){
+    for(unsigned first=1;first<=63;first+=8){
+      String page="[";
+      for(unsigned channel=first;channel<first+8 && channel<=63;channel++){
+        for(auto kind: {"param","cmd"}){
+          if(page!="[")page+=",";
+          page+="{\"code\":\"my_485.dev"+std::to_string(dev)+"."+kind+std::to_string(channel)+"\",\"val\":1}";
+        }
+      }
+      b.pages.push_back(page+"]");
+    }
+  }
+  result=response(&a);
+  DynamicJsonDocument large(300000);
+  assert(!deserializeJson(large,result));
+  assert(large.size()==2017);
+  assert(large[2016]["code"]=="my_485.dev16.cmd63");
   ValueCodeBuffer dictionary;
   for (auto key: {"ab","a","abcdef","abc","abd","b","beta","xyz","xy","x"}) {
     assert(dictionary.add(key));
@@ -159,7 +182,7 @@ int main(){
 }
 '''.replace('BUFFER_CODE',buffer).replace('DISPATCH', dispatch).replace('ARCHIVE', archive)
 with TemporaryDirectory() as tmp:
-    run(['g++', '-std=c++17', '-O2', '-I', root / '.pio/libdeps/industrial_panel_eth01/ArduinoJson/src',
+    run(['g++', '-std=c++17', '-O2', '-DENABLE_UNIQUE_VALUE_PAGES', '-I', root / '.pio/libdeps/industrial_panel_eth01/ArduinoJson/src',
          '-x', 'c++', '-', '-o', tmp+'/test'], input=code, text=True, check=True)
     run([tmp+'/test'], check=True, cwd=tmp)
 print('PASS: dispatcher, response, filtering, legacy fallback, code limits')

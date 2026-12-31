@@ -55,10 +55,8 @@ button.port-choice[aria-expanded=true] { border-color:#4c9019; }
 .action-row legend {font:600 14px/1.5 system-ui,sans-serif; color:#395567; margin-bottom:6px}
 .action-row input:is([type=submit], [type=button]) {
   flex:1 0 auto; width:auto; max-width:100%; margin:0; padding:8px 12px;
-  font-size:15px; min-height:39px; white-space:normal; color:#174763;
-  background:#f5fafc; border:1px solid #b0c7d4;
+  font-size:15px; min-height:39px; white-space:normal;
 }
-.action-row input:is([type=submit], [type=button]):hover {background:#e0eef5}
 .multiinput#out th {word-break:normal; overflow-wrap:normal}
 
 .action-row .action-field { flex:1 1 12em; min-width:0; margin:0; padding:0; }

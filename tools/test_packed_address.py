@@ -145,6 +145,35 @@ int main() {
   SignalAddress oldPwm;
   assert(oldPwm.set("lpca9685-40.analog.15", false) && oldPwm.packedSize());
   assert(decoded.loadPacked(oldPwm.packedData(), oldPwm.packedSize()) && decoded.matches("lpca9685-40.analog.15"));
+  // Stable Custom Modbus channels and direction, independent of device address.
+  {
+    const LocalAddress::BusSlots saved = LocalAddress::busSlots;
+    LocalAddress::busSlots = {};
+    const char *suffixes[] = {".param", ".cmd"};
+    for (unsigned slot = 0; slot < 16; ++slot) {
+      const unsigned name = 200 + slot;
+      assert(LocalAddress::busSlots.add(name) == int(slot));
+      for (unsigned direction = 0; direction < 2; ++direction) {
+        for (unsigned channel = 1; channel <= 63; ++channel) {
+          const String code = "lmy_485.dev" + std::to_string(name) +
+                              suffixes[direction] + std::to_string(channel);
+          const auto stored = LocalAddress::makeAddress(49, 1, name, channel, 161 + direction);
+          const auto live = LocalAddress::makeAddress(49, 0, slot, channel, 161 + direction);
+          assert(LocalAddress::parseLocal(code.c_str(), true) == stored);
+          assert(LocalAddress::parseLocal(code.c_str()) == live);
+          char text[64];
+          assert(LocalAddress::addressToLocal(stored, text, sizeof(text)) && code == text);
+          assert(LocalAddress::addressToLocal(live, text, sizeof(text)) && code == text);
+        }
+      }
+    }
+    assert(!LocalAddress::parseLocal("lmy_485.dev200.param0", true));
+    assert(!LocalAddress::parseLocal("lmy_485.dev200.param64", true));
+    assert(!LocalAddress::parseLocal("lmy_485.dev200.cmd01", true));
+    assert(!LocalAddress::parseLocal("lmy_485.dev200.input9", true));
+    assert(!LocalAddress::parseLocal("lmy_485.dev200.temperature8", true));
+    LocalAddress::busSlots = saved;
+  }
   check("lmy_485.dev254.input8", true);
   check("lmy_485.dev255.input8");
   LocalAddress::busSlots.names[0] = 4;

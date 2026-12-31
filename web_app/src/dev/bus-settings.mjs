@@ -55,6 +55,7 @@ function busTemplate(id) {
       group.data = group.data.filter(f => f.name !== 'mqtt_prefix');
       for (const field of group.data) if (field.type === 'hidden') field.title = false;
     }
+    if (id === 'my_485') page.data[0].data.push({type:'href', title:false, name:'custom_href', description:'custom_href_name'});
     if (id === 'my_485_device' || id === 'my_485_nt38d01') {
       // Скорость должна уйти вместе с именем при сохранении.
       const status = page.data[0].data;
@@ -108,6 +109,7 @@ function busList(s) {
   }));
   return { ...s, devices, status_message:s.factory_address_mode ? 'Factory address assignment enabled' : 'Active',
     device_count:devices.length, mode_text:s.mode ? 'Discovery' : 'Normal', local_mode:'my_485.mode',
+    custom_href:'#my_485_custom', custom_href_name:'Custom Modbus RTU (simulation)',
     bus_requests:1024, bus_timeouts:2, bus_wait_ms:30720, queue_depth:0, queue_full:0,
     serial_port:'UART2', baudrate:9600, device:devices.map(d => d.address),
     device_device_type:devices.map(d => d.device_type), device_name:devices.map(d => d.name),

@@ -3,6 +3,7 @@ import { render_blk } from './randers/index.js'
 import { render_sub } from './randers/sub_menu.js'
 import ws from './ws.js';
 import { renderDashboard } from './randers/dashboard.js';
+import { hasDraft } from './utils.js';
 
 class SPA {
   static instance = null;
@@ -56,6 +57,11 @@ class SPA {
     this.wrapper = document.querySelectorAll('.wrapper')[0];
 
     window.addEventListener("hashchange", this.onhashchange);
+    window.addEventListener('beforeunload', event => {
+      if (!hasDraft(this.wrapper)) return;
+      event.preventDefault();
+      event.returnValue = '';
+    });
     window.setTimeout(this.onhashchange);
 
     getPost('base_types', '', function (data) {
@@ -116,14 +122,54 @@ class SPA {
     }
   }
 
-  show(pageName, param) {
+  // Preserve the visible block and its offset on a same-route refresh.
+  keepScroll(content) {
+    if (!content || !window.scrollY) return;
+    const blocks = [...content.children];
+    const index = blocks.findIndex(el => el.getBoundingClientRect().bottom > 0);
+    const offset = index < 0 ? 0 : blocks[index].getBoundingClientRect().top;
+    const y = window.scrollY;
+    const style = this.wrapper.style;
+    const previous = style.minHeight;
+    style.minHeight = this.wrapper.offsetHeight + 'px';
+    let observer, frame, timer;
+    const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    const stop = () => {
+      observer?.disconnect();
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      style.minHeight = previous;
+      events.forEach(name => window.removeEventListener(name, stop, true));
+      this.cancelScroll = null;
+    };
+    this.cancelScroll = stop;
+    events.forEach(name => window.addEventListener(name, stop, {capture:true, passive:true}));
+    timer = setTimeout(stop, 10000);
+    return next => {
+      if (this.cancelScroll !== stop) return;
+      style.minHeight = previous;
+      const restore = () => {
+        const block = next.children[index];
+        window.scrollTo(0, block ? window.scrollY + block.getBoundingClientRect().top - offset : y);
+        if (!next.querySelector('tbody.loading')) stop();
+      };
+      // Tables load after the form. Restore again when their rows arrive.
+      observer = new MutationObserver(() => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(restore);
+      });
+      observer.observe(next, {subtree:true, childList:true, attributes:true, attributeFilter:['class']});
+      frame = requestAnimationFrame(restore);
+    };
+  }
+
+  show(pageName, param, refresh = false) {
     if (this.stopPage) {
-      if (this.stopPage() === false) {
-        history.replaceState(null, '', '#diagrams');
-        return;
-      }
+      if (this.stopPage() === false) return false;
       this.stopPage = null;
     }
+    this.cancelScroll?.();
+    const restore = refresh && !['system','signals','diagrams','main'].includes(pageName) && this.keepScroll(document.getElementById(pageName)?.querySelector('.content'));
     const request = ++this.page_request;
     ws.unsubscribe()
     this.all_section = document.querySelectorAll('section');
@@ -178,6 +224,11 @@ class SPA {
         return;
       }
     }
+
+    const render = (data, values, url) => {
+      addContent(this_content, render_blk.bind(this)(pageName, data, values, url));
+      if (restore) restore(this_content);
+    };
 
     if (pageName === 'system') {
       this_page.querySelector('h2 .text').textContent = 'Система';
@@ -278,7 +329,7 @@ class SPA {
           if (process.env.NODE_ENV === 'development' && data.ports) {
             return require('./dev/device').formValues(data, JSON.parse(json)).then(values => {
               if (request === this.page_request)
-                addContent(this_content, render_blk.bind(this)(pageName, data, values, url))
+                render(data, values, url)
             })
           }
           if (signalForm) {
@@ -300,22 +351,30 @@ class SPA {
                 .then(ports => {
                   if (request !== this.page_request) return;
                   values.ports = ports;
-                  addContent(this_content, render_blk.bind(this)(pageName, data, values, url));
+                  render(data, values, url);
                 }).catch(error => retrySignals(error?.status, error?.response));
             }
           }
-          addContent(this_content, render_blk.bind(this)(pageName, data, JSON.parse(json), url))
+          render(data, JSON.parse(json), url)
         }.bind(this),
           'GET', signalForm ? retrySignals : undefined)
       } else {
         const url = '/' + pageName;
-        addContent(this_content, render_blk.bind(this)(pageName, data, {}, url))
+        render(data, {}, url)
       }
     }.bind(this), "GET")
   }
 
   onhashchange() {
-    var hash = location.hash;
+    const raw = location.hash;
+    const previous = spa_page.activeHash;
+    const cancel = () => history.replaceState(history.state, '', location.pathname + location.search + (previous || ''));
+    if (previous !== undefined && hasDraft(spa_page.wrapper) &&
+        !confirm('Есть несохранённые изменения. Отменить их и продолжить?')) {
+      cancel();
+      return;
+    }
+    var hash = raw;
     if (process.env.NODE_ENV === 'development' && hash === '#settings') {
       location.replace('#main');
       return;
@@ -331,7 +390,11 @@ class SPA {
     // Старые ссылки на статус должны работать без /pages/status.json.
     hash = match[1] === 'status' ? 'system' : match[1];
     var param = match[3];
-    spa_page.show(hash, param);
+    if (spa_page.show(hash, param, raw === previous) === false) {
+      cancel();
+      return;
+    }
+    spa_page.activeHash = raw;
   }
 }
 

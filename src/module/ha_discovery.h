@@ -30,7 +30,7 @@ public:
   bool config_http(String url);
   void publish(String component, String object_id, JsonDocument &payload,
                String device_id = "", String device_name = "");
-  void remove(String component, String object_id);
+  bool remove(String component, String object_id);
   void removeLegacy(String component, String object_id);
   void publishAll();
   void removeAll();
@@ -465,13 +465,13 @@ void HA_Discovery_Model::publish(String component, String object_id, JsonDocumen
   mqtt_pub_retained(discoveryTopic(component, object_id), data);
 }
 
-void HA_Discovery_Model::remove(String component, String object_id)
+bool HA_Discovery_Model::remove(String component, String object_id)
 {
   if (component.length() == 0 || object_id.length() == 0)
-    return;
+    return false;
   if (!settings_valid || !mqtt_connect || start_init)
-    return;
-  mqtt_pub_retained(discoveryTopic(component, object_id), "");
+    return false;
+  return mqttPublish(discoveryTopic(component, object_id), "", true);
 }
 
 void HA_Discovery_Model::removeLegacy(String component, String object_id)
@@ -677,6 +677,11 @@ void haDiscoveryRemove(String component, String object_id)
 {
   if (ha_discovery_model)
     ha_discovery_model->remove(component, object_id);
+}
+
+bool haDiscoveryRemoveChecked(String component, String object_id)
+{
+  return ha_discovery_model && ha_discovery_model->remove(component, object_id);
 }
 
 void haDiscoveryRemoveLegacy(String component, String object_id)

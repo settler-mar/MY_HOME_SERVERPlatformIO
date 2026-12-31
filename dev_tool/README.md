@@ -4,6 +4,10 @@ This directory contains source-analysis helpers and the PlatformIO
 firmware-size check. The local firmware build and upload dashboard was moved
 to a separate project and is no longer part of this repository.
 
+## Resource bundle integration
+
+Run `python3 tools/resource_catalog.py <env>` from the project root. Read the JSON catalogue response and environment-local files using the [resource update contract](../docs/resource-update/CONTRACT.md). Use the reference client's dry-run before selective updates. Do not reproduce module-selection rules in the external dashboard. `uploadfs` is a full, destructive filesystem replacement.
+
 ## Static documentation
 
 ```bash

@@ -1,5 +1,5 @@
 // arrayToQueryString, serialize_form
-export function serialize_form(form, outs) {
+export function serialize_form(form, outs, include) {
   let out = outs || {}
 
 
@@ -11,6 +11,7 @@ export function serialize_form(form, outs) {
     if (el.tagName == "BUTTON" || el.type == 'submit' || el.type == 'button') continue;
 
     if (el.name && el.name.length > 0) {
+      if (include && !include(el)) continue;
       if (el.type == "checkbox" || el.type == "radio") {
         if (el.checked) {
           if (typeof (out[el.name]) == "undefined") {
@@ -48,28 +49,46 @@ export function serialize_form(form, outs) {
       if (table.id === 'vars' && table.dataset.addressRows === 'vars' && !end) out.clear_vars = '1';
       if (table.id === 'pid_temp_in_mqtt' && !end) out.clear_pid_inputs = '1';
       if (table.id === 'mode' && table.dataset.addressRows === 'progress_mode' && !end) out.clear_progress_modes = '1';
-      for (const row of rows.slice(0,end)) serialize_input_wrap(row,out,true);
+      for (const row of rows.slice(0,end)) serialize_input_wrap(row,out,true,include);
       continue;
     }
     let multi_element = el.querySelectorAll('.multiinput_wrap, table#source > tbody > tr, table#if > tbody > tr')
     if (multi_element.length > 0) {
       for (var j = 0; j < multi_element.length; j++) {
         let line_el = multi_element[j]
-        if (is_not_empyt_form_line(line_el)) out = serialize_input_wrap(line_el, out, true)
+        if (is_not_empyt_form_line(line_el)) out = serialize_input_wrap(line_el, out, true, include)
       }
     } else {
-      out = serialize_input_wrap(el, out)
+      out = serialize_input_wrap(el, out, false, include)
     }
   }
 
   return arrayToQueryString(out);
 }
 
-function serialize_input_wrap(form, out, is_array = false) {
+// JSON button palette. Missing or invalid colors use the common default.
+export function buttonColor(button, color) {
+  if (['green', 'blue', 'red', 'gray', 'orange'].includes(color))
+    button.dataset.buttonColor = color;
+}
+
+// Compare only editable values that belong to this form, not revisions or live data.
+export function formSnapshot(form) {
+  return serialize_form(form, {}, el => el.form === form && el.name &&
+    !el.disabled && !el.readOnly && !el.closest('[update]') && !el.hasAttribute('data-draft-ignore') &&
+    !['button', 'submit', 'reset'].includes(el.type));
+}
+
+export function hasDraft(root) {
+  return [...root.querySelectorAll('form')].some(form =>
+    form.draftBaseline !== undefined && form.draftBaseline !== formSnapshot(form));
+}
+
+function serialize_input_wrap(form, out, is_array = false, include) {
   if (is_array) {
     let els = form.querySelectorAll('[type=radio]:not(:checked),[type=checkbox]:not(:checked)')
     for (let i = 0; i < els.length; i++) {
-      if (els[i].name && typeof (els[i].value) != "undefined") {
+      if (!els[i].closest('.anim_hide') && (!include || include(els[i])) && els[i].name && typeof (els[i].value) != "undefined") {
         if (typeof (out[els[i].name]) == "undefined") {
           out[els[i].name] = []
         }
@@ -79,7 +98,7 @@ function serialize_input_wrap(form, out, is_array = false) {
   }
   let els = form.querySelectorAll('select,[type=text],[type=number],[type=hidden],input[type=""],input:not([type]),[type=password],[type=radio]:checked,[type=checkbox]:checked')
   for (let i = 0; i < els.length; i++) {
-    if (els[i].name && typeof (els[i].value) != "undefined") {
+    if (!els[i].closest('.anim_hide') && (!include || include(els[i])) && els[i].name && typeof (els[i].value) != "undefined") {
       if (is_array) {
         if (typeof (out[els[i].name]) == "undefined") {
           out[els[i].name] = []

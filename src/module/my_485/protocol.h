@@ -49,6 +49,10 @@ void MY_485_Model::publishControlState(uint8_t address, uint8_t output,
 }
 
 void MY_485_Model::dataIn(const String &addr, const String &val) {
+#if MY_485_CUSTOM_MODBUS_ENABLED
+  if (customDispatchOtherTask(addr, val)) return;
+  if (customRuntimeDataIn(addr, val)) return;
+#endif
   auto trimmed = [&]() {
     String result = val;
     result.trim();

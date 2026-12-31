@@ -1,0 +1,337 @@
+{
+  "schema_version": 1,
+  "files": {
+    "/*.chunk.js.gz": {
+      "always": true,
+      "referenced": true
+    },
+    "/edit.htm.gz": {
+      "any_of": [
+        "FILE_EDIT"
+      ]
+    },
+    "/favicon.ico": {
+      "always": true
+    },
+    "/img/": {
+      "always": true,
+      "referenced": true
+    },
+    "/index.html.gz": {
+      "always": true
+    },
+    "/main.js.gz": {
+      "always": true
+    },
+    "/pages/config-ethernet.json": {
+      "all_of": [
+        "ESP32",
+        "ETH_PHY_TYPE"
+      ]
+    },
+    "/pages/config-mqtt.json": {
+      "any_of": [
+        "MQTT_CLIENT"
+      ]
+    },
+    "/pages/config-user.json": {
+      "any_of": [
+        "ESP_auth_def"
+      ]
+    },
+    "/pages/config-wifi.json": {
+      "always": true
+    },
+    "/pages/login.json": {
+      "any_of": [
+        "ESP_auth_def"
+      ]
+    },
+    "/pages_base/AIR_TH.json": {
+      "any_of": [
+        "AIR_TH_MODE"
+      ]
+    },
+    "/pages_base/ENS160.json": {
+      "any_of": [
+        "ENS160_ADDR"
+      ]
+    },
+    "/pages_base/bh1750.json": {
+      "any_of": [
+        "BH1750_ADDR"
+      ]
+    },
+    "/pages_base/blank.json": {
+      "any_of": [
+        "ANALOG_PINS",
+        "COUNTER_PINS",
+        "TAC11xx_SERIAL",
+        "GP2Y10_PINS_ANALOG",
+        "INA3221_ADDR",
+        "JBD_BMS",
+        "KWS306L_SERIAL",
+        "LOGS"
+      ]
+    },
+    "/pages_base/bme280.json": {
+      "any_of": [
+        "BME_280"
+      ]
+    },
+    "/pages_base/bmp180.json": {
+      "any_of": [
+        "BMP_180"
+      ]
+    },
+    "/pages_base/boiler_ctrl.json": {
+      "any_of": [
+        "BOILER_CTRL"
+      ]
+    },
+    "/pages_base/buttons.json": {
+      "any_of": [
+        "BUTTON_CTRL"
+      ]
+    },
+    "/pages_base/buttons_long.json": {
+      "any_of": [
+        "BUTTON_LONG"
+      ]
+    },
+    "/pages_base/ccs811.json": {
+      "any_of": [
+        "CCS811"
+      ]
+    },
+    "/pages_base/config.json": {
+      "always": true
+    },
+    "/pages_base/crone.json": {
+      "any_of": [
+        "CRONE_NAME"
+      ]
+    },
+    "/pages_base/dht.json": {
+      "any_of": [
+        "DHT_PIN"
+      ]
+    },
+    "/pages_base/ds1820.json": {
+      "any_of": [
+        "ONE_WIRE_PORT"
+      ]
+    },
+    "/pages_base/ds2406.json": {
+      "any_of": [
+        "ONE_WIRE_PORT"
+      ]
+    },
+    "/pages_base/ds2408.json": {
+      "any_of": [
+        "ONE_WIRE_PORT"
+      ]
+    },
+    "/pages_base/ds2413.json": {
+      "any_of": [
+        "ONE_WIRE_PORT"
+      ]
+    },
+    "/pages_base/ds2450.json": {
+      "any_of": [
+        "ADS1115_ADDR",
+        "ONE_WIRE_PORT"
+      ]
+    },
+    "/pages_base/encoder.json": {
+      "any_of": [
+        "ENCODER"
+      ]
+    },
+    "/pages_base/floor_heating.json": {
+      "any_of": [
+        "FLOOR_HEATING"
+      ]
+    },
+    "/pages_base/floor_heating_zone.json": {
+      "any_of": [
+        "FLOOR_HEATING"
+      ]
+    },
+    "/pages_base/fpm.json": {
+      "any_of": [
+        "FPM_CONTROL"
+      ]
+    },
+    "/pages_base/gpio.json": {
+      "any_of": [
+        "GPIO_EXP",
+        "DIDGI_PINS"
+      ]
+    },
+    "/pages_base/json.json": {
+      "any_of": [
+        "JSON_PARSER"
+      ]
+    },
+    "/pages_base/main.json": {
+      "always": true
+    },
+    "/pages_base/mcp4017.json": {
+      "any_of": [
+        "MCP4017_INIT"
+      ]
+    },
+    "/pages_base/modes.json": {
+      "any_of": [
+        "MODES_NAME"
+      ]
+    },
+    "/pages_base/motor_step.json": {
+      "any_of": [
+        "MOTOR_STEP"
+      ]
+    },
+    "/pages_base/my_485.json": {
+      "any_of": [
+        "MY_485"
+      ]
+    },
+    "/pages_base/my_485_air_control.json": {
+      "any_of": [
+        "MY_485"
+      ]
+    },
+    "/pages_base/my_485_curtain.json": {
+      "any_of": [
+        "MY_485"
+      ]
+    },
+    "/pages_base/my_485_custom*.json": {
+      "all_of": [
+        "MY_485"
+      ],
+      "enabled": [
+        "MY_485_CUSTOM_MODBUS_ENABLED"
+      ]
+    },
+    "/pages_base/my_485_device.json": {
+      "any_of": [
+        "MY_485"
+      ]
+    },
+    "/pages_base/my_485_nt38d01.json": {
+      "any_of": [
+        "MY_485"
+      ]
+    },
+    "/pages_base/my_485_relay.json": {
+      "any_of": [
+        "MY_485"
+      ]
+    },
+    "/pages_base/my_home_link.json": {
+      "any_of": [
+        "MY_HOME_LINK"
+      ]
+    },
+    "/pages_base/one-wire.json": {
+      "any_of": [
+        "ONE_WIRE_PORT"
+      ]
+    },
+    "/pages_base/pca9685.json": {
+      "any_of": [
+        "PCA9685_ADDR"
+      ]
+    },
+    "/pages_base/pid.json": {
+      "any_of": [
+        "PID_NAME"
+      ]
+    },
+    "/pages_base/progressbar.json": {
+      "any_of": [
+        "PROGRESS_BAR_NAME"
+      ]
+    },
+    "/pages_base/rc433.json": {
+      "any_of": [
+        "RC433_PINS"
+      ]
+    },
+    "/pages_base/rdm6300.json": {
+      "any_of": [
+        "RDM6300_"
+      ]
+    },
+    "/pages_base/rewriter.json": {
+      "any_of": [
+        "RESENDER"
+      ]
+    },
+    "/pages_base/roller_binds.json": {
+      "any_of": [
+        "ROLLER_BLINDS"
+      ]
+    },
+    "/pages_base/rw/": {
+      "any_of": [
+        "RESENDER"
+      ],
+      "referenced": true
+    },
+    "/pages_base/screen.json": {
+      "any_of": [
+        "SCREEN_TYPE"
+      ]
+    },
+    "/pages_base/servo.json": {
+      "any_of": [
+        "SERVO_PINS"
+      ]
+    },
+    "/pages_base/termost.json": {
+      "any_of": [
+        "TERMOSTAT_NAME"
+      ]
+    },
+    "/pages_base/time.json": {
+      "any_of": [
+        "TIME_C"
+      ]
+    },
+    "/pages_base/tm1637.json": {
+      "any_of": [
+        "TM1637_PINS"
+      ]
+    },
+    "/pages_base/vl53l.json": {
+      "any_of": [
+        "VL53L0X_"
+      ]
+    },
+    "/pages_base/watch_dog.json": {
+      "any_of": [
+        "WATCH_DOG"
+      ]
+    },
+    "/pages_base/ws_didgi.json": {
+      "any_of": [
+        "WS_DIDGI_PINS"
+      ]
+    },
+    "/pages_base/ws_indicator.json": {
+      "any_of": [
+        "WS_INDICATOR_PINS"
+      ]
+    },
+    "/style.css.gz": {
+      "always": true
+    },
+    "/tpls/": {
+      "always": true,
+      "referenced": true
+    }
+  }
+}

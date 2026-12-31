@@ -44,6 +44,11 @@ public:
 #ifdef RULE_SNAPSHOT_TEST
   virtual bool uniqueRuleValues() { return false; }
 #endif
+#if defined(ENABLE_UNIQUE_VALUE_PAGES) || (defined(MY_485_CUSTOM_MODBUS) && !defined(DISABLE_MY_485_CUSTOM_MODBUS))
+  // A page may bypass the duplicate buffer only when its codes are unique
+  // within the page, across pages and across modules.
+  virtual bool uniqueValuesPage(size_t page) { return false; }
+#endif
   virtual const String *valueTableTitle() { return nullptr; }
   virtual String valStr() { return ""; };
   virtual void mqttIn(String, String, byte, String){};
@@ -382,7 +387,7 @@ bool sendValModelResponse(BaseModule *model, bool hasArg, bool &hasValue, JsonDo
   RuleSnapshot snapshot;
 #endif
 
-  auto emitValue = [&](JsonVariant value) {
+  auto emitValue = [&](JsonVariant value, bool unique = false) {
     if (!root.overflowed()) normalizeValueTree(value);
     if (root.overflowed()) return false;
 #ifdef RULE_SNAPSHOT_TEST
@@ -392,7 +397,7 @@ bool sendValModelResponse(BaseModule *model, bool hasArg, bool &hasValue, JsonDo
 #endif
     } else
 #endif
-      if (!valueTreeRemoveDuplicateCodes(value, knownCodes)) return false;
+      if (!unique && !valueTreeRemoveDuplicateCodes(value, knownCodes)) return false;
     if (value.isNull())
       return true;
 
@@ -490,7 +495,11 @@ bool sendValModelResponse(BaseModule *model, bool hasArg, bool &hasValue, JsonDo
       root.clear();
       if (!model->socketValuesPage(root, page))
         break;
+#if defined(ENABLE_UNIQUE_VALUE_PAGES) || (defined(MY_485_CUSTOM_MODBUS) && !defined(DISABLE_MY_485_CUSTOM_MODBUS))
+      if (!emitValue(root.as<JsonVariant>(), model->uniqueValuesPage(page))) return false;
+#else
       if (!emitValue(root.as<JsonVariant>())) return false;
+#endif
     }
   }
   writer.flush();

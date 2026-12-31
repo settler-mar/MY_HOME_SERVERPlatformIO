@@ -119,7 +119,13 @@ static const Field voltage[] = { {".min_1m",43}, {".max_1m",44}};
 static const Field busFields[] = {{".online",1}, {".temperature",8}, {".humidity",58}, {".angle",60},
                                   {".valve_angle",61}, {".valve_state",62}, {".position",10},
                                   {".open",51}, {".close",52}, {".stop",53}};
-static const Field channels[] = {{".input",50}, {".output",7}, {".temperature",8}};
+static const Field channels[] = {{".input",50}, {".output",7}, {".temperature",8},
+                                 {".param",161}, {".cmd",162}};
+
+inline unsigned busChannelLimit(unsigned kind) {
+  if (kind == 161 || kind == 162) return 63;
+  return kind == 8 ? 7U : 8U;
+}
 
 // Only exact fixed names enter this table. Optional instance numbers use the slot.
 enum PortIndex : uint8_t { Fixed, Decimal, HexByte };
@@ -301,7 +307,7 @@ inline uint32_t parseAddress(const char *p, bool persistent = false) {
       size_t n = strlen(field.name);
       if (strncmp(p, field.name, n)) continue;
       p += n;
-      if (!number(p, param) || *p || !param || param > (field.kind == 8 ? 7U : 8U)) return 0;
+      if (!number(p, param) || *p || !param || param > busChannelLimit(field.kind)) return 0;
       return makeAddress(49, persistent, index, param, field.kind);
     }
     return 0;
@@ -475,7 +481,7 @@ inline bool addressToCode(uint32_t id, char *out, size_t size) {
     if (!channel) {
       for (const auto &field : busFields)
         if (kind == field.kind) length = snprintf(out, size, "my_485.dev%u%s", number, field.name);
-    } else if (channel <= (kind == 8 ? 7U : 8U)) {
+    } else if (channel <= busChannelLimit(kind)) {
       for (const auto &field : channels)
         if (kind == field.kind) length = snprintf(out, size, "my_485.dev%u%s%u", number, field.name, channel);
     }

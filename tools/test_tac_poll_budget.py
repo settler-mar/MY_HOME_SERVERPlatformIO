@@ -50,6 +50,7 @@ struct SignalAddress {
   SignalAddress() = default;
   SignalAddress(const char *v) : value(v) {}
   String text() const { return value; }
+  bool empty() const { return value.empty(); }
 };
 long random(long a, long) { return a; }
 struct Bus {

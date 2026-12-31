@@ -13,6 +13,7 @@ log/*
 log.txt
 *.log
 *.csv
+!docs/addressing/3101/ui-integration/reports/06/HA-MQTT-migration.csv
 !/partitions_my_home.csv
 backups/
 tmp/

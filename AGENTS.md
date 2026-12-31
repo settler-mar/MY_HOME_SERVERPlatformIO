@@ -22,9 +22,23 @@
 | Датчик, управление, таймер или модуль | [my-home-firmware](docs/ai/skills/my-home-firmware/SKILL.md) |
 | Настройки, формы, HTTP, адреса или MQTT | [my-home-contract](docs/ai/skills/my-home-contract/SKILL.md) |
 | Тест, сборка или приёмка изменений | [my-home-validation](docs/ai/skills/my-home-validation/SKILL.md) |
-| Запрос на работу команды или независимое ревью агентом | [my-home-team](docs/ai/skills/my-home-team/SKILL.md) |
+| Продолжение работы, выбор этапа, блокировка, передача сессии | [my-home-resume](docs/ai/skills/my-home-resume/SKILL.md) |
+| Chrome, стенд, резерв, OTA, обновление файлов платы | [my-home-bench](docs/ai/skills/my-home-bench/SKILL.md) |
+| Команда по запросу или по обязательному плану, независимое ревью | [my-home-team](docs/ai/skills/my-home-team/SKILL.md) |
 
 Если задача затрагивает несколько областей, совмести соответствующие инструкции. Для простой локальной правки работай самостоятельно.
+
+## Короткие команды владельца
+
+- «Продолжай» сохраняет цель, границы, запреты и критерии текущей задачи. Для интеграции 3.10.1 используй `docs/addressing/3101/ui-integration/NEXT.md`. Для её сессий назначай минимум двух независимых агентов по плану. Общая очередь G01–G09 завершена.
+- «До конца» относится к названному этапу. «До моего действия» разрешает следующие доступные этапы в заданном объёме. Соблюдай зависимости и условия остановки плана.
+- «Готово» после команды означает, что пора проверить результат. Сначала проверь артефакт, журнал или состояние. Не повторяй запись вслепую.
+- «Что от меня требуется?» Сначала укажи, требуется ли действие. Если да, дай один проверенный шаг, место выполнения и признак успеха. Не запрашивай сведения, доступные в проекте.
+- «Готовь коммит» означает проверку состава и подготовку сообщения. «Сделай коммит» разрешает локальный коммит по задаче. Публикуй только по запросу на push. Сверь индекс и посторонние изменения. Не включай секреты, локальные отчёты и сборочный мусор. Перед push проверь также исходящие коммиты.
+- Используй уже данное разрешение только для указанных действий и целей. При конфликте старого плана с более поздним решением владельца применяй последнее решение. Для текущей интеграции отопление исключено.
+- По решению владельца от 27.12.2026 состояние приводов штор не является блокером обновления и аппаратной приёмки платы 49. Фиксируй состояние и дефекты отдельно. Не требуй корректного положения или статуса движения как условия обновления. Не отправляй команды движения для получения допуска. Сохраняй остальные проверки совместимости, резерва, OTA и восстановления.
+- По решению владельца от 27.12.2026 отсутствие старой адресации во всех конфигурациях и коде является критерием приёмки 3.10.1. Проверяй каждый профиль, шаблон, значения настроек, миграцию и путь выполнения. Не показывай устаревшие MQTT-темы как локальные адреса и не скрывай дефекты визуальной подменой. Сохраняй совместимость внешнего MQTT-транспорта и фиксируй карту миграции. Не отмечай полную приёмку без доказательств.
+- В итоговом ответе укажи результат, проверки и ограничения. Для нескольких проверок дай таблицу. Отдельно укажи, что требуется от владельца. Для простой правки достаточно краткого ответа.
 
 ## Primary objective
 Deliver correct, tested, maintainable code while minimizing redundant context, tool calls, retries, and agent delegation.
@@ -81,7 +95,12 @@ Deliver correct, tested, maintainable code while minimizing redundant context, t
 
 ## Firmware versioning for AI agents
 
-- Keep all stages of the current MY_HOME roadmap in the 3.9.x series.
+- Для плана `docs/addressing/3101/` владелец выбрал серию `3.10.1-N`.
+  Для изменённой сборки используй `python3 tools/version.py test`.
+  Повторная сборка тех же исходников сохраняет номер. Не выполняй `release`.
+
+- Keep the stages of `docs/MY_HOME_ROADMAP.md` in the 3.9.x series.
+  This rule does not apply to `docs/addressing/3101/`.
   This rule overrides the general major and minor rules below for this block.
   Use `patch` for a new firmware release and `test` for hardware test iterations.
   Change the series only when the owner requests it.
@@ -99,7 +118,7 @@ Deliver correct, tested, maintainable code while minimizing redundant context, t
   being tested on hardware. Start with `python3 tools/version.py test`, then
   increment `N` for each subsequent source/configuration change and test flash.
   Do not consume additional patch versions for iterations of the same release.
-- After the hardware test succeeds, run `python3 tools/version.py release` to
+- Outside the 3.10.1 plan, after the hardware test succeeds, run `python3 tools/version.py release` to
   remove the `-N` suffix. A rebuild or reflash without source/configuration
   changes keeps the same experimental number.
 - Treat `VERSION` as the canonical version source. After bumping, verify that

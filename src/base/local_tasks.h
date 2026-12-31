@@ -412,6 +412,9 @@ bool sendInitialSocketValues(uint8_t num)
         break;
       if (root.overflowed()) return false;
       ValueCodeBuffer *codes = model->valueTableTitle() ? nullptr : &buffer;
+#if defined(ENABLE_UNIQUE_VALUE_PAGES) || (defined(MY_485_CUSTOM_MODBUS) && !defined(DISABLE_MY_485_CUSTOM_MODBUS))
+      if (model->uniqueValuesPage(page)) codes = nullptr;
+#endif
 #ifdef RULE_SNAPSHOT_TEST
       if (model->uniqueRuleValues()) {
 #if TEST_RULE_SNAPSHOT == 2

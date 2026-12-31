@@ -129,6 +129,9 @@ void MY_485_Model::handleBindResponse(const String& response, uint8_t response_a
 
 bool MY_485_Model::assignDiscoveredDevice(const String& uid) {
   if (mode != 1 || pending_bind_address != 0 || !validUid(uid)) return false;
+#if MY_485_CUSTOM_MODBUS_ENABLED
+  if (custom_read.ownsBus() || custom_read.phase == CustomModbusRead::Phase::Noise) return false;
+#endif
 
   bool discovered = false;
   for (uint8_t i = 0; i < discovered_count; i++) {
@@ -138,6 +141,9 @@ bool MY_485_Model::assignDiscoveredDevice(const String& uid) {
 
   uint8_t free_addr;
   if (!assignFreeAddress(&free_addr) || !lockSharedBus()) return false;
+#if MY_485_CUSTOM_MODBUS_ENABLED
+  if (custom_read.phase == CustomModbusRead::Phase::Queued) customReadCancel();
+#endif
 
   pending_bind_uid = uid;
   pending_bind_address = free_addr;

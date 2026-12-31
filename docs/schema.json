@@ -694,20 +694,11 @@
       "value": "{\"in\",\"out\"}"
     },
     {
-      "comment": "модуль радио приемника FM 1 - SI4703 2 - TEA5767",
-      "commented_out": true,
-      "file": "config.h",
-      "guarded": false,
-      "line": 233,
-      "name": "radio",
-      "value": "2"
-    },
-    {
       "comment": "4-digit 7-Segment",
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 236,
+      "line": 231,
       "name": "TM1637_PINS",
       "value": "{{12,14}}"
     },
@@ -716,7 +707,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 237,
+      "line": 232,
       "name": "TM1637_NAME",
       "value": "{\"TM1637\"}/**/"
     },
@@ -725,7 +716,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 240,
+      "line": 235,
       "name": "ANALOG_PINS",
       "value": "{ A5, A6, A7}"
     },
@@ -734,7 +725,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 241,
+      "line": 236,
       "name": "ANALOG_NAME",
       "value": "{\"T\",\"TDS in\",\"TDS out\"}/**/"
     },
@@ -743,7 +734,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 245,
+      "line": 240,
       "name": "INTERNAL_SENSORS",
       "value": ""
     },
@@ -752,7 +743,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 246,
+      "line": 241,
       "name": "INTERNAL_SENSORS_TEMPERATURE",
       "value": ""
     },
@@ -761,7 +752,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 247,
+      "line": 242,
       "name": "INTERNAL_SENSORS_HALL",
       "value": ""
     },
@@ -770,7 +761,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 248,
+      "line": 243,
       "name": "INTERNAL_SENSORS_EFUSE",
       "value": ""
     },
@@ -779,7 +770,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 249,
+      "line": 244,
       "name": "INTERNAL_SENSORS_BROWNOUT",
       "value": ""
     },
@@ -788,7 +779,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 250,
+      "line": 245,
       "name": "INTERNAL_SENSORS_INTERVAL",
       "value": "10"
     },
@@ -797,7 +788,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 256,
+      "line": 251,
       "name": "ANALOG_TO_TEMPERATURE_A",
       "value": "3.822592456"
     },
@@ -806,7 +797,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 257,
+      "line": 252,
       "name": "ANALOG_TO_TEMPERATURE_B",
       "value": "-1.865400299"
     },
@@ -815,7 +806,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 258,
+      "line": 253,
       "name": "ANALOG_TO_TEMPERATURE_C",
       "value": "-9.693597682"
     },
@@ -824,7 +815,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 259,
+      "line": 254,
       "name": "ANALOG_TO_TEMPERATURE_R",
       "value": "10000"
     },
@@ -833,7 +824,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 260,
+      "line": 255,
       "name": "ANALOG_TO_TEMPERATURE_R_balast",
       "value": "470"
     },
@@ -842,7 +833,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 264,
+      "line": 259,
       "name": "DIDGI_PINS",
       "value": "{0,14}"
     },
@@ -851,7 +842,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 265,
+      "line": 260,
       "name": "DIDGI_PINS",
       "value": "{ 16,13,0,10,2,14 }"
     },
@@ -860,7 +851,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 266,
+      "line": 261,
       "name": "DIDGI_PINS",
       "value": "{13, 0,10,14}"
     },
@@ -869,7 +860,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 267,
+      "line": 262,
       "name": "DIDGI_PINS",
       "value": "{ 16,0,2 ,14}"
     },
@@ -878,7 +869,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 268,
+      "line": 263,
       "name": "DIDGI_NAME",
       "value": "{\"D0\",\"D2\"}/**/"
     },
@@ -887,7 +878,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 269,
+      "line": 264,
       "name": "DIDGI_PINS",
       "value": "{9,0,10,14,2,13,12}"
     },
@@ -896,7 +887,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 270,
+      "line": 265,
       "name": "DIDGI_PINS",
       "value": "{0,34, 5,25,26,27,32,33,35,14,12}"
     },
@@ -905,7 +896,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 271,
+      "line": 266,
       "name": "DIDGI_PINS",
       "value": "{14,12,13,0}"
     },
@@ -914,7 +905,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 274,
+      "line": 269,
       "name": "DIDGI_PINS",
       "value": "{ 4,16,0,17,18,5 }"
     },
@@ -923,7 +914,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 275,
+      "line": 270,
       "name": "DIDGI_PINS",
       "value": "{0,4,5}"
     },
@@ -932,7 +923,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 276,
+      "line": 271,
       "name": "DIDGI_PINS",
       "value": "{32,0,33,25,26,27,14,12}"
     },
@@ -941,70 +932,16 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 277,
+      "line": 272,
       "name": "DIDGI_PINS",
       "value": "{0,2}"
-    },
-    {
-      "comment": "dimer 220V (в разработке)",
-      "commented_out": true,
-      "file": "config.h",
-      "guarded": false,
-      "line": 280,
-      "name": "DIMER_ZC",
-      "value": "D5"
-    },
-    {
-      "comment": "dimer 220V (в разработке) #define DIMER_ZC D5",
-      "commented_out": true,
-      "file": "config.h",
-      "guarded": false,
-      "line": 281,
-      "name": "DIMER_OUT_CNT",
-      "value": "1"
-    },
-    {
-      "comment": "dimer 220V (в разработке) #define DIMER_ZC D5 #define DIMER_OUT_CNT 1",
-      "commented_out": true,
-      "file": "config.h",
-      "guarded": false,
-      "line": 282,
-      "name": "DIMER_OUT_PINS",
-      "value": "{D7}"
-    },
-    {
-      "comment": "dimer 220V (в разработке) #define DIMER_ZC D5 #define DIMER_OUT_CNT 1 #define DIMER_OUT_PINS {D7}",
-      "commented_out": true,
-      "file": "config.h",
-      "guarded": false,
-      "line": 283,
-      "name": "DIMER_OUT_PIN",
-      "value": "D7"
-    },
-    {
-      "comment": "dimer 220V (в разработке) #define DIMER_ZC D5 #define DIMER_OUT_CNT 1 #define DIMER_OUT_PINS {D7} #define DIMER_OUT_PIN D7",
-      "commented_out": true,
-      "file": "config.h",
-      "guarded": false,
-      "line": 284,
-      "name": "DIMER_NAME",
-      "value": "\"Dimer\""
-    },
-    {
-      "comment": "dimer 220V (в разработке) #define DIMER_ZC D5 #define DIMER_OUT_CNT 1 #define DIMER_OUT_PINS {D7} #define DIMER_OUT_PIN D7 #define DIMER_NAME \"Dimer\"",
-      "commented_out": true,
-      "file": "config.h",
-      "guarded": false,
-      "line": 285,
-      "name": "DIMER_INTERRUPT_METHOD",
-      "value": "RISING"
     },
     {
       "comment": "Сервопривод",
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 288,
+      "line": 275,
       "name": "SERVO_PINS",
       "value": "{0}"
     },
@@ -1013,7 +950,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 289,
+      "line": 276,
       "name": "SERVO_NAME",
       "value": "{\"D0\"}"
     },
@@ -1022,7 +959,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 292,
+      "line": 279,
       "name": "ENCODER_CNT",
       "value": "1"
     },
@@ -1031,7 +968,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 293,
+      "line": 280,
       "name": "ENCODER_TYPE2",
       "value": ""
     },
@@ -1040,7 +977,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 294,
+      "line": 281,
       "name": "ENCODER",
       "value": "{{13,10,\"энкодер\"}}"
     },
@@ -1049,7 +986,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 295,
+      "line": 282,
       "name": "ENCODER",
       "value": "{{16,17,\"энкодер\"}}"
     },
@@ -1058,7 +995,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 296,
+      "line": 283,
       "name": "ENCODER",
       "value": "{{18,19,\"энкодер\"}}"
     },
@@ -1067,7 +1004,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 300,
+      "line": 287,
       "name": "BME_280",
       "value": "{ 0x76 }"
     },
@@ -1076,7 +1013,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 301,
+      "line": 288,
       "name": "BME_280_NAME",
       "value": "{\"BME_280\"}/**/"
     },
@@ -1085,7 +1022,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 304,
+      "line": 291,
       "name": "BMP_180",
       "value": "{ 0x76 }"
     },
@@ -1094,7 +1031,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 305,
+      "line": 292,
       "name": "BMP_180_NAME",
       "value": "{\"BMP_180\"}/**/"
     },
@@ -1103,7 +1040,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 312,
+      "line": 299,
       "name": "AIR_TH_MODE",
       "value": "2"
     },
@@ -1112,7 +1049,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 313,
+      "line": 300,
       "name": "AIR_TH_ADDR",
       "value": ""
     },
@@ -1121,7 +1058,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 314,
+      "line": 301,
       "name": "AIR_TH_NAME",
       "value": "\"AIR TH*\""
     },
@@ -1130,7 +1067,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 317,
+      "line": 304,
       "name": "DHT_PIN",
       "value": "{ D2 }"
     },
@@ -1139,7 +1076,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 318,
+      "line": 305,
       "name": "DHT_TYPE",
       "value": "{DHT11}"
     },
@@ -1148,7 +1085,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 319,
+      "line": 306,
       "name": "DHT_NAME",
       "value": "{\"DHT11\"}/**/"
     },
@@ -1157,7 +1094,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 328,
+      "line": 315,
       "name": "ENS160_ADDR",
       "value": "0x53"
     },
@@ -1166,7 +1103,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 329,
+      "line": 316,
       "name": "ENS160_NAME",
       "value": "\"ENS160\" /**/"
     },
@@ -1175,7 +1112,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 342,
+      "line": 329,
       "name": "GP2Y10_PINS_ANALOG",
       "value": "A0"
     },
@@ -1184,7 +1121,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 343,
+      "line": 330,
       "name": "GP2Y10_PINS_LED",
       "value": "0"
     },
@@ -1193,7 +1130,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 344,
+      "line": 331,
       "name": "GP2Y10_NAME",
       "value": "\"GP2Y10*\"/**/"
     },
@@ -1202,7 +1139,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 346,
+      "line": 333,
       "name": "ONE_WIRE_PORT",
       "value": "{ D3 }"
     },
@@ -1211,7 +1148,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 347,
+      "line": 334,
       "name": "ONE_WIRE_NAME",
       "value": "{\"ONE WIRE\"}/**/"
     },
@@ -1220,7 +1157,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 353,
+      "line": 340,
       "name": "GPIO_EXP",
       "value": "{{0x20,TYPE_MCP23017,\"MCP23017\"}}"
     },
@@ -1229,7 +1166,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 354,
+      "line": 341,
       "name": "GPIO_EXP",
       "value": "{{0x21,TYPE_PCF8574,\"PCF8574*\"}}"
     },
@@ -1238,7 +1175,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 355,
+      "line": 342,
       "name": "GPIO_EXP",
       "value": "{{0x21,TYPE_PCA9555,\"PCA9555\"}}"
     },
@@ -1247,7 +1184,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 356,
+      "line": 343,
       "name": "GPIO_EXP",
       "value": "{{0x27,TYPE_MCP23017,\"MCP23017\"}}"
     },
@@ -1256,7 +1193,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 361,
+      "line": 348,
       "name": "CCS811",
       "value": "{0x5a}"
     },
@@ -1265,7 +1202,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 362,
+      "line": 349,
       "name": "CCS811",
       "value": "{0x2f}"
     },
@@ -1274,7 +1211,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 363,
+      "line": 350,
       "name": "CCS811_resert",
       "value": "{14}"
     },
@@ -1283,7 +1220,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 364,
+      "line": 351,
       "name": "CCS811_NAME",
       "value": "{\"CCS811*\"}"
     },
@@ -1292,7 +1229,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 367,
+      "line": 354,
       "name": "ADS1115_ADDR",
       "value": "{0}"
     },
@@ -1301,7 +1238,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 368,
+      "line": 355,
       "name": "ADS1115_NAME",
       "value": "{\"ADS1115*\"}/**/"
     },
@@ -1310,7 +1247,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 369,
+      "line": 356,
       "name": "ADS1115_MODE",
       "value": "{2}"
     },
@@ -1319,7 +1256,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 380,
+      "line": 367,
       "name": "MCP4017_INIT",
       "value": ""
     },
@@ -1328,7 +1265,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 381,
+      "line": 368,
       "name": "MCP4017_NAME",
       "value": "\"Resist\""
     },
@@ -1337,7 +1274,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 384,
+      "line": 371,
       "name": "BH1750_ADDR",
       "value": "{0}"
     },
@@ -1346,7 +1283,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 385,
+      "line": 372,
       "name": "BH1750_NAME",
       "value": "{\"BH1750*\"}/**/"
     },
@@ -1355,7 +1292,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 388,
+      "line": 375,
       "name": "VL53L0X_",
       "value": ""
     },
@@ -1364,7 +1301,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 389,
+      "line": 376,
       "name": "VL53L0X_NAME",
       "value": "\"VL53L0X\""
     },
@@ -1373,7 +1310,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 390,
+      "line": 377,
       "name": "VL53L0X_TimingBudget",
       "value": "20000"
     },
@@ -1382,7 +1319,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 391,
+      "line": 378,
       "name": "VL53L0X_LONG_RANGE",
       "value": ""
     },
@@ -1391,7 +1328,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 394,
+      "line": 381,
       "name": "INA3221_COUNT",
       "value": "1"
     },
@@ -1400,7 +1337,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 395,
+      "line": 382,
       "name": "INA3221_ADDR",
       "value": "{0}"
     },
@@ -1409,7 +1346,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 396,
+      "line": 383,
       "name": "INA3221_NAME",
       "value": "\"INA3221\"/**/"
     },
@@ -1418,7 +1355,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 399,
+      "line": 386,
       "name": "JBD_BMS_NAME",
       "value": "\"LiFePo4\""
     },
@@ -1427,7 +1364,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 400,
+      "line": 387,
       "name": "JBD_BMS",
       "value": "Serial2"
     },
@@ -1436,7 +1373,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 403,
+      "line": 390,
       "name": "PCA9685_ADDR",
       "value": "{0}"
     },
@@ -1445,7 +1382,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 404,
+      "line": 391,
       "name": "PCA9685_NAME",
       "value": "{\"PCA9685\"}/**/"
     },
@@ -1454,7 +1391,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 406,
+      "line": 393,
       "name": "RC433_PINS",
       "value": "{D7}"
     },
@@ -1463,7 +1400,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 407,
+      "line": 394,
       "name": "RC433_NAME",
       "value": "{\"RC433\"}/**/"
     },
@@ -1472,7 +1409,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 410,
+      "line": 397,
       "name": "RDM6300_",
       "value": "Serial2"
     },
@@ -1481,7 +1418,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 411,
+      "line": 398,
       "name": "RDM6300_NAME",
       "value": "\"RDM6300*\"/**/"
     },
@@ -1490,7 +1427,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 413,
+      "line": 400,
       "name": "WS_COLOR_ORDER",
       "value": "GRB"
     },
@@ -1499,43 +1436,16 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 414,
+      "line": 401,
       "name": "WS_CHIPSET",
       "value": "WS2811"
-    },
-    {
-      "comment": "",
-      "commented_out": true,
-      "file": "config.h",
-      "guarded": false,
-      "line": 416,
-      "name": "WS2812_PINS",
-      "value": "{D3}"
-    },
-    {
-      "comment": "#define WS2812_PINS {D3}",
-      "commented_out": true,
-      "file": "config.h",
-      "guarded": false,
-      "line": 417,
-      "name": "WS2812_PINS",
-      "value": "{}"
-    },
-    {
-      "comment": "#define WS2812_PINS {D3} #define WS2812_PINS {}",
-      "commented_out": true,
-      "file": "config.h",
-      "guarded": false,
-      "line": 418,
-      "name": "WS2812_NAME",
-      "value": "\"WS2812*\""
     },
     {
       "comment": "Семсигметный вывод на основе WS2812",
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 421,
+      "line": 404,
       "name": "WS_DIDGI_PINS",
       "value": "D3"
     },
@@ -1544,7 +1454,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 422,
+      "line": 405,
       "name": "WS_DIDGI_PINS",
       "value": "23"
     },
@@ -1553,7 +1463,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 423,
+      "line": 406,
       "name": "WS_DIDGI_NAME",
       "value": "\"ws-Clock\""
     },
@@ -1562,7 +1472,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 425,
+      "line": 408,
       "name": "WS_INDICATOR_PINS",
       "value": "23"
     },
@@ -1571,7 +1481,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 426,
+      "line": 409,
       "name": "WS_INDICATOR_LESD",
       "value": "8"
     },
@@ -1580,7 +1490,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 427,
+      "line": 410,
       "name": "WS_INDICATOR_NAME",
       "value": "\"ws-indicator\""
     },
@@ -1589,7 +1499,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 439,
+      "line": 422,
       "name": "ROLLER_BLINDS_COUNT",
       "value": "1"
     },
@@ -1598,7 +1508,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 440,
+      "line": 423,
       "name": "ROLLER_BLINDS",
       "value": "{{7,9,0,false,10,false,\"roller blinds 1\"}}"
     },
@@ -1607,7 +1517,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 441,
+      "line": 424,
       "name": "ROLLER_BLINDS",
       "value": "{{6,8,14,false,11,false,\"roller blinds 2\"}}"
     },
@@ -1616,7 +1526,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 442,
+      "line": 425,
       "name": "ROLLER_BLINDS",
       "value": "{{6,8,14,false,11,false,\"roller blinds 2\"}}"
     },
@@ -1625,7 +1535,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 444,
+      "line": 427,
       "name": "MOTOR_STEP_TYPE",
       "value": "STEPPER2WIRE"
     },
@@ -1634,7 +1544,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 445,
+      "line": 428,
       "name": "MOTOR_STEP",
       "value": "{{GStepper<MOTOR_STEP_TYPE>(100,10,12,13),\"Motor1\"}}"
     },
@@ -1643,7 +1553,7 @@
       "commented_out": false,
       "file": "config.h",
       "guarded": false,
-      "line": 448,
+      "line": 431,
       "name": "TIME_C",
       "value": "0"
     },
@@ -1652,7 +1562,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 453,
+      "line": 436,
       "name": "TIME_C_ADDR",
       "value": "0x68"
     },
@@ -1661,7 +1571,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 456,
+      "line": 439,
       "name": "FPM_CONTROL",
       "value": "\"FPM\""
     },
@@ -1670,7 +1580,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 457,
+      "line": 440,
       "name": "FPM_CONTROL_SERIAL",
       "value": "SoftwareSerial0"
     },
@@ -1679,7 +1589,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 460,
+      "line": 443,
       "name": "TAC11xx_SERIAL",
       "value": "Serial2"
     },
@@ -1688,16 +1598,16 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 461,
+      "line": 444,
       "name": "TAC11xx_MAX_CNT",
       "value": "3"
     },
     {
-      "comment": "Счетчик электроэнергии KWS-306L (3-фазный, Modbus RTU) Протокол: Modbus RTU, 9600 8N1, RS-485 Поддерживает чтение измерений (R), настройки (RW) и команды (W) RW параметры читаются отдельно: при старте и каждые 60 секунд W команды (Clear Energy, Clear Timer) доступны как кнопки Пример:",
+      "comment": "",
       "commented_out": false,
       "file": "config.h",
       "guarded": false,
-      "line": 469,
+      "line": 453,
       "name": "KWS306L_SERIAL",
       "value": "Serial2"
     },
@@ -1706,7 +1616,7 @@
       "commented_out": false,
       "file": "config.h",
       "guarded": false,
-      "line": 470,
+      "line": 454,
       "name": "KWS306L_MAX_CNT",
       "value": "1"
     },
@@ -1715,7 +1625,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 473,
+      "line": 458,
       "name": "MY_485",
       "value": "\"MY_485\""
     },
@@ -1724,7 +1634,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 474,
+      "line": 459,
       "name": "MY_485_SERIAL",
       "value": "Serial2"
     },
@@ -1733,7 +1643,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 475,
+      "line": 460,
       "name": "MY_485_BAUDRATE",
       "value": "9600"
     },
@@ -1742,7 +1652,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 478,
+      "line": 463,
       "name": "SCREEN_BTN",
       "value": "5"
     },
@@ -1751,7 +1661,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 479,
+      "line": 464,
       "name": "SCREEN_NAME",
       "value": "\"OLED\""
     },
@@ -1760,7 +1670,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 480,
+      "line": 465,
       "name": "SCREEN_TYPE",
       "value": "U8G2_SSD1306_128X64_NONAME_F_SW_I2C - белая полоса справа в 2 px"
     },
@@ -1769,7 +1679,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 481,
+      "line": 466,
       "name": "SCREEN_TYPE",
       "value": "U8G2_SSD1306_128X64_NONAME_1_SW_I2C - белая полоса справа в 2 px + режит горизонталь"
     },
@@ -1778,7 +1688,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 482,
+      "line": 467,
       "name": "SCREEN_TYPE",
       "value": "U8G2_SSD1306_128X64_NONAME_1_HW_I2C - не работвет"
     },
@@ -1787,7 +1697,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 483,
+      "line": 468,
       "name": "SCREEN_TYPE",
       "value": "U8G2_SSD1306_128X64_NONAME_2_SW_I2C - белая полоса справа в 2 px"
     },
@@ -1796,7 +1706,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 484,
+      "line": 469,
       "name": "SCREEN_TYPE",
       "value": "U8G2_SSD1306_128X64_NONAME_2_HW_I2C  - не работвет"
     },
@@ -1805,7 +1715,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 486,
+      "line": 471,
       "name": "SCREEN_TYPE",
       "value": "U8G2_SH1106_128X64_NONAME_F_SW_I2C"
     },
@@ -1814,7 +1724,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 487,
+      "line": 472,
       "name": "SCREEN_DISPLAY",
       "value": "SCREEN_TYPE(U8G2_R0, /* clock=*/ SCL, /* data=*/ SDA, /* reset=*/ U8X8_PIN_NONE)"
     },
@@ -1823,7 +1733,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 489,
+      "line": 474,
       "name": "SCREEN_TYPE",
       "value": "U8G2_SH1106_128X64_NONAME_F_HW_I2C"
     },
@@ -1832,7 +1742,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 490,
+      "line": 475,
       "name": "SCREEN_DISPLAY",
       "value": "SCREEN_TYPE(U8G2_R0);"
     },
@@ -1841,7 +1751,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 492,
+      "line": 477,
       "name": "SCREEN_TYPE",
       "value": "U8G2_SH1106_128X64_NONAME_F_HW_I2C"
     },
@@ -1850,7 +1760,7 @@
       "commented_out": true,
       "file": "config.h",
       "guarded": false,
-      "line": 493,
+      "line": 478,
       "name": "SCREEN_DISPLAY",
       "value": "SCREEN_TYPE(U8G2_R2)"
     }
@@ -1870,7 +1780,7 @@
       "commented_out": false,
       "file": "src/base/EthernetMY.h",
       "guarded": true,
-      "line": 50,
+      "line": 52,
       "name": "ETH_PHY_POWER",
       "value": "-1"
     },
@@ -1879,7 +1789,7 @@
       "commented_out": false,
       "file": "src/base/EthernetMY.h",
       "guarded": true,
-      "line": 53,
+      "line": 55,
       "name": "ETH_BEGIN_POWER",
       "value": "ETH_PHY_POWER"
     },
@@ -1888,7 +1798,7 @@
       "commented_out": false,
       "file": "src/base/EthernetMY.h",
       "guarded": true,
-      "line": 56,
+      "line": 58,
       "name": "ETH_BEGIN_CLK_MODE",
       "value": "ETH_CLK_MODE"
     }
@@ -1946,7 +1856,25 @@
       "commented_out": false,
       "file": "src/base/base_module.h",
       "guarded": false,
-      "line": 557,
+      "line": 2,
+      "name": "LOCAL_ADDRESS_ID",
+      "value": ""
+    },
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/base/base_module.h",
+      "guarded": false,
+      "line": 13,
+      "name": "RULE_SNAPSHOT_TEST",
+      "value": ""
+    },
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/base/base_module.h",
+      "guarded": false,
+      "line": 741,
       "name": "PUB_VALUE_T_MAX",
       "value": "64"
     }
@@ -1957,9 +1885,31 @@
       "commented_out": false,
       "file": "src/base/base_module_pre.h",
       "guarded": true,
-      "line": 24,
+      "line": 31,
       "name": "WEB_VALUES_PAGE_CAPACITY",
       "value": "webValuesCapacity"
+    }
+  ],
+  "src/base/boot_recovery.h": [
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/base/boot_recovery.h",
+      "guarded": true,
+      "line": 2,
+      "name": "MY_HOME_BOOT_RECOVERY_H",
+      "value": ""
+    }
+  ],
+  "src/base/boot_stage.h": [
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/base/boot_stage.h",
+      "guarded": true,
+      "line": 2,
+      "name": "MY_HOME_BOOT_STAGE_H",
+      "value": ""
     }
   ],
   "src/base/config.h": [
@@ -1970,7 +1920,7 @@
       "guarded": false,
       "line": 1,
       "name": "VERSION",
-      "value": "\"3.9.5-6\""
+      "value": "\"3.10.1-52\""
     },
     {
       "comment": "",
@@ -2022,7 +1972,7 @@
       "commented_out": false,
       "file": "src/base/config.h",
       "guarded": true,
-      "line": 97,
+      "line": 103,
       "name": "PRESSURE_TYPE",
       "value": "2"
     },
@@ -2031,7 +1981,7 @@
       "commented_out": false,
       "file": "src/base/config.h",
       "guarded": true,
-      "line": 101,
+      "line": 107,
       "name": "PRESSURE_TXT_DEFINED",
       "value": ""
     },
@@ -2040,7 +1990,7 @@
       "commented_out": false,
       "file": "src/base/config.h",
       "guarded": true,
-      "line": 109,
+      "line": 115,
       "name": "PIN_WIRE_SDA",
       "value": "(4)"
     },
@@ -2049,7 +1999,7 @@
       "commented_out": false,
       "file": "src/base/config.h",
       "guarded": false,
-      "line": 110,
+      "line": 116,
       "name": "PIN_WIRE_SCL",
       "value": "(5)"
     },
@@ -2058,7 +2008,7 @@
       "commented_out": false,
       "file": "src/base/config.h",
       "guarded": true,
-      "line": 114,
+      "line": 120,
       "name": "LED_BUILTIN",
       "value": "16"
     }
@@ -2078,7 +2028,7 @@
       "commented_out": false,
       "file": "src/base/config_f.h",
       "guarded": true,
-      "line": 6,
+      "line": 7,
       "name": "MY_JSON_FILE_HELPERS",
       "value": ""
     }
@@ -2092,6 +2042,62 @@
       "line": 2,
       "name": "CONVERT_TYPE",
       "value": ""
+    }
+  ],
+  "src/base/debug_scope.h": [
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/base/debug_scope.h",
+      "guarded": true,
+      "line": 2,
+      "name": "MY_HOME_DEBUG_SCOPE_H",
+      "value": ""
+    },
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/base/debug_scope.h",
+      "guarded": true,
+      "line": 18,
+      "name": "MY_DEBUG_DEPTH",
+      "value": "16"
+    },
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/base/debug_scope.h",
+      "guarded": true,
+      "line": 22,
+      "name": "MY_DEBUG_TASKS",
+      "value": "2"
+    },
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/base/debug_scope.h",
+      "guarded": true,
+      "line": 24,
+      "name": "MY_DEBUG_TASKS",
+      "value": "1"
+    },
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/base/debug_scope.h",
+      "guarded": true,
+      "line": 28,
+      "name": "MY_DEBUG_SAMPLES",
+      "value": "16"
+    },
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/base/debug_scope.h",
+      "guarded": true,
+      "line": 31,
+      "name": "MY_DEBUG_OPERATIONS",
+      "value": "8"
     }
   ],
   "src/base/define.h": [
@@ -2182,7 +2188,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 9,
+      "line": 10,
       "name": "CONFIG_DISABLE_HAL_LOCKS",
       "value": "1"
     },
@@ -2191,7 +2197,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 10,
+      "line": 12,
       "name": "TWO_CORE",
       "value": ""
     },
@@ -2200,7 +2206,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": true,
-      "line": 35,
+      "line": 37,
       "name": "SDA",
       "value": "21"
     },
@@ -2209,7 +2215,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 36,
+      "line": 38,
       "name": "SCL",
       "value": "22"
     },
@@ -2218,7 +2224,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 40,
+      "line": 42,
       "name": "WiFiMode",
       "value": "WiFiMode_t"
     },
@@ -2227,7 +2233,7 @@
       "commented_out": true,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 44,
+      "line": 46,
       "name": "uint64",
       "value": "uint64_t"
     },
@@ -2236,7 +2242,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 48,
+      "line": 50,
       "name": "set_wifi_power",
       "value": "esp_wifi_set_max_tx_power"
     },
@@ -2245,7 +2251,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 60,
+      "line": 62,
       "name": "getHeap",
       "value": "(String) ESP.getFreeHeap() + \"/\" + (String)ESP.getHeapSize()"
     },
@@ -2254,7 +2260,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 72,
+      "line": 74,
       "name": "FileFS",
       "value": "LittleFS"
     },
@@ -2263,7 +2269,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 73,
+      "line": 75,
       "name": "FS_Name",
       "value": "\"LittleFS\""
     },
@@ -2272,7 +2278,7 @@
       "commented_out": true,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 77,
+      "line": 79,
       "name": "FileFS",
       "value": "SPIFFS"
     },
@@ -2281,7 +2287,7 @@
       "commented_out": true,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 78,
+      "line": 80,
       "name": "FS_Name",
       "value": "\"SPIFFS\""
     },
@@ -2290,7 +2296,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 84,
+      "line": 86,
       "name": "getEntry",
       "value": ""
     },
@@ -2299,7 +2305,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 85,
+      "line": 87,
       "name": "entry",
       "value": "file"
     },
@@ -2308,7 +2314,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 87,
+      "line": 89,
       "name": "dir_name",
       "value": "entry.name"
     },
@@ -2317,7 +2323,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 88,
+      "line": 90,
       "name": "dir_size",
       "value": "entry.size()"
     },
@@ -2326,7 +2332,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 89,
+      "line": 91,
       "name": "dir_open_file",
       "value": "File f = FileFS.open(\"/config\" + (String)dir.name())"
     },
@@ -2335,7 +2341,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 92,
+      "line": 94,
       "name": "ENC_TYPE_NONE",
       "value": "WIFI_AUTH_OPEN"
     },
@@ -2344,7 +2350,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 93,
+      "line": 95,
       "name": "ENC_TYPE_WEP",
       "value": "WIFI_AUTH_WEP"
     },
@@ -2353,7 +2359,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 94,
+      "line": 96,
       "name": "ENC_TYPE_TKIP",
       "value": "(WIFI_AUTH_WPA_PSK or WIFI_AUTH_WPA_WPA2_PSK)"
     },
@@ -2362,7 +2368,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 95,
+      "line": 97,
       "name": "ENC_TYPE_CCMP",
       "value": "(WIFI_AUTH_WPA2_PSK or WIFI_AUTH_WPA2_ENTERPRISE)"
     },
@@ -2371,7 +2377,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 98,
+      "line": 100,
       "name": "ISR_PREFIX",
       "value": "ICACHE_RAM_ATTR"
     },
@@ -2380,7 +2386,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 117,
+      "line": 119,
       "name": "ANALOG_RESOLUTION",
       "value": "10"
     },
@@ -2389,7 +2395,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 118,
+      "line": 120,
       "name": "ANALOG_MAX",
       "value": "1023"
     },
@@ -2398,7 +2404,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 131,
+      "line": 133,
       "name": "getHeap",
       "value": "(String) ESP.getFreeHeap()"
     },
@@ -2407,7 +2413,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 134,
+      "line": 136,
       "name": "set_wifi_power",
       "value": "system_phy_set_max_tpw"
     },
@@ -2416,7 +2422,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 137,
+      "line": 139,
       "name": "FS_Name",
       "value": "\"LittleFS\""
     },
@@ -2425,7 +2431,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 138,
+      "line": 140,
       "name": "FileFS",
       "value": "LittleFS"
     },
@@ -2434,7 +2440,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 142,
+      "line": 144,
       "name": "getEntry",
       "value": ""
     },
@@ -2443,7 +2449,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 143,
+      "line": 145,
       "name": "entry",
       "value": "dir"
     },
@@ -2452,7 +2458,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 145,
+      "line": 147,
       "name": "dir_size",
       "value": "entry.fileSize()"
     },
@@ -2461,7 +2467,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 146,
+      "line": 148,
       "name": "dir_name",
       "value": "dir.fileName"
     },
@@ -2470,7 +2476,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 147,
+      "line": 149,
       "name": "dir_open_file",
       "value": "File f = dir.openFile(\"r\");"
     },
@@ -2479,7 +2485,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 149,
+      "line": 151,
       "name": "ISR_PREFIX",
       "value": "ICACHE_RAM_ATTR"
     },
@@ -2488,7 +2494,7 @@
       "commented_out": false,
       "file": "src/base/init.h",
       "guarded": false,
-      "line": 151,
+      "line": 153,
       "name": "set_host",
       "value": "WiFi.hostname"
     }
@@ -2508,9 +2514,20 @@
       "commented_out": false,
       "file": "src/base/local_tasks.h",
       "guarded": false,
-      "line": 188,
+      "line": 209,
       "name": "SOCKET_VALUE_CACHE_MAX",
       "value": "256"
+    }
+  ],
+  "src/base/module_timing.h": [
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/base/module_timing.h",
+      "guarded": true,
+      "line": 2,
+      "name": "MY_HOME_MODULE_TIMING_H",
+      "value": ""
     }
   ],
   "src/base/mqtt_client.h": [
@@ -2519,7 +2536,7 @@
       "commented_out": false,
       "file": "src/base/mqtt_client.h",
       "guarded": true,
-      "line": 5,
+      "line": 7,
       "name": "MQTT_BUFFER_SIZE",
       "value": "128"
     }
@@ -2543,6 +2560,28 @@
       "guarded": true,
       "line": 2,
       "name": "NETWORK_MANAGER_H",
+      "value": ""
+    }
+  ],
+  "src/base/recovery_ota.h": [
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/base/recovery_ota.h",
+      "guarded": true,
+      "line": 2,
+      "name": "MY_HOME_RECOVERY_OTA_H",
+      "value": ""
+    }
+  ],
+  "src/base/recovery_panel.h": [
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/base/recovery_panel.h",
+      "guarded": true,
+      "line": 2,
+      "name": "MY_HOME_RECOVERY_PANEL_H",
       "value": ""
     }
   ],
@@ -3581,6 +3620,15 @@
       "file": "src/configs/hkl_ea8_master.h",
       "guarded": false,
       "line": 15,
+      "name": "ENABLE_OT_STATS",
+      "value": ""
+    },
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/configs/hkl_ea8_master.h",
+      "guarded": false,
+      "line": 16,
       "name": "OPENTHERM_IN_PIN",
       "value": "15"
     },
@@ -3589,7 +3637,7 @@
       "commented_out": false,
       "file": "src/configs/hkl_ea8_master.h",
       "guarded": false,
-      "line": 16,
+      "line": 17,
       "name": "OPENTHERM_OUT_PIN",
       "value": "16"
     },
@@ -3598,7 +3646,7 @@
       "commented_out": false,
       "file": "src/configs/hkl_ea8_master.h",
       "guarded": false,
-      "line": 17,
+      "line": 18,
       "name": "OPENTHERM_POLL_IDS",
       "value": "3, 5, 6, 15, 17, 25, 26, 33, 35, 48, 49, 56, 57, 115, 125"
     }
@@ -3670,11 +3718,20 @@
       "value": "\"industrial_panel_eth01\""
     },
     {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/configs/industrial_panel_eth01.h",
+      "guarded": false,
+      "line": 2,
+      "name": "PANEL_SIGNAL_MIGRATION",
+      "value": ""
+    },
+    {
       "comment": "Wireless-Tag WT32-ETH01 / LAN8720 RMII. Ethernet only, DHCP by default.",
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 4,
+      "line": 5,
       "name": "NETWORK_ETHERNET_ONLY",
       "value": ""
     },
@@ -3683,7 +3740,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 5,
+      "line": 6,
       "name": "ETH_PHY_TYPE",
       "value": "ETH_PHY_LAN8720"
     },
@@ -3692,7 +3749,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 6,
+      "line": 7,
       "name": "ETH_PHY_ADDR",
       "value": "1"
     },
@@ -3701,7 +3758,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 7,
+      "line": 8,
       "name": "ETH_PHY_MDC",
       "value": "23"
     },
@@ -3710,7 +3767,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 8,
+      "line": 9,
       "name": "ETH_PHY_MDIO",
       "value": "18"
     },
@@ -3719,34 +3776,25 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 9,
+      "line": 10,
       "name": "ETH_PHY_POWER",
       "value": "16"
     },
     {
-      "comment": "",
-      "commented_out": false,
-      "file": "src/configs/industrial_panel_eth01.h",
-      "guarded": false,
-      "line": 10,
-      "name": "ETH_PHY_ENABLE_PIN",
-      "value": "16"
-    },
-    {
-      "comment": "",
-      "commented_out": false,
-      "file": "src/configs/industrial_panel_eth01.h",
-      "guarded": false,
-      "line": 11,
-      "name": "ETH_CLK_MODE",
-      "value": "ETH_CLOCK_GPIO17_OUT"
-    },
-    {
-      "comment": "",
+      "comment": "GPIO16 enables the external RMII clock. Do not use it as a PHY reset.",
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
       "line": 12,
+      "name": "ETH_PHY_ENABLE_PIN",
+      "value": "ETH_PHY_POWER"
+    },
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/configs/industrial_panel_eth01.h",
+      "guarded": false,
+      "line": 13,
       "name": "ETH_BEGIN_POWER",
       "value": "-1"
     },
@@ -3755,26 +3803,62 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 13,
-      "name": "ETH_BEGIN_CLK_MODE",
-      "value": "ETH_CLOCK_GPIO17_OUT"
+      "line": 14,
+      "name": "ETH_CLK_MODE",
+      "value": "ETH_CLOCK_GPIO0_IN"
     },
     {
       "comment": "",
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 14,
+      "line": 15,
       "name": "NETWORK_PRIORITY_DEFAULT",
       "value": "NETWORK_PRIORITY_ETH_ONLY"
     },
     {
-      "comment": "Diagnostic one-shot: toggles GPIO16 visibly and samples GPIO0 for RMII REF_CLK activity before ETH.begin(). Enable while chasing a dead PHY. 2026-11-13 probe on this board: GPIO0 ones=993/1000, 8 transitions -> no 50 MHz REF_CLK; LAN8720 or its 25 MHz crystal is dead, needs rework.",
-      "commented_out": true,
+      "comment": "",
+      "commented_out": false,
+      "file": "src/configs/industrial_panel_eth01.h",
+      "guarded": false,
+      "line": 17,
+      "name": "WEB_VALUES_PAGE_CAPACITY",
+      "value": "4096"
+    },
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/configs/industrial_panel_eth01.h",
+      "guarded": false,
+      "line": 18,
+      "name": "SYSTEM_STATUS",
+      "value": ""
+    },
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/configs/industrial_panel_eth01.h",
+      "guarded": false,
+      "line": 19,
+      "name": "ENABLE_MODULE_TIMING",
+      "value": ""
+    },
+    {
+      "comment": "",
+      "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
       "line": 20,
-      "name": "ETH_PHY_PROBE",
+      "name": "ENABLE_ADAPTIVE_METER_POLL",
+      "value": ""
+    },
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/configs/industrial_panel_eth01.h",
+      "guarded": false,
+      "line": 21,
+      "name": "ENABLE_BOOT_STAGE",
       "value": ""
     },
     {
@@ -3783,15 +3867,24 @@
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
       "line": 22,
-      "name": "WEB_VALUES_PAGE_CAPACITY",
-      "value": "4096"
+      "name": "ENABLE_BOOT_RECOVERY",
+      "value": ""
+    },
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/configs/industrial_panel_eth01.h",
+      "guarded": false,
+      "line": 23,
+      "name": "ENABLE_RECOVERY_OTA",
+      "value": ""
     },
     {
       "comment": "Shared automatic-direction RS485 bus.",
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 25,
+      "line": 26,
       "name": "RS485_SHARED_BUS",
       "value": ""
     },
@@ -3800,7 +3893,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 26,
+      "line": 27,
       "name": "TAC11xx_SERIAL",
       "value": "Serial2"
     },
@@ -3809,7 +3902,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 27,
+      "line": 28,
       "name": "TAC11xx_MAX_CNT",
       "value": "15"
     },
@@ -3818,7 +3911,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 28,
+      "line": 29,
       "name": "TAC11xx_BAUDRATE",
       "value": "9600"
     },
@@ -3827,7 +3920,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 29,
+      "line": 30,
       "name": "TAC11xx_RX_PIN",
       "value": "5"
     },
@@ -3836,7 +3929,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 30,
+      "line": 31,
       "name": "TAC11xx_TX_PIN",
       "value": "4"
     },
@@ -3845,7 +3938,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 31,
+      "line": 32,
       "name": "TAC11xx_READ_PERIOD",
       "value": "100"
     },
@@ -3854,7 +3947,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 32,
+      "line": 33,
       "name": "TAC11xx_SMART_KWS_SCAN",
       "value": ""
     },
@@ -3863,7 +3956,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 33,
+      "line": 34,
       "name": "TAC11xx_SMART_TAC_SCAN",
       "value": ""
     },
@@ -3872,7 +3965,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 34,
+      "line": 35,
       "name": "TAC11xx_REQUIRE_TOTAL_ACTIVE_ENERGY",
       "value": ""
     },
@@ -3881,7 +3974,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 35,
+      "line": 36,
       "name": "TAC11xx_SMART_IDLE_ENERGY_PERIOD_MS",
       "value": "60000UL"
     },
@@ -3890,7 +3983,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 36,
+      "line": 37,
       "name": "TAC11xx_SMART_IDLE_POWER_RAW",
       "value": "0"
     },
@@ -3899,7 +3992,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 37,
+      "line": 38,
       "name": "TAC11xx_SHARED_PARAM_MASK",
       "value": "((1UL << 0) | (1UL << 5) | (1UL << 20))"
     },
@@ -3908,7 +4001,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 38,
+      "line": 39,
       "name": "TAC11xx_DEFAULT_SHARED_GROUPS",
       "value": "{1, 1, 1, 0}"
     },
@@ -3917,7 +4010,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 39,
+      "line": 40,
       "name": "TAC11xx_SLOW_PARAM_MASK",
       "value": "((1UL << 0) | (1UL << 5))"
     },
@@ -3926,7 +4019,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 40,
+      "line": 41,
       "name": "TAC11xx_SLOW_PARAM_CYCLES",
       "value": "20UL"
     },
@@ -3935,7 +4028,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 41,
+      "line": 42,
       "name": "TAC11xx_AUX_PARAM_MASK",
       "value": "((1UL << 20) | (1UL << 21) | (1UL << 22))"
     },
@@ -3944,7 +4037,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 42,
+      "line": 43,
       "name": "TAC11xx_AUX_PARAM_CYCLES",
       "value": "60UL"
     },
@@ -3953,7 +4046,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 43,
+      "line": 44,
       "name": "TAC11xx_DEFAULT_ADDRS",
       "value": "{001, 002, 003, 000}"
     },
@@ -3962,7 +4055,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 44,
+      "line": 45,
       "name": "TAC11xx_DEFAULT_TYPES",
       "value": "{TAC11XX_DEVICE_TAC, TAC11XX_DEVICE_TAC, TAC11XX_DEVICE_TAC, TAC11XX_DEVICE_TAC}"
     },
@@ -3971,7 +4064,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 48,
+      "line": 49,
       "name": "TAC11xx_DEFAULT_PARAM_MASKS",
       "value": "{16399UL, 16399UL, 16389UL, 16384UL}"
     },
@@ -3980,7 +4073,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 49,
+      "line": 50,
       "name": "TAC11xx_DEFAULT_OUT_ADDR",
       "value": "\"mmy_home/panel/power/meters\""
     },
@@ -3989,7 +4082,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 51,
+      "line": 52,
       "name": "KWS306L_SERIAL",
       "value": "Serial2"
     },
@@ -3998,7 +4091,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 52,
+      "line": 53,
       "name": "KWS306L_MAX_CNT",
       "value": "1"
     },
@@ -4007,7 +4100,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 53,
+      "line": 54,
       "name": "KWS306L_BAUDRATE",
       "value": "9600"
     },
@@ -4016,7 +4109,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 54,
+      "line": 55,
       "name": "KWS306L_RX_PIN",
       "value": "5"
     },
@@ -4025,7 +4118,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 55,
+      "line": 56,
       "name": "KWS306L_TX_PIN",
       "value": "4"
     },
@@ -4034,7 +4127,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 56,
+      "line": 57,
       "name": "KWS306L_READ_PERIOD",
       "value": "100"
     },
@@ -4043,7 +4136,7 @@
       "commented_out": true,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 57,
+      "line": 58,
       "name": "KWS306L_SMART_SCAN",
       "value": ""
     },
@@ -4052,7 +4145,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 58,
+      "line": 59,
       "name": "KWS306L_REQUIRE_TOTAL_ACTIVE_ENERGY",
       "value": ""
     },
@@ -4061,7 +4154,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 59,
+      "line": 60,
       "name": "KWS306L_IDLE_ENERGY_PERIOD_MS",
       "value": "60000UL"
     },
@@ -4070,7 +4163,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 60,
+      "line": 61,
       "name": "KWS306L_IDLE_POWER_RAW",
       "value": "0"
     },
@@ -4079,7 +4172,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 61,
+      "line": 62,
       "name": "KWS306L_SLOW_PARAM_MASK",
       "value": "((1ULL << 0) | (1ULL << 1) | (1ULL << 2) | (1ULL << 22))"
     },
@@ -4088,7 +4181,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 62,
+      "line": 63,
       "name": "KWS306L_SLOW_PARAM_CYCLES",
       "value": "20UL"
     },
@@ -4097,7 +4190,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 63,
+      "line": 64,
       "name": "KWS306L_AUX_PARAM_MASK",
       "value": "((1ULL << 27) | (1ULL << 28) | (1ULL << 29))"
     },
@@ -4106,7 +4199,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 64,
+      "line": 65,
       "name": "KWS306L_AUX_PARAM_CYCLES",
       "value": "60UL"
     },
@@ -4115,7 +4208,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 65,
+      "line": 66,
       "name": "KWS306L_DEFAULT_ADDRS",
       "value": "{004}"
     },
@@ -4124,7 +4217,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 72,
+      "line": 73,
       "name": "KWS306L_DEFAULT_PARAM_MASKS",
       "value": "{1199587327ULL}"
     },
@@ -4133,7 +4226,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 73,
+      "line": 74,
       "name": "KWS306L_DEFAULT_OUT_ADDR",
       "value": "\"mmy_home/panel/power/kws306l\""
     },
@@ -4142,7 +4235,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 76,
+      "line": 77,
       "name": "I2C_SDA_PIN",
       "value": "33"
     },
@@ -4151,7 +4244,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 77,
+      "line": 78,
       "name": "I2C_SCL_PIN",
       "value": "32"
     },
@@ -4160,7 +4253,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 78,
+      "line": 79,
       "name": "ADS1115_ADDR",
       "value": "{0x48}"
     },
@@ -4169,7 +4262,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 79,
+      "line": 80,
       "name": "ADS1115_NAME",
       "value": "{\"Pressure 4-20 mA\"}"
     },
@@ -4178,7 +4271,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 80,
+      "line": 81,
       "name": "ADS1115_MODE",
       "value": "{1}"
     },
@@ -4187,7 +4280,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 81,
+      "line": 82,
       "name": "ADS1115_SPIKE_CHANNEL",
       "value": "2"
     },
@@ -4196,7 +4289,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 82,
+      "line": 83,
       "name": "ADS1115_SPIKE_THRESHOLD_MV",
       "value": "250"
     },
@@ -4205,7 +4298,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 83,
+      "line": 84,
       "name": "RESENDER",
       "value": "{\"Panel recalc\"}"
     },
@@ -4214,25 +4307,25 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 84,
+      "line": 85,
       "name": "RESENDER_DEFAULT_CONFIG",
-      "value": "R\"json([{\"type\":3,\"addr\":\"lads1115-48.3\",\"param\":{\"addr_out\":\"lpanel.pressure\",\"in_min\":0.5,\"in_max\":4.5,\"out_min\":0,\"out_max\":12.2366,\"publish_value\":1,\"unit\":\"atm\"}},{\"type\":14,\"addr\":\"lpanel.geiger.rate_sample\",\"param\":{\"addr_out\":\"lpanel.geiger.radiation\",\"depth\":12,\"trim_lo\":4,\"trim_hi\":4,\"publish_value\":1,\"unit\":\"µSv/h\"}}])json\""
+      "value": "R\"json([{\"type\":3,\"addr\":[-701,1744879618],\"param\":{\"addr_out\":[-701,2415919953],\"in_min\":0.5,\"in_max\":4.5,\"out_min\":0,\"out_max\":12.2366,\"publish_value\":1,\"unit\":\"atm\"}},{\"type\":14,\"addr\":[-701,604618798],\"param\":{\"addr_out\":[-701,2415939153],\"depth\":12,\"trim_lo\":4,\"trim_hi\":4,\"publish_value\":1,\"unit\":\"µSv/h\"}}])json\""
     },
     {
       "comment": "AIN2: 100 psi = 6.8046 atm; входные напряжения калибруются в Panel recalc.",
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 86,
+      "line": 87,
       "name": "RESENDER_DEFAULT_EXTRA_RULE",
-      "value": "R\"json({\"type\":3,\"addr\":\"lads1115-48.2\",\"param\":{\"addr_out\":\"lpanel.pressure_ch2\",\"in_min\":0.5,\"in_max\":4.5,\"out_min\":0,\"out_max\":6.8046,\"publish_value\":1,\"unit\":\"atm\"}})json\""
+      "value": "R\"json({\"type\":3,\"addr\":[-701,1744863234],\"param\":{\"addr_out\":[-701,2415952721],\"in_min\":0.5,\"in_max\":4.5,\"out_min\":0,\"out_max\":6.8046,\"publish_value\":1,\"unit\":\"atm\"}})json\""
     },
     {
       "comment": "Transport-neutral: {state_topic, name, unit, device_class}. Picked up by the EntityRegistry; HA Discovery (and any future bridge) publishes it.",
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 89,
+      "line": 90,
       "name": "RESENDER_OUTPUTS",
       "value": "{ \\"
     },
@@ -4241,7 +4334,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 98,
+      "line": 99,
       "name": "COUNTER_PINS",
       "value": "{35, 36, 39}"
     },
@@ -4250,7 +4343,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 99,
+      "line": 100,
       "name": "COUNTER_MODE",
       "value": "{FALLING, FALLING, FALLING}"
     },
@@ -4259,7 +4352,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 100,
+      "line": 101,
       "name": "COUNTER_INPUT_MODE",
       "value": "{INPUT, INPUT, INPUT}"
     },
@@ -4268,7 +4361,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 101,
+      "line": 102,
       "name": "COUNTER_MIN_PULSE_INTERVAL_US",
       "value": "{0UL, 0UL, 500UL}"
     },
@@ -4277,7 +4370,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 102,
+      "line": 103,
       "name": "COUNTER_NAME",
       "value": "{\"House water input\", \"Hygienic shower\", \"Geiger\"}"
     },
@@ -4286,7 +4379,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 103,
+      "line": 104,
       "name": "COUNTER_INTERVAL",
       "value": "{10, 10, 5}"
     },
@@ -4295,7 +4388,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 105,
+      "line": 106,
       "name": "COUNTER_DIVISION",
       "value": "{205.83333f, 1.0f, 1.0f}"
     },
@@ -4304,16 +4397,16 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 106,
+      "line": 107,
       "name": "COUNTER_RATE_DIVISION",
       "value": "{205.83333f, 1.0f, 175.0f}"
     },
     {
-      "comment": "Geiger: emit per-sample rate (no counter-side averaging). A ReSender trim_mean filter picks it up at lpanel.geiger.rate_sample, keeps a window of 12 samples, drops the 4 lowest and 4 highest outliers, and publishes the averaged middle (4 samples over a 60 s window) to MQTT.",
+      "comment": "Geiger: emit per-sample rate (no counter-side averaging). A ReSender trim_mean filter picks it up at lcounter-39.rate, keeps a window of 12 samples, drops the 4 lowest and 4 highest outliers, and publishes the averaged middle (4 samples over a 60 s window) to MQTT.",
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 111,
+      "line": 112,
       "name": "COUNTER_AVERAGE_SAMPLES",
       "value": "{1, 1, 1}"
     },
@@ -4322,7 +4415,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 112,
+      "line": 113,
       "name": "COUNTER_ADDR_COUNTER",
       "value": "{\"mmy_home/panel/water/in_pulses\", \"mmy_home/panel/water/hygienic_shower_pulses\", \"mmy_home/panel/geiger/pulses\"}"
     },
@@ -4331,7 +4424,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 113,
+      "line": 114,
       "name": "COUNTER_ADDR_RECALC",
       "value": "{\"mmy_home/panel/water/in_total\", \"mmy_home/panel/water/hygienic_shower_total\", \"mmy_home/panel/geiger/total_pulses\"}"
     },
@@ -4340,18 +4433,9 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 116,
-      "name": "COUNTER_ADDR_RATE",
-      "value": "{\"mmy_home/panel/water/in_flow\", \"mmy_home/panel/water/hygienic_shower_flow\", \"lpanel.geiger.rate_sample\"}"
-    },
-    {
-      "comment": "",
-      "commented_out": false,
-      "file": "src/configs/industrial_panel_eth01.h",
-      "guarded": false,
       "line": 117,
-      "name": "COUNTER_ADDR_RATE_RAW",
-      "value": "{\"lpanel.water.in_ppm\", \"lpanel.water.hygienic_shower_ppm\", \"mmy_home/panel/geiger/cpm\"}"
+      "name": "COUNTER_ADDR_RATE",
+      "value": "{\"mmy_home/panel/water/in_flow\", \"mmy_home/panel/water/hygienic_shower_flow\", \"lcounter-39.rate\"}"
     },
     {
       "comment": "",
@@ -4359,6 +4443,15 @@
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
       "line": 118,
+      "name": "COUNTER_ADDR_RATE_RAW",
+      "value": "{\"lcounter-35.rate_raw\", \"lcounter-36.rate_raw\", \"mmy_home/panel/geiger/cpm\"}"
+    },
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/configs/industrial_panel_eth01.h",
+      "guarded": false,
+      "line": 119,
       "name": "COUNTER_TOTAL_UNIT",
       "value": "{\"L\", \"L\", \"pulses\"}"
     },
@@ -4367,7 +4460,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 119,
+      "line": 120,
       "name": "COUNTER_RATE_UNIT",
       "value": "{\"L/min\", \"L/min\", \"µSv/h\"}"
     },
@@ -4376,7 +4469,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 120,
+      "line": 121,
       "name": "COUNTER_RATE_RAW_UNIT",
       "value": "{\"pulses/min\", \"pulses/min\", \"CPM\"}"
     },
@@ -4385,7 +4478,7 @@
       "commented_out": false,
       "file": "src/configs/industrial_panel_eth01.h",
       "guarded": false,
-      "line": 121,
+      "line": 122,
       "name": "COUNTER_HA_DEVICE_CLASS",
       "value": "{\"water\", \"water\", \"\"}"
     }
@@ -4514,7 +4607,7 @@
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
       "line": 44,
-      "name": "RS485_SHARED_BUS",
+      "name": "ENABLE_MODULE_TIMING",
       "value": ""
     },
     {
@@ -4523,6 +4616,24 @@
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
       "line": 45,
+      "name": "ENABLE_ADAPTIVE_METER_POLL",
+      "value": ""
+    },
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/configs/kc868_a2_curtain_master.h",
+      "guarded": false,
+      "line": 46,
+      "name": "RS485_SHARED_BUS",
+      "value": ""
+    },
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/configs/kc868_a2_curtain_master.h",
+      "guarded": false,
+      "line": 47,
       "name": "MY_485",
       "value": "\"MY_485\""
     },
@@ -4531,7 +4642,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 46,
+      "line": 48,
       "name": "MY_485_SERIAL",
       "value": "Serial2"
     },
@@ -4540,7 +4651,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 47,
+      "line": 49,
       "name": "MY_485_BAUDRATE",
       "value": "9600"
     },
@@ -4549,7 +4660,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 48,
+      "line": 50,
       "name": "MY_485_RX_PIN",
       "value": "35"
     },
@@ -4558,7 +4669,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 49,
+      "line": 51,
       "name": "MY_485_TX_PIN",
       "value": "32"
     },
@@ -4567,7 +4678,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 50,
+      "line": 52,
       "name": "MY_485_NT18B07",
       "value": ""
     },
@@ -4576,7 +4687,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 51,
+      "line": 53,
       "name": "MY_485_NT38D01_PROFILE",
       "value": "1"
     },
@@ -4585,7 +4696,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 54,
+      "line": 56,
       "name": "TAC11xx_SERIAL",
       "value": "Serial2"
     },
@@ -4594,7 +4705,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 55,
+      "line": 57,
       "name": "TAC11xx_MAX_CNT",
       "value": "1"
     },
@@ -4603,7 +4714,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 56,
+      "line": 58,
       "name": "TAC11xx_BAUDRATE",
       "value": "9600"
     },
@@ -4612,7 +4723,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 57,
+      "line": 59,
       "name": "TAC11xx_RX_PIN",
       "value": "35"
     },
@@ -4621,7 +4732,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 58,
+      "line": 60,
       "name": "TAC11xx_TX_PIN",
       "value": "32"
     },
@@ -4630,7 +4741,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 59,
+      "line": 61,
       "name": "TAC11xx_READ_PERIOD",
       "value": "30"
     },
@@ -4639,7 +4750,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 60,
+      "line": 62,
       "name": "TAC11xx_SMART_KWS_SCAN",
       "value": ""
     },
@@ -4648,7 +4759,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 61,
+      "line": 63,
       "name": "TAC11xx_DEFAULT_ADDRS",
       "value": "{42}"
     },
@@ -4657,7 +4768,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 62,
+      "line": 64,
       "name": "TAC11xx_DEFAULT_TYPES",
       "value": "{TAC11XX_DEVICE_KWS303L}"
     },
@@ -4666,7 +4777,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 63,
+      "line": 65,
       "name": "TAC11xx_DEFAULT_PARAM_MASKS",
       "value": "{8142887UL}"
     },
@@ -4675,7 +4786,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 64,
+      "line": 66,
       "name": "TAC11xx_DEFAULT_OUT_ADDR",
       "value": "\"mmy_home/heating/towel_warmers\""
     },
@@ -4684,7 +4795,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 71,
+      "line": 73,
       "name": "DIDGI_NAME",
       "value": "\"io\""
     },
@@ -4693,7 +4804,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 72,
+      "line": 74,
       "name": "DIDGI_PINS",
       "value": "{15, 2, 36, 39}"
     },
@@ -4702,7 +4813,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 75,
+      "line": 77,
       "name": "DIDGI_DEFAULT_ROLE",
       "value": "0b1100"
     },
@@ -4711,7 +4822,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 76,
+      "line": 78,
       "name": "DIDGI_DEFAULT_MODE",
       "value": "0"
     },
@@ -4720,7 +4831,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 77,
+      "line": 79,
       "name": "DIDGI_DEFAULT_INVERT",
       "value": "0"
     },
@@ -4729,7 +4840,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 83,
+      "line": 85,
       "name": "I2C_SDA_PIN",
       "value": "4"
     },
@@ -4738,7 +4849,7 @@
       "commented_out": false,
       "file": "src/configs/kc868_a2_curtain_master.h",
       "guarded": false,
-      "line": 84,
+      "line": 86,
       "name": "I2C_SCL_PIN",
       "value": "16"
     }
@@ -4768,6 +4879,33 @@
       "file": "src/configs/rs485_gateway_eth01.h",
       "guarded": false,
       "line": 5,
+      "name": "ENABLE_BOOT_STAGE",
+      "value": ""
+    },
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/configs/rs485_gateway_eth01.h",
+      "guarded": false,
+      "line": 6,
+      "name": "ENABLE_BOOT_RECOVERY",
+      "value": ""
+    },
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/configs/rs485_gateway_eth01.h",
+      "guarded": false,
+      "line": 7,
+      "name": "ENABLE_RECOVERY_OTA",
+      "value": ""
+    },
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/configs/rs485_gateway_eth01.h",
+      "guarded": false,
+      "line": 8,
       "name": "ETH_PHY_TYPE",
       "value": "ETH_PHY_LAN8720"
     },
@@ -4776,7 +4914,7 @@
       "commented_out": false,
       "file": "src/configs/rs485_gateway_eth01.h",
       "guarded": false,
-      "line": 6,
+      "line": 9,
       "name": "ETH_PHY_ADDR",
       "value": "1"
     },
@@ -4785,7 +4923,7 @@
       "commented_out": false,
       "file": "src/configs/rs485_gateway_eth01.h",
       "guarded": false,
-      "line": 7,
+      "line": 10,
       "name": "ETH_PHY_MDC",
       "value": "23"
     },
@@ -4794,7 +4932,7 @@
       "commented_out": false,
       "file": "src/configs/rs485_gateway_eth01.h",
       "guarded": false,
-      "line": 8,
+      "line": 11,
       "name": "ETH_PHY_MDIO",
       "value": "18"
     },
@@ -4803,7 +4941,7 @@
       "commented_out": false,
       "file": "src/configs/rs485_gateway_eth01.h",
       "guarded": false,
-      "line": 9,
+      "line": 12,
       "name": "ETH_PHY_POWER",
       "value": "16"
     },
@@ -4812,7 +4950,7 @@
       "commented_out": false,
       "file": "src/configs/rs485_gateway_eth01.h",
       "guarded": false,
-      "line": 10,
+      "line": 13,
       "name": "ETH_CLK_MODE",
       "value": "ETH_CLOCK_GPIO0_IN"
     },
@@ -4821,7 +4959,7 @@
       "commented_out": false,
       "file": "src/configs/rs485_gateway_eth01.h",
       "guarded": false,
-      "line": 13,
+      "line": 16,
       "name": "NETWORK_PRIORITY_DEFAULT",
       "value": "NETWORK_PRIORITY_ETH_ONLY"
     },
@@ -4830,7 +4968,7 @@
       "commented_out": false,
       "file": "src/configs/rs485_gateway_eth01.h",
       "guarded": false,
-      "line": 15,
+      "line": 18,
       "name": "MY_485",
       "value": "\"MY_485\""
     },
@@ -4839,7 +4977,7 @@
       "commented_out": false,
       "file": "src/configs/rs485_gateway_eth01.h",
       "guarded": false,
-      "line": 16,
+      "line": 19,
       "name": "MY_485_SERIAL",
       "value": "Serial2"
     },
@@ -4848,7 +4986,7 @@
       "commented_out": false,
       "file": "src/configs/rs485_gateway_eth01.h",
       "guarded": false,
-      "line": 17,
+      "line": 20,
       "name": "MY_485_BAUDRATE",
       "value": "9600"
     },
@@ -4857,7 +4995,7 @@
       "commented_out": false,
       "file": "src/configs/rs485_gateway_eth01.h",
       "guarded": false,
-      "line": 18,
+      "line": 21,
       "name": "MY_485_RX_PIN",
       "value": "5"
     },
@@ -4866,7 +5004,7 @@
       "commented_out": false,
       "file": "src/configs/rs485_gateway_eth01.h",
       "guarded": false,
-      "line": 19,
+      "line": 22,
       "name": "MY_485_TX_PIN",
       "value": "17"
     },
@@ -4875,7 +5013,7 @@
       "commented_out": false,
       "file": "src/configs/rs485_gateway_eth01.h",
       "guarded": false,
-      "line": 20,
+      "line": 23,
       "name": "MY_485_DE_PIN",
       "value": "33"
     },
@@ -4884,7 +5022,7 @@
       "commented_out": false,
       "file": "src/configs/rs485_gateway_eth01.h",
       "guarded": false,
-      "line": 22,
+      "line": 25,
       "name": "MQTT_CLIENT",
       "value": ""
     },
@@ -4893,7 +5031,7 @@
       "commented_out": false,
       "file": "src/configs/rs485_gateway_eth01.h",
       "guarded": false,
-      "line": 23,
+      "line": 26,
       "name": "MQTT_BUFFER_SIZE",
       "value": "1024"
     },
@@ -4902,7 +5040,7 @@
       "commented_out": false,
       "file": "src/configs/rs485_gateway_eth01.h",
       "guarded": false,
-      "line": 25,
+      "line": 28,
       "name": "HA_DISCOVERY",
       "value": ""
     }
@@ -4918,11 +5056,29 @@
       "value": "\"wather_filter\""
     },
     {
+      "comment": "Use the same HardwareSerial and Wire layouts as the Arduino core under LTO.",
+      "commented_out": false,
+      "file": "src/configs/wather_filter.h",
+      "guarded": false,
+      "line": 4,
+      "name": "USE_SDK_HAL_LOCKS",
+      "value": ""
+    },
+    {
       "comment": "",
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 3,
+      "line": 8,
+      "name": "DISABLE_SSDP",
+      "value": ""
+    },
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/configs/wather_filter.h",
+      "guarded": false,
+      "line": 10,
       "name": "UN_drebizg",
       "value": "4"
     },
@@ -4931,7 +5087,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 5,
+      "line": 12,
       "name": "TIME_C",
       "value": "0"
     },
@@ -4940,7 +5096,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 7,
+      "line": 14,
       "name": "WIFI_STATUS_LED",
       "value": "5"
     },
@@ -4949,7 +5105,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 10,
+      "line": 17,
       "name": "CRONE_NAME",
       "value": "\"CRONE\""
     },
@@ -4958,16 +5114,16 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 12,
+      "line": 19,
       "name": "MQTT_CLIENT",
       "value": ""
     },
     {
-      "comment": "HA Discovery payloads run 300–800 bytes; the default 128-byte MQTT buffer drops them silently and HA never sees the entities. 1024 covers the biggest osmos payload with headroom. Applies on the next firmware flash — this env has no wifi_ota in platformio.ini, so OTA is not available.",
+      "comment": "HA Discovery payloads run 300–800 bytes; the default 128-byte MQTT buffer drops them silently and HA never sees the entities. 1024 covers the biggest osmos payload with headroom.",
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 17,
+      "line": 23,
       "name": "MQTT_BUFFER_SIZE",
       "value": "1024"
     },
@@ -4976,7 +5132,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 19,
+      "line": 25,
       "name": "HA_DISCOVERY",
       "value": ""
     },
@@ -4985,7 +5141,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 20,
+      "line": 26,
       "name": "NTC_INVALID_TEMPERATURE",
       "value": "19.0f"
     },
@@ -4994,7 +5150,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 26,
+      "line": 30,
       "name": "ANALOG_PINS",
       "value": "{ A6, A5, A7}"
     },
@@ -5003,7 +5159,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 27,
+      "line": 31,
       "name": "ANALOG_NAME",
       "value": "{\"T\", \"TDS in\", \"TDS out\"}"
     },
@@ -5012,7 +5168,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 30,
+      "line": 34,
       "name": "DIDGI_PINS",
       "value": "{ 4, 16}"
     },
@@ -5021,7 +5177,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 33,
+      "line": 37,
       "name": "COUNTER_PINS",
       "value": "{23,18}"
     },
@@ -5030,7 +5186,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 34,
+      "line": 38,
       "name": "COUNTER_MODE",
       "value": "{CHANGE, CHANGE}"
     },
@@ -5039,7 +5195,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 35,
+      "line": 39,
       "name": "COUNTER_NAME",
       "value": "{\"in\", \"out\"}"
     },
@@ -5048,7 +5204,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 36,
+      "line": 40,
       "name": "COUNTER_INTERVAL",
       "value": "{10, 10}"
     },
@@ -5057,7 +5213,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 37,
+      "line": 41,
       "name": "COUNTER_DIVISION",
       "value": "{1.0f, 1.0f}"
     },
@@ -5066,7 +5222,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 38,
+      "line": 42,
       "name": "COUNTER_RATE_DIVISION",
       "value": "{1.0f, 1.0f}"
     },
@@ -5075,7 +5231,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 39,
+      "line": 43,
       "name": "COUNTER_MIN_PULSE_INTERVAL_US",
       "value": "{100000UL, 100000UL}"
     },
@@ -5084,7 +5240,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 40,
+      "line": 44,
       "name": "COUNTER_ADDR_COUNTER",
       "value": "{\"mmy_home/osmosis/water/in_pulses\", \"mmy_home/osmosis/water/out_pulses\"}"
     },
@@ -5093,7 +5249,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 41,
+      "line": 45,
       "name": "COUNTER_ADDR_RECALC",
       "value": "{\"mmy_home/osmosis/water/in_total\", \"mmy_home/osmosis/water/out_total\"}"
     },
@@ -5102,7 +5258,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 42,
+      "line": 46,
       "name": "COUNTER_ADDR_RATE",
       "value": "{\"mmy_home/osmosis/water/in_flow\", \"mmy_home/osmosis/water/out_flow\"}"
     },
@@ -5111,7 +5267,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 43,
+      "line": 47,
       "name": "COUNTER_ADDR_RATE_RAW",
       "value": "{\"mmy_home/osmosis/water/in_pulses_per_min\", \"mmy_home/osmosis/water/out_pulses_per_min\"}"
     },
@@ -5120,7 +5276,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 44,
+      "line": 48,
       "name": "COUNTER_TOTAL_UNIT",
       "value": "{\"L\", \"L\"}"
     },
@@ -5129,7 +5285,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 45,
+      "line": 49,
       "name": "COUNTER_RATE_UNIT",
       "value": "{\"L/min\", \"L/min\"}"
     },
@@ -5138,7 +5294,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 46,
+      "line": 50,
       "name": "COUNTER_RATE_RAW_UNIT",
       "value": "{\"pulses/min\", \"pulses/min\"}"
     },
@@ -5147,7 +5303,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 47,
+      "line": 51,
       "name": "COUNTER_HA_DEVICE_CLASS",
       "value": "{\"water\", \"water\"}"
     },
@@ -5156,7 +5312,7 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 50,
+      "line": 54,
       "name": "RESENDER",
       "value": "{\"Resender\"}"
     },
@@ -5165,16 +5321,25 @@
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 51,
-      "name": "RESENDER_DEFAULT_CONFIG",
-      "value": "R\"json([{\"type\":11,\"addr\":\"lanalog-34\",\"param\":{\"vcc\":3.3,\"val_a\":2.108508173,\"val_b\":0.7979204727,\"val_c\":6.535076315,\"r_bals\":4300,\"connect\":1,\"addr_out\":\"\"}},{\"type\":12,\"addr\":\"lanalog-33\",\"param\":{\"temp_addr\":\"lrewriter-0-11:id=0\",\"addr_out\":\"ltds_in\"}},{\"type\":14,\"addr\":\"ltds_in\",\"param\":{\"addr_out\":\"ltds_in_filtered\",\"depth\":10,\"trim_lo\":2,\"trim_hi\":4}},{\"type\":12,\"addr\":\"lanalog-35\",\"param\":{\"temp_addr\":\"lrewriter-0-11:id=0\",\"addr_out\":\"ltds_out\"}},{\"type\":14,\"addr\":\"ltds_out\",\"param\":{\"addr_out\":\"ltds_out_filtered\",\"depth\":10,\"trim_lo\":2,\"trim_hi\":4}},{\"type\":10,\"addr\":\"lcounter-18.reacalc_dif\",\"param\":{\"mode\":1,\"mode_v1\":1,\"mode_v2\":2,\"input2\":\"lcounter-23.reacalc_dif\",\"out_left\":\"\",\"out_right\":\"l\",\"addr_out\":\"lcounter\"}},{\"type\":9,\"addr\":\"lcounter-18.reacalc\",\"param\":{\"interval\":100,\"interval_type\":0,\"mehod\":0,\"mehod_fix_value\":\"255\",\"mode\":0,\"values\":[\"lcounter\",\"lcounter-23.reacalc\",\"lcounter-18.reacalc\",\"lrewriter-0-10:id=3.right\",\"ltds_in_filtered\",\"ltds_out_filtered\",\"lrewriter-0-11:id=0\",\"lcounter-23.reacalc\",\"lcounter-18.reacalc\"],\"values_out\":[\"lcounter_k\",\"lcounter_in\",\"lcounter_out_dark\",\"lcounter_out_clean\",\"ltds__in\",\"ltds__out\",\"ltemp_in\",\"lcounter-23.reacalc_dif\",\"lcounter-18.reacalc_dif\"],\"values_method\":[1,1,1,1,1,1,1,2,2],\"values_method_fix_value\":[0,0,0,0,0,0,0,0,0],\"values_mode\":[0,0,0,0,0,0,0,0,0],\"addr_out\":\"l\"}},{\"type\":1,\"addr\":\"lrewriter-0-11:id=0\",\"param\":{\"addr_out\":\"mmy_home/osmosis/temperature\"}},{\"type\":1,\"addr\":\"ltds_in_filtered\",\"param\":{\"addr_out\":\"mmy_home/osmosis/tds/in\"}},{\"type\":1,\"addr\":\"ltds_out_filtered\",\"param\":{\"addr_out\":\"mmy_home/osmosis/tds/out\"}}])json\""
+      "line": 55,
+      "name": "WATHER_FILTER_SIGNAL_MIGRATION",
+      "value": ""
     },
     {
       "comment": "",
       "commented_out": false,
       "file": "src/configs/wather_filter.h",
       "guarded": false,
-      "line": 52,
+      "line": 56,
+      "name": "RESENDER_DEFAULT_CONFIG",
+      "value": "R\"json([{\"type\":11,\"addr\":[-701,470319106],\"param\":{\"vcc\":3.3,\"val_a\":2.108508173,\"val_b\":0.7979204727,\"val_c\":6.535076315,\"r_bals\":4300,\"connect\":1,\"addr_out\":\"\"}},{\"type\":12,\"addr\":[-701,470302722],\"param\":{\"temp_addr\":[-701,2415922001],\"addr_out\":[-701,2415938641]}},{\"type\":14,\"addr\":[-701,2415938641],\"param\":{\"addr_out\":[-701,2415955537],\"depth\":10,\"trim_lo\":2,\"trim_hi\":4}},{\"type\":12,\"addr\":[-701,470335490],\"param\":{\"temp_addr\":[-701,2415922001],\"addr_out\":[-701,2415971409]}},{\"type\":14,\"addr\":[-701,2415971409],\"param\":{\"addr_out\":[-701,2415988305],\"depth\":10,\"trim_lo\":2,\"trim_hi\":4}},{\"type\":10,\"addr\":[-701,2416019468],\"param\":{\"mode\":1,\"mode_v1\":1,\"mode_v2\":2,\"input2\":[-701,2416019212],\"out_left\":\"\",\"out_right\":\"\",\"addr_out\":[-701,2416006481]}},{\"type\":9,\"addr\":[-701,604274770],\"param\":{\"interval\":100,\"interval_type\":0,\"mehod\":0,\"mehod_fix_value\":\"255\",\"mode\":0,\"values\":[[-701,2416006481],[-701,604356690],[-701,604274770],[-701,2416006225],[-701,2415955537],[-701,2415988305],[-701,2415922001],[-701,604356690],[-701,604274770]],\"values_out\":[[-701,2416017420],[-701,2416017676],[-701,2416017932],[-701,2416018188],[-701,2416018444],[-701,2416018700],[-701,2416018956],[-701,2416019212],[-701,2416019468]],\"values_method\":[1,1,1,1,1,1,1,2,2],\"values_method_fix_value\":[0,0,0,0,0,0,0,0,0],\"values_mode\":[0,0,0,0,0,0,0,0,0],\"addr_out\":\"\"}},{\"type\":1,\"addr\":[-701,2415922001],\"param\":{\"addr_out\":[-702,24,2198601756,281249681,2385585062,1155942532,17895216,1259410707]}},{\"type\":1,\"addr\":[-701,2415955537],\"param\":{\"addr_out\":[-702,21,2198601751,281249681,2385585062,887507076,13772360,5]}},{\"type\":1,\"addr\":[-701,2415988305],\"param\":{\"addr_out\":[-702,21,2198601752,281249681,2385585062,887507076,1296279112,189]}}])json\""
+    },
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/configs/wather_filter.h",
+      "guarded": false,
+      "line": 57,
       "name": "RESENDER_OUTPUTS",
       "value": "{ \\"
     }
@@ -5403,7 +5568,7 @@
       "commented_out": true,
       "file": "src/module/AIR_TH.h",
       "guarded": true,
-      "line": 173,
+      "line": 161,
       "name": "AIR_TH_ADDR",
       "value": "0x38"
     }
@@ -5789,26 +5954,6 @@
       "value": "3"
     }
   ],
-  "src/module/dimer.h": [
-    {
-      "comment": "",
-      "commented_out": false,
-      "file": "src/module/dimer.h",
-      "guarded": false,
-      "line": 19,
-      "name": "DIMER_TIM_DIV",
-      "value": "TIM_DIV256"
-    },
-    {
-      "comment": "80MGz/(16^TIM_DIV * 50Gz * 2 * 255 * 1.06)",
-      "commented_out": false,
-      "file": "src/module/dimer.h",
-      "guarded": false,
-      "line": 20,
-      "name": "DIMER_TIM_T",
-      "value": "10"
-    }
-  ],
   "src/module/floor_heating.h": [
     {
       "comment": "",
@@ -6086,7 +6231,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": true,
-      "line": 15,
+      "line": 22,
       "name": "KWS306L_BAUDRATE",
       "value": "9600"
     },
@@ -6095,7 +6240,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": true,
-      "line": 18,
+      "line": 25,
       "name": "KWS306L_RX_PIN",
       "value": "16"
     },
@@ -6104,7 +6249,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": true,
-      "line": 21,
+      "line": 28,
       "name": "KWS306L_TX_PIN",
       "value": "17"
     },
@@ -6113,7 +6258,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": true,
-      "line": 24,
+      "line": 31,
       "name": "KWS306L_READ_PERIOD",
       "value": "30"
     },
@@ -6122,7 +6267,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 30,
+      "line": 37,
       "name": "KWS306L_GET_INT",
       "value": "0x03"
     },
@@ -6131,7 +6276,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 31,
+      "line": 38,
       "name": "KWS306L_WRITE_SINGLE",
       "value": "0x06"
     },
@@ -6140,7 +6285,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 32,
+      "line": 39,
       "name": "KWS306L_WRITE_MULTIPLE",
       "value": "0x10"
     },
@@ -6149,7 +6294,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 39,
+      "line": 46,
       "name": "KWS306L_addr_voltage_A",
       "value": "{0x00, 0x0E, 0x00, 0x01}"
     },
@@ -6158,7 +6303,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 40,
+      "line": 47,
       "name": "KWS306L_addr_voltage_B",
       "value": "{0x00, 0x0F, 0x00, 0x01}"
     },
@@ -6167,7 +6312,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 41,
+      "line": 48,
       "name": "KWS306L_addr_voltage_C",
       "value": "{0x00, 0x10, 0x00, 0x01}"
     },
@@ -6176,7 +6321,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 44,
+      "line": 51,
       "name": "KWS306L_addr_current_A",
       "value": "{0x00, 0x11, 0x00, 0x02}"
     },
@@ -6185,7 +6330,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 45,
+      "line": 52,
       "name": "KWS306L_addr_current_B",
       "value": "{0x00, 0x13, 0x00, 0x02}"
     },
@@ -6194,7 +6339,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 46,
+      "line": 53,
       "name": "KWS306L_addr_current_C",
       "value": "{0x00, 0x15, 0x00, 0x02}"
     },
@@ -6203,7 +6348,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 49,
+      "line": 56,
       "name": "KWS306L_addr_active_power_total",
       "value": "{0x00, 0x17, 0x00, 0x02}"
     },
@@ -6212,7 +6357,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 50,
+      "line": 57,
       "name": "KWS306L_addr_active_power_A",
       "value": "{0x00, 0x19, 0x00, 0x02}"
     },
@@ -6221,7 +6366,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 51,
+      "line": 58,
       "name": "KWS306L_addr_active_power_B",
       "value": "{0x00, 0x1B, 0x00, 0x02}"
     },
@@ -6230,7 +6375,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 52,
+      "line": 59,
       "name": "KWS306L_addr_active_power_C",
       "value": "{0x00, 0x1D, 0x00, 0x02}"
     },
@@ -6239,7 +6384,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 55,
+      "line": 62,
       "name": "KWS306L_addr_reactive_power_total",
       "value": "{0x00, 0x1F, 0x00, 0x02}"
     },
@@ -6248,7 +6393,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 56,
+      "line": 63,
       "name": "KWS306L_addr_reactive_power_A",
       "value": "{0x00, 0x21, 0x00, 0x02}"
     },
@@ -6257,7 +6402,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 57,
+      "line": 64,
       "name": "KWS306L_addr_reactive_power_B",
       "value": "{0x00, 0x23, 0x00, 0x02}"
     },
@@ -6266,7 +6411,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 58,
+      "line": 65,
       "name": "KWS306L_addr_reactive_power_C",
       "value": "{0x00, 0x25, 0x00, 0x02}"
     },
@@ -6275,7 +6420,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 61,
+      "line": 68,
       "name": "KWS306L_addr_apparent_power_total",
       "value": "{0x00, 0x27, 0x00, 0x02}"
     },
@@ -6284,7 +6429,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 62,
+      "line": 69,
       "name": "KWS306L_addr_apparent_power_A",
       "value": "{0x00, 0x29, 0x00, 0x02}"
     },
@@ -6293,7 +6438,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 63,
+      "line": 70,
       "name": "KWS306L_addr_apparent_power_B",
       "value": "{0x00, 0x2B, 0x00, 0x02}"
     },
@@ -6302,7 +6447,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 64,
+      "line": 71,
       "name": "KWS306L_addr_apparent_power_C",
       "value": "{0x00, 0x2D, 0x00, 0x02}"
     },
@@ -6311,7 +6456,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 67,
+      "line": 74,
       "name": "KWS306L_addr_power_factor_total",
       "value": "{0x00, 0x2F, 0x00, 0x01}"
     },
@@ -6320,7 +6465,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 68,
+      "line": 75,
       "name": "KWS306L_addr_power_factor_A",
       "value": "{0x00, 0x30, 0x00, 0x01}"
     },
@@ -6329,7 +6474,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 69,
+      "line": 76,
       "name": "KWS306L_addr_power_factor_B",
       "value": "{0x00, 0x31, 0x00, 0x01}"
     },
@@ -6338,7 +6483,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 70,
+      "line": 77,
       "name": "KWS306L_addr_power_factor_C",
       "value": "{0x00, 0x32, 0x00, 0x01}"
     },
@@ -6347,7 +6492,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 73,
+      "line": 80,
       "name": "KWS306L_addr_frequency",
       "value": "{0x00, 0x33, 0x00, 0x01}"
     },
@@ -6356,7 +6501,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 76,
+      "line": 83,
       "name": "KWS306L_addr_energy_total",
       "value": "{0x00, 0x34, 0x00, 0x02}"
     },
@@ -6365,7 +6510,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 77,
+      "line": 84,
       "name": "KWS306L_addr_energy_A",
       "value": "{0x00, 0x36, 0x00, 0x02}"
     },
@@ -6374,7 +6519,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 78,
+      "line": 85,
       "name": "KWS306L_addr_energy_B",
       "value": "{0x00, 0x38, 0x00, 0x02}"
     },
@@ -6383,7 +6528,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 79,
+      "line": 86,
       "name": "KWS306L_addr_energy_C",
       "value": "{0x00, 0x3A, 0x00, 0x02}"
     },
@@ -6392,7 +6537,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 82,
+      "line": 89,
       "name": "KWS306L_addr_temperature",
       "value": "{0x00, 0x3C, 0x00, 0x01}"
     },
@@ -6401,7 +6546,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 85,
+      "line": 92,
       "name": "KWS306L_addr_runtime",
       "value": "{0x00, 0x3D, 0x00, 0x01}"
     },
@@ -6410,7 +6555,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 88,
+      "line": 95,
       "name": "KWS306L_addr_alarm_status",
       "value": "{0x00, 0x3E, 0x00, 0x01}"
     },
@@ -6419,7 +6564,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 91,
+      "line": 98,
       "name": "KWS306L_addr_relay_status",
       "value": "{0x00, 0x3F, 0x00, 0x01}"
     },
@@ -6428,7 +6573,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 95,
+      "line": 102,
       "name": "KWS306L_addr_overvoltage",
       "value": "{0x00, 0x40, 0x00, 0x01}"
     },
@@ -6437,7 +6582,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 97,
+      "line": 104,
       "name": "KWS306L_addr_undervoltage",
       "value": "{0x00, 0x41, 0x00, 0x01}"
     },
@@ -6446,7 +6591,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 99,
+      "line": 106,
       "name": "KWS306L_addr_overcurrent",
       "value": "{0x00, 0x42, 0x00, 0x01}"
     },
@@ -6455,7 +6600,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 101,
+      "line": 108,
       "name": "KWS306L_addr_overpower",
       "value": "{0x00, 0x43, 0x00, 0x01}"
     },
@@ -6464,7 +6609,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 103,
+      "line": 110,
       "name": "KWS306L_addr_voltage_imbalance",
       "value": "{0x00, 0x44, 0x00, 0x01}"
     },
@@ -6473,7 +6618,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 105,
+      "line": 112,
       "name": "KWS306L_addr_current_imbalance",
       "value": "{0x00, 0x45, 0x00, 0x01}"
     },
@@ -6482,7 +6627,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 107,
+      "line": 114,
       "name": "KWS306L_addr_countdown",
       "value": "{0x00, 0x46, 0x00, 0x01}"
     },
@@ -6491,7 +6636,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 109,
+      "line": 116,
       "name": "KWS306L_addr_screensaver",
       "value": "{0x00, 0x47, 0x00, 0x01}"
     },
@@ -6500,7 +6645,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 111,
+      "line": 118,
       "name": "KWS306L_addr_over_temperature",
       "value": "{0x00, 0x48, 0x00, 0x01}"
     },
@@ -6509,7 +6654,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 113,
+      "line": 120,
       "name": "KWS306L_addr_over_electricity",
       "value": "{0x00, 0x49, 0x00, 0x02}"
     },
@@ -6518,7 +6663,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 117,
+      "line": 124,
       "name": "KWS306L_addr_clear_energy",
       "value": "{0x00, 0x4B, 0x00, 0x01}"
     },
@@ -6527,7 +6672,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 119,
+      "line": 126,
       "name": "KWS306L_addr_clear_timer",
       "value": "{0x00, 0x4C, 0x00, 0x01}"
     },
@@ -6536,7 +6681,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 122,
+      "line": 129,
       "name": "KWS306L_TYPE_R",
       "value": "0"
     },
@@ -6545,7 +6690,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 123,
+      "line": 130,
       "name": "KWS306L_TYPE_RW",
       "value": "1"
     },
@@ -6554,7 +6699,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 124,
+      "line": 131,
       "name": "KWS306L_TYPE_W",
       "value": "2"
     },
@@ -6563,7 +6708,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 127,
+      "line": 134,
       "name": "KWS306L_koef_voltage",
       "value": "0.01"
     },
@@ -6572,7 +6717,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 128,
+      "line": 135,
       "name": "KWS306L_koef_current",
       "value": "0.001"
     },
@@ -6581,7 +6726,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 129,
+      "line": 136,
       "name": "KWS306L_koef_power",
       "value": "0.1"
     },
@@ -6590,7 +6735,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 130,
+      "line": 137,
       "name": "KWS306L_koef_power_factor",
       "value": "0.001"
     },
@@ -6599,7 +6744,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 131,
+      "line": 138,
       "name": "KWS306L_koef_frequency",
       "value": "0.01"
     },
@@ -6608,7 +6753,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 132,
+      "line": 139,
       "name": "KWS306L_koef_energy",
       "value": "0.01"
     },
@@ -6617,7 +6762,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 133,
+      "line": 140,
       "name": "KWS306L_koef_temperature",
       "value": "1.0"
     },
@@ -6626,7 +6771,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 134,
+      "line": 141,
       "name": "KWS306L_koef_runtime",
       "value": "1.0"
     },
@@ -6635,7 +6780,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 135,
+      "line": 142,
       "name": "KWS306L_koef_alarm_status",
       "value": "1.0"
     },
@@ -6644,7 +6789,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 136,
+      "line": 143,
       "name": "KWS306L_koef_relay_status",
       "value": "1.0"
     },
@@ -6653,7 +6798,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 137,
+      "line": 144,
       "name": "KWS306L_koef_overvoltage",
       "value": "0.1"
     },
@@ -6662,7 +6807,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 138,
+      "line": 145,
       "name": "KWS306L_koef_undervoltage",
       "value": "0.1"
     },
@@ -6671,7 +6816,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 139,
+      "line": 146,
       "name": "KWS306L_koef_overcurrent",
       "value": "0.01"
     },
@@ -6680,7 +6825,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 140,
+      "line": 147,
       "name": "KWS306L_koef_overpower",
       "value": "0.01"
     },
@@ -6689,7 +6834,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 141,
+      "line": 148,
       "name": "KWS306L_koef_voltage_imbalance",
       "value": "0.1"
     },
@@ -6698,7 +6843,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 142,
+      "line": 149,
       "name": "KWS306L_koef_current_imbalance",
       "value": "0.1"
     },
@@ -6707,7 +6852,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 143,
+      "line": 150,
       "name": "KWS306L_koef_countdown",
       "value": "1.0"
     },
@@ -6716,7 +6861,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 144,
+      "line": 151,
       "name": "KWS306L_koef_screensaver",
       "value": "1.0"
     },
@@ -6725,7 +6870,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 145,
+      "line": 152,
       "name": "KWS306L_koef_over_temperature",
       "value": "1.0"
     },
@@ -6734,7 +6879,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 146,
+      "line": 153,
       "name": "KWS306L_koef_over_electricity",
       "value": "1.0"
     },
@@ -6743,7 +6888,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 149,
+      "line": 156,
       "name": "KWS306L_unit_voltage",
       "value": "\"V\""
     },
@@ -6752,7 +6897,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 150,
+      "line": 157,
       "name": "KWS306L_unit_current",
       "value": "\"A\""
     },
@@ -6761,7 +6906,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 151,
+      "line": 158,
       "name": "KWS306L_unit_power",
       "value": "\"W\""
     },
@@ -6770,7 +6915,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 152,
+      "line": 159,
       "name": "KWS306L_unit_power_factor",
       "value": "\"\""
     },
@@ -6779,7 +6924,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 153,
+      "line": 160,
       "name": "KWS306L_unit_frequency",
       "value": "\"Hz\""
     },
@@ -6788,7 +6933,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 154,
+      "line": 161,
       "name": "KWS306L_unit_energy",
       "value": "\"kWh\""
     },
@@ -6797,7 +6942,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 155,
+      "line": 162,
       "name": "KWS306L_unit_temperature",
       "value": "\"C\""
     },
@@ -6806,7 +6951,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 156,
+      "line": 163,
       "name": "KWS306L_unit_runtime",
       "value": "\"min\""
     },
@@ -6815,7 +6960,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 157,
+      "line": 164,
       "name": "KWS306L_unit_alarm_status",
       "value": "\"\""
     },
@@ -6824,7 +6969,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 158,
+      "line": 165,
       "name": "KWS306L_unit_relay_status",
       "value": "\"\""
     },
@@ -6833,7 +6978,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 159,
+      "line": 166,
       "name": "KWS306L_unit_overvoltage",
       "value": "\"V\""
     },
@@ -6842,7 +6987,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 160,
+      "line": 167,
       "name": "KWS306L_unit_undervoltage",
       "value": "\"V\""
     },
@@ -6851,7 +6996,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 161,
+      "line": 168,
       "name": "KWS306L_unit_overcurrent",
       "value": "\"A\""
     },
@@ -6860,7 +7005,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 162,
+      "line": 169,
       "name": "KWS306L_unit_overpower",
       "value": "\"kW\""
     },
@@ -6869,7 +7014,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 163,
+      "line": 170,
       "name": "KWS306L_unit_voltage_imbalance",
       "value": "\"V\""
     },
@@ -6878,7 +7023,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 164,
+      "line": 171,
       "name": "KWS306L_unit_current_imbalance",
       "value": "\"A\""
     },
@@ -6887,7 +7032,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 165,
+      "line": 172,
       "name": "KWS306L_unit_countdown",
       "value": "\"min\""
     },
@@ -6896,7 +7041,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 166,
+      "line": 173,
       "name": "KWS306L_unit_screensaver",
       "value": "\"min\""
     },
@@ -6905,7 +7050,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 167,
+      "line": 174,
       "name": "KWS306L_unit_over_temperature",
       "value": "\"C\""
     },
@@ -6914,7 +7059,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 168,
+      "line": 175,
       "name": "KWS306L_unit_over_electricity",
       "value": "\"kWh\""
     },
@@ -6923,7 +7068,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 239,
+      "line": 246,
       "name": "KWS306L_PARAM_CNT",
       "value": "(sizeof(KWS306L_data_params) / sizeof(KWS306L_data_params[0]))"
     },
@@ -6932,7 +7077,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 241,
+      "line": 248,
       "name": "KWS306L_IDX_ACTIVE_POWER_TOTAL",
       "value": "6U"
     },
@@ -6941,7 +7086,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 242,
+      "line": 249,
       "name": "KWS306L_IDX_FREQUENCY",
       "value": "22U"
     },
@@ -6950,7 +7095,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 243,
+      "line": 250,
       "name": "KWS306L_IDX_ENERGY_TOTAL",
       "value": "23U"
     },
@@ -6959,7 +7104,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 244,
+      "line": 251,
       "name": "KWS306L_IDX_TEMPERATURE",
       "value": "27U"
     },
@@ -6968,7 +7113,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 245,
+      "line": 252,
       "name": "KWS306L_IDX_RUNTIME",
       "value": "28U"
     },
@@ -6977,7 +7122,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 246,
+      "line": 253,
       "name": "KWS306L_IDX_ALARM_STATUS",
       "value": "29U"
     },
@@ -6986,7 +7131,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 247,
+      "line": 254,
       "name": "KWS306L_IDX_RELAY_STATUS",
       "value": "30U"
     },
@@ -6995,7 +7140,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 249,
+      "line": 256,
       "name": "KWS306L_PARAM_MODE_REALTIME",
       "value": "1"
     },
@@ -7004,7 +7149,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 250,
+      "line": 257,
       "name": "KWS306L_PARAM_MODE_LOCAL",
       "value": "2"
     },
@@ -7013,7 +7158,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 251,
+      "line": 258,
       "name": "KWS306L_PARAM_MODE_COMMAND",
       "value": "3"
     },
@@ -7022,7 +7167,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 252,
+      "line": 259,
       "name": "KWS306L_PARAM_MODE_20_CYCLES",
       "value": "4"
     },
@@ -7031,7 +7176,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": false,
-      "line": 253,
+      "line": 260,
       "name": "KWS306L_PARAM_MODE_60_CYCLES",
       "value": "5"
     },
@@ -7040,7 +7185,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": true,
-      "line": 256,
+      "line": 263,
       "name": "KWS306L_SLOW_PARAM_CYCLES",
       "value": "1UL"
     },
@@ -7049,7 +7194,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": true,
-      "line": 259,
+      "line": 266,
       "name": "KWS306L_AUX_PARAM_CYCLES",
       "value": "1UL"
     },
@@ -7058,7 +7203,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": true,
-      "line": 279,
+      "line": 286,
       "name": "KWS306L_IDLE_ENERGY_PERIOD_MS",
       "value": "60000UL"
     },
@@ -7067,7 +7212,7 @@
       "commented_out": false,
       "file": "src/module/kws_306l.h",
       "guarded": true,
-      "line": 282,
+      "line": 289,
       "name": "KWS306L_IDLE_POWER_RAW",
       "value": "0"
     }
@@ -7078,9 +7223,20 @@
       "commented_out": false,
       "file": "src/module/logs.h",
       "guarded": true,
-      "line": 12,
+      "line": 18,
       "name": "GS_LINE_IN_BATCH",
       "value": "10"
+    }
+  ],
+  "src/module/meter_retry.h": [
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/module/meter_retry.h",
+      "guarded": true,
+      "line": 2,
+      "name": "MY_HOME_METER_RETRY_H",
+      "value": ""
     }
   ],
   "src/module/motor_step.h": [
@@ -7109,7 +7265,7 @@
       "commented_out": false,
       "file": "src/module/my_485.h",
       "guarded": true,
-      "line": 26,
+      "line": 27,
       "name": "MY_485_NT18B07_SCAN_LAST_ADDR",
       "value": "16"
     },
@@ -7118,7 +7274,7 @@
       "commented_out": false,
       "file": "src/module/my_485.h",
       "guarded": true,
-      "line": 29,
+      "line": 30,
       "name": "MY_485_NT18B07_POLL_INTERVAL_MS",
       "value": "5000UL"
     },
@@ -7127,7 +7283,7 @@
       "commented_out": false,
       "file": "src/module/my_485.h",
       "guarded": true,
-      "line": 32,
+      "line": 33,
       "name": "MY_485_NT18B07_PROBE_INTERVAL_MS",
       "value": "30000UL"
     },
@@ -7136,7 +7292,7 @@
       "commented_out": false,
       "file": "src/module/my_485.h",
       "guarded": true,
-      "line": 35,
+      "line": 36,
       "name": "MY_485_NT18B07_RESPONSE_TIMEOUT_MS",
       "value": "250UL"
     },
@@ -7145,7 +7301,7 @@
       "commented_out": false,
       "file": "src/module/my_485.h",
       "guarded": true,
-      "line": 38,
+      "line": 39,
       "name": "MY_485_SENSOR_MQTT_HEARTBEAT_MS",
       "value": "300000UL"
     },
@@ -7154,7 +7310,7 @@
       "commented_out": false,
       "file": "src/module/my_485.h",
       "guarded": true,
-      "line": 41,
+      "line": 42,
       "name": "MY_485_NT18B07_CHANNEL_COUNT",
       "value": "7"
     },
@@ -7163,7 +7319,7 @@
       "commented_out": false,
       "file": "src/module/my_485.h",
       "guarded": true,
-      "line": 44,
+      "line": 45,
       "name": "MY_485_NT38D01_PROFILE",
       "value": "0"
     },
@@ -7172,7 +7328,7 @@
       "commented_out": false,
       "file": "src/module/my_485.h",
       "guarded": true,
-      "line": 47,
+      "line": 48,
       "name": "MY_485_NT38D01_AUTO_BAUD_UPGRADE",
       "value": "1"
     },
@@ -7181,7 +7337,7 @@
       "commented_out": false,
       "file": "src/module/my_485.h",
       "guarded": true,
-      "line": 50,
+      "line": 51,
       "name": "MY_485_KWS303L_ADDR",
       "value": "0"
     },
@@ -7190,7 +7346,7 @@
       "commented_out": false,
       "file": "src/module/my_485.h",
       "guarded": true,
-      "line": 53,
+      "line": 54,
       "name": "MY_485_KWS303L_NAME",
       "value": "\"KWS-303L\""
     }
@@ -7272,6 +7428,17 @@
       "value": ""
     }
   ],
+  "src/module/my_485/retry_settings.h": [
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/module/my_485/retry_settings.h",
+      "guarded": true,
+      "line": 2,
+      "name": "MY_HOME_RETRY_SETTINGS_H",
+      "value": ""
+    }
+  ],
   "src/module/my_home_link.h": [
     {
       "comment": "",
@@ -7287,7 +7454,7 @@
       "commented_out": false,
       "file": "src/module/my_home_link.h",
       "guarded": true,
-      "line": 8,
+      "line": 12,
       "name": "MY_HOME_LINK_MAX_PEERS",
       "value": "12"
     },
@@ -7296,7 +7463,7 @@
       "commented_out": false,
       "file": "src/module/my_home_link.h",
       "guarded": true,
-      "line": 12,
+      "line": 16,
       "name": "MY_HOME_LINK_MAX_CHANNELS",
       "value": "24"
     },
@@ -7305,7 +7472,7 @@
       "commented_out": false,
       "file": "src/module/my_home_link.h",
       "guarded": true,
-      "line": 16,
+      "line": 20,
       "name": "MY_HOME_LINK_MAX_DISCOVERED",
       "value": "4"
     },
@@ -7314,7 +7481,7 @@
       "commented_out": false,
       "file": "src/module/my_home_link.h",
       "guarded": true,
-      "line": 20,
+      "line": 24,
       "name": "MY_HOME_LINK_PACKET_SIZE",
       "value": "64"
     },
@@ -7323,7 +7490,16 @@
       "commented_out": false,
       "file": "src/module/my_home_link.h",
       "guarded": true,
-      "line": 24,
+      "line": 29,
+      "name": "MY_HOME_LINK_MQTT_ONLY_CHANNELS",
+      "value": "0"
+    },
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/module/my_home_link.h",
+      "guarded": true,
+      "line": 31,
       "name": "MY_HOME_LINK_MQTT_ONLY_CHANNELS",
       "value": "1"
     },
@@ -7332,9 +7508,20 @@
       "commented_out": false,
       "file": "src/module/my_home_link.h",
       "guarded": true,
-      "line": 28,
+      "line": 36,
       "name": "MY_HOME_LINK_PORT",
       "value": "19777"
+    }
+  ],
+  "src/module/my_home_link_edit.h": [
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/module/my_home_link_edit.h",
+      "guarded": true,
+      "line": 2,
+      "name": "MY_HOME_LINK_EDIT_H",
+      "value": ""
     }
   ],
   "src/module/opentherm.h": [
@@ -7345,6 +7532,17 @@
       "guarded": true,
       "line": 2,
       "name": "MY_HOME_OPENTHERM_H",
+      "value": ""
+    }
+  ],
+  "src/module/opentherm_stats.h": [
+    {
+      "comment": "",
+      "commented_out": false,
+      "file": "src/module/opentherm_stats.h",
+      "guarded": true,
+      "line": 2,
+      "name": "MY_HOME_OPENTHERM_STATS_H",
       "value": ""
     }
   ],
@@ -7377,24 +7575,13 @@
       "value": "0x0"
     }
   ],
-  "src/module/radio_.h": [
-    {
-      "comment": "",
-      "commented_out": false,
-      "file": "src/module/radio_.h",
-      "guarded": false,
-      "line": 10,
-      "name": "FIX_BAND",
-      "value": "RADIO_BAND_FM"
-    }
-  ],
   "src/module/reSender/base.h": [
     {
       "comment": "",
       "commented_out": false,
       "file": "src/module/reSender/base.h",
       "guarded": false,
-      "line": 115,
+      "line": 186,
       "name": "ReSenderModName",
       "value": "\\"
     },
@@ -7403,7 +7590,7 @@
       "commented_out": false,
       "file": "src/module/reSender/base.h",
       "guarded": false,
-      "line": 135,
+      "line": 206,
       "name": "ReSenderModConfig",
       "value": "\\"
     },
@@ -7412,7 +7599,7 @@
       "commented_out": false,
       "file": "src/module/reSender/base.h",
       "guarded": false,
-      "line": 155,
+      "line": 226,
       "name": "CaseReSenderModule",
       "value": "\\"
     }
@@ -7443,7 +7630,7 @@
       "commented_out": false,
       "file": "src/module/system_metrics.h",
       "guarded": false,
-      "line": 45,
+      "line": 83,
       "name": "SYSTEM_CPU_STATS",
       "value": ""
     }
@@ -7465,7 +7652,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": true,
-      "line": 15,
+      "line": 22,
       "name": "TAC11xx_BAUDRATE",
       "value": "9600"
     },
@@ -7474,7 +7661,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": true,
-      "line": 18,
+      "line": 25,
       "name": "TAC11xx_RX_PIN",
       "value": "16"
     },
@@ -7483,7 +7670,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": true,
-      "line": 21,
+      "line": 28,
       "name": "TAC11xx_TX_PIN",
       "value": "17"
     },
@@ -7492,7 +7679,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": true,
-      "line": 24,
+      "line": 31,
       "name": "TAC11xx_READ_PERIOD",
       "value": "30"
     },
@@ -7501,7 +7688,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 27,
+      "line": 34,
       "name": "TAC11xx_GET_INT",
       "value": "0x03"
     },
@@ -7510,7 +7697,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 28,
+      "line": 35,
       "name": "TAC11xx_WRITE_SINGLE",
       "value": "0x06"
     },
@@ -7519,7 +7706,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 30,
+      "line": 37,
       "name": "TAC11XX_DEVICE_TAC",
       "value": "0"
     },
@@ -7528,7 +7715,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 31,
+      "line": 38,
       "name": "TAC11XX_DEVICE_KWS303L",
       "value": "1"
     },
@@ -7537,7 +7724,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 33,
+      "line": 40,
       "name": "TAC11xx_addr_voltage",
       "value": "{0x00, 0x00, 0x00, 0x02}"
     },
@@ -7546,7 +7733,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 34,
+      "line": 41,
       "name": "TAC11xx_addr_current",
       "value": "{0x00, 0x06, 0x00, 0x02}"
     },
@@ -7555,7 +7742,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 35,
+      "line": 42,
       "name": "TAC11xx_addr_active_power",
       "value": "{0x00, 0x0C, 0x00, 0x02}"
     },
@@ -7564,7 +7751,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 36,
+      "line": 43,
       "name": "TAC11xx_addr_reactive_power",
       "value": "{0x00, 0x12, 0x00, 0x02}"
     },
@@ -7573,7 +7760,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 37,
+      "line": 44,
       "name": "TAC11xx_addr_apparent_power",
       "value": "{0x00, 0x18, 0x00, 0x02}"
     },
@@ -7582,7 +7769,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 38,
+      "line": 45,
       "name": "TAC11xx_addr_frequency",
       "value": "{0x00, 0x2A, 0x00, 0x01}"
     },
@@ -7591,7 +7778,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 39,
+      "line": 46,
       "name": "TAC11xx_addr_active_power_demand",
       "value": "{0x00, 0x66, 0x00, 0x02}"
     },
@@ -7600,7 +7787,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 40,
+      "line": 47,
       "name": "TAC11xx_addr_reactive_power_demand",
       "value": "{0x00, 0x68, 0x00, 0x02}"
     },
@@ -7609,7 +7796,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 41,
+      "line": 48,
       "name": "TAC11xx_addr_apparent_power_demand",
       "value": "{0x00, 0x6A, 0x00, 0x02}"
     },
@@ -7618,7 +7805,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 42,
+      "line": 49,
       "name": "TAC11xx_addr_current_demand",
       "value": "{0x00, 0x6C, 0x00, 0x02}"
     },
@@ -7627,7 +7814,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 43,
+      "line": 50,
       "name": "TAC11xx_addr_import_active_power_demand",
       "value": "{0x00, 0x74, 0x00, 0x02}"
     },
@@ -7636,7 +7823,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 44,
+      "line": 51,
       "name": "TAC11xx_addr_export_active_power_demand",
       "value": "{0x00, 0x76, 0x00, 0x02}"
     },
@@ -7645,7 +7832,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 45,
+      "line": 52,
       "name": "TAC11xx_addr_total_import_active_energy",
       "value": "{0x04, 0x00, 0x00, 0x02}"
     },
@@ -7654,7 +7841,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 46,
+      "line": 53,
       "name": "TAC11xx_addr_total_export_active_energy",
       "value": "{0x04, 0x02, 0x00, 0x02}"
     },
@@ -7663,7 +7850,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 47,
+      "line": 54,
       "name": "TAC11xx_addr_total_active_energy",
       "value": "{0x04, 0x04, 0x00, 0x02}"
     },
@@ -7672,7 +7859,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 48,
+      "line": 55,
       "name": "TAC11xx_addr_total_import_reactive_energy",
       "value": "{0x04, 0x06, 0x00, 0x02}"
     },
@@ -7681,7 +7868,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 49,
+      "line": 56,
       "name": "TAC11xx_addr_total_export_reactive_energy",
       "value": "{0x04, 0x08, 0x00, 0x02}"
     },
@@ -7690,7 +7877,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 50,
+      "line": 57,
       "name": "TAC11xx_addr_total_reactive_energy",
       "value": "{0x04, 0x0A, 0x00, 0x02}"
     },
@@ -7699,7 +7886,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 52,
+      "line": 59,
       "name": "TAC11xx_koef_voltage",
       "value": "0.01"
     },
@@ -7708,7 +7895,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 53,
+      "line": 60,
       "name": "TAC11xx_koef_current",
       "value": "0.001"
     },
@@ -7717,7 +7904,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 54,
+      "line": 61,
       "name": "TAC11xx_koef_active_power",
       "value": "0.001"
     },
@@ -7726,7 +7913,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 55,
+      "line": 62,
       "name": "TAC11xx_koef_reactive_power",
       "value": "0.001"
     },
@@ -7735,7 +7922,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 56,
+      "line": 63,
       "name": "TAC11xx_koef_apparent_power",
       "value": "0.001"
     },
@@ -7744,7 +7931,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 57,
+      "line": 64,
       "name": "TAC11xx_koef_frequency",
       "value": "0.01"
     },
@@ -7753,7 +7940,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 58,
+      "line": 65,
       "name": "TAC11xx_koef_active_power_demand",
       "value": "0.001"
     },
@@ -7762,7 +7949,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 59,
+      "line": 66,
       "name": "TAC11xx_koef_reactive_power_demand",
       "value": "0.001"
     },
@@ -7771,7 +7958,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 60,
+      "line": 67,
       "name": "TAC11xx_koef_apparent_power_demand",
       "value": "0.001"
     },
@@ -7780,7 +7967,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 61,
+      "line": 68,
       "name": "TAC11xx_koef_current_demand",
       "value": "0.001"
     },
@@ -7789,7 +7976,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 62,
+      "line": 69,
       "name": "TAC11xx_koef_import_active_power_demand",
       "value": "0.001"
     },
@@ -7798,7 +7985,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 63,
+      "line": 70,
       "name": "TAC11xx_koef_export_active_power_demand",
       "value": "0.001"
     },
@@ -7807,7 +7994,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 64,
+      "line": 71,
       "name": "TAC11xx_koef_total_import_active_energy",
       "value": "0.01"
     },
@@ -7816,7 +8003,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 65,
+      "line": 72,
       "name": "TAC11xx_koef_total_export_active_energy",
       "value": "0.01"
     },
@@ -7825,7 +8012,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 66,
+      "line": 73,
       "name": "TAC11xx_koef_total_active_energy",
       "value": "0.01"
     },
@@ -7834,7 +8021,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 67,
+      "line": 74,
       "name": "TAC11xx_koef_total_import_reactive_energy",
       "value": "0.01"
     },
@@ -7843,7 +8030,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 68,
+      "line": 75,
       "name": "TAC11xx_koef_total_export_reactive_energy",
       "value": "0.01"
     },
@@ -7852,7 +8039,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 69,
+      "line": 76,
       "name": "TAC11xx_koef_total_reactive_energy",
       "value": "0.01"
     },
@@ -7861,7 +8048,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 71,
+      "line": 78,
       "name": "TAC11xx_unit_voltage",
       "value": "\"V\""
     },
@@ -7870,7 +8057,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 72,
+      "line": 79,
       "name": "TAC11xx_unit_current",
       "value": "\"A\""
     },
@@ -7879,7 +8066,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 73,
+      "line": 80,
       "name": "TAC11xx_unit_active_power",
       "value": "\"kW\""
     },
@@ -7888,7 +8075,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 74,
+      "line": 81,
       "name": "TAC11xx_unit_reactive_power",
       "value": "\"kVAR\""
     },
@@ -7897,7 +8084,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 75,
+      "line": 82,
       "name": "TAC11xx_unit_apparent_power",
       "value": "\"kVA\""
     },
@@ -7906,7 +8093,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 76,
+      "line": 83,
       "name": "TAC11xx_unit_frequency",
       "value": "\"Hz\""
     },
@@ -7915,7 +8102,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 77,
+      "line": 84,
       "name": "TAC11xx_unit_active_power_demand",
       "value": "\"kW\""
     },
@@ -7924,7 +8111,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 78,
+      "line": 85,
       "name": "TAC11xx_unit_reactive_power_demand",
       "value": "\"kVAR\""
     },
@@ -7933,7 +8120,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 79,
+      "line": 86,
       "name": "TAC11xx_unit_apparent_power_demand",
       "value": "\"kVA\""
     },
@@ -7942,7 +8129,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 80,
+      "line": 87,
       "name": "TAC11xx_unit_current_demand",
       "value": "\"A\""
     },
@@ -7951,7 +8138,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 81,
+      "line": 88,
       "name": "TAC11xx_unit_import_active_power_demand",
       "value": "\"kW\""
     },
@@ -7960,7 +8147,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 82,
+      "line": 89,
       "name": "TAC11xx_unit_export_active_power_demand",
       "value": "\"kW\""
     },
@@ -7969,7 +8156,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 83,
+      "line": 90,
       "name": "TAC11xx_unit_total_import_active_energy",
       "value": "\"kWh\""
     },
@@ -7978,7 +8165,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 84,
+      "line": 91,
       "name": "TAC11xx_unit_total_export_active_energy",
       "value": "\"kWh\""
     },
@@ -7987,7 +8174,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 85,
+      "line": 92,
       "name": "TAC11xx_unit_total_active_energy",
       "value": "\"kWh\""
     },
@@ -7996,7 +8183,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 86,
+      "line": 93,
       "name": "TAC11xx_unit_total_import_reactive_energy",
       "value": "\"kVARh\""
     },
@@ -8005,7 +8192,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 87,
+      "line": 94,
       "name": "TAC11xx_unit_total_export_reactive_energy",
       "value": "\"kVARh\""
     },
@@ -8014,7 +8201,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 88,
+      "line": 95,
       "name": "TAC11xx_unit_total_reactive_energy",
       "value": "\"kVARh\""
     },
@@ -8023,7 +8210,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 123,
+      "line": 130,
       "name": "TAC11xx_PARAM_CNT",
       "value": "(sizeof(TAC11xx_data_params) / sizeof(TAC11xx_data_params[0]))"
     },
@@ -8032,7 +8219,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 124,
+      "line": 131,
       "name": "TAC11xx_CURRENT_PARAM",
       "value": "1"
     },
@@ -8041,7 +8228,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 125,
+      "line": 132,
       "name": "TAC11xx_ACTIVE_POWER_PARAM",
       "value": "2"
     },
@@ -8050,7 +8237,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 126,
+      "line": 133,
       "name": "TAC11xx_TOTAL_ACTIVE_ENERGY_PARAM",
       "value": "14"
     },
@@ -8059,7 +8246,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 127,
+      "line": 134,
       "name": "TAC11xx_RELAY_PARAM",
       "value": "18"
     },
@@ -8068,7 +8255,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 128,
+      "line": 135,
       "name": "TAC11xx_POWER_FACTOR_PARAM",
       "value": "19"
     },
@@ -8077,7 +8264,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 129,
+      "line": 136,
       "name": "TAC11xx_TEMPERATURE_PARAM",
       "value": "20"
     },
@@ -8086,7 +8273,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 130,
+      "line": 137,
       "name": "TAC11xx_RUNTIME_PARAM",
       "value": "21"
     },
@@ -8095,7 +8282,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 131,
+      "line": 138,
       "name": "TAC11xx_ALARM_STATUS_PARAM",
       "value": "22"
     },
@@ -8104,7 +8291,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 132,
+      "line": 139,
       "name": "TAC11xx_PARAM_MODE_REALTIME",
       "value": "1"
     },
@@ -8113,7 +8300,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 133,
+      "line": 140,
       "name": "TAC11xx_PARAM_MODE_LOCAL",
       "value": "2"
     },
@@ -8122,7 +8309,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 134,
+      "line": 141,
       "name": "TAC11xx_PARAM_MODE_COMMAND",
       "value": "3"
     },
@@ -8131,7 +8318,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 135,
+      "line": 142,
       "name": "TAC11xx_PARAM_MODE_20_CYCLES",
       "value": "4"
     },
@@ -8140,7 +8327,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": false,
-      "line": 136,
+      "line": 143,
       "name": "TAC11xx_PARAM_MODE_60_CYCLES",
       "value": "5"
     },
@@ -8149,7 +8336,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": true,
-      "line": 139,
+      "line": 146,
       "name": "TAC11xx_SLOW_PARAM_CYCLES",
       "value": "1UL"
     },
@@ -8158,7 +8345,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": true,
-      "line": 142,
+      "line": 149,
       "name": "TAC11xx_AUX_PARAM_CYCLES",
       "value": "1UL"
     },
@@ -8167,7 +8354,7 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": true,
-      "line": 162,
+      "line": 169,
       "name": "TAC11xx_SMART_IDLE_ENERGY_PERIOD_MS",
       "value": "60000UL"
     },
@@ -8176,47 +8363,9 @@
       "commented_out": false,
       "file": "src/module/tac11xx.h",
       "guarded": true,
-      "line": 165,
+      "line": 172,
       "name": "TAC11xx_SMART_IDLE_POWER_RAW",
       "value": "0"
-    }
-  ],
-  "src/module/ws2812.h": [
-    {
-      "comment": "",
-      "commented_out": false,
-      "file": "src/module/ws2812.h",
-      "guarded": false,
-      "line": 15,
-      "name": "color_cnt",
-      "value": "5"
-    },
-    {
-      "comment": "",
-      "commented_out": false,
-      "file": "src/module/ws2812.h",
-      "guarded": false,
-      "line": 16,
-      "name": "BASE_COLORS_CNT",
-      "value": "10"
-    },
-    {
-      "comment": "",
-      "commented_out": false,
-      "file": "src/module/ws2812.h",
-      "guarded": false,
-      "line": 18,
-      "name": "BLACK",
-      "value": "0x000000"
-    },
-    {
-      "comment": "",
-      "commented_out": false,
-      "file": "src/module/ws2812.h",
-      "guarded": false,
-      "line": 19,
-      "name": "WHITE",
-      "value": "0xFFFFFF"
     }
   ],
   "src/module/ws_didgi.h": [

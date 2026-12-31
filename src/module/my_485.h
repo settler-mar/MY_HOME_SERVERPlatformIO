@@ -19,6 +19,14 @@
 #include <HardwareSerial.h>
 #include <ArduinoJson.h>
 #include "my_485/retry_settings.h"
+#include "my_485/custom_limits.h"
+#if MY_485_CUSTOM_MODBUS_ENABLED
+#include "my_485/custom_transport.h"
+#include "my_485/custom_runtime.h"
+#if defined(ESP32) && !defined(MY_485_NT18B07)
+#include <driver/uart.h>
+#endif
+#endif
 #ifdef RS485_SHARED_BUS
 #include "base/rs485_shared.h"
 #endif
@@ -280,10 +288,16 @@ public:
   void collectMqtt(MqttTopicSet &out) override;
 #endif
   void loop();
+#if MY_485_CUSTOM_MODBUS_ENABLED
+  void loopFast() override;
+#endif
   void haDiscovery(bool remove);
   bool config_http(String url);
   void val(JsonDocument& root);
   bool socketValuesPage(JsonDocument& root, size_t page) override;
+#if MY_485_CUSTOM_MODBUS_ENABLED
+  bool uniqueValuesPage(size_t page) override { return page > device_count; }
+#endif
   void dataIn(const String &addr, const String &val);
 
 private:
@@ -328,12 +342,17 @@ private:
   }
 #ifdef RS485_SHARED_BUS
   bool ownsBusAddress(byte address) override {
-    return findDevice(address) || addressPending(address);
+    return findDevice(address) || addressPending(address)
+#if MY_485_CUSTOM_MODBUS_ENABLED
+      || custom_runtime.findDevice(address)
+#endif
+      ;
   }
 #endif
   int saveDevicesFromHttp();
   bool config_http_device();
   void init();
+  void loopBus();
   
   // Работа с устройствами
   void processIncomingData();
@@ -477,7 +496,114 @@ private:
   bool shared_bus_locked = false;
   String status_message = "Ready";
 
+#if MY_485_CUSTOM_MODBUS_ENABLED
+  CustomModbusRead custom_read;
+  CustomModbusRuntime custom_runtime;
+  bool customRuntimeBusy() { return custom_service_active || custom_runtime.busy() ||
+                                    custom_read.phase != CustomModbusRead::Phase::Idle; }
+  bool customDeviceAvailable(uint8_t address, uint8_t slot);
+  bool customWrite(uint8_t address, uint8_t channel, double value, bool mqtt = false);
+  bool customScanStart(uint8_t firstAddress, uint8_t lastAddress, uint8_t fc,
+                       uint16_t firstReg, uint16_t lastReg, uint16_t timeoutMs,
+                       uint32_t baud = 0, bool allBauds = false, bool serviceConfirmed = false,
+                       uint8_t format = 0, bool page = false, uint32_t offset = 0);
+  bool customServiceAvailable();
+  uint32_t customOperatingBaud() const { return custom_operating_baud; }
+  uint32_t customOperatingTarget() const { return custom_operating_target; }
+  bool customOperatingAvailable();
+  bool customSetOperatingBaud(uint32_t baud, bool confirmed);
+  bool customOperatingLoop();
+  bool customLegacyAvailable() const {
+    return custom_operating_baud == MY_485_BAUDRATE && custom_operating_target == MY_485_BAUDRATE &&
+           !custom_service_active && !(custom_runtime.scan.active && custom_runtime.scan.service);
+  }
+  uint32_t custom_operating_baud = MY_485_BAUDRATE, custom_operating_target = MY_485_BAUDRATE;
+  uint32_t custom_operating_since = 0, custom_operating_quiet = 0;
+  void customRuntimeRevokeMqtt();
+  bool customServiceLoop();
+  bool customServiceSwitch(uint32_t baud, uint8_t format = 0);
+  bool customServiceRestore();
+  bool custom_service_active = false;
+  uint32_t custom_service_baud = MY_485_BAUDRATE;
+  uint8_t custom_service_format = 0;
+  uint32_t custom_service_started = 0, custom_service_quiet = 0;
+  bool custom_input_from_mailbox = false;
+  uint32_t custom_input_queued_at = 0;
+  uint32_t custom_mqtt_generation = 0, custom_mqtt_revision = 0;
+  uint64_t custom_mqtt_token = 0;
+  String customMqttWriteToken();
+  void customRuntimeMqttTick();
+#ifdef MQTT_CLIENT
+  void customRuntimeCollectMqtt(MqttTopicSet& out);
+#endif
+  void customScanCancel();
+  void customRuntimeSchedule();
+  void customRuntimeComplete();
+  bool custom_runtime_pending = false;
+  bool custom_scan_turn = false;
+  bool custom_legacy_turn = true;
+  uint32_t custom_write_queued_at = 0;
+  bool customRuntimeClaim();
+  void customRuntimeLoad();
+  bool config_http_custom(const String& path);
+  void customRuntimePublish(CustomModbusRuntime::Device& dev, uint8_t index);
+  void customRuntimeAvailability(CustomModbusRuntime::Device& dev);
+  bool customRuntimeDataIn(const String& addr,const String& val);
+  bool customDispatchOtherTask(const String& addr, const String& val);
+  void customDrainInput();
+  void customInputRefreshTopics();
+#if defined(ESP32) && defined(TWO_CORE)
+  struct CustomInput {
+    char address[128], value[72];
+    uint32_t queuedAt, revision;
+    uint8_t target;
+    bool stop, legacy;
+  };
+  static const uint8_t customInputCapacity = 4;
+  CustomInput customInput[customInputCapacity];
+  uint8_t customInputCount = 0;
+  uint32_t customInputRevision = 0, customInputDrops = 0;
+  struct CustomInputTopic { uint32_t hash; uint8_t target; };
+  CustomInputTopic customInputTopics[MAX_CONFIG_DEVICES];
+  uint8_t customInputTopicCount = 0;
+  portMUX_TYPE customInputLock = portMUX_INITIALIZER_UNLOCKED;
+#endif
+  bool customRuntimeSocketValues(JsonDocument& root,uint8_t page);
+  void customRuntimeDiscovery(bool remove);
+  void customRuntimeRetire(uint8_t slot, uint8_t number, uint64_t mask);
+  void customRuntimeDiscoveryTick();
+#if defined(HA_DISCOVERY) && defined(MQTT_CLIENT)
+  uint64_t custom_ha_remove[16] = {};
+  uint8_t custom_ha_names[16] = {};
+  uint16_t custom_ha_publish = 0;
+  uint8_t custom_ha_index = 0;
+  uint32_t custom_ha_next = 0;
+  std::unique_ptr<DynamicJsonDocument> custom_ha_metadata;
+  uint8_t custom_ha_metadata_id = 0;
+#endif
+  uint32_t customInputDropCount() {
+#if defined(ESP32) && defined(TWO_CORE)
+    portENTER_CRITICAL(&customInputLock);
+    const uint32_t count = customInputDrops;
+    portEXIT_CRITICAL(&customInputLock);
+    return count;
+#else
+    return 0;
+#endif
+  }
+  bool customReadStart(const ModbusRtu::Request& request, uint16_t timeout_ms);
+  void customReadCancel();
+  bool customReadSupported();
+  bool customReadOccupied(uint8_t address);
+  bool customReadMotion();
+  bool customReadLoop();
+#endif
+
   bool lockSharedBus() {
+#if MY_485_CUSTOM_MODBUS_ENABLED
+    if (custom_service_active || (custom_runtime.scan.active && custom_runtime.scan.service) ||
+        custom_read.ownsBus() || custom_read.phase == CustomModbusRead::Phase::Noise) return false;
+#endif
 #ifdef RS485_SHARED_BUS
     if (shared_bus_locked) return true;
     shared_bus_locked = rs485SharedBus.acquire();
@@ -488,6 +614,9 @@ private:
   }
 
   void unlockSharedBus() {
+#if MY_485_CUSTOM_MODBUS_ENABLED
+    if (custom_service_active) return;
+#endif
 #ifdef RS485_SHARED_BUS
     if (!shared_bus_locked) return;
     rs485SharedBus.release();
@@ -561,6 +690,9 @@ MY_485_Model::MY_485_Model() {
   }
 #endif
   init();
+#if MY_485_CUSTOM_MODBUS_ENABLED
+  customRuntimeLoad();
+#endif
 }
 
 boolean MY_485_Model::configJson() {
@@ -568,7 +700,10 @@ boolean MY_485_Model::configJson() {
   
   JSON["title"] = name;
   JSON["url"] = "/" + url;
-  
+#if MY_485_CUSTOM_MODBUS_ENABLED
+  JSON["sub-menu"] = "/pages/my_485_custom_nav.json";
+#endif
+
   configFile = FileFS.open("/pages/" + url + ".json", "w");
   if (!configFile) {
     to_debug(3, "Failed to open JSON file for writing");
@@ -640,6 +775,31 @@ boolean MY_485_Model::configJson() {
     serializeJson(detailJson, detailFile);
     detailFile.close();
   }
+#if MY_485_CUSTOM_MODBUS_ENABLED
+  // Templates are already complete schemas. Copy without parsing into RAM.
+  static const char* const customPages[] = {
+    "/pages_base/my_485_custom.json",
+    "/pages_base/my_485_custom_device.json",
+    "/pages_base/my_485_custom_nav.json",
+    "/pages_base/my_485_custom_scan.json",
+    "/pages_base/my_485_custom_template.json",
+    "/pages_base/my_485_custom_templates.json"
+  };
+  for (const char* page : customPages) {
+    File source = FileFS.open(page, "r");
+    const String destination = "/pages/" + String(page + 12);
+    if (!source) return false;
+    File target = FileFS.open(destination, "w");
+    if (!target) return false;
+    uint8_t buffer[128];
+    while (source.available()) {
+      const size_t count = source.read(buffer, sizeof(buffer));
+      if (!count || target.write(buffer, count) != count) return false;
+    }
+    target.close();
+    source.close();
+  }
+#endif
   return true;
 }
 
@@ -790,6 +950,9 @@ void MY_485_Model::writeDevice(JsonObject dev_obj, RS485Device *dev) {
 bool MY_485_Model::commitDevices(String *addresses, String *types, String *names,
                                  byte count, byte remove, bool keep) {
   if (!slotsValid || count > MAX_CONFIG_DEVICES) return false;
+#if MY_485_CUSTOM_MODBUS_ENABLED
+  if (!customLegacyAvailable()) return false;
+#endif
   LocalAddress::BusSlots slots = LocalAddress::busSlots;
   std::unique_ptr<RS485Device> added[MAX_CONFIG_DEVICES];
   RS485Device *current[MAX_CONFIG_DEVICES] = {};
@@ -810,6 +973,9 @@ bool MY_485_Model::commitDevices(String *addresses, String *types, String *names
     const byte type = types[i].toInt();
     auto *dev = findDevice(address);
     if (!dev) {
+#if MY_485_CUSTOM_MODBUS_ENABLED
+      if (custom_runtime.findDevice(address)) return false;
+#endif
       int slot = slots.add(address);
       if (slot < 0 || otherBusOwner(address) || addressPending(address)) return false;
       if (!names[i].length()) names[i] = "Device " + String(address);
@@ -1055,13 +1221,20 @@ RS485Device* MY_485_Model::findDevice(uint8_t address) {
 }
 
 RS485Device* MY_485_Model::addDevice(uint8_t address, uint8_t type, String name, int slot, bool register_now) {
+#if MY_485_CUSTOM_MODBUS_ENABLED
+  if (!customLegacyAvailable()) return nullptr;
+#endif
   if (address == 0 || address == 255 || type > RS485_DEVICE_RELAY ||
       (type == RS485_DEVICE_RELAY && address > 247) || otherBusOwner(address) ||
       device_count >= MAX_CONFIG_DEVICES) {
     return nullptr;
   }
   // Проверяем, не существует ли уже устройство с таким адресом
-  if (findDevice(address) != nullptr) {
+  if (findDevice(address) != nullptr
+#if MY_485_CUSTOM_MODBUS_ENABLED
+      || custom_runtime.findDevice(address)
+#endif
+  ) {
     return nullptr;
   }
   
@@ -1146,6 +1319,10 @@ void MY_485_Model::collectMqtt(MqttTopicSet &out) {
     }
 #endif
   }
+#if MY_485_CUSTOM_MODBUS_ENABLED
+  customInputRefreshTopics();
+  customRuntimeCollectMqtt(out);
+#endif
 }
 #endif
 
@@ -1205,6 +1382,9 @@ void MY_485_Model::updateDeviceLastSeen(uint8_t address) {
 }
 
 bool MY_485_Model::assignFreeAddress(uint8_t* free_addr) {
+#if MY_485_CUSTOM_MODBUS_ENABLED
+  if (!customLegacyAvailable()) return false;
+#endif
   if (device_count >= MAX_CONFIG_DEVICES) return false;
 #ifdef LOCAL_ADDRESS_ID
   if (!slotsValid || !LocalAddress::busSlots.available()) return false;
@@ -1214,7 +1394,11 @@ bool MY_485_Model::assignFreeAddress(uint8_t* free_addr) {
 #ifdef LOCAL_ADDRESS_ID
     if (LocalAddress::busSlots.find(addr) >= 0) continue;
 #endif
-    if (!findDevice(addr) && !otherBusOwner(addr) && !addressPending(addr)) {
+    if (!findDevice(addr) && !otherBusOwner(addr) && !addressPending(addr)
+#if MY_485_CUSTOM_MODBUS_ENABLED
+        && !custom_runtime.findDevice(addr)
+#endif
+    ) {
       *free_addr = (uint8_t)addr;
       return true;
     }
@@ -1231,6 +1415,9 @@ void MY_485_Model::clearPendingRequest() {
 
 void MY_485_Model::sendCommand(uint8_t device_addr, String cmd, uint8_t attempts, bool control) {
   if (!active) return;
+#if MY_485_CUSTOM_MODBUS_ENABLED
+  if (!customLegacyAvailable() || custom_read.ownsBus() || custom_read.phase == CustomModbusRead::Phase::Noise) return;
+#endif
 #ifdef RS485_SHARED_BUS
   if (!lockSharedBus()) return;
 #endif
@@ -1330,7 +1517,705 @@ String MY_485_Model::deviceTypeName(uint8_t type) {
 }
 
 
+#if MY_485_CUSTOM_MODBUS_ENABLED
+#if defined(ESP32) && defined(MY_485_SERIAL) && !defined(MY_485_NT18B07)
+static int customReadUart() {
+#if SOC_UART_NUM > 1
+  if (&MY_485_SERIAL == &Serial1) return UART_NUM_1;
+#endif
+#if SOC_UART_NUM > 2
+  if (&MY_485_SERIAL == &Serial2) return UART_NUM_2;
+#endif
+  return -1;
+}
+#endif
+
+#if defined(ESP32) && defined(TWO_CORE)
+static uint32_t customInputHash(const char* data, size_t length) {
+  uint32_t hash = 2166136261UL;
+  while (length--) { hash ^= uint8_t(*data++); hash *= 16777619UL; }
+  return hash;
+}
+#endif
+
+void MY_485_Model::customInputRefreshTopics() {
+#if defined(ESP32) && defined(TWO_CORE)
+  if (customInputRevision == bus_revision) return;
+  CustomInputTopic topics[MAX_CONFIG_DEVICES];
+  uint8_t count = 0;
+  for (auto* dev = devices; dev && count < MAX_CONFIG_DEVICES; dev = dev->next) {
+    if (dev->device_type != RS485_DEVICE_CURTAIN || !dev->mqtt_prefix.length()) continue;
+    topics[count++] = {customInputHash(dev->mqtt_prefix.c_str(), dev->mqtt_prefix.length()), localNumber(dev)};
+  }
+  portENTER_CRITICAL(&customInputLock);
+  memcpy(customInputTopics, topics, count * sizeof(CustomInputTopic));
+  customInputTopicCount = count;
+  customInputRevision = bus_revision;
+  portEXIT_CRITICAL(&customInputLock);
+#endif
+}
+
+bool MY_485_Model::customDispatchOtherTask(const String& addr, const String& val) {
+#if defined(ESP32) && defined(TWO_CORE) && defined(MY_485_SERIAL) && !defined(MY_485_NT18B07)
+  extern TaskHandle_t loop_core0_handle;
+  if (customReadUart() < 0 || (loop_core0_handle && xTaskGetCurrentTaskHandle() == loop_core0_handle)) return false;
+  if (!loop_core0_handle || addr.length() >= sizeof(customInput[0].address) ||
+      val.length() >= sizeof(customInput[0].value)) return true;
+  uint8_t target = 0;
+  bool legacy = false, stop = false;
+  uint32_t mqttHash = 0;
+  bool legacyMqtt = false;
+  if (addr.startsWith("lmy_485.dev")) {
+    const char* p = addr.c_str() + 11;
+    unsigned n = 0;
+    while (*p >= '0' && *p <= '9') { n = n * 10 + *p++ - '0'; if (n > 254) return true; }
+    if (!n || *p++ != '.') return true;
+    target = n;
+    if (!strncmp(p,"cmd",3)) legacy = false;
+    else if (!strcmp(p,"stop") || !strcmp(p,"open") || !strcmp(p,"close") || !strcmp(p,"position")) {
+      legacy = true;
+      String command = val; command.trim();
+      stop = !strcmp(p,"stop") && command == "1";
+    } else return true;
+  } else if (addr.startsWith("m") && (addr.endsWith("/set") || addr.endsWith("/set_position"))) {
+    const int suffix = addr.lastIndexOf('/');
+    if (suffix <= 1) return true;
+    mqttHash = customInputHash(addr.c_str() + 1, suffix - 1);
+    legacyMqtt = legacy = true;
+    String command = val; command.trim(); command.toUpperCase();
+    stop = addr.endsWith("/set") && command == "STOP";
+  } else if (!addr.startsWith("mmy_home/") ||
+             addr != "mmy_home/" + getChipId() + "/rs485/write") return true;
+  const uint32_t now = millis();
+  portENTER_CRITICAL(&customInputLock);
+  if (legacyMqtt) {
+    for (uint8_t i = 0; i < customInputTopicCount; ++i)
+      if (customInputTopics[i].hash == mqttHash) { target = customInputTopics[i].target; break; }
+    if (!target) { portEXIT_CRITICAL(&customInputLock); return true; }
+  }
+  if (stop) {
+    // Replace duplicate STOPs and remove older motion requests for this slot.
+    for (uint8_t i = 0; i < customInputCount;) {
+      if (customInput[i].legacy && customInput[i].target == target) {
+        for (uint8_t j = i + 1; j < customInputCount; ++j) customInput[j - 1] = customInput[j];
+        --customInputCount;
+      } else ++i;
+    }
+    if (customInputCount == customInputCapacity) {
+      for (int i = customInputCount - 1; i >= 0; --i) {
+        if (customInput[i].stop) continue;
+        for (uint8_t j = i + 1; j < customInputCount; ++j) customInput[j - 1] = customInput[j];
+        --customInputCount;
+        ++customInputDrops;
+        break;
+      }
+    }
+  }
+  if (customInputCount < customInputCapacity) {
+    CustomInput& item = customInput[customInputCount++];
+    memcpy(item.address, addr.c_str(), addr.length() + 1);
+    memcpy(item.value, val.c_str(), val.length() + 1);
+    item.queuedAt = now; item.revision = customInputRevision;
+    item.target = target; item.stop = stop; item.legacy = legacy;
+  } else ++customInputDrops;
+  portEXIT_CRITICAL(&customInputLock);
+  return true;
+#else
+  return false;
+#endif
+}
+
+void MY_485_Model::customDrainInput() {
+#if defined(ESP32) && defined(TWO_CORE)
+  customInputRefreshTopics();
+  for (uint8_t i = 0; i < customInputCapacity; ++i) {
+    CustomInput item;
+    portENTER_CRITICAL(&customInputLock);
+    const bool have = customInputCount != 0;
+    if (have) {
+      uint8_t selected = 0;
+      for (uint8_t j = 0; j < customInputCount; ++j)
+        if (customInput[j].stop) { selected = j; break; }
+      item = customInput[selected];
+      for (uint8_t j = selected + 1; j < customInputCount; ++j) customInput[j - 1] = customInput[j];
+      --customInputCount;
+    }
+    portEXIT_CRITICAL(&customInputLock);
+    if (!have) return;
+    if ((!item.stop && uint32_t(millis() - item.queuedAt) >= 5000) ||
+        (!item.legacy && item.revision != bus_revision)) continue;
+    custom_input_from_mailbox = true;
+    custom_input_queued_at = item.queuedAt;
+    dataIn(String(item.address), String(item.value));
+    custom_input_from_mailbox = false;
+  }
+#endif
+}
+
+bool MY_485_Model::customReadSupported() {
+#if defined(ESP32) && defined(MY_485_SERIAL) && !defined(MY_485_NT18B07)
+  const uint32_t expected = custom_service_active ? custom_service_baud : custom_operating_baud;
+  return active && customReadUart() >= 0 && expected >= 9600 &&
+         MY_485_SERIAL.baudRate() == expected;
+#else
+  // Legacy NT/relay requests can switch baud and send directly outside this loop.
+  return false;
+#endif
+}
+
+bool MY_485_Model::customDeviceAvailable(uint8_t address, uint8_t slot) {
+  if (!address || address > 247 || slot >= 16 || findDevice(address) ||
+      otherBusOwner(address) || addressPending(address)) return false;
+  for (auto* dev = custom_runtime.devices; dev; dev = dev->next)
+    if (dev->slot == slot && dev->address != address) return false;
+#ifdef LOCAL_ADDRESS_ID
+  if (!slotsValid) return false;
+  for (auto* dev = devices; dev; dev = dev->next)
+    if (dev->slot == slot) return false;
+  const int existing = LocalAddress::busSlots.find(address);
+  if (existing >= 0 && existing != slot) return false;
+  if (LocalAddress::busSlots.names[slot] && LocalAddress::busSlots.names[slot] != address) return false;
+#else
+  if (device_count + custom_runtime.deviceCount() >= MAX_CONFIG_DEVICES &&
+      !custom_runtime.findDevice(address)) return false;
+#endif
+  return true;
+}
+
+bool MY_485_Model::customReadOccupied(uint8_t address) {
+  if (findDevice(address) || otherBusOwner(address) || addressPending(address)) return true;
+  const auto* dev = custom_runtime.findDevice(address);
+  if (dev) {
+    using Task = CustomModbusRuntime::Task;
+    return !(custom_runtime.current == dev ||
+             (custom_runtime.task == Task::Scan &&
+              custom_runtime.scan.firstAddress == custom_runtime.scan.lastAddress));
+  }
+#ifdef LOCAL_ADDRESS_ID
+  if (LocalAddress::busSlots.find(address) >= 0) return true;
+#endif
+  return false;
+}
+
+bool MY_485_Model::customWrite(uint8_t address, uint8_t channel, double value, bool mqtt) {
+#ifndef MY_485_DE_PIN
+  const auto* dev = custom_runtime.findDevice(address);
+  if (!dev) return false;
+  const auto* write = ModbusMap::findWrite(dev->map->writes, dev->map->writeCount, channel);
+  if (!write || (write->writeFc != 16 && write->confirmation != ModbusMap::Confirmation::Readback)) return false;
+#endif
+  return custom_operating_target == custom_operating_baud && !custom_service_active && customReadSupported() && mode == 0 && !customReadMotion() &&
+         custom_runtime.requestWrite(address, channel, value, custom_input_from_mailbox ? custom_input_queued_at : millis(), mqtt);
+}
+
+bool MY_485_Model::customScanStart(uint8_t firstAddress, uint8_t lastAddress, uint8_t fc,
+                                  uint16_t firstReg, uint16_t lastReg, uint16_t timeoutMs,
+                                  uint32_t baud, bool allBauds, bool serviceConfirmed,
+                                  uint8_t format, bool page, uint32_t offset) {
+  if (!baud) baud = custom_operating_baud;
+  const bool service = allBauds || baud != custom_operating_baud || format;
+  if (!customReadSupported() || mode != 0 || custom_service_active || custom_operating_target != custom_operating_baud ||
+      (service && (!serviceConfirmed || !customServiceAvailable() || customRuntimeBusy()))) return false;
+  if (!custom_runtime.startScan(firstAddress, lastAddress, fc, firstReg, lastReg,
+                                timeoutMs, baud, allBauds, service, format, page, offset)) return false;
+  if (service) custom_service_started = millis();
+  return true;
+}
+
+bool MY_485_Model::customOperatingAvailable() {
+#if defined(RS485_SHARED_BUS)
+  // Another driver may acquire the shared UART later. A persistent alternate
+  // baud cannot be isolated using the transaction-level arbiter.
+  return false;
+#else
+  return customServiceAvailable() && customReadSupported();
+#endif
+}
+
+bool MY_485_Model::customSetOperatingBaud(uint32_t baud, bool confirmed) {
+  if (!baud) baud = MY_485_BAUDRATE;
+  if (baud != MY_485_BAUDRATE && (!confirmed || !CustomModbusRuntime::validBaud(baud) ||
+                                  !customOperatingAvailable())) return false;
+  if (!customReadSupported() || mode != 0 || customRuntimeBusy()) return false;
+  custom_operating_target = baud;
+  custom_operating_since = millis();
+  custom_operating_quiet = micros();
+  return true;
+}
+
+bool MY_485_Model::customOperatingLoop() {
+#if defined(ESP32) && defined(MY_485_SERIAL) && !defined(MY_485_NT18B07)
+  if (custom_operating_baud == MY_485_BAUDRATE && custom_operating_target == MY_485_BAUDRATE)
+    return false;
+  if (devices || mode != 0 || !active) custom_operating_target = MY_485_BAUDRATE;
+  if (custom_operating_target == custom_operating_baud) return false;
+  if (custom_read.ownsBus() || custom_read.phase == CustomModbusRead::Phase::Queued) {
+    custom_runtime.cancelPending();
+    customReadCancel();
+    customReadLoop();
+    customRuntimeComplete();
+    return true;
+  }
+  customRuntimeComplete();
+  if (custom_operating_target != MY_485_BAUDRATE && !customOperatingAvailable())
+    custom_operating_target = custom_operating_baud;
+  if (custom_operating_target == custom_operating_baud) return false;
+  uint8_t count = 64;
+  bool received = false;
+  while (count-- && MY_485_SERIAL.available()) { MY_485_SERIAL.read(); received = true; }
+  if (received || MY_485_SERIAL.available()) custom_operating_quiet = micros();
+  const bool expired = uint32_t(millis() - custom_operating_since) >= 5000UL;
+  if (expired && custom_operating_target != MY_485_BAUDRATE) {
+    custom_operating_target = custom_operating_baud;
+    status_message = "Modbus: baud change failed; bus not quiet";
+    return false;
+  }
+  if (!expired && uint32_t(micros() - custom_operating_quiet) < 4000UL) return true;
+  if (!customServiceSwitch(custom_operating_target)) {
+    // Do not permit legacy or custom transmission at an unverified speed.
+    custom_operating_baud = MY_485_SERIAL.baudRate();
+    custom_operating_target = MY_485_BAUDRATE;
+    status_message = "Modbus: restoring operating baud";
+    return true;
+  }
+  custom_operating_baud = custom_operating_target;
+  status_message = "Modbus: operating baud " + String(custom_operating_baud);
+  return true;
+#else
+  return false;
+#endif
+}
+
+void MY_485_Model::customRuntimeRevokeMqtt() {
+  custom_runtime.cancelMqttCommands();
+  if (custom_runtime.task == CustomModbusRuntime::Task::Write && custom_runtime.writeFromMqtt &&
+      !custom_read.transmitted) customReadCancel();
+}
+
+bool MY_485_Model::customServiceAvailable() {
+#if defined(ESP32) && defined(MY_485_SERIAL) && !defined(MY_485_NT18B07)
+  if (!active || customReadUart() < 0 || mode != 0 || devices || pending_address ||
+      pending_bind_address || command_queue_count || command_guard_active || assigningAddress() ||
+      customReadMotion()) return false;
+#ifdef RS485_SHARED_BUS
+  if (!custom_service_active && rs485SharedBus.isBusy()) return false;
+  for (uint16_t address = 1; address < 255; ++address)
+    if (otherBusOwner(uint8_t(address))) return false;
+#endif
+  return true;
+#else
+  return false;
+#endif
+}
+
+// Change UART parameters only between transactions. Verify the complete format.
+bool MY_485_Model::customServiceSwitch(uint32_t baud, uint8_t format) {
+#if defined(ESP32) && defined(MY_485_SERIAL) && !defined(MY_485_NT18B07)
+  const int uart = customReadUart();
+  if (format >= CustomModbusRuntime::allFormats || uart < 0 || custom_read.ownsBus() ||
+      uart_wait_tx_done((uart_port_t)uart, 0) != ESP_OK) return false;
+  const uart_port_t port = (uart_port_t)uart;
+  const uart_parity_t parity = format < 2 ? UART_PARITY_DISABLE : format < 4 ? UART_PARITY_EVEN : UART_PARITY_ODD;
+  const uart_stop_bits_t stops = format & 1 ? UART_STOP_BITS_2 : UART_STOP_BITS_1;
+  uart_parity_t actualParity;
+  uart_stop_bits_t actualStops;
+  uart_word_length_t bits;
+  if (uart_get_parity(port, &actualParity) != ESP_OK ||
+      uart_get_stop_bits(port, &actualStops) != ESP_OK ||
+      uart_get_word_length(port, &bits) != ESP_OK || bits != UART_DATA_8_BITS) return false;
+  if (MY_485_SERIAL.baudRate() != baud && uart_set_baudrate(port, baud) != ESP_OK) return false;
+  if (actualParity != parity && uart_set_parity(port, parity) != ESP_OK) return false;
+  if (actualStops != stops && uart_set_stop_bits(port, stops) != ESP_OK) return false;
+  if (MY_485_SERIAL.baudRate() != baud ||
+      uart_get_parity(port, &actualParity) != ESP_OK || actualParity != parity ||
+      uart_get_stop_bits(port, &actualStops) != ESP_OK || actualStops != stops) return false;
+  custom_service_baud = baud;
+  custom_service_format = format;
+  custom_service_quiet = micros();
+  return true;
+#else
+  return false;
+#endif
+}
+
+bool MY_485_Model::customServiceRestore() {
+  if (!custom_service_active) return true;
+  if (!customServiceSwitch(custom_operating_baud)) {
+    status_message = "Modbus service: restoring UART; bus locked";
+    return false;
+  }
+  custom_service_active = false;
+  unlockSharedBus();
+  status_message = "Modbus service: UART restored";
+  return true;
+}
+
+bool MY_485_Model::customServiceLoop() {
+#if defined(ESP32) && defined(MY_485_SERIAL) && !defined(MY_485_NT18B07)
+  using Task = CustomModbusRuntime::Task;
+  using Phase = CustomModbusRead::Phase;
+  using Result = CustomModbusRead::Result;
+  auto& scan = custom_runtime.scan;
+  if (!custom_service_active && !(scan.active && scan.service)) return false;
+  const bool expired = uint32_t(millis() - custom_service_started) >= 180000UL;
+  if (!custom_service_active) {
+    if (!customServiceAvailable() || !customReadSupported() || expired) {
+      custom_runtime.cancelScan(); scan.lastResult = Result::Unsupported;
+      return true;
+    }
+#ifdef RS485_SHARED_BUS
+    if (!rs485SharedBus.acquire()) return true;
+    shared_bus_locked = true;
+#endif
+    custom_service_active = true;
+    custom_service_baud = custom_operating_baud;
+    custom_service_format = 0;
+    custom_service_quiet = micros();
+    status_message = "Modbus service: exclusive scan";
+  }
+  // Keep the lock until the last request drains and normal UART parameters are verified.
+  if (expired || !active || mode != 0 || devices || pending_address ||
+      pending_bind_address || command_queue_count || command_guard_active) {
+    custom_runtime.cancelScan();
+    if (custom_runtime.task == Task::Scan) customReadCancel();
+  }
+  if (custom_read.phase == Phase::Noise) custom_runtime.cancelScan();
+  if (custom_read.ownsBus()) {
+    customReadLoop();
+    customRuntimeComplete();
+    return true;
+  }
+  customRuntimeComplete();
+  if (!scan.active || !customServiceAvailable()) {
+    custom_runtime.cancelScan();
+    if (custom_runtime.task == Task::Scan) customReadCancel();
+    customRuntimeComplete();
+    customServiceRestore();
+    return true;
+  }
+  if (custom_read.phase == Phase::Queued) {
+    customRuntimeClaim();
+    return true;
+  }
+  if (custom_read.phase != Phase::Idle) {
+    custom_runtime.cancelScan();
+    customServiceRestore();
+    return true;
+  }
+  uint8_t count = 64;
+  bool received = false;
+  while (count-- && MY_485_SERIAL.available()) {
+    MY_485_SERIAL.read();
+    received = true;
+  }
+  if (received || MY_485_SERIAL.available()) {
+    custom_service_quiet = micros();
+    return true;
+  }
+  // Allow a silent interval for up to 12 bits per character at 9600 baud.
+  if (uint32_t(micros() - custom_service_quiet) < 5000UL) return true;
+  if (custom_service_baud != scan.baud || custom_service_format != scan.format) {
+    if (!customServiceSwitch(scan.baud, scan.format)) {
+      custom_runtime.cancelScan();
+      scan.lastResult = Result::Unsupported;
+      customServiceRestore();
+    }
+    return true;
+  }
+  custom_runtime.task = Task::Scan;
+  custom_runtime_pending = true;
+  if (!customReadStart(custom_runtime.scanRequest(), scan.timeoutMs)) {
+    customRuntimeComplete();
+    if (custom_read.result == Result::Unsupported) custom_runtime.cancelScan();
+  } else customRuntimeClaim();
+  return true;
+#else
+  return false;
+#endif
+}
+
+void MY_485_Model::customScanCancel() {
+  custom_runtime.cancelScan();
+  if (custom_runtime.task == CustomModbusRuntime::Task::Scan) customReadCancel();
+}
+
+void MY_485_Model::customRuntimeComplete() {
+  using Task = CustomModbusRuntime::Task;
+  using Result = CustomModbusRead::Result;
+  if (!custom_runtime_pending || custom_read.ownsBus() ||
+      custom_read.phase == CustomModbusRead::Phase::Queued) return;
+  custom_runtime_pending = false;
+  if (custom_runtime.task == Task::Scan) {
+    uint16_t value = 0;
+    if (custom_read.result == Result::Normal)
+      value = custom_read.request.function <= 2 ? custom_read.frame[3] & 1 :
+              ModbusRtu::getWord(custom_read.frame + 3);
+    custom_runtime.scanResult(custom_read.result, custom_read.exception, value);
+    custom_runtime.clearTask();
+  } else if (custom_runtime.task == Task::Write) {
+    custom_runtime.finishWrite(custom_read);
+    if (custom_runtime.task == Task::None) custom_runtime.clearTask();
+  } else if (custom_runtime.task == Task::Read || custom_runtime.task == Task::Readback) {
+    auto* dev = custom_runtime.current;
+    const bool online = dev->online;
+    if (custom_runtime.finishRead(custom_read, millis())) {
+      for (uint8_t i = 0; i < custom_runtime.batchCount; ++i) {
+        const uint8_t p = custom_runtime.index + i;
+        if (dev->values[p].changed) customRuntimePublish(*dev, p);
+      }
+    }
+    if (online != dev->online) customRuntimeAvailability(*dev);
+    custom_runtime.clearTask();
+  }
+}
+
+void MY_485_Model::customRuntimeSchedule() {
+  using Task = CustomModbusRuntime::Task;
+  using Result = CustomModbusRead::Result;
+  customRuntimeComplete();
+  if (!customReadSupported() || mode != 0) {
+    custom_runtime.cancelPending();
+    if (custom_runtime.task == Task::Readback && !custom_runtime_pending) {
+      custom_runtime.writeResult = CustomModbusRuntime::WriteResult::Uncertain;
+      custom_runtime.clearTask();
+    }
+    return;
+  }
+  if (custom_read.phase != CustomModbusRead::Phase::Idle || customReadMotion()) return;
+  ModbusRtu::Request request = {};
+  uint16_t timeout = 0;
+  if (custom_runtime.task == Task::Readback) {
+    if (!custom_runtime.prepareReadback(request)) {
+      custom_runtime.writeResult = CustomModbusRuntime::WriteResult::Uncertain;
+      custom_runtime.clearTask();
+      return;
+    }
+    timeout = custom_runtime.current->timeoutMs;
+    custom_runtime_pending = customReadStart(request, timeout);
+  } else {
+    ModbusMap::WritePlan plan;
+    if (custom_runtime.prepareWrite(plan, timeout, millis())) {
+      custom_write_queued_at = millis();
+      custom_runtime_pending = !customReadOccupied(plan.request.address) &&
+        custom_read.queueWrite(plan.request, plan.words, custom_operating_baud, timeout);
+    } else if (custom_runtime.scan.active && custom_scan_turn) {
+      custom_runtime.task = Task::Scan;
+      request = custom_runtime.scanRequest();
+      custom_runtime_pending = customReadStart(request, custom_runtime.scan.timeoutMs);
+      custom_scan_turn = false;
+    } else if (custom_runtime.prepareRead(millis(), request, timeout, custom_operating_baud)) {
+      custom_runtime_pending = customReadStart(request, timeout);
+      custom_scan_turn = true;
+    } else if (custom_runtime.scan.active) {
+      custom_runtime.task = Task::Scan;
+      request = custom_runtime.scanRequest();
+      custom_runtime_pending = customReadStart(request, custom_runtime.scan.timeoutMs);
+    }
+  }
+  if (custom_runtime.task != Task::None && !custom_runtime_pending) {
+    if (custom_runtime.task == Task::Write)
+      custom_read.reject(Result::Occupied);
+    custom_runtime_pending = true;
+    customRuntimeComplete();
+  }
+}
+
+// Do not start a low-priority scan while known curtain motion or calibration is active.
+bool MY_485_Model::customReadMotion() {
+  for (RS485Device* dev = devices; dev; dev = dev->next) {
+    if (dev->device_type == RS485_DEVICE_CURTAIN &&
+        (dev->moving || dev->calibration_phase)) return true;
+  }
+  return false;
+}
+
+// Called only by the owner of loop(). No command path sends directly to UART.
+bool MY_485_Model::customReadStart(const ModbusRtu::Request& request, uint16_t timeout_ms) {
+  if (custom_read.phase != CustomModbusRead::Phase::Idle) return false;
+  if (!customReadSupported()) {
+    custom_read.reject(CustomModbusRead::Result::Unsupported);
+    return false;
+  }
+  if (!ModbusRtu::validRequest(request) || request.function > 4 ||
+      timeout_ms < 10 || timeout_ms > 1000) {
+    custom_read.reject(CustomModbusRead::Result::Invalid);
+    return false;
+  }
+  if (customReadOccupied(request.address)) {
+    custom_read.reject(CustomModbusRead::Result::Occupied);
+    return false;
+  }
+  return custom_read.queue(request, custom_service_active ? custom_service_baud : custom_operating_baud, timeout_ms,
+    CustomModbusRuntime::formatBits(custom_service_active ? custom_service_format : 0));
+}
+
+void MY_485_Model::customReadCancel() {
+  const bool locked = custom_read.ownsBus();
+  custom_read.cancel();
+  if (locked && !custom_read.ownsBus()) unlockSharedBus();
+}
+
+bool MY_485_Model::customReadLoop() {
+#if defined(ESP32) && defined(MY_485_SERIAL) && !defined(MY_485_NT18B07)
+  using Phase = CustomModbusRead::Phase;
+  using Result = CustomModbusRead::Result;
+  if (custom_read.phase == Phase::Queued &&
+      (!active || mode != 0 || (custom_read.request.function > 4 &&
+       (customReadMotion() || !custom_runtime.mayTransmitWrite() || uint32_t(millis() - custom_write_queued_at) >= 5000)))) customReadCancel();
+  if (custom_read.phase == Phase::Noise) {
+    // A noisy UART is not reserved between loop calls. Legacy TX in MY_485
+    // waits for silence; another registered owner can still acquire the bus.
+#ifdef RS485_SHARED_BUS
+    if (!shared_bus_locked) shared_bus_locked = rs485SharedBus.acquire();
+    if (!shared_bus_locked) return true;
+#endif
+    uint8_t count = 64;
+    while (count-- && MY_485_SERIAL.available()) {
+      const int byte = MY_485_SERIAL.read();
+      if (byte >= 0) custom_read.receive(uint8_t(byte), micros());
+    }
+    custom_read.step(micros(), MY_485_SERIAL.available());
+    unlockSharedBus();
+    return true;
+  }
+  if (!custom_read.ownsBus()) return false;
+
+  if (custom_read.phase == Phase::Quiet) {
+    if (!active || mode != 0 || customReadOccupied(custom_read.request.address) ||
+        (custom_read.request.function > 4 &&
+         (customReadMotion() || !custom_runtime.mayTransmitWrite() || uint32_t(millis() - custom_write_queued_at) >= 5000))) {
+      customReadCancel();
+      return true;
+    }
+    if (!customReadSupported()) {
+      customReadCancel();
+      custom_read.reject(Result::Unsupported);
+      return true;
+    }
+    if (pending_address || pending_bind_address || command_queue_count ||
+        command_guard_active || customReadMotion() || MY_485_SERIAL.available()) {
+      custom_read.defer();
+      unlockSharedBus();
+      return true;
+    }
+    if (!custom_read.ready(micros())) return true;
+
+    const int uart = customReadUart();
+    // A zero-tick check prevents flush() from waiting for earlier TX data.
+    if (uart < 0 || uart_wait_tx_done((uart_port_t)uart, 0) != ESP_OK ||
+        MY_485_SERIAL.availableForWrite() < custom_read.txLength || MY_485_SERIAL.available()) {
+      custom_read.defer();
+      unlockSharedBus();
+      return true;
+    }
+#ifdef MY_485_DE_PIN
+    digitalWrite(MY_485_DE_PIN, HIGH);
+    delayMicroseconds(100);
+#endif
+    const size_t sent = MY_485_SERIAL.write(custom_read.frame, custom_read.txLength);
+    // Wait only for the bounded RTU request frame.
+    MY_485_SERIAL.flush();
+    bool echoOverflow = false;
+#ifdef MY_485_DE_PIN
+    // Any byte received while the master still drives the bus is not a
+    // slave reply. Discard local echo before enabling slave transmission.
+    uint8_t echoBudget = 64;
+    while (echoBudget-- && MY_485_SERIAL.available()) MY_485_SERIAL.read();
+    echoOverflow = MY_485_SERIAL.available();
+    delayMicroseconds(100);
+    digitalWrite(MY_485_DE_PIN, LOW);
+#endif
+    custom_read.sent(micros());
+    ++bus_requests;
+    if (sent != custom_read.txLength || echoOverflow) customReadCancel();
+    return true;
+  }
+
+  if (!active || mode != 0 || hasQueuedStop() || customReadOccupied(custom_read.request.address))
+    customReadCancel();
+
+  uint8_t count = 64;
+  while (count-- && MY_485_SERIAL.available()) {
+    const int byte = MY_485_SERIAL.read();
+    if (byte >= 0) custom_read.receive(uint8_t(byte), micros());
+  }
+  custom_read.step(micros(), MY_485_SERIAL.available());
+  if (!custom_read.ownsBus()) {
+    if (custom_read.result == Result::Timeout || custom_read.result == Result::Invalid ||
+        custom_read.result == Result::Noise) ++bus_timeouts;
+    input_buffer = "";
+    discard_input_line = false;
+    unlockSharedBus();
+  }
+  return true;
+#else
+  return false;
+#endif
+}
+#endif
+
+#if MY_485_CUSTOM_MODBUS_ENABLED
+bool MY_485_Model::customRuntimeClaim() {
+#ifdef MY_485_SERIAL
+  if (custom_read.phase == CustomModbusRead::Phase::Queued &&
+      !pending_address && !pending_bind_address && !command_queue_count &&
+      !command_guard_active && mode == 0 && !customReadMotion() && !input_buffer.length() &&
+      !discard_input_line && !MY_485_SERIAL.available()) {
+    if (custom_read.request.function > 4 && !custom_runtime.mayTransmitWrite()) {
+      custom_read.cancel();
+    } else if (customReadOccupied(custom_read.request.address)) {
+      custom_read.cancel();
+      custom_read.reject(CustomModbusRead::Result::Occupied);
+    } else if (!customReadSupported()) {
+      custom_read.cancel();
+      custom_read.reject(CustomModbusRead::Result::Unsupported);
+    } else {
+      custom_read.claim(micros());
+      custom_legacy_turn = true;
+      return true;
+    }
+  }
+#endif
+  return false;
+}
+#endif
+
 void MY_485_Model::loop() {
+#if MY_485_CUSTOM_MODBUS_ENABLED && defined(ESP32) && defined(MY_485_SERIAL) && !defined(MY_485_NT18B07)
+  if (customReadUart() >= 0) return;
+#endif
+  loopBus();
+}
+
+#if MY_485_CUSTOM_MODBUS_ENABLED
+void MY_485_Model::loopFast() {
+#if defined(ESP32) && defined(MY_485_SERIAL) && !defined(MY_485_NT18B07)
+  if (customReadUart() >= 0) {
+    customDrainInput();
+    loopBus();
+  }
+#endif
+}
+#endif
+
+void MY_485_Model::loopBus() {
+#if MY_485_CUSTOM_MODBUS_ENABLED
+  customRuntimeMqttTick();
+  if (customServiceLoop() || customOperatingLoop()) { yield(); return; }
+  if (!active || mode != 0) {
+    custom_runtime.cancelPending();
+    if (custom_runtime.task == CustomModbusRuntime::Task::Readback && !custom_runtime_pending) {
+      custom_runtime.writeResult = CustomModbusRuntime::WriteResult::Uncertain;
+      custom_runtime.clearTask();
+    }
+  }
+  if (customReadLoop()) {
+    customRuntimeComplete();
+    yield();
+    return;
+  }
+  customRuntimeComplete();
+#endif
   if (!active) return;
 #ifdef RS485_SHARED_BUS
   if (!lockSharedBus()) {
@@ -1359,6 +2244,15 @@ void MY_485_Model::loop() {
     }
   }
 
+#if MY_485_CUSTOM_MODBUS_ENABLED
+  if (!pending_address && !pending_bind_address && !command_queue_count &&
+      custom_read.phase == CustomModbusRead::Phase::Idle) customRuntimeDiscoveryTick();
+  customRuntimeSchedule();
+  if (!custom_legacy_turn && customRuntimeClaim()) {
+    yield();
+    return;
+  }
+#endif
   // В зависимости от режима
   if (mode == 1) {
     // Режим ожидания новых подключений
@@ -1366,7 +2260,17 @@ void MY_485_Model::loop() {
   } else {
     // В линии находится только один запрос; следующий отправляется после ответа/таймаута
     pollNextDevice();
+#if MY_485_CUSTOM_MODBUS_ENABLED
+    if (pending_address) custom_legacy_turn = false;
+#endif
   }
+
+#if MY_485_CUSTOM_MODBUS_ENABLED
+  if (customRuntimeClaim()) {
+    yield();
+    return;
+  }
+#endif
 
 #ifdef RS485_SHARED_BUS
   if (pending_address == 0 && !(mode == 1 && pending_bind_address)
@@ -1415,7 +2319,13 @@ bool MY_485_Model::socketValuesPage(JsonDocument& root, size_t page) {
 
     return true;
   }
-  if (page > device_count) return false;
+  if (page > device_count) {
+#if MY_485_CUSTOM_MODBUS_ENABLED
+    if (page - device_count - 1 < 256)
+      return customRuntimeSocketValues(root, uint8_t(page - device_count - 1));
+#endif
+    return false;
+  }
 
   // Сортируем только карточки. Порядок опроса шины не меняем.
   RS485Device* ordered[MAX_CONFIG_DEVICES];
@@ -1623,5 +2533,9 @@ void MY_485_Model_init() {
 #include "my_485/nt18b07.h"
 #include "my_485/relay.h"
 #include "my_485/http.h"
+#if MY_485_CUSTOM_MODBUS_ENABLED
+#include "my_485/custom_addresses.h"
+#include "my_485/custom_http.h"
+#endif
 
 #endif

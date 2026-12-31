@@ -202,8 +202,15 @@ int main() {
     assert(String(floor.valveState(motion)) == state);
     assert(floor.valveMotionSeconds(motion) == seconds);
   };
-  check(false, "unavailable", -1);
-  now += 300000;
+  assert(String(floor.valveState(motion)) == "unavailable");
+  assert(floor.valveMotionSeconds(motion) == -1);
+  check(false, "closing", 300);
+  now += 120000;
+  motion.last_pub_valid = false; // Applying settings republishes the same command.
+  check(false, "closing", 180);
+  now += 179999;
+  check(false, "closing", 1);
+  now += 1;
   check(false, "closed", 0);
   check(true, "opening", 300);
   now += 120000;
@@ -220,8 +227,9 @@ int main() {
 
   motion = FloorHeatingZoneRuntime{};
   zone.valve_type = FH_VALVE_NO;
-  check(false, "unavailable", -1);
+  check(false, "closing", 300);
   now += 120000;
+  check(false, "closing", 180);
   floor.cfg.summer_mode = true;
   check(false, "opening", 300);
   now += 300000;
